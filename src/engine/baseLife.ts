@@ -45,9 +45,16 @@ import {
   getTierPopCap,
   NANO_MAX_STORAGE,
   sanitizeBaseLifeJobsConfig,
+  sanitizeBaseLifeMoodConfig,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
+import {
+  applyPopulationDeltasToSettled,
+  ensureBaseSettledInitialized,
+  resolvePolicyWelfareCancelPct,
+  stepBaseHappiness,
+} from './residentMood';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import {
   completeFinishedBuildingsForLife,
@@ -150,6 +157,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'fleet',
   'trade',
   'world_op',
+  'residents',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -768,6 +776,25 @@ export function sanitizeBaseLifeState(
     };
   }
 
+  const happiness =
+    typeof src.happiness === 'number' && Number.isFinite(src.happiness)
+      ? clamp(src.happiness, 0, 100)
+      : undefined;
+  const settled =
+    typeof src.settled === 'number' && Number.isFinite(src.settled)
+      ? Math.max(0, Math.floor(src.settled))
+      : undefined;
+  const cohorts = Array.isArray(src.cohorts)
+    ? src.cohorts.map((c) =>
+        typeof c === 'number' && Number.isFinite(c) ? Math.max(0, Math.floor(c)) : 0
+      )
+    : undefined;
+  const unrest =
+    typeof src.unrest === 'number' && Number.isFinite(src.unrest)
+      ? Math.max(0, Math.floor(src.unrest))
+      : undefined;
+  const settledV1Applied = src.settledV1Applied === true ? true : undefined;
+
   return {
     tier,
     pop,
@@ -788,6 +815,11 @@ export function sanitizeBaseLifeState(
     ...(welfareLevelPct !== undefined ? { welfareLevelPct } : {}),
     ...(welfareManual !== undefined ? { welfareManual } : {}),
     ...(lastJobsMonth !== undefined ? { lastJobsMonth } : {}),
+    ...(happiness !== undefined ? { happiness } : {}),
+    ...(settled !== undefined ? { settled } : {}),
+    ...(cohorts !== undefined ? { cohorts } : {}),
+    ...(unrest !== undefined ? { unrest } : {}),
+    ...(settledV1Applied !== undefined ? { settledV1Applied } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
@@ -1619,6 +1651,18 @@ export function initBaseLife(
       draftLife.pop,
       effectivePopCap
     );
+    const moodInitCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+    if (
+      moodInitCfg.enabled &&
+      (baseState.faction === 'allied' || baseState.faction === 'hostile')
+    ) {
+      draftLife.happiness = moodInitCfg.startHappiness;
+      const settledInit = ensureBaseSettledInitialized(draftLife, cfg);
+      draftLife.settled = settledInit.settled;
+      draftLife.cohorts = settledInit.cohorts;
+      draftLife.unrest = settledInit.unrest;
+      draftLife.settledV1Applied = true;
+    }
 
     baseState.life = draftLife;
     nextBaseStates[node.id] = baseState;
@@ -1668,6 +1712,10 @@ export interface PopulationStepParams {
   attractionPct?: number;
   popGrowthPct?: number;
   deathPct?: number;
+  /** P2-4 ITEM 3: Base happiness 0..100 (used when cfg.mood.enabled). */
+  happiness?: number;
+  /** P2-4 ITEM 3: Settled residents count (used when cfg.mood.enabled). */
+  settled?: number;
 }
 
 export interface PopulationStepResult {
@@ -1679,6 +1727,8 @@ export interface PopulationStepResult {
   left: number;
   naturalDelta: number;
   migrationDelta: number;
+  /** P2-4 ITEM 3: Unhappy push term returned separately (0 when mood disabled or happy). */
+  pushUnhappy: number;
 }
 
 export function getPopulationSituationMultipliers(params: {
@@ -1761,11 +1811,43 @@ export function computePopulationStep(
   const safePop = Math.max(0, pop);
   const safeCarry = Number.isFinite(popCarry) ? clamp(popCarry, 0, 1) : 0;
 
+  const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+  const moodActive = moodCfg.enabled;
+  const resolvedHappiness = moodActive
+    ? clamp(
+        typeof params.happiness === 'number' && Number.isFinite(params.happiness)
+          ? params.happiness
+          : moodCfg.startHappiness,
+        0,
+        100
+      )
+    : 50;
+  const effAttractionPct = moodActive
+    ? attractionPct + (resolvedHappiness - 50) * moodCfg.attractionPerPoint
+    : attractionPct;
+  const pushUnhappy =
+    moodActive && moodCfg.unhappyPushBelow > 0
+      ? Math.max(
+          0,
+          (moodCfg.unhappyPushBelow - resolvedHappiness) /
+            moodCfg.unhappyPushBelow
+        ) * moodCfg.unhappyPushWeight
+      : 0;
+  const safeSettled =
+    moodActive &&
+    typeof params.settled === 'number' &&
+    Number.isFinite(params.settled)
+      ? clamp(params.settled, 0, safePop)
+      : 0;
+  const pushPop = moodActive
+    ? Math.max(0, safePop - safeSettled * (1 - moodCfg.settledPushMult))
+    : safePop;
+
   const safetyTerm = clamp(1 - ownerScore / 50, -1, 1);
   const supplyTerm = (supply - 50) / 50;
   const freeShare =
     safeMaxPop > 0 ? clamp((safeMaxPop - safePop) / safeMaxPop, 0, 1) : 0;
-  const am = 1 + attractionPct / 100;
+  const am = 1 + effAttractionPct / 100;
 
   const sit = getPopulationSituationMultipliers({
     ownerScore,
@@ -1794,7 +1876,8 @@ export function computePopulationStep(
 
   if (cfg.population.migrationScalesWithPop === false) {
     const rawAttraction =
-      (0.5 * safetyTerm + 0.3 * supplyTerm + 0.2 * freeShare) * am;
+      (0.5 * safetyTerm + 0.3 * supplyTerm + 0.2 * freeShare) * am -
+      pushUnhappy;
     const attraction = clamp(rawAttraction, -1, 1);
     const migrationDelta =
       Math.max(0, basePopCap) *
@@ -1813,6 +1896,7 @@ export function computePopulationStep(
       left: Math.max(0, -migrationDelta),
       naturalDelta,
       migrationDelta,
+      pushUnhappy,
     };
   }
 
@@ -1822,10 +1906,11 @@ export function computePopulationStep(
       0.2 * freeShare) *
     am;
   const push =
-    (Math.max(0, -0.5 * safetyTerm) + Math.max(0, -0.3 * supplyTerm)) * am;
+    (Math.max(0, -0.5 * safetyTerm) + Math.max(0, -0.3 * supplyTerm)) * am +
+    pushUnhappy;
   const rawArrived =
     (migrationPctPerDay / 100) * safeDays * Math.max(0, safeMaxPop - safePop) * pull;
-  const rawLeft = (migrationPctPerDay / 100) * safeDays * safePop * push;
+  const rawLeft = (migrationPctPerDay / 100) * safeDays * pushPop * push;
   const migrationDelta = rawArrived - rawLeft;
 
   const rawExact = safePop + safeCarry + naturalDelta + migrationDelta;
@@ -1870,6 +1955,7 @@ export function computePopulationStep(
     left: effLeft,
     naturalDelta,
     migrationDelta,
+    pushUnhappy,
   };
 }
 
@@ -2276,6 +2362,12 @@ export function runLifeUpdate(
 
     // 1. Population
     const ownerScore = getOwnerViewScore(lifeWithDoneBuilds, faction);
+    const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+    const trackMoodForBase =
+      moodCfg.enabled && (faction === 'allied' || faction === 'hostile');
+    const settledBefore = trackMoodForBase
+      ? ensureBaseSettledInitialized(lifeWithDoneBuilds, cfg)
+      : null;
     const popStep = computePopulationStep({
       pop: lifeWithDoneBuilds.pop,
       popCarry: lifeWithDoneBuilds.popCarry ?? 0,
@@ -2289,8 +2381,27 @@ export function runLifeUpdate(
       attractionPct: mods.attractionPct,
       popGrowthPct: mods.popGrowthPct,
       deathPct: mods.extra.deathPct ?? 0,
+      ...(trackMoodForBase
+        ? {
+            happiness: lifeWithDoneBuilds.happiness ?? moodCfg.startHappiness,
+            settled: settledBefore!.settled,
+          }
+        : {}),
     });
     const nextPop = popStep.pop;
+    const settledAfter = trackMoodForBase
+      ? applyPopulationDeltasToSettled(
+          lifeWithDoneBuilds,
+          {
+            nextPop,
+            births: popStep.births,
+            deaths: popStep.deaths,
+            arrived: popStep.arrived,
+            left: popStep.left,
+          },
+          cfg
+        )
+      : null;
 
     // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption)
     const admBaseMods = getBaseAdmiralMods(
@@ -2339,6 +2450,14 @@ export function runLifeUpdate(
       pop: nextPop,
       popCarry: popStep.popCarry,
       popMonth: nextPopMonth,
+      ...(settledAfter
+        ? {
+            settled: settledAfter.settled,
+            cohorts: settledAfter.cohorts,
+            unrest: settledAfter.unrest,
+            settledV1Applied: true,
+          }
+        : {}),
       supply: nextSupply,
       garrison: nextGarrison,
       support: nextSupport,
@@ -2497,6 +2616,29 @@ export function runLifeUpdate(
           )
         : interimLife.chiVienKeepPct;
 
+    const nextHappiness = trackMoodForBase
+      ? stepBaseHappiness(
+          {
+            ...interimLife,
+            score: nextScore,
+          },
+          days,
+          node.baseType,
+          cfg,
+          {
+            faction,
+            underAttack: baseState.underAttack,
+            policyWelfareCancelPct: resolvePolicyWelfareCancelPct(
+              initialized,
+              faction,
+              fullAdminConfig?.nation
+            ),
+            baseTypesCfg,
+            baseTypeVariant: node.baseTypeVariant,
+          }
+        )
+      : interimLife.happiness;
+
     nextBaseStates[node.id] = {
       ...baseState,
       life: {
@@ -2506,6 +2648,7 @@ export function runLifeUpdate(
         ...(nextChiVienKeepPct !== undefined
           ? { chiVienKeepPct: nextChiVienKeepPct }
           : {}),
+        ...(nextHappiness !== undefined ? { happiness: nextHappiness } : {}),
         lastPopMilestonePct: nextPopBucket,
       },
     };

@@ -78,6 +78,7 @@ import {
   applyMonthlyBaseJobsTick,
   applyMonthlyNationInterest,
 } from './baseJobs';
+import { applyYearlySettlementPass } from './residentMood';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -905,6 +906,32 @@ export function advanceCampaignMonth(
         worldTimeCfg,
         nextMonth - 1
       ).pilot;
+      if (nextMonth > 1 && (nextMonth - 1) % 12 === 0) {
+        const startYear =
+          typeof worldTimeCfg?.startYear === 'number' &&
+          Number.isFinite(worldTimeCfg.startYear)
+            ? Math.floor(worldTimeCfg.startYear)
+            : 2150;
+        const newYear = startYear + Math.floor((nextMonth - 1) / 12);
+        const settleRes = applyYearlySettlementPass(
+          nextPilotEcon,
+          newYear,
+          econWorldDay,
+          resolvedLifeCfg,
+          allNodes
+        );
+        nextPilotEcon = settleRes.pilot;
+        if (settleRes.news.length > 0) {
+          const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+          nextPilotEcon = {
+            ...nextPilotEcon,
+            worldNews: [
+              ...(nextPilotEcon.worldNews ?? []),
+              ...settleRes.news,
+            ].slice(-newsCap),
+          };
+        }
+      }
     }
 
     // BR-5 ITEM 2: Apply monthly raid strike buff/flip consequences

@@ -28,6 +28,8 @@ import type {
   BaseLifeJobsConfig,
   BaseLifeJobsPurchaseTaxConfig,
   BaseLifeJobsWelfareConfig,
+  BaseLifeMoodBandTerms,
+  BaseLifeMoodConfig,
   BaseLifeNanoConfig,
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
@@ -554,6 +556,35 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     },
     nationInterestEnabled: true,
   },
+  mood: {
+    enabled: true,
+    startHappiness: 50,
+    driftPerDay: 1,
+    bandTerm: {
+      rat_an_toan: 10,
+      an_toan: 5,
+      trung_binh: 0,
+      nguy_hiem: -10,
+      nguy_hiem_cao: -15,
+    },
+    underAttackTerm: -20,
+    supplyPerPoint: 4,
+    taxPerPoint: 1,
+    unemploymentStepPct: 5,
+    unemploymentStepPoints: 3,
+    unrestWeight: 20,
+    strikeBelow: 30,
+    strikeOutputPct: 70,
+    enthusiasmAbove: 70,
+    enthusiasmOutputPct: 125,
+    attractionPerPoint: 0.4,
+    unhappyPushBelow: 40,
+    unhappyPushWeight: 0.3,
+    settleMonths: 12,
+    settledPushMult: 0.5,
+    initialSettledPct: 70,
+    unrestYearlyPct: 50,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -980,6 +1011,7 @@ export function cloneBaseLifeConfig(
     trade: sanitizeBaseLifeTradeConfig(cfg.trade),
     nano: sanitizeBaseLifeNanoConfig(cfg.nano),
     jobs: sanitizeBaseLifeJobsConfig(cfg.jobs),
+    mood: sanitizeBaseLifeMoodConfig(cfg.mood),
   };
 }
 
@@ -1636,6 +1668,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     trade: sanitizeBaseLifeTradeConfig(obj.trade),
     nano: sanitizeBaseLifeNanoConfig(obj.nano),
     jobs: sanitizeBaseLifeJobsConfig(obj.jobs),
+    mood: sanitizeBaseLifeMoodConfig(obj.mood),
   };
 }
 
@@ -1986,5 +2019,127 @@ export function sanitizeBaseLifeJobsConfig(
         : def.nationInterestEnabled,
   };
 }
+
+export const DEFAULT_BASE_LIFE_MOOD_CONFIG: BaseLifeMoodConfig = {
+  enabled: true,
+  startHappiness: 50,
+  driftPerDay: 1,
+  bandTerm: {
+    rat_an_toan: 10,
+    an_toan: 5,
+    trung_binh: 0,
+    nguy_hiem: -10,
+    nguy_hiem_cao: -15,
+  },
+  underAttackTerm: -20,
+  supplyPerPoint: 4,
+  taxPerPoint: 1,
+  unemploymentStepPct: 5,
+  unemploymentStepPoints: 3,
+  unrestWeight: 20,
+  strikeBelow: 30,
+  strikeOutputPct: 70,
+  enthusiasmAbove: 70,
+  enthusiasmOutputPct: 125,
+  attractionPerPoint: 0.4,
+  unhappyPushBelow: 40,
+  unhappyPushWeight: 0.3,
+  settleMonths: 12,
+  settledPushMult: 0.5,
+  initialSettledPct: 70,
+  unrestYearlyPct: 50,
+};
+
+export function sanitizeBaseLifeMoodConfig(raw?: unknown): BaseLifeMoodConfig {
+  const def = DEFAULT_BASE_LIFE_MOOD_CONFIG;
+  const src =
+    raw && typeof raw === 'object' ? (raw as Partial<BaseLifeMoodConfig>) : {};
+  const rawBand =
+    src.bandTerm && typeof src.bandTerm === 'object'
+      ? (src.bandTerm as Partial<BaseLifeMoodBandTerms>)
+      : {};
+  const bandTerm: BaseLifeMoodBandTerms = {
+    rat_an_toan: clampFloat(rawBand.rat_an_toan, def.bandTerm.rat_an_toan, -100, 100),
+    an_toan: clampFloat(rawBand.an_toan, def.bandTerm.an_toan, -100, 100),
+    trung_binh: clampFloat(rawBand.trung_binh, def.bandTerm.trung_binh, -100, 100),
+    nguy_hiem: clampFloat(rawBand.nguy_hiem, def.bandTerm.nguy_hiem, -100, 100),
+    nguy_hiem_cao: clampFloat(
+      rawBand.nguy_hiem_cao,
+      def.bandTerm.nguy_hiem_cao,
+      -100,
+      100
+    ),
+  };
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    startHappiness: clampFloat(src.startHappiness, def.startHappiness, 0, 100),
+    driftPerDay: clampFloat(src.driftPerDay, def.driftPerDay, 0, 100),
+    bandTerm,
+    underAttackTerm: clampFloat(src.underAttackTerm, def.underAttackTerm, -100, 100),
+    supplyPerPoint: clampFloat(src.supplyPerPoint, def.supplyPerPoint, 0.01, 100),
+    taxPerPoint: clampFloat(src.taxPerPoint, def.taxPerPoint, 0, 100),
+    unemploymentStepPct: clampFloat(
+      src.unemploymentStepPct,
+      def.unemploymentStepPct,
+      0.01,
+      100
+    ),
+    unemploymentStepPoints: clampFloat(
+      src.unemploymentStepPoints,
+      def.unemploymentStepPoints,
+      0,
+      100
+    ),
+    unrestWeight: clampFloat(src.unrestWeight, def.unrestWeight, 0, 100),
+    strikeBelow: clampFloat(src.strikeBelow, def.strikeBelow, 0, 100),
+    strikeOutputPct: clampFloat(
+      src.strikeOutputPct,
+      def.strikeOutputPct,
+      0,
+      999_999_999
+    ),
+    enthusiasmAbove: clampFloat(src.enthusiasmAbove, def.enthusiasmAbove, 0, 100),
+    enthusiasmOutputPct: clampFloat(
+      src.enthusiasmOutputPct,
+      def.enthusiasmOutputPct,
+      0,
+      999_999_999
+    ),
+    attractionPerPoint: clampFloat(
+      src.attractionPerPoint,
+      def.attractionPerPoint,
+      0,
+      100
+    ),
+    unhappyPushBelow: clampFloat(
+      src.unhappyPushBelow,
+      def.unhappyPushBelow,
+      0,
+      100
+    ),
+    unhappyPushWeight: clampFloat(
+      src.unhappyPushWeight,
+      def.unhappyPushWeight,
+      0,
+      100
+    ),
+    settleMonths: clampInt(src.settleMonths, def.settleMonths, 1, 999_999_999),
+    settledPushMult: clampFloat(src.settledPushMult, def.settledPushMult, 0, 1),
+    initialSettledPct: clampFloat(
+      src.initialSettledPct,
+      def.initialSettledPct,
+      0,
+      100
+    ),
+    unrestYearlyPct: clampFloat(
+      src.unrestYearlyPct,
+      def.unrestYearlyPct,
+      0,
+      100
+    ),
+  };
+}
+
 
 

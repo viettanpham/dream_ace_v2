@@ -752,6 +752,24 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'residents': {
+      const resType = String(params.type ?? 'base_settle');
+      if (resType === 'nation_settle') {
+        const year = Math.floor(Number(params.year ?? startYear));
+        const total = Math.max(
+          0,
+          Math.floor(Number(params.total ?? 0))
+        ).toLocaleString(locale);
+        body = t('worldNews.residents_nation_settle', { year, total });
+      } else {
+        const count = Math.max(
+          0,
+          Math.floor(Number(params.count ?? 0))
+        ).toLocaleString(locale);
+        body = t('worldNews.residents_base_settle', { count, sector });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

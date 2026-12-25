@@ -2265,3 +2265,22 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — P2-3 added ledger kinds (`purchase_tax`, `interest`, `welfare`), warnings (`Understaffed`, `Very heavy tax`), and 7 job group names
 - docs/design/WORLD-LIFE.md — P2-3 appended PHẦN 2 — P2-3 jobs, taxes, social welfare, purchase tax, and nation interest rules
 - src/engine/__tests__/baseJobsP23.test.ts — P2-3 new 5-test suite covering unemployment 12.5%, 30% min-staff & stopped building, 750 CR tax before split, manual 80% warn vs auto <=30%, and 200% welfare + An sinh xã hội
+
+- src/components/PrestageDialog.tsx — P2-4 ITEM 0 pinned title/footer with single `prestage-scroll-body` (PC & phone) and `[Min][-][input]/M[+][Max][Mặc định]` escort controls using `planBattleForceCommit` real M cap and posted+escort count
+- src/engine/residentMood.ts — P2-4 new resident mood & loyalty engine (`getHappinessView`, `stepBaseHappiness`, `getMoodOutputMult`, `getNationHappiness`, `ensureBaseSettledInitialized`, `applyPopulationDeltasToSettled`, `getLoyaltyPct`, `applyYearlySettlementPass`, `applyCaptureResidentUnrest`)
+- src/types/game.ts — P2-4 added `BaseLifeMoodBandTerms`, `BaseLifeMoodConfig`, optional `BaseLifeState` fields (`happiness`, `settled`, `cohorts`, `unrest`, `settledV1Applied`), and `'residents'` in `WorldNewsKind`
+- src/engine/baseLifeConfig.ts — P2-4 added `DEFAULT_BASE_LIFE_MOOD_CONFIG`, `sanitizeBaseLifeMoodConfig`, and wired `mood` block into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-4 promoted `happinessPlus` and `loyaltyPlus` to `'active'`
+- src/engine/baseJobs.ts — P2-4 wired real base happiness and `70%/125%` mood `outputMult` defaults into `getBaseJobsView` and `applyMonthlyBaseJobsTick`
+- src/engine/nanoMaterial.ts — P2-4 wired default `outputMult` hook to `getMoodOutputMult`
+- src/engine/baseLife.ts — P2-4 added `'residents'` to `VALID_NEWS_KINDS`, sanitized optional mood/settled fields, wired migration hooks (`attractionPct`, `pushUnhappy`, `pushPop`) in `computePopulationStep`, and daily settled/happiness updates in `runLifeUpdate`
+- src/engine/mapWorld.ts — P2-4 invoked `applyYearlySettlementPass` at each world-year start with `'residents'` world news
+- src/engine/baseCapture.ts — P2-4 wired `applyCaptureResidentUnrest` after takeover pop losses in `applyBaseOwnerChange`
+- src/utils/newsKindStyle.ts — P2-4 added `'residents'` style in `NEWS_KIND_STYLES`
+- src/utils/worldNewsFormat.ts — P2-4 added `'residents'` formatting for per-base and yearly nation settlement lines
+- src/i18n/vi.ts — P2-4 added `prestage.escortJoinMin/Max/Input/CapNote` and `worldNews.residents_base_settle/nation_settle`
+- src/i18n/en.ts — P2-4 added `prestage.escortJoinMin/Max/Input/CapNote` and `worldNews.residents_base_settle/nation_settle`
+- docs/design/WORLD-LIFE.md — P2-4 appended PHẦN 2 — P2-4 resident mood, strike/enthusiasm, settled cohorts, yearly pass, and capture unrest rules
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-4 ITEM 0(c) updated 2 stale expectations (`marketTaxPct` active, `nmStock: 4000` for active nano)
+- src/components/__tests__/prestageDialogP24.test.tsx — P2-4 ITEM 0 new 3-test suite for pinned footer/single scroll, clamping over M + cap note, and posted+escort count/Max
+- src/engine/__tests__/residentMoodP24.test.ts — P2-4 new 5-test suite for happiness drift, strike 70%/enthusiasm 125% + mood OFF pop identity, nation weighted average, settled 0.5x leaving, and yearly pass + capture unrest

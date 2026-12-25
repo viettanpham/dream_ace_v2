@@ -18,6 +18,7 @@ import {
   DEFAULT_BASE_LIFE_NANO,
   NANO_MAX_STORAGE,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeMoodConfig,
   sanitizeBaseLifeNanoConfig,
 } from './baseLifeConfig';
 import { getBaseStaffingRatio } from './baseJobs';
@@ -25,6 +26,7 @@ import { getBaseModifiers } from './baseModifiers';
 import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
+import { getMoodOutputMult } from './residentMood';
 
 export type MarketAsset = 'nm' | 'cr' | 'wp';
 export type MarketActor = 'chi_huy' | 'government';
@@ -699,7 +701,10 @@ export function applyMonthlyNanoMaterial(
       typeof rawStaff === 'number' && Number.isFinite(rawStaff)
         ? Math.max(0, rawStaff)
         : 1;
-    const rawOut = hooks?.outputMult ? hooks.outputMult(sectorId, life) : 1;
+    const moodCfg = sanitizeBaseLifeMoodConfig(baseLifeCfg.mood);
+    const rawOut = hooks?.outputMult
+      ? hooks.outputMult(sectorId, life)
+      : getMoodOutputMult(life.happiness ?? moodCfg.startHappiness, baseLifeCfg);
     const outputMult =
       typeof rawOut === 'number' && Number.isFinite(rawOut)
         ? Math.max(0, rawOut)

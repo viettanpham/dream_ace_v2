@@ -548,6 +548,16 @@ export interface BaseLifeState {
   welfareManual?: boolean;
   /** P2-3: Last monthly jobs/tax/welfare summary for UI. */
   lastJobsMonth?: BaseLifeLastJobsMonth;
+  /** P2-4: Resident happiness (0..100, drifts daily toward target). */
+  happiness?: number;
+  /** P2-4: Settled residents count (attached to this base). */
+  settled?: number;
+  /** P2-4: Non-settled resident cohorts by year (cohorts[0] = arrived this year). */
+  cohorts?: number[];
+  /** P2-4: Unrest residents (former settled residents after owner change). */
+  unrest?: number;
+  /** P2-4: One-time flag marking initial settled/cohorts/unrest split applied. */
+  settledV1Applied?: boolean;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -689,7 +699,8 @@ export type WorldNewsKind =
   | 'guardian_killed'
   | 'fleet'
   | 'trade'
-  | 'world_op';
+  | 'world_op'
+  | 'residents';
 
 export interface WorldNewsEntry {
   day: number;
@@ -4929,6 +4940,38 @@ export interface BaseLifeJobsConfig {
   nationInterestEnabled: boolean;
 }
 
+export interface BaseLifeMoodBandTerms {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface BaseLifeMoodConfig {
+  enabled: boolean;
+  startHappiness: number;
+  driftPerDay: number;
+  bandTerm: BaseLifeMoodBandTerms;
+  underAttackTerm: number;
+  supplyPerPoint: number;
+  taxPerPoint: number;
+  unemploymentStepPct: number;
+  unemploymentStepPoints: number;
+  unrestWeight: number;
+  strikeBelow: number;
+  strikeOutputPct: number;
+  enthusiasmAbove: number;
+  enthusiasmOutputPct: number;
+  attractionPerPoint: number;
+  unhappyPushBelow: number;
+  unhappyPushWeight: number;
+  settleMonths: number;
+  settledPushMult: number;
+  initialSettledPct: number;
+  unrestYearlyPct: number;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4950,6 +4993,7 @@ export interface BaseLifeConfig {
   trade?: BaseLifeTradeConfig;
   nano?: BaseLifeNanoConfig;
   jobs?: BaseLifeJobsConfig;
+  mood?: BaseLifeMoodConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

@@ -27,6 +27,7 @@ import {
   DEFAULT_BASE_LIFE_JOBS,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeJobsConfig,
+  sanitizeBaseLifeMoodConfig,
 } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk, getBaseTypeRow } from './baseTypes';
@@ -79,6 +80,7 @@ export interface BaseJobsLifeInput {
   taxAuto?: Partial<Record<BuildingJobGroup, number>>;
   welfareLevelPct?: number;
   welfareManual?: boolean;
+  happiness?: number;
 }
 
 export interface BuildingJobAllocation {
@@ -705,12 +707,26 @@ export function getBaseJobsView(
     hooks?.baseTypesCfg ?? undefined
   );
 
+  const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+  const resolvedHappiness =
+    typeof hooks?.happiness === 'number' && Number.isFinite(hooks.happiness)
+      ? hooks.happiness
+      : typeof safeLife.happiness === 'number' && Number.isFinite(safeLife.happiness)
+      ? safeLife.happiness
+      : moodCfg.startHappiness;
+  const moodDefaultMult = !moodCfg.enabled
+    ? 1
+    : resolvedHappiness < moodCfg.strikeBelow
+    ? moodCfg.strikeOutputPct / 100
+    : resolvedHappiness >= moodCfg.enthusiasmAbove
+    ? moodCfg.enthusiasmOutputPct / 100
+    : 1;
   const outputMult =
     typeof hooks?.outputMult === 'number' &&
     Number.isFinite(hooks.outputMult) &&
     hooks.outputMult >= 0
       ? hooks.outputMult
-      : 1;
+      : moodDefaultMult;
   const taxOutputPct = mods.extra.taxOutputPct ?? 0;
   const industryBonus = mods.extra.industryOutputPct ?? 0;
 
@@ -1272,7 +1288,14 @@ export function applyMonthlyBaseJobsTick(
 
     const sectorHooks = hooksBySector?.[sector.id];
     const upkeep = estimateBaseMonthlyUpkeep(st.life, cfg);
-    const happiness = sectorHooks?.happiness ?? 50;
+    const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+    const happiness =
+      sectorHooks?.happiness ??
+      (moodCfg.enabled
+        ? typeof st.life.happiness === 'number' && Number.isFinite(st.life.happiness)
+          ? st.life.happiness
+          : moodCfg.startHappiness
+        : 50);
 
     // 1. Government auto-tax step
     const nextTaxAuto = stepBaseAutoTaxForMonth(st.life, cfg, upkeep, {
@@ -1292,7 +1315,10 @@ export function applyMonthlyBaseJobsTick(
       welfareLevelPct: nextWelfareLevelPct,
     };
 
-    const view = getBaseJobsView(draftLife, sector.baseType, cfg, sectorHooks);
+    const view = getBaseJobsView(draftLife, sector.baseType, cfg, {
+      ...sectorHooks,
+      happiness,
+    });
 
     const payPct =
       st.faction === 'allied' ? alliedNationPayPct : hostileNationPayPct;

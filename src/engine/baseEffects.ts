@@ -99,8 +99,8 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'storageCapPct', labelVi: 'Sức chứa kho', labelEn: 'Storage capacity', unit: '%', status: 'later' },
   { key: 'shareSpeedPct', labelVi: 'Tốc độ chia sẻ kho', labelEn: 'Warehouse share speed', unit: '%', status: 'active' },
   { key: 'transportSpeedPct', labelVi: 'Tốc độ vận chuyển', labelEn: 'Transport speed', unit: '%', status: 'later' },
-  { key: 'happinessPlus', labelVi: 'Độ hài lòng', labelEn: 'Happiness', unit: 'điểm', status: 'later' },
-  { key: 'loyaltyPlus', labelVi: 'Độ gắn bó', labelEn: 'Loyalty', unit: 'điểm', status: 'later' },
+  { key: 'happinessPlus', labelVi: 'Độ hài lòng', labelEn: 'Happiness', unit: 'điểm', status: 'active' },
+  { key: 'loyaltyPlus', labelVi: 'Độ gắn bó', labelEn: 'Loyalty', unit: 'điểm', status: 'active' },
   { key: 'refugeeIntakePct', labelVi: 'Tiếp nhận tị nạn', labelEn: 'Refugee intake', unit: '%', status: 'later' },
   { key: 'maxTaxStepMinus', labelVi: 'Giảm bước tăng thuế', labelEn: 'Max tax step minus', unit: 'điểm', status: 'later' },
   // P2-2 active NM keys + P2-3 active tax/jobs/welfare keys + P2-1b later keys

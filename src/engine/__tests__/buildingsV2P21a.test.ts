@@ -193,7 +193,7 @@ describe('P2-1a Buildings v2 engine', () => {
       enemyAfter1.buildings.find((b) => b.id === 'trung_tam_chi_huy')?.level
     ).toBe(1);
 
-    // Chợ marketTaxPct stays in `later` and does not pollute active extra
+    // Chợ marketTaxPct is active since P2-3 and populates extra.marketTaxPct
     const choMods = getBaseModifiers(
       {
         baseType: alliedNode.baseType,
@@ -202,10 +202,8 @@ describe('P2-1a Buildings v2 engine', () => {
       },
       DEFAULT_BASE_LIFE_CONFIG
     );
-    expect(choMods.extra.marketTaxPct).toBeUndefined();
-    expect(choMods.later?.some((e) => e.key === 'marketTaxPct' && e.value === 2)).toBe(
-      true
-    );
+    expect(choMods.extra.marketTaxPct).toBe(2);
+    expect(choMods.later?.some((e) => e.key === 'marketTaxPct')).toBeFalsy();
   });
 
   it('(c) Trung tâm chỉ huy bậc III gives crews = today + 2 (+1 manager seat) and capital build days -50%', () => {
@@ -261,8 +259,8 @@ describe('P2-1a Buildings v2 engine', () => {
       { id: 'mo_rong', level: 1, doneDay: null },
     ];
 
-    // Without WP -> refused with 'not_enough_wp'; days = 30 * 1.5 = 45; NM skipped while NM absent
-    const noWpLife = makeLife({ buildings: mk1Buildings, fundWp: 0 });
+    // Without WP (with NM enabled since P2-2 and enough NM) -> refused with 'not_enough_wp'; days = 30 * 1.5 = 45; NM cost = 4000
+    const noWpLife = makeLife({ buildings: mk1Buildings, fundWp: 0, nmStock: 4000 });
     const noWpCheck = canBuild(noWpLife, 'khu_dan_cu', cfg, 10, {
       baseType: 'outpost',
       payer: 'base',
@@ -270,7 +268,7 @@ describe('P2-1a Buildings v2 engine', () => {
     expect(noWpCheck.ok).toBe(false);
     expect(noWpCheck.reason).toBe('not_enough_wp');
     expect(noWpCheck.wpCost).toBe(50);
-    expect(noWpCheck.nmCost).toBe(0);
+    expect(noWpCheck.nmCost).toBe(4000);
     expect(noWpCheck.days).toBe(45);
     expect(noWpCheck.bac).toBe(2);
     expect(noWpCheck.isBacStep).toBe(true);
@@ -313,6 +311,7 @@ describe('P2-1a Buildings v2 engine', () => {
       buildings: mk1Buildings,
       fund: 50000,
       fundWp: 20,
+      nmStock: 4000,
     });
     const started = startBaseBuild(pilot, alliedNode.id, 'khu_dan_cu', 'base', cfg, 10);
     expect(started.ok).toBe(true);

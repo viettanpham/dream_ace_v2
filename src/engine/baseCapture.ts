@@ -24,6 +24,7 @@ import { getBaseLevel, getBaseMk } from './baseTypes';
 import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
+import { applyCaptureResidentUnrest } from './residentMood';
 
 const MAX_ADMIN_NUMBER = 999_999_999;
 
@@ -387,6 +388,11 @@ export function applyBaseOwnerChange(
         };
       }
     }
+  }
+
+  // P2-4 ITEM 6: Capture resident unrest (after existing takeover pop losses)
+  if (nextLife) {
+    nextLife = applyCaptureResidentUnrest(nextLife, lifeCfg);
   }
 
   // (c) Level & MK recomputed by BR-3a helpers from updated buildings
