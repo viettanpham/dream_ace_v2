@@ -13,6 +13,7 @@ interface BottomSheetProps {
   maxHeightClass?: string;
   bodyScrollable?: boolean;
   size?: 'default' | 'large';
+  dock?: 'center' | 'bottom';
   zIndexClass?: string;
   testId?: string;
 }
@@ -27,6 +28,7 @@ export function BottomSheet({
   maxHeightClass = 'max-h-[86dvh]',
   bodyScrollable = true,
   size = 'default',
+  dock = 'center',
   zIndexClass = 'z-50',
   testId,
 }: BottomSheetProps) {
@@ -46,26 +48,42 @@ export function BottomSheet({
 
   if (!open || typeof document === 'undefined') return null;
 
-  const panelSizeClasses =
-    size === 'large'
-      ? `w-full md:w-[90vw] md:max-w-none md:h-[90dvh] ${maxHeightClass} md:max-h-[90dvh]`
-      : `w-full md:max-w-lg ${maxHeightClass}`;
+  const isDockedBottom = dock === 'bottom';
+
+  const panelSizeClasses = isDockedBottom
+    ? 'w-full md:max-w-4xl max-h-[50dvh]'
+    : size === 'large'
+    ? `w-full md:w-[90vw] md:max-w-none md:h-[90dvh] ${maxHeightClass} md:max-h-[90dvh]`
+    : `w-full md:max-w-lg ${maxHeightClass}`;
+
+  const backdropClasses = isDockedBottom
+    ? `fixed inset-0 ${zIndexClass} flex items-end justify-center pointer-events-none`
+    : `fixed inset-0 ${zIndexClass} flex items-end md:items-center justify-center bg-slate-950/75 backdrop-blur-sm`;
+
+  const panelClasses = isDockedBottom
+    ? `${panelSizeClasses} pointer-events-auto flex flex-col rounded-t-2xl border-t border-x border-slate-700/90 bg-[#0B111C] text-slate-100 shadow-2xl overflow-hidden pb-safe`
+    : `${panelSizeClasses} flex flex-col rounded-t-2xl md:rounded-xl border-t md:border border-slate-700/90 bg-[#0B111C] text-slate-100 shadow-2xl overflow-hidden pb-safe`;
 
   return createPortal(
     <div
       data-testid={testId}
-      className={`fixed inset-0 ${zIndexClass} flex items-end md:items-center justify-center bg-slate-950/75 backdrop-blur-sm`}
+      data-dock={dock}
+      className={backdropClasses}
       role="dialog"
-      aria-modal="true"
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (e.target === e.currentTarget) onClose();
-      }}
+      aria-modal={isDockedBottom ? 'false' : 'true'}
+      onPointerDown={isDockedBottom ? undefined : (e) => e.stopPropagation()}
+      onClick={
+        isDockedBottom
+          ? undefined
+          : (e) => {
+              e.stopPropagation();
+              if (e.target === e.currentTarget) onClose();
+            }
+      }
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`${panelSizeClasses} flex flex-col rounded-t-2xl md:rounded-xl border-t md:border border-slate-700/90 bg-[#0B111C] text-slate-100 shadow-2xl overflow-hidden pb-safe`}
+        className={panelClasses}
       >
         {/* Mobile grab handle */}
         <div className="md:hidden pt-2.5 pb-1 flex justify-center shrink-0">

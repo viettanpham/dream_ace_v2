@@ -249,11 +249,12 @@ describe('TASK F2b-2b — Radar MEDIUM class (9-20 per side): compact ring token
     const radarRoot = container!.querySelector('[data-testid="battle-radar-container"]');
     expect(radarRoot?.getAttribute('data-size-class')).toBe('medium');
 
-    // No SP rings anywhere (including r=30 back lane) & no mini chip rows
+    // No SP rings, no HP/shield rings (replaced by liquid fill), & no mini chip rows
     expect(container!.querySelectorAll('[data-testid^="radar-ring-sp-"]').length).toBe(0);
     expect(container!.querySelectorAll('[data-testid^="radar-status-icon-"]').length).toBe(0);
-    expect(container!.querySelectorAll('[data-testid^="radar-ring-hp-"]').length).toBe(40);
-    expect(container!.querySelectorAll('[data-testid^="radar-ring-shield-"]').length).toBe(40);
+    expect(container!.querySelectorAll('[data-testid^="radar-ring-hp-"]').length).toBe(0);
+    expect(container!.querySelectorAll('[data-testid^="radar-ring-shield-"]').length).toBe(0);
+    expect(container!.querySelectorAll('[data-testid^="radar-liquid-bg-"]').length).toBe(40);
 
     // 6px buff (green) and debuff (red) dots at top-right
     const buffDot1 = container!.querySelector('[data-testid="radar-buff-dot-ally_1"]');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Clapperboard, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
+import { Clapperboard, Eye, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
@@ -7,6 +7,7 @@ import type {
   StatusChipSizeSetting,
 } from '../types/game';
 import { useActionStageEnabled } from '../utils/actionStagePrefs';
+import { useReduceFlashPref } from '../utils/reduceFlashPref';
 import { usePrefersReducedMotion } from '../utils/battleDisplay';
 import {
   resolveEffectiveVfxConfig,
@@ -45,6 +46,7 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
   const { t } = useI18n();
   const [fxSettings, updateFxSettings] = useFxSettings();
   const [actionStageEnabled, setActionStageEnabled] = useActionStageEnabled();
+  const [reduceFlash, setReduceFlash] = useReduceFlashPref();
   const [perfMode, setPerfMode, resolvedPerf] = usePerfMode();
   const perfModeLabel = t(getPerfModeLabelKey(perfMode));
   const adminStatusDefaults = useGameStore(
@@ -284,6 +286,31 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
             {actionStageEnabled ? t('fx.actionStageOn') : t('fx.actionStageOff')}
           </span>
         </button>
+
+        <div className="space-y-1">
+          <button
+            type="button"
+            data-testid="battle-toggle-reduce-flash"
+            onClick={() => setReduceFlash(!reduceFlash)}
+            aria-pressed={reduceFlash}
+            className={`w-full min-h-[44px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between gap-2 cursor-pointer ${
+              reduceFlash
+                ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-300'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2.5 min-w-0">
+              <Eye className="w-4 h-4 shrink-0 text-sky-400" />
+              <span className="truncate">{t('fx.reduceFlashLabel')}</span>
+            </span>
+            <span className="font-mono-nums text-[12px] shrink-0">
+              {reduceFlash ? 'ON' : 'OFF'}
+            </span>
+          </button>
+          <p className="px-1 text-[11px] leading-snug text-slate-400">
+            {t('fx.reduceFlashHint')}
+          </p>
+        </div>
       </div>
 
       {/* 3B. Status Display Settings (Badge Layout A/B, Unit Rows 1..5, Player Rows 1..2, Reset, Bảng icon) */}

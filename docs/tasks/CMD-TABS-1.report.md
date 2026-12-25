@@ -1,0 +1,10 @@
+# Báo cáo TASK CMD-TABS-1
+- ITEM 1: Thêm `BaseTab` `'fleets'` ("Hạm đội"/"Fleets", icon `Swords`) ngay sau Bộ chỉ huy, dùng `isFleetsTabVisible` (ẩn thì khi `activeTab === 'fleets'` hiện GEAR). `HangarScreen` render `CommandCmdrTab` nguyên trạng trong khung cuộn giống `CommandView`. Đã bỏ `'cmdr'` khỏi Bộ chỉ huy; `openCommandSubTab('cmdr')` mở thẳng màn Hạm đội.
+- ITEM 2: Bộ chỉ huy rút còn 5 tab (`overview`, `inbox`, `nation`, `bases`, `military`). Nội dung cũ xếp dọc dạng khối mở/đóng (`command-section-<oldId>`, tiêu đề gồm tên cũ + chevron + Mở/Thu gọn), mặc định khối đầu mở, chỉ khối mở mới mount; tab 1 khối không hiện tiêu đề; giữ `isEnabled`, ẩn tab không còn khối. Badge Hộp thư ở tab `inbox`, chấm thương lái ở tab `military` và tiêu đề `intel`. `openCommandSubTab(oldId)` cùng nút tổng quan chọn tab, mở khối và cuộn tới nơi.
+- ITEM 3: Thanh đáy điện thoại thay Thư viện bằng Hạm đội (`grid-cols-6|7|8` theo số mục). Thêm nút `Thư viện` chỉ hiện trên điện thoại (`md:hidden`) ở đầu `GarageView`. Menu cạnh desktop giữ nguyên Thư viện.
+- File chính đã sửa: `src/types/game.ts`, `src/store/useGameStore.ts`, `src/components/SidebarNav.tsx`, `src/components/HangarScreen.tsx`, `src/components/GarageView.tsx`, `src/components/command/CommandView.tsx`, `src/i18n/vi.ts`, `src/i18n/en.ts`.
+- Test mới/cập nhật: thêm `src/components/__tests__/cmdTabs1.test.tsx` (5/5 PASS); sửa thao tác click cũ ở 15 file test (`cmdr2a1`, `cmdrUi1a-d`, `cmd1a`, `cmd1b`, `cmd2`, `cmd3`, `eventsMonthD`, `commandFleetTabBr21`, `libraryAdmiralsBr22`, `takeoverBr8`, `foe2`, `warehouseViewW1b1`).
+- Kết quả: 5/5 file `cmdr*` (24/24 test) PASS; 7/10 file `command-tab-`/`nav-mobile` (35/41 test) PASS (`cmdTabs1` 5/5 PASS); `npx tsc --noEmit` PASS; `lint_applet` PASS.
+- 6 lỗi còn lại trong `cmd1b` (2), `cmd2` (1), `cmd3` (3) là lệch copy/signature có sẵn từ task trước (`Chưa hoạt động`, `Quyền quản lý`, `1/4`, `[Liên Minh VSS]`), không sửa vì nằm ngoài phạm vi task.
+- Tuân thủ: không chạm `battleVfx.ts`, `BattleVfxOverlay.tsx`, engine/data/balance; `CURRENT_SAVE_VERSION = 16`; không bật Firebase.
+NOT checked in a real browser

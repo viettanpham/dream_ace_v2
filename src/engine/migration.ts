@@ -354,7 +354,11 @@ import {
   DEFAULT_FLEETS_CONFIG,
   ensureCommanderEscortInit,
   sanitizeCmdrEscortOrder,
+  sanitizeCommanderLoans,
+  sanitizeTaskForces,
   sanitizeFleetsConfig,
+  sanitizePilotCmdrEscortShare,
+  sanitizePilotCmdrNationSharePct,
   sanitizePilotFleetLog,
   sanitizePilotFleets,
 } from './fleets';
@@ -2314,42 +2318,28 @@ export function migrateV15ToV16(
   };
 }
 
+export interface SanitizeAdminConfigOptions {
+  saveVersion?: number;
+  applyLegacyMigrations?: boolean;
+  sanitizedMapPack?: AdminConfig['mapPack'];
+}
+
 /**
- * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v16 (chained through each save version).
+ * Sanitizes a partial or full AdminConfig using every existing field sanitizer.
+ * When `applyLegacyMigrations` is true (used by `migrateSaveData`), also executes
+ * one-shot legacy save upgrade transforms on older saves.
  */
-export function migrateSaveData(
-  persistedState: unknown,
-  version: number,
-  rng: () => number = Math.random
-): PersistedCampaignState {
-  if (!persistedState || typeof persistedState !== 'object') {
-    setActiveMapPack(null);
-    return createFreshCampaignState('Vance', 'striker', rng);
-  }
-
-  const raw = persistedState as Record<string, unknown>;
+export function sanitizeAdminConfig(
+  rawAdmin: Partial<AdminConfig> = {},
+  options: SanitizeAdminConfigOptions = {}
+): AdminConfig {
   const defAdmin = createDefaultAdminConfig();
-  const rawAdmin = (raw.adminConfig ?? {}) as Partial<AdminConfig>;
-  const sanitizedMapPack = sanitizeMapPack(rawAdmin.mapPack);
-  setActiveMapPack(sanitizedMapPack);
-
-  const fallback = createFreshCampaignState('Vance', 'striker', rng);
-  const language: Language =
-    raw.language === 'en' || raw.language === 'vi' ? raw.language : 'vi';
-  const rawSpeed = Number(raw.battleSpeed) as BattleSpeed;
-  const battleSpeed: BattleSpeed = VALID_SPEEDS.has(rawSpeed) ? rawSpeed : 1;
-  const skipAnimations = Boolean(raw.skipAnimations);
-  const battleViewMode: BattleViewMode | null =
-    raw.battleViewMode === 'card' || raw.battleViewMode === 'radar'
-      ? raw.battleViewMode
-      : null;
-  const muted = typeof raw.muted === 'boolean' ? raw.muted : true;
-  const hasSaveData = Boolean(raw.hasSaveData);
-  const selectedSectorId =
-    typeof raw.selectedSectorId === 'string' &&
-    Boolean(getMapNodeById(raw.selectedSectorId))
-      ? raw.selectedSectorId
-      : getDefaultSelectedNodeId();
+  const version = options.saveVersion ?? CURRENT_SAVE_VERSION;
+  const applyLegacyMigrations = options.applyLegacyMigrations === true;
+  const sanitizedMapPack =
+    'sanitizedMapPack' in options
+      ? options.sanitizedMapPack ?? null
+      : sanitizeMapPack(rawAdmin.mapPack);
 
   const maxUnitsPerSide = sanitizeMaxUnitsPerSide(rawAdmin.maxUnitsPerSide);
   const safeMinStock = Math.max(
@@ -2361,8 +2351,18 @@ export function migrateSaveData(
     Math.min(10, Math.floor(Number(rawAdmin.shopMaxStock) || defAdmin.shopMaxStock))
   );
   const rawWeights = rawAdmin.shopRarityWeights;
-  const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
-  const hadSkillMaxV30 = sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
+  const hadSwitchesOnV1 =
+    !applyLegacyMigrations && rawAdmin.switchesOnV1 === undefined
+      ? defAdmin.switchesOnV1
+      : sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const hadSkillMaxV30 =
+    !applyLegacyMigrations && rawAdmin.skillMaxV30 === undefined
+      ? defAdmin.skillMaxV30
+      : sanitizeSkillMaxV30(rawAdmin.skillMaxV30);
+  const sanitizedStatusDisplay = sanitizeStatusDisplayDefaults(
+    rawAdmin.statusDisplayDefaults
+  );
+
   const rawBuiltAdminConfig: AdminConfig = {
     godMode: Boolean(rawAdmin.godMode),
     oneHitKills: Boolean(rawAdmin.oneHitKills),
@@ -2427,9 +2427,9 @@ export function migrateSaveData(
     iconCatalogMods: Array.isArray(rawAdmin.iconCatalogMods)
       ? rawAdmin.iconCatalogMods
       : [],
-    statusDisplayDefaults: sanitizeStatusDisplayDefaults(
-      rawAdmin.statusDisplayDefaults
-    ),
+    ...(applyLegacyMigrations || sanitizedStatusDisplay !== undefined
+      ? { statusDisplayDefaults: sanitizedStatusDisplay }
+      : {}),
     cardPopupStaggerMs: sanitizeCardPopupStaggerMs(rawAdmin.cardPopupStaggerMs),
     cardPopupFlightMs: sanitizeCardPopupFlightMs(rawAdmin.cardPopupFlightMs),
     cardPopupMaxConcurrent: sanitizeCardPopupMaxConcurrent(
@@ -2483,7 +2483,11 @@ export function migrateSaveData(
     fluxTransfer: sanitizeFluxTransferConfig(rawAdmin.fluxTransfer),
     supplyEconomy: sanitizeSupplyEconomyConfig(rawAdmin.supplyEconomy),
     supplyStack: sanitizeSupplyStackConfig(rawAdmin.supplyStack),
-    enemyLevel: sanitizeEnemyLevelConfig(rawAdmin.enemyLevel),
+    enemyLevel: sanitizeEnemyLevelConfig(
+      !applyLegacyMigrations && rawAdmin.enemyLevel === undefined
+        ? defAdmin.enemyLevel
+        : rawAdmin.enemyLevel
+    ),
     shieldCrackedMult: sanitizeShieldCrackedMult(rawAdmin.shieldCrackedMult),
     shieldCrackedTurns: sanitizeShieldCrackedTurns(rawAdmin.shieldCrackedTurns),
     shieldDamageOverrides: sanitizeShieldDamageOverrides(
@@ -2500,7 +2504,10 @@ export function migrateSaveData(
         : false,
     noticeDurationSec: sanitizeNoticeDurationSec(rawAdmin.noticeDurationSec),
     ui: sanitizeAdminUiConfig(rawAdmin.ui),
-    bannerDefaultsV1: sanitizeBannerDefaultsV1(rawAdmin.bannerDefaultsV1),
+    bannerDefaultsV1:
+      !applyLegacyMigrations && rawAdmin.bannerDefaultsV1 === undefined
+        ? defAdmin.bannerDefaultsV1
+        : sanitizeBannerDefaultsV1(rawAdmin.bannerDefaultsV1),
     logExpandedRecentRounds: sanitizeLogExpandedRecentRounds(
       rawAdmin.logExpandedRecentRounds
     ),
@@ -2595,18 +2602,23 @@ export function migrateSaveData(
     cardShop: sanitizeCardShopConfig(rawAdmin.cardShop),
     mapPack: sanitizedMapPack,
     events: (() => {
+      if (!applyLegacyMigrations && rawAdmin.events === undefined) {
+        return defAdmin.events;
+      }
       const migratedEvents = sanitizeGameEvents(rawAdmin.events);
-      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
-      if (!migratedThreat.templateAdded) {
-        if (!migratedEvents.some((ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID)) {
-          const reinforceTpl = SYS_EVENT_TEMPLATES.find(
-            (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
-          );
-          if (reinforceTpl) {
-            migratedEvents.push({
-              ...cloneGameEvent(reinforceTpl),
-              enabled: false,
-            });
+      if (applyLegacyMigrations) {
+        const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
+        if (!migratedThreat.templateAdded) {
+          if (!migratedEvents.some((ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID)) {
+            const reinforceTpl = SYS_EVENT_TEMPLATES.find(
+              (ev) => ev.id === SYS_EVENT_ENEMY_REINFORCE_ID
+            );
+            if (reinforceTpl) {
+              migratedEvents.push({
+                ...cloneGameEvent(reinforceTpl),
+                enabled: false,
+              });
+            }
           }
         }
       }
@@ -2618,8 +2630,12 @@ export function migrateSaveData(
     stun: sanitizeStunConfig(rawAdmin.stun),
     worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
     threat: (() => {
-      const migratedThreat = sanitizeThreatConfig(rawAdmin.threat);
-      if (!migratedThreat.templateAdded) {
+      const migratedThreat = sanitizeThreatConfig(
+        !applyLegacyMigrations && rawAdmin.threat === undefined
+          ? defAdmin.threat
+          : rawAdmin.threat
+      );
+      if (applyLegacyMigrations && !migratedThreat.templateAdded) {
         migratedThreat.templateAdded = true;
       }
       return migratedThreat;
@@ -2628,18 +2644,42 @@ export function migrateSaveData(
     nation: sanitizeNationConfig(rawAdmin.nation),
     switchesOnV1: hadSwitchesOnV1,
     skillMaxV30: hadSkillMaxV30,
-    intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-    eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
-    merchantEventsV1: sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
-    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
-    voiceV2Applied: sanitizeVoiceV2Applied(rawAdmin.voiceV2Applied),
-    supplyPassiveV2Applied: sanitizeSupplyPassiveV2Applied(
-      rawAdmin.supplyPassiveV2Applied
-    ),
-    policiesV2Applied: sanitizePoliciesV2Applied(rawAdmin.policiesV2Applied),
+    intelBagMigrated:
+      !applyLegacyMigrations && rawAdmin.intelBagMigrated === undefined
+        ? defAdmin.intelBagMigrated
+        : sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+    eventsMonthV1:
+      !applyLegacyMigrations && rawAdmin.eventsMonthV1 === undefined
+        ? defAdmin.eventsMonthV1
+        : sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+    merchantEventsV1:
+      !applyLegacyMigrations && rawAdmin.merchantEventsV1 === undefined
+        ? defAdmin.merchantEventsV1
+        : sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
+    wpWeekMonthsV1:
+      !applyLegacyMigrations && rawAdmin.wpWeekMonthsV1 === undefined
+        ? defAdmin.wpWeekMonthsV1
+        : sanitizeWpWeekMonthsV1(rawAdmin.wpWeekMonthsV1),
+    voiceV2Applied:
+      !applyLegacyMigrations && rawAdmin.voiceV2Applied === undefined
+        ? defAdmin.voiceV2Applied
+        : sanitizeVoiceV2Applied(rawAdmin.voiceV2Applied),
+    supplyPassiveV2Applied:
+      !applyLegacyMigrations && rawAdmin.supplyPassiveV2Applied === undefined
+        ? defAdmin.supplyPassiveV2Applied
+        : sanitizeSupplyPassiveV2Applied(rawAdmin.supplyPassiveV2Applied),
+    policiesV2Applied:
+      !applyLegacyMigrations && rawAdmin.policiesV2Applied === undefined
+        ? defAdmin.policiesV2Applied
+        : sanitizePoliciesV2Applied(rawAdmin.policiesV2Applied),
     showRawI18nKeys: Boolean(rawAdmin.showRawI18nKeys),
   };
-  const adminConfig = applyPoliciesV2Migration(
+
+  if (!applyLegacyMigrations) {
+    return rawBuiltAdminConfig;
+  }
+
+  return applyPoliciesV2Migration(
     applySupplyPassiveV2Migration(
       applyVoiceV2Migration(
         applyEnemyLevelRangesV2Migration(
@@ -2665,6 +2705,50 @@ export function migrateSaveData(
       )
     )
   );
+}
+
+/**
+ * Pure, crash-proof save migration from v1/v2/v3/v4 into canonical v16 (chained through each save version).
+ */
+export function migrateSaveData(
+  persistedState: unknown,
+  version: number,
+  rng: () => number = Math.random
+): PersistedCampaignState {
+  if (!persistedState || typeof persistedState !== 'object') {
+    setActiveMapPack(null);
+    return createFreshCampaignState('Vance', 'striker', rng);
+  }
+
+  const raw = persistedState as Record<string, unknown>;
+  const rawAdmin = (raw.adminConfig ?? {}) as Partial<AdminConfig>;
+  const sanitizedMapPack = sanitizeMapPack(rawAdmin.mapPack);
+  setActiveMapPack(sanitizedMapPack);
+
+  const fallback = createFreshCampaignState('Vance', 'striker', rng);
+  const language: Language =
+    raw.language === 'en' || raw.language === 'vi' ? raw.language : 'vi';
+  const rawSpeed = Number(raw.battleSpeed) as BattleSpeed;
+  const battleSpeed: BattleSpeed = VALID_SPEEDS.has(rawSpeed) ? rawSpeed : 1;
+  const skipAnimations = Boolean(raw.skipAnimations);
+  const battleViewMode: BattleViewMode | null =
+    raw.battleViewMode === 'card' || raw.battleViewMode === 'radar'
+      ? raw.battleViewMode
+      : null;
+  const muted = typeof raw.muted === 'boolean' ? raw.muted : true;
+  const hasSaveData = Boolean(raw.hasSaveData);
+  const selectedSectorId =
+    typeof raw.selectedSectorId === 'string' &&
+    Boolean(getMapNodeById(raw.selectedSectorId))
+      ? raw.selectedSectorId
+      : getDefaultSelectedNodeId();
+
+  const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const adminConfig = sanitizeAdminConfig(rawAdmin, {
+    saveVersion: version,
+    applyLegacyMigrations: true,
+    sanitizedMapPack,
+  });
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;
   const inventoryFilterState: InventoryFilterState = {
@@ -2971,6 +3055,30 @@ export function migrateSaveData(
           adminConfig.autoMissions
         );
         const cleanAutoRunHistory = sanitizeAutoRunHistory(rawB.autoRunHistory);
+        const cleanKeepHomePct =
+          typeof rawB.keepHomePct === 'number' && Number.isFinite(rawB.keepHomePct)
+            ? Math.max(0, Math.min(100, Math.round(rawB.keepHomePct)))
+            : undefined;
+        const cleanHelpMaxGear =
+          rawB.helpMaxGear === null
+            ? null
+            : typeof rawB.helpMaxGear === 'number' &&
+                Number.isFinite(rawB.helpMaxGear) &&
+                rawB.helpMaxGear >= 0
+              ? Math.max(0, Math.min(999_999_999, Math.floor(rawB.helpMaxGear)))
+              : undefined;
+        const cleanCmdrHelp =
+          rawB.cmdrHelp === 'ask' ||
+          rawB.cmdrHelp === 'auto' ||
+          rawB.cmdrHelp === 'never'
+            ? rawB.cmdrHelp
+            : undefined;
+        const cleanCmdrHelpRetryAfterDay =
+          typeof rawB.cmdrHelpRetryAfterDay === 'number' &&
+          Number.isFinite(rawB.cmdrHelpRetryAfterDay) &&
+          rawB.cmdrHelpRetryAfterDay >= 0
+            ? Math.floor(rawB.cmdrHelpRetryAfterDay)
+            : undefined;
 
         cleanBaseStates[sec.id] = {
           faction:
@@ -3023,6 +3131,12 @@ export function migrateSaveData(
           ...(cleanForceCommit ? { forceCommit: cleanForceCommit } : {}),
           autoOrders: cleanAutoOrders,
           ...(cleanAutoRunHistory ? { autoRunHistory: cleanAutoRunHistory } : {}),
+          ...(cleanKeepHomePct !== undefined ? { keepHomePct: cleanKeepHomePct } : {}),
+          ...(cleanHelpMaxGear !== undefined ? { helpMaxGear: cleanHelpMaxGear } : {}),
+          ...(cleanCmdrHelp !== undefined ? { cmdrHelp: cleanCmdrHelp } : {}),
+          ...(cleanCmdrHelpRetryAfterDay !== undefined
+            ? { cmdrHelpRetryAfterDay: cleanCmdrHelpRetryAfterDay }
+            : {}),
         };
       } else {
         cleanBaseStates[sec.id] = {
@@ -3352,6 +3466,30 @@ export function migrateSaveData(
       rawPilot.cmdrEscortOrder,
       sanitizedFleets.ally
     );
+    const sanitizedCmdrEscortShare = sanitizePilotCmdrEscortShare(
+      rawPilot.cmdrEscortShare
+    );
+    const sanitizedCmdrNationSharePct = sanitizePilotCmdrNationSharePct(
+      rawPilot.cmdrNationSharePct
+    );
+    const sanitizedCmdrLoans = sanitizeCommanderLoans(
+      rawPilot.cmdrLoans,
+      sanitizedFleets.ally
+    );
+    const sanitizedTaskForces = sanitizeTaskForces(
+      rawPilot.taskForces,
+      sanitizedFleets.ally
+    );
+    const validTaskForceIds = new Set(
+      (sanitizedTaskForces ?? []).map((tf) => tf.id)
+    );
+    if (sanitizedFleets.ally.some((f) => f.taskForceId && !validTaskForceIds.has(f.taskForceId))) {
+      sanitizedFleets.ally = sanitizedFleets.ally.map((f) => {
+        if (!f.taskForceId || validTaskForceIds.has(f.taskForceId)) return f;
+        const { taskForceId: _dropped, ...rest } = f;
+        return rest;
+      });
+    }
     const sanitizedLastBattleSectorId =
       typeof rawPilot.lastBattleSectorId === 'string' &&
       rawPilot.lastBattleSectorId.trim().length > 0
@@ -3517,6 +3655,18 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedCmdrEscortOrder !== undefined
         ? { cmdrEscortOrder: sanitizedCmdrEscortOrder }
+        : {}),
+      ...(sanitizedCmdrEscortShare !== undefined
+        ? { cmdrEscortShare: sanitizedCmdrEscortShare }
+        : {}),
+      ...(sanitizedCmdrNationSharePct !== undefined
+        ? { cmdrNationSharePct: sanitizedCmdrNationSharePct }
+        : {}),
+      ...(sanitizedCmdrLoans !== undefined
+        ? { cmdrLoans: sanitizedCmdrLoans }
+        : {}),
+      ...(sanitizedTaskForces !== undefined
+        ? { taskForces: sanitizedTaskForces }
         : {}),
       ...(sanitizedEnemyFaction !== undefined
         ? { enemyFaction: sanitizedEnemyFaction }

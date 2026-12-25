@@ -22,6 +22,24 @@ import {
   runMonthlyPoliciesTick,
 } from '../nationPolicies';
 
+function makeAllOffNationConfig() {
+  const cfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+  cfg.switches = {
+    managers: false,
+    hr: false,
+    subsidyInbox: false,
+    withdraw: false,
+    policies: false,
+    council: false,
+    enemyLeaders: false,
+    enemyManagers: false,
+    battleFund: false,
+    wpExchange: false,
+    intelMerchant: false,
+  };
+  return cfg;
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -145,7 +163,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     };
 
     // Switch OFF -> provider returns [] and refreshBaseEffects leaves effectRows empty
-    const offNationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const offNationCfg = makeAllOffNationConfig();
     expect(offNationCfg.switches.policies).toBe(false);
     expect(
       policyBaseEffectProvider(withPolicies, alliedIds[0], {
@@ -158,7 +176,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     });
     expect(refreshedOff.baseStates[alliedIds[0]].life?.effectRows).toBeUndefined();
 
-    // All switches OFF -> month tick identical to undefined nationCfg for fixed seed
+    // All switches OFF -> deterministic month tick for fixed seed
     const baseFresh = createFreshCampaignState('OffSeed', 'striker', mulberry32(7));
     const offA = advanceCampaignMonth(
       baseFresh.pilot,
@@ -167,7 +185,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(77),
       DEFAULT_BASE_LIFE_CONFIG,
-      undefined
+      offNationCfg
     );
     const offB = advanceCampaignMonth(
       baseFresh.pilot,
@@ -176,13 +194,13 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       baseFresh.adminConfig.monthlyEconomy,
       mulberry32(77),
       DEFAULT_BASE_LIFE_CONFIG,
-      DEFAULT_NATION_CONFIG
+      offNationCfg
     );
     expect(offB.pilot).toEqual(offA.pilot);
     expect(offB.pilot.nationPolicies).toBeUndefined();
 
     // Switch ON -> known policy rows applied to allied only; unknown/removed policy skipped
-    const onNationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const onNationCfg = makeAllOffNationConfig();
     onNationCfg.switches.policies = true;
     const rowsAllied = policyBaseEffectProvider(withPolicies, alliedIds[0], {
       nation: onNationCfg,
@@ -190,6 +208,9 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
     expect(rowsAllied).toEqual([
       { key: 'recruitCostPct', value: -50, src: 'policy:tong_dong_vien' },
       { key: 'incomePct', value: -10, src: 'policy:tong_dong_vien' },
+      { key: 'rankMult_canh_giac', value: 150, src: 'policy:tong_dong_vien' },
+      { key: 'rankMult_hau_thuan', value: 150, src: 'policy:tong_dong_vien' },
+      { key: 'commitBudgetDelta', value: 20, src: 'policy:tong_dong_vien' },
     ]);
     expect(
       policyBaseEffectProvider(withPolicies, hostileId, { nation: onNationCfg })
@@ -203,7 +224,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       securityScore: 30, // avg < 55, so raidsActive >= 2 triggers Tổng động viên
       pop: 4500, // low free pop room
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.policies = true;
     nationCfg.switches.council = false;
 
@@ -248,7 +269,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       securityScore: 65, // wants tong_dong_vien + tang_cuong_tuan_tra
       pop: 4500,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.policies = true;
     nationCfg.switches.council = false;
 
@@ -301,9 +322,10 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       securityScore: 60,
       worldDay: 10,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.policies = true;
     nationCfg.switches.council = true;
+    nationCfg.policies.postureSlots = 0;
     nationCfg.council.voteDays = 3;
     nationCfg.inbox.riskByAction.council_policy = 'medium';
 
@@ -377,7 +399,7 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       bands: lifeCfg.security.bands,
     });
     expect(formatted).toContain(
-      `Chính sách mới: Tổng động viên (hội đồng ${militaryManagers.length}/0)`
+      `Tổng động viên được áp dụng (hội đồng ${militaryManagers.length}/0)`
     );
   });
 
@@ -388,9 +410,10 @@ describe('TASK NAT-5 — National policies & council proposals', () => {
       securityScore: 60,
       worldDay: 20,
     });
-    const nationCfg = cloneNationConfig(DEFAULT_NATION_CONFIG);
+    const nationCfg = makeAllOffNationConfig();
     nationCfg.switches.policies = true;
     nationCfg.switches.council = true;
+    nationCfg.policies.postureSlots = 0;
 
     const militaryManagers = getRosterGroup('vss_manager')
       .filter((m) => m.group === 'vss_manager' && m.domain === 'military')

@@ -44,9 +44,12 @@ describe('TASK BATCH-7 — CHAR-UI-1 (GearChooserBar + slim GarageView)', () => 
       root!.render(createElement(GearView));
     });
 
-    const bar = container!.querySelector('[data-testid="gear-chooser-bar"]');
+    const bar = container!.querySelector('[data-testid="gear-chooser-bar"]')!;
     expect(bar).not.toBeNull();
-    expect(bar!.textContent).toContain('Danh sách GEAR (1/4)');
+    expect(bar.textContent).toContain('(1/4)');
+    act(() => {
+      (bar.querySelector('[data-testid="gear-chooser-toggle"]') as HTMLButtonElement).click();
+    });
 
     for (const cls of MECH_CLASS_LIST) {
       const chip = bar!.querySelector(`[data-testid="gear-chooser-chip-${cls.id}"]`);
@@ -79,6 +82,14 @@ describe('TASK BATCH-7 — CHAR-UI-1 (GearChooserBar + slim GarageView)', () => 
 
     act(() => {
       root!.render(createElement(GearView));
+    });
+
+    act(() => {
+      (
+        container!.querySelector(
+          '[data-testid="gear-chooser-toggle"]'
+        ) as HTMLButtonElement
+      ).click();
     });
 
     const ownedChip = container!.querySelector<HTMLButtonElement>(

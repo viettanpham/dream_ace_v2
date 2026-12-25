@@ -6,11 +6,16 @@ import {
   Rocket,
   ShoppingBag,
   Sparkles,
+  Swords,
   Warehouse,
   Wrench,
 } from 'lucide-react';
 import { useMemo } from 'react';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import {
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+} from '../engine/fleets';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
@@ -27,6 +32,7 @@ const SIDEBAR_ITEMS: Array<{
     | 'sidebar.shop'
     | 'sidebar.map'
     | 'sidebar.command'
+    | 'sidebar.fleets'
     | 'sidebar.library';
   icon: typeof Wrench;
 }> = [
@@ -37,6 +43,7 @@ const SIDEBAR_ITEMS: Array<{
   { id: 'shop', labelKey: 'sidebar.shop', icon: ShoppingBag },
   { id: 'map', labelKey: 'sidebar.map', icon: Map },
   { id: 'command', labelKey: 'sidebar.command', icon: Landmark },
+  { id: 'fleets', labelKey: 'sidebar.fleets', icon: Swords },
   { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
 ];
 
@@ -99,6 +106,13 @@ const SIDEBAR_ITEM_COLORS: Record<
     hoverBg: 'hover:bg-indigo-500/10',
     topBar: 'bg-indigo-400',
   },
+  fleets: {
+    text: 'text-teal-400',
+    border: 'border-teal-400/75',
+    bg: 'bg-teal-500/10',
+    hoverBg: 'hover:bg-teal-500/10',
+    topBar: 'bg-teal-400',
+  },
   library: {
     text: 'text-rose-400',
     border: 'border-rose-400/75',
@@ -108,6 +122,12 @@ const SIDEBAR_ITEM_COLORS: Record<
   },
 };
 
+const MOBILE_GRID_COLS: Record<number, string> = {
+  6: 'grid grid-cols-6',
+  7: 'grid grid-cols-7',
+  8: 'grid grid-cols-8',
+};
+
 export function isCommandTabVisible(
   adminConfig?: Partial<AdminConfig> | null
 ): boolean {
@@ -115,6 +135,16 @@ export function isCommandTabVisible(
   if (lifeCfg.switches.economy) return true;
   const nationCfg = sanitizeNationConfig(adminConfig?.nation);
   return Object.values(nationCfg.switches).some(Boolean);
+}
+
+export function isFleetsTabVisible(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  return (
+    fleetsCfg.switchOn &&
+    sanitizeCommanderFleetsConfig(fleetsCfg.commander).switchOn
+  );
 }
 
 export function SidebarNav() {
@@ -131,12 +161,18 @@ export function SidebarNav() {
   const setScreen = useGameStore((s) => s.setScreen);
   const startBattle = useGameStore((s) => s.startBattle);
   const showCommand = isCommandTabVisible(adminConfig);
-  const visibleItems = showCommand
-    ? SIDEBAR_ITEMS
-    : SIDEBAR_ITEMS.filter((item) => item.id !== 'command');
+  const showFleets = isFleetsTabVisible(adminConfig);
+  const visibleItems = SIDEBAR_ITEMS.filter((item) => {
+    if (item.id === 'command') return showCommand;
+    if (item.id === 'fleets') return showFleets;
+    return true;
+  });
   const desktopMainItems = visibleItems.filter((item) => item.id !== 'library');
   const libraryItem =
     visibleItems.find((item) => item.id === 'library') ?? null;
+  const mobileItems = visibleItems.filter((item) => item.id !== 'library');
+  const mobileGridClass =
+    MOBILE_GRID_COLS[mobileItems.length] ?? 'grid grid-cols-7';
 
   const openInboxCount = useMemo(() => {
     if (!showCommand) return 0;
@@ -249,8 +285,8 @@ export function SidebarNav() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
       >
-        <div className={showCommand ? 'grid grid-cols-8' : 'grid grid-cols-7'}>
-          {visibleItems.map((item) => {
+        <div className={mobileGridClass}>
+          {mobileItems.map((item) => {
             const Icon = item.icon;
             const colors = SIDEBAR_ITEM_COLORS[item.id];
             const isActive = activeTab === item.id;

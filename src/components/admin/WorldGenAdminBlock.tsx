@@ -17,7 +17,10 @@ import {
   normalizeSeedText,
   sanitizeStartLayers,
 } from '../../engine/mapGenerator';
-import { sanitizeFleetsConfig } from '../../engine/fleets';
+import {
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+} from '../../engine/fleets';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -68,11 +71,20 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
   const [gateMaxPctInput, setGateMaxPctInput] = useState(
     String(DEFAULT_WORLD_GEN_GATE_MAX_PCT)
   );
+  const safeCmdrFleetsConfig = sanitizeCommanderFleetsConfig(
+    safeFleetsConfig.commander
+  );
   const [startFleetsInput, setStartFleetsInput] = useState(
     String(safeFleetsConfig.startFleets)
   );
   const [startGearPerFleetInput, setStartGearPerFleetInput] = useState(
     String(safeFleetsConfig.startGearPerFleet)
+  );
+  const [cmdrStartFleetsInput, setCmdrStartFleetsInput] = useState(
+    String(safeCmdrFleetsConfig.startFleets)
+  );
+  const [cmdrStartGearPerFleetInput, setCmdrStartGearPerFleetInput] = useState(
+    String(safeCmdrFleetsConfig.startGearPerFleet)
   );
   const [seedInput, setSeedInput] = useState('KESTREL');
   const [nameSetId, setNameSetId] = useState(DEFAULT_MAP_NAME_SET_ID);
@@ -119,6 +131,23 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
       : safeFleetsConfig.startGearPerFleet;
   const effectiveStartGearTotal =
     effectiveStartFleets * effectiveStartGearPerFleet;
+  const parsedCmdrStartFleets = Number(cmdrStartFleetsInput);
+  const effectiveCmdrStartFleets =
+    cmdrStartFleetsInput.trim() !== '' &&
+    Number.isFinite(parsedCmdrStartFleets)
+      ? Math.max(0, Math.min(999_999_999, Math.floor(parsedCmdrStartFleets)))
+      : safeCmdrFleetsConfig.startFleets;
+  const parsedCmdrStartGearPerFleet = Number(cmdrStartGearPerFleetInput);
+  const effectiveCmdrStartGearPerFleet =
+    cmdrStartGearPerFleetInput.trim() !== '' &&
+    Number.isFinite(parsedCmdrStartGearPerFleet)
+      ? Math.max(
+          0,
+          Math.min(999_999_999, Math.floor(parsedCmdrStartGearPerFleet))
+        )
+      : safeCmdrFleetsConfig.startGearPerFleet;
+  const effectiveCmdrStartGearTotal =
+    effectiveCmdrStartFleets * effectiveCmdrStartGearPerFleet;
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const effectiveSeed = normalizeSeedText(seedInput);
 
@@ -287,6 +316,11 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
         ...safeFleetsConfig,
         startFleets: effectiveStartFleets,
         startGearPerFleet: effectiveStartGearPerFleet,
+        commander: sanitizeCommanderFleetsConfig({
+          ...safeCmdrFleetsConfig,
+          startFleets: effectiveCmdrStartFleets,
+          startGearPerFleet: effectiveCmdrStartGearPerFleet,
+        }),
       }),
     });
 
@@ -526,6 +560,91 @@ export function WorldGenAdminBlock({ onFlash }: WorldGenAdminBlockProps) {
                 fleets: effectiveStartFleets.toLocaleString(locale),
                 gear: effectiveStartGearPerFleet.toLocaleString(locale),
                 total: effectiveStartGearTotal.toLocaleString(locale),
+              })}
+            </span>
+          </label>
+
+          {/* CMDR-2a2: Starting Commander fleets & GEAR per Commander fleet */}
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-amber-200 block">
+              {t('admin.worldGen.cmdrStartFleets.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="world-gen-cmdr-start-fleets"
+              value={cmdrStartFleetsInput}
+              onChange={(e) => setCmdrStartFleetsInput(e.target.value)}
+              onBlur={() => {
+                setCmdrStartFleetsInput(String(effectiveCmdrStartFleets));
+                adminUpdateConfig({
+                  fleets: sanitizeFleetsConfig({
+                    ...safeFleetsConfig,
+                    startFleets: effectiveStartFleets,
+                    startGearPerFleet: effectiveStartGearPerFleet,
+                    commander: sanitizeCommanderFleetsConfig({
+                      ...safeCmdrFleetsConfig,
+                      startFleets: effectiveCmdrStartFleets,
+                      startGearPerFleet: effectiveCmdrStartGearPerFleet,
+                    }),
+                  }),
+                });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <span
+              data-testid="world-gen-cmdr-start-fleets-example"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.worldGen.cmdrStartFleets.ex', {
+                fleets: effectiveCmdrStartFleets.toLocaleString(locale),
+                gear: effectiveCmdrStartGearPerFleet.toLocaleString(locale),
+                total: effectiveCmdrStartGearTotal.toLocaleString(locale),
+              })}
+            </span>
+          </label>
+
+          <label className="space-y-1 block min-w-0">
+            <span className="text-xs font-semibold text-amber-200 block">
+              {t('admin.worldGen.cmdrStartGearPerFleet.title')}
+            </span>
+            <input
+              type="number"
+              min={0}
+              max={999999999}
+              step={1}
+              data-testid="world-gen-cmdr-start-gear-per-fleet"
+              value={cmdrStartGearPerFleetInput}
+              onChange={(e) => setCmdrStartGearPerFleetInput(e.target.value)}
+              onBlur={() => {
+                setCmdrStartGearPerFleetInput(
+                  String(effectiveCmdrStartGearPerFleet)
+                );
+                adminUpdateConfig({
+                  fleets: sanitizeFleetsConfig({
+                    ...safeFleetsConfig,
+                    startFleets: effectiveStartFleets,
+                    startGearPerFleet: effectiveStartGearPerFleet,
+                    commander: sanitizeCommanderFleetsConfig({
+                      ...safeCmdrFleetsConfig,
+                      startFleets: effectiveCmdrStartFleets,
+                      startGearPerFleet: effectiveCmdrStartGearPerFleet,
+                    }),
+                  }),
+                });
+              }}
+              className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
+            />
+            <span
+              data-testid="world-gen-cmdr-start-gear-per-fleet-example"
+              className="text-[11px] font-mono-nums text-sky-300 leading-snug block break-words"
+            >
+              {t('admin.worldGen.cmdrStartFleets.ex', {
+                fleets: effectiveCmdrStartFleets.toLocaleString(locale),
+                gear: effectiveCmdrStartGearPerFleet.toLocaleString(locale),
+                total: effectiveCmdrStartGearTotal.toLocaleString(locale),
               })}
             </span>
           </label>

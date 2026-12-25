@@ -293,11 +293,11 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       root!.render(createElement(CommandView));
     });
 
-    // Open Bộ Tư lệnh tab and expand Đô đốc section
+    // Open Quân sự tab (Bộ Tư lệnh is first/open block) and expand Đô đốc section
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-fleet"]'
+          '[data-testid="command-tab-military"]'
         ) as HTMLButtonElement
       ).click();
     });

@@ -1978,3 +1978,214 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
 - src/engine/__tests__/admiralsBr20.test.ts — CMDR-1b set x1 `speedMult` in existing x1 national speed fixture
 - src/engine/__tests__/cmdr1a.test.ts — CMDR-1b updated test 4 starting commander fleet status assertion to `'escort'` (`locationId: ''`) per ITEM 4
+
+- src/types/game.ts — CMDR-1c added `CommanderEscortShareConfig`/`CommanderEscortShareKey`, `CommanderFleetsConfig.escortSharePct`/`baseKeepHomePct`, `PilotAccount.cmdrEscortShare`, `LaunchBattleOptions.escortCount`, `AutoRepeatSession.escortCount`, `MusterRow.escort`, `BattleForceCommitRow.escort`
+- src/engine/fleets.ts — CMDR-1c added `DEFAULT_COMMANDER_ESCORT_SHARE`, escort share/keepHome sanitizers, `getEscortFleetsForBattle()`, `resolveCommanderEscortSharePct()`, and optional `battleSectorId` param in `settlePostBattleFleetLosses()` for battle-sector fleet logs
+- src/engine/commanderFleets.ts — CMDR-1c re-exported `DEFAULT_COMMANDER_ESCORT_SHARE`, `getEscortFleetsForBattle`, `resolveCommanderEscortSharePct`, and escort share sanitizers
+- src/engine/migration.ts — CMDR-1c preserved & sanitized optional `pilot.cmdrEscortShare` (save version stays 16)
+- src/engine/forceCommit.ts — CMDR-1c added 4-pass escort/base place sharing (`buildSideCommitPlan`, `resolveEscortShareKey`), defend no-escort enemy cap & patrol/pirate/mission/event cap rules (`planBattleForceCommit`), escort top rows in muster (`getMusterView`, `buildMusterAllyPlan`, `distributeMusterTotal`), and `getForceCommitView` parity
+- src/engine/combatInit.ts — CMDR-1c wired `escortCount`, join-run escorts after fighting units (`autoJoinForcePlan`), no-committing-base escort + generic wingmen fill, and royal reinforcement insert after escort specs
+- src/store/useGameStore.ts — CMDR-1c forwarded `LaunchBattleOptions.escortCount` through launch & `autoRepeatSession` and passed `battle.sectorId` to all `settlePostBattleFleetLosses` callers
+- src/engine/__tests__/cmdr1c.test.ts — CMDR-1c 5 tests covering defend prototype rows, enemy cap parity, assault/patrol sizing, manual `escortCount` 30/0, post-battle settlement & battle-sector log, and muster escort priority
+- src/engine/__tests__/fleetsBr18a.test.ts — CMDR-1c isolated pre-existing BR-18a posted-fleet tests (c) and (d) with `admin.fleets.commander.switchOn = false`
+
+- src/types/game.ts — CMDR-1c2 replaced `CommanderFleetsConfig.upkeepWalletPct` w/ `upkeepNationPct`/`nationMonthlyCapCr`/`councilProposalDays`/`councilProposalFactorPct`, added `PilotAccount.cmdrNationSharePct`, `CommanderUpkeepRecord`/`PilotFleetsState.lastCmdrUpkeep`, and `NationInboxKind` `'council_cmdr_share'`
+- src/engine/fleets.ts — CMDR-1c2 added defaults/sanitizers for new commander upkeep config fields, `sanitizePilotCmdrNationSharePct()`, `getEffectiveNationSharePct()`, and `sanitizeCommanderUpkeepRecord()` inside `sanitizePilotFleets()`
+- src/engine/commanderFleets.ts — CMDR-1c2 rewrote `runMonthlyCommanderUpkeep()` (share split, monthly cap, nation-in-place, debt, `lastCmdrUpkeep`, extended vi/en log, `council_cmdr_share` proposal trigger), exported `getCommanderUpkeepView()`, and registered `applyCouncilCmdrShareInboxHandler`
+- src/engine/nationConfig.ts — CMDR-1c2 added `'council_cmdr_share'` to `NATION_INBOX_KINDS` and `DEFAULT_NATION_CONFIG.inbox.deadlineDaysByKind` (default `7`)
+- src/engine/nationInbox.ts — CMDR-1c2 added `'council_cmdr_share'` to `VALID_INBOX_KINDS` and auto-approve (`resolvedBy: 'system'`) branch in `expireInbox()`
+- src/engine/migration.ts — CMDR-1c2 preserved & sanitized optional `pilot.cmdrNationSharePct` (and `lastCmdrUpkeep` via `sanitizePilotFleets`; save version stays 16)
+- src/store/useGameStore.ts — CMDR-1c2 added `setCmdrNationSharePct(pct)` store action (clamps 0–100, rounds) and new-world reset of `cmdrNationSharePct`
+- src/i18n/vi.ts — CMDR-1c2 added `command.inbox.kind.council_cmdr_share` and `command.inbox.cmdrShareProposal`
+- src/i18n/en.ts — CMDR-1c2 added `command.inbox.kind.council_cmdr_share` and `command.inbox.cmdrShareProposal`
+- src/engine/__tests__/cmdr1a.test.ts — CMDR-1c2 updated test 5 upkeep expectations for 30/70 default split & nation-in-place debt rule
+- src/engine/__tests__/cmdr1c2.test.ts — CMDR-1c2 5 tests covering defaults/override, monthly cap, wallet-short in-place + debt + log, fund-short single proposal + Approve/Reject, deadline auto-approve (never raises) & old-save defaults
+
+- src/types/game.ts — CMDR-1d added `FleetSupportConfig`, `AutoMissionFleetGroup`, optional `fleetGroups`/`cmdrGearSent`/`totalGearSent`/`cmdrKills` on `AutoMissionRun`/`BaseAutoRunHistoryEntry`, `fleetGroups` on `AutoJoinBattleOverride`, `keepHomePct`/`helpMaxGear` on `BaseRuntimeState`, `helpMaxGear` on `Fleet`, and `support` on `FleetsConfig`
+- src/engine/fleets.ts — CMDR-1d added `DEFAULT_FLEET_SUPPORT_CONFIG`, `cloneFleetSupportConfig()`, `sanitizeFleetSupportConfig()`, and optional `helpMaxGear` sanitization on `Fleet`
+- src/engine/fleetSupport.ts — NEW CMDR-1d module implementing `planAutoClashFleetSupport`, `applyAutoClashFleetLosses`, `FLEET_SUPPORT_CLASH_PROVIDER`, `getCommanderLendable` (empty hook for CMDR-1d2), `resolveFleetHelpMaxGear`, `getTotalAvailableHelperGear`, `lendFleetsForAutoMission`, `returnAutoMissionFleetGear`, `splitAutoMissionLossesBySize`, `applyAutoMissionFleetLosses`, `computeCommanderRewardShare`, `applyCommanderWalletRewardShare`
+- src/engine/baseClashes.ts — CMDR-1d added `registerFleetSupportProvider()` hook (acyclic), wired posted fleet power/siege counts/losses/commander attribution into expired raids & frontier skirmishes in `resolveClashesForDay`
+- src/engine/baseLife.ts — CMDR-1d registered `FLEET_SUPPORT_CLASH_PROVIDER` and forwarded `fullAdminConfig` into `resolveClashesForDay`
+- src/engine/autoMissions.ts — CMDR-1d wired `keepHomePct` (only when helper fills gap), auto-mission fleet lending/reserve/return/size-shared losses, commander wallet 100% reward share & attribution, and `sanitizeAutoRuns`/`sanitizeAutoRunHistory`
+- src/engine/commanderFleets.ts — CMDR-1d re-exported `getCommanderLendable`, fleet support config helpers, and clash/reward support helpers
+- src/engine/migration.ts — CMDR-1d preserved & sanitized optional `BaseRuntimeState.keepHomePct` and `helpMaxGear` (save version stays 16)
+- src/engine/combatInit.ts — CMDR-1d spawned lent `autoJoinOverride.fleetGroups` as fleet units in `autoJoinForcePlan`
+- src/store/useGameStore.ts — CMDR-1d forwarded `run.fleetGroups` into `autoJoinOverride` inside `joinAutoRun`
+- src/i18n/vi.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
+- src/i18n/en.ts — CMDR-1d added `fleetSupport.cmdrWalletLine` and `fleetSupport.cmdrShareNote`
+- src/engine/__tests__/cmdr1d.test.ts — CMDR-1d 5 tests (a)-(e) covering raid win rates, pool losses/recovery & escort exclusion, auto-mission fleet help + keepHome, commander x12 power & 100% wallet share + v16 migration, and manual single-pay + zero-fleet determinism
+- src/types/game.ts — CMDR-1d3 added optional `paidCr`/`paidWp`/`paidExp` next to `cmdrGearSent` on `AutoMissionRun` and `BaseAutoRunHistoryEntry`
+- src/engine/fleetSupport.ts — CMDR-1d3 added `computeAutoBattleBaseRewards` (via `calculateBattleRewards`) and `payAutoClashCommanderReward`, wired into `FLEET_SUPPORT_CLASH_PROVIDER.payCommanderReward`
+- src/engine/baseClashes.ts — CMDR-1d3 added `paidCr`/`paidWp`/`paidExp` on `AutoClashFleetEventRecord` and raid/skirmish `worldNews.params`, invoked `payCommanderReward` after `applyLosses` using actual removed enemy GEAR on loss
+- src/engine/autoMissions.ts — CMDR-1d3 added commander EXP share on auto-mission win (CR/WP unchanged), normal defeat reward share (new money) on loss, and `paidCr`/`paidWp`/`paidExp` recording & sanitization (`sanitizeAutoRuns`, `sanitizeAutoRunHistory`)
+- src/engine/__tests__/cmdr1d.test.ts — CMDR-1d3 updated superseded raid wallet assertion for new raid commander payout (nation fund unchanged)
+- src/engine/__tests__/cmdr1d3.test.ts — NEW CMDR-1d3 4 tests (a)-(d) covering raid win share, lost skirmish removed-enemy reward, auto-mission win EXP / loss defeat reward / v16 migration, and zero-commander determinism
+- src/components/command/CommandView.tsx — CMDR-2a1 added `'cmdr'` tab right after `'fleet'` gated by `fleets.switchOn && fleets.commander.switchOn`, rendering `<CommandCmdrTab />`
+- src/components/command/CommandCmdrTab.tsx — NEW CMDR-2a1 tab UI: header counts/pool/speed/create, funding box (nation share slider, 100% wallet toggle, cap, status, debt pay, open proposal), escort group + share steppers, waiting + sorted dispatch bar, moving & posted fleet sections
+- src/components/command/CommandCmdrDialogs.tsx — NEW CMDR-2a1 dialogs: `CreateCmdrFleetDialog` and `BuyCmdrGearDialog` (fleet-first picker, live cost/upkeep, `WalletPayBox`, refused reason)
+- src/i18n/vi.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` Vietnamese strings
+- src/i18n/en.ts — CMDR-2a1 added `command.tab.cmdr` and `command.cmdr.*` English strings
+- src/components/__tests__/cmdr2a1.test.tsx — NEW CMDR-2a1 4 tests covering header/rows, escort ordering, dispatching 2 waiting fleets, and 100% wallet toggle + nation share slider
+- src/components/admin/CommanderFleetsAdminBlock.tsx — NEW CMDR-2a2 Admin settings block for `fleets.commander`, `fleets.support` (`powerPerGear`, `commanderPowerPerGear`), and `fleets.speedMult.commander` with live examples
+- src/components/AdminPanel.tsx — CMDR-2a2 mounted `CommanderFleetsAdminBlock` inside collapsed `<AdminSection id="nation-cmdr-fleets">`
+- src/components/admin/WorldGenAdminBlock.tsx — CMDR-2a2 added "Số hạm Commander ban đầu" and "GEAR mỗi hạm Commander" inputs with live examples synced to `adminConfig.fleets.commander`
+- src/components/command/CommandInboxTab.tsx — CMDR-2a2 added open card and closed history row for `'council_cmdr_share'` using existing `resolveInboxItem` handler
+- src/components/MapView.tsx — CMDR-2a2 added pre-battle escort stepper row and live force breakdown line passing `escortCount` to `startBattle`
+- src/components/BattleResultDialog.tsx — CMDR-2a2 added estimated commander CR share line reading `battle.lifeInfo.forceRows.ally` when commander GEAR fought
+- src/components/mapForcesBadges.ts — CMDR-2a2 switched `getFleetForceKind` to canonical `isCommanderFleet(fleet)` for the gold star medal
+- src/i18n/vi.ts — CMDR-2a2 added `admin.cmdrFleets.*`, `admin.worldGen.cmdrStart*`, `command.inbox.cmdrShare*`, `battle.escort*`, and `summary.cmdrContribution` Vietnamese keys
+- src/i18n/en.ts — CMDR-2a2 added matching English keys with full parity (79/79)
+- src/components/__tests__/cmdr2a2.test.tsx — NEW CMDR-2a2 4 tests covering Admin live example, inbox approval, escort stepper `escortCount`, and commander gold medal classification
+- src/components/__tests__/mapForces1.test.tsx — CMDR-2a2 updated `f-cmd` and `f-cmd-1` test fixtures to set `kind: 'commander'` for `isCommanderFleet`
+- src/types/game.ts — CMDR-1d2 added `CommanderLoanPurpose`, `CommanderBaseHelpMode`, `CommanderGearLoan`, `PilotAccount.cmdrLoans`, `BaseRuntimeState.cmdrHelp`/`cmdrHelpRetryAfterDay`, `CommanderFleetsConfig.helpMode`/`helpDeadlineDays`/`helpRetryDays`, and `'cmdr_help'` inbox kind/action
+- src/engine/nationConfig.ts — CMDR-1d2 registered `'cmdr_help'` kind (deadline 3d) and action (risk `'danger'`)
+- src/engine/nationInbox.ts — CMDR-1d2 added optional `editedAmount` to `resolveInboxItem`/`InboxKindApplyContext` and stamped `cmdrHelpRetryAfterDay` when `'cmdr_help'` expires
+- src/store/useGameStore.ts — CMDR-1d2 forwarded optional `editedAmount` on `resolveInboxItem`
+- src/engine/fleets.ts — CMDR-1d2 added `helpMode`/`helpDeadlineDays`/`helpRetryDays` config sanitization, `sanitizeCommanderBaseHelpMode`, `sanitizeCommanderLoans`, `endCommanderLoansForFleet` hooked into `orderMove`/`recallFleet`/`joinEscort`
+- src/engine/migration.ts — CMDR-1d2 sanitized optional `pilot.cmdrLoans` and `baseStates[id].cmdrHelp`/`cmdrHelpRetryAfterDay` (save version stays 16)
+- src/engine/baseClashes.ts — CMDR-1d2 extended `FleetSupportClashProvider` with `onRaidResolved` and `checkHelpRequests` hooks
+- src/engine/fleetSupport.ts — CMDR-1d2 implemented `createLoan`/`setLoanGear`/`recallLoan`/`recallAllLoans`/`pruneCompletedCommanderLoans`, loan-backed `getCommanderLendable`, `getGearAllocationView`/`previewLoan`, `getCommanderPickOptions`/`reserveCommanderPickForAutoMission`, `checkCommanderHelpRequestsForDay`, and `'cmdr_help'` inbox handler
+- src/engine/autoMissions.ts — CMDR-1d2 added `opts.cmdrPick` in `startAutoMissionRun`, loan-aware helper queries, completed one-job loan pruning, and daily `checkCommanderHelpRequestsForDay` tick
+- src/engine/commanderFleets.ts — CMDR-1d2 re-exported loan, allocation view, pick, and help-request APIs from `fleetSupport.ts`
+- src/i18n/vi.ts — CMDR-1d2 added `command.inbox.kind.cmdr_help`, `command.inbox.cmdrHelp*`, `command.inbox.reason.no_ready_gear`, and `admin.nation.inboxRisk.action.cmdr_help`
+- src/i18n/en.ts — CMDR-1d2 added matching English keys with full parity
+- src/engine/__tests__/cmdr1d2.test.ts — NEW CMDR-1d2 5 tests (a)-(e) covering confirm/cap + `cmdrPick`, expiry/reject 30d cooldown, standing loans + recall + move/escort lifecycle, allocation view invariant + `previewLoan`, and national coverage + v16 migration
+
+- src/types/game.ts — CMDR-1e added `CommanderOrderKind`/`CommanderFleetOrder`/`CommanderPendingOrder`/`CommanderFinalGoal`, `CommanderOrderPriorityConfig`, `CommanderOpenRoadConfig`, optional `Fleet` open-road/priority fields, and optional `cmdrPick` on `LaunchBattleOptions`/`AutoRepeatSession`
+- src/engine/fleets.ts — CMDR-1e implemented priority 1..10 (`orderPriority`, `emergencyDefend` elevation, `pendingOrder` queue), blocked-road fallback (`findBlockedRoadPlan`, `openRoad`/`blockedBy`/`finalGoal`), and `openRoad` config/per-fleet `openRoadOff` sanitization
+- src/engine/fleetCommand.ts — CMDR-1e implemented `drainCommanderPendingOrdersForDay`, `resumeOrRepickOpenRoadFleets`, `runDailyCommanderOpenRoadPass` (ready/winPct gates, 100% siege damage, `fleet_open_road` capture, capital protection, neutral report, `payCommanderReward`, same-day resume), and `runDailyFleetCommandPassWithEvents`
+- src/engine/baseLife.ts — CMDR-1e wired `runDailyFleetCommandPassWithEvents` with `skipWorldNewsAppend: true` and merged emitted fleet open-road news into daily tick `emittedNews`
+- src/engine/commanderFleets.ts — CMDR-1e extended `getCommanderFleetsView` with `'blocked'` group, `blockedCount`, `priority`, `pendingText`, `blockedBy`, and queued dispatch metadata
+- src/utils/worldNewsFormat.ts — CMDR-1e formatted `open_road_win`, `open_road_lose`, `open_road_capture`, and `open_road_neutral` fleet world-news entries
+- src/i18n/vi.ts — CMDR-1e added 7 `worldNews.fleet_open_road_*` Vietnamese keys
+- src/i18n/en.ts — CMDR-1e added 7 matching `worldNews.fleet_open_road_*` English keys
+- src/engine/forceCommit.ts — CMDR-1e added optional `cmdrPick` to `planBattleForceCommit` reusing `getCommanderPickOptions` (posted commander fleets at sectorId + escort when chỉ huy is there)
+- src/engine/combatInit.ts — CMDR-1e forwarded optional `cmdrPick` in `createInitialBattleState` to `planBattleForceCommit`
+- src/store/useGameStore.ts — CMDR-1e forwarded optional `cmdrPick` in `launchBattleForSector` and preserved it in `startAutoRepeat`
+- src/engine/__tests__/cmdr1e.test.ts — NEW CMDR-1e 5 tests (a)-(e) covering priority/emergency queue, blocked-road fallback & resume, ready/winPct/neutral gates, open-road damage/capture/capital/switch-off, and manual battle `cmdrPick`
+- src/types/game.ts — CMDR-1f added `FleetRank`, `FleetRanksConfig`, `FleetLeaderTransit`, `FleetCommandState`, `FleetDetachedFrom`, optional `FleetsConfig.ranks`, and optional `Fleet.command`/`Fleet.detachedFrom`
+- src/engine/fleets.ts — CMDR-1f added national `maxGear = max(100, current)` + carrier +10 via `getFleetGearCap`, `DEFAULT_FLEET_RANKS_CONFIG`/`sanitizeFleetRanksConfig`, command seat math/reconcile/transit tick, `isStandingCommanderLoan`/`repairOrphanAutoHelpBases`, and detachment daily tick hook
+- src/engine/admirals.ts — CMDR-1f added `assignFleetLeader` (global 1-seat uniqueness, recruit-only officer), transit-aware `resolveFleetAdmiral`, and rank-scaled `computeBattleAdmiralPlan` (captain `captainPct`, vice `vicePct` with same-class strongest dedup, officer 0% unless detachment)
+- src/engine/detachments.ts — NEW CMDR-1f `createDetachment`, `formatDefaultDetachmentName`, `recallDetachment`, `mergeDetachmentIntoSource`, `tickDetachmentsForDay`, and `transferLeader` (same-kind, free-seat, captain replacement, cross-base transit)
+- src/engine/commanderFleets.ts — CMDR-1f excluded detachments from max fleet count/`total` and re-exported rank/detachment/transfer/standing-loan APIs
+- src/engine/baseLife.ts — CMDR-1f imported `./detachments` to ensure daily detachment hook registration
+- src/engine/fleetSupport.ts — CMDR-1f added `standingOnly` to `setLoanGear`, standing-loan check in `recallLoan`, daily `repairOrphanAutoHelpBases`, and `'auto'` base "Ask for more" (`payload.extra = true`) in `checkCommanderHelpRequestsForDay` & `applyCmdrHelpInboxHandler`
+- src/i18n/vi.ts — CMDR-1f added Vietnamese keys `command.inbox.cmdrHelpExtra*` and `command.fleet.*`
+- src/i18n/en.ts — CMDR-1f added matching English keys with full parity
+- src/engine/__tests__/cmdr1f.test.ts — NEW CMDR-1f 7 tests covering ranks/seats/national `maxGear`, reserve demotion, rank battle buffs, detachments, `transferLeader`, standing-loan `'auto' -> 'ask'` repair, and "Ask for more"
+- src/i18n/vi.ts — CMDR-UI-1a renamed `command.cmdr.moving.recallBtn` from `Thu hồi` to `Gọi về` and added summary/detail/status/GEAR/officer Vietnamese strings
+- src/i18n/en.ts — CMDR-UI-1a added matching English strings for summary/detail/status/GEAR/officers
+- src/components/command/CommandCmdrFundingBox.tsx — NEW CMDR-UI-1a funding box & council proposal card extracted from `CommandCmdrTab.tsx`
+- src/components/command/CommandCmdrEscortSection.tsx — NEW CMDR-UI-1a collapsible `"Đi cùng chỉ huy"` section (default collapsed) with position line, count stepper, up/down order, joining rows, and share block
+- src/components/command/CommandCmdrFleetDetail.tsx — NEW CMDR-UI-1a fleet detail page inside tab (`[Quay lại]`, identity/HQ/role, non-zero GEAR breakdown w/o `"Lính"` + `BaseLinkChip`, non-tappable officer rows w/ rank-scaled buffs & arrows, status actions incl. `Gọi về`)
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1a refactored to lean summary page with single fleet list (`cmdr-fleet-list`), `[Điều nhiều hạm]` multi-select toggle, collapsed escort section, and detail view switch
+- src/components/__tests__/cmdrUi1a.test.tsx — NEW CMDR-UI-1a 5 tests (unified list status/GEAR, open detail & back, zero counts hidden & no `"Lính"`, officer rows w/ arrows or `"Trống"`, `Gọi về` calls `recallFleet`)
+- src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1a updated tests 1-3 for unified list, collapsed escort toggle, and `[Điều nhiều hạm]` toggle
+- src/components/command/CommandCmdrOfficerDialog.tsx — NEW CMDR-UI-1b officer detail modal (`PilotThumbImage` w/ initials fallback, `useRosterThumbLookup` wrapping `getRosterThumbFallbackUrls`, name/class/rank/tier, rank-scaled buffs w/ arrows + `%` & detachment note, legendary roster bio, phone scroll + sticky footer, `[Xem gallery]` calling `openLibraryEntry('admiral', id)`)
+- src/components/command/CommandCmdrFleetDetail.tsx — CMDR-UI-1b made filled resolved officer rows clickable buttons w/ `ChevronRight` opening `CommandCmdrOfficerDialog`; empty `"Trống"` rows stay non-tappable `<div>`
+- src/i18n/vi.ts — CMDR-UI-1b added `command.cmdr.detail.openOfficerAria` and `command.cmdr.officerDialog.*` Vietnamese strings
+- src/i18n/en.ts — CMDR-UI-1b added matching English strings for officer detail dialog
+- src/components/__tests__/cmdrUi1b.test.tsx — NEW CMDR-UI-1b 4 tests (legendary row opens dialog w/ name/class/bio, empty row non-tappable, `[Xem gallery]` calls `openLibraryEntry`, recruit has no gallery button)
+- src/components/__tests__/cmdrUi1a.test.tsx — CMDR-UI-1b updated test 4 so filled captain row expects `BUTTON` while empty rows expect `DIV`
+- src/components/command/CmdrHelpInboxCard.tsx — NEW CMDR-2b1 inbox card for `'cmdr_help'` (normal & `payload.extra` modes, stepper `1..ready`, `BaseLinkChip`, escort source line + `"Chỉ huy đang ở đây"` tag, `approve`/`partial`/`reject` w/ edited amount)
+- src/components/command/CommandInboxTab.tsx — CMDR-2b1 renders `CmdrHelpInboxCard` for `item.kind === 'cmdr_help'` forwarding `editedAmount` to `resolveInboxItem`
+- src/store/useGameStore.ts — CMDR-2b1 forwarded optional `opts.cmdrPick` in `startAutoRun`, added `recallCmdrLoan` (calling `recallLoan`), and added `setPrestageCmdrPick`
+- src/components/base/BaseMissionsTab.tsx — CMDR-2b1 added VSS Commander participation stepper (`cmdrPick` -> `startBattle` & `startAutoRun`), position line (`BaseLinkChip`), empty state + `[Mở tab]`, and lent GEAR rows w/ `[Gọi về]`
+- src/components/PrestageDialog.tsx — CMDR-2b1 added escort participation stepper (`Hộ vệ tham chiến: [−] N [+] / max [Mặc định]`, projected escort count, hidden without escort) on phone and desktop
+- src/components/admin/CommanderFleetsAdminBlock.tsx — CMDR-2b1 added missing `helpMode`/`helpDeadlineDays`/`helpRetryDays` and `openRoad` (`on`/`everyDays`/`minReadyPct`/`minWinPct`/`help`) fields w/ live examples
+- src/i18n/vi.ts — CMDR-2b1 added Vietnamese strings for `cmdr_help` inbox card, base mission commander row/loans, prestage escort stepper, and admin `help*`/`openRoad*`
+- src/i18n/en.ts — CMDR-2b1 added matching English strings for all new CMDR-2b1 keys
+- src/components/__tests__/cmdr2b1.test.tsx — NEW CMDR-2b1 5 tests (inbox card choices & amount, extra card used/max, base mission `cmdrPick` manual+auto, `[Gọi về]` calls `recallLoan`, admin `help*`/`openRoad*` save)
+- src/components/command/cmdrPlaces.ts — NEW CMDR-UI-1c pure helper (`buildCmdrFleetPlaces` summing to `alloc.total` w/ repair at station & zero hidden, `buildCmdrBaseGroups` sorted under-attack -> pirates -> total desc)
+- src/components/command/CommandCmdrByFleet.tsx — NEW CMDR-UI-1c per-fleet cards w/ `BaseLinkChip` places, station first marked `"trụ đóng quân"`, moving target inline chip, and shared `renderCmdrPlaceLine`
+- src/components/command/CommandCmdrByBase.tsx — NEW CMDR-UI-1c per-base cards w/ `"đang bị đánh"`/`"có cướp biển"` tags, per-fleet lines, `"cho mượn x / max"` + `[Gọi về]`, and `[Điều quân tới đây]`
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1c added `[Theo hạm đội | Theo căn cứ]` toggle, wired `CommandCmdrByFleet`/`CommandCmdrByBase`, moved `[Điều quân]` under by-fleet list, preselected base on `[Điều quân tới đây]`
+- src/i18n/vi.ts — CMDR-UI-1c added Vietnamese strings for view toggles, place lines, by-base tags/loans, and dispatch buttons
+- src/i18n/en.ts — CMDR-UI-1c added matching English strings for all new CMDR-UI-1c keys
+- src/components/__tests__/cmdrUi1c.test.tsx — NEW CMDR-UI-1c 5 tests (helper totals, repair under station, by-base grouping/sorting, `[Gọi về]` calls `recallLoan`, `[Điều quân tới đây]` preselects base)
+
+
+
+- src/engine/taskForces.ts — NEW CMDR-1g commander task forces (`createTaskForce`, `tickTaskForcesForDay`, `recallTaskForce`, `renameTaskForce`, `previewTaskForce`, `getBaseDispatchStatus`, `formatDefaultTaskForceName`, `pickBestFreeDetachmentLeader`)
+- src/types/game.ts — CMDR-1g added optional `TaskForce`, `TaskForceOriginRecord`, `TaskForcePendingMember`, `pilot.taskForces`, and `fleet.taskForceId` (save v16)
+- src/engine/fleets.ts — CMDR-1g added `sanitizeTaskForces`, `isFleetWaitingInGatheringTaskForce`, `registerTaskForceDailyTickHook`, gathering gate in `getEligibleFleetsForSector`/`getCommanderPickOptions`, and daily hook call in `tickFleetsForDayWithEvents`
+- src/engine/migration.ts — CMDR-1g sanitized optional `pilot.taskForces` and cleaned orphan `fleet.taskForceId` while keeping `CURRENT_SAVE_VERSION = 16`
+- src/engine/admirals.ts — CMDR-1g scaled active/`engageEarly` task-force leader at `captainPct` (100%) and other member captains/part leaders at `vicePct` (90%) with same-class dedupe, leader fallback, and no double-counting
+- src/engine/forceCommit.ts — CMDR-1g skipped gathering task-force fleets when building `cmdrPick` posted commander fleet list
+- src/engine/fleetSupport.ts — CMDR-1g skipped gathering task-force fleets in commander pick and local/defend helper selection
+- src/engine/baseLife.ts — CMDR-1g imported `./taskForces` to register the daily task-force tick hook alongside `./detachments`
+- src/engine/commanderFleets.ts — CMDR-1g re-exported public task-force engine functions and types
+- src/i18n/vi.ts — CMDR-1g added Vietnamese strings for task force status, dispatch kind, and refusal reasons
+- src/i18n/en.ts — CMDR-1g added matching English strings for CMDR-1g task force keys
+- src/engine/__tests__/cmdr1g.test.ts — NEW CMDR-1g 6 tests (whole+partial & default name, gathering wait, engageEarly & base dispatch status, 100%/90% same-class dedupe & fallback, recall restore & merge, atomic refusal)
+
+- src/components/command/CommandCmdrDispatch.tsx — NEW CMDR-UI-1d two-step task force dispatch builder (`previewTaskForce`/`createTaskForce`) + `CommandCmdrActiveTaskForces` (rename/recall with confirm) + `formatTaskForceReason`
+- src/components/command/CommandCmdrTab.tsx — CMDR-UI-1d replaced old multi-select dispatch with `CommandCmdrDispatch`, added `CommandCmdrActiveTaskForces`, linked capital word via `BaseLinkChip`, removed unused `AlertTriangle`
+- src/components/command/CommandCmdrByFleet.tsx — CMDR-UI-1d removed old `multiDispatchOpen` / `selectedWaitingIds` checkboxes (`cmdr-waiting-check-*`)
+- src/i18n/vi.ts — CMDR-UI-1d added Vietnamese strings for `cmdr.taskForce.reason.*`, `command.cmdr.status.waitingAt`/`capitalWord`, and `cmdr.tf.ui.*`
+- src/i18n/en.ts — CMDR-UI-1d added matching English strings for all new CMDR-UI-1d keys
+- src/components/__tests__/cmdrUi1d.test.tsx — NEW CMDR-UI-1d 6 tests (status frame kinds + capital link, edited count to preview, busy default `after`, step 2 createTaskForce args, refusal error display, Gọi về recall)
+- src/components/__tests__/cmdr2a1.test.tsx — CMDR-UI-1d updated test 3 to drive the new 2-step `CommandCmdrDispatch` calling `createTaskForce`
+- src/utils/battleDisplay.ts — RADAR-UI-1 added `computeLiquidHpOutlineColor()` (#22c55e->#facc15->#f97316->#ef4444 smooth blend) & `computeLiquidFillMetrics()` (fillRadius gap inset, bottom-up HP/shield rects)
+- src/components/BattleRadarView.tsx — RADAR-UI-1 medium non-guardian markers switch to clipped liquid fill + 1px HP-blended outline + 1.2x scale/white corner brackets with dots inside (small & guardian preserved); passes `hasBuff`/`hasDebuff` to `RadarBlip`
+- src/components/RadarBlip.tsx — RADAR-UI-1 large blips render clipped liquid fill (black bg, green HP, 65% blue shield) + 1px HP-blended outline, buff/debuff dots (green top, red lower right, no numbers), and 1.5x scaled white corner brackets replacing orange actor ring
+- src/components/BattleUnitFrame.tsx — RADAR-UI-1 measured frame height via `ResizeObserver`, switched `fxMode === 'float'` wrapper to `overflow-visible` (+ `z-30` while active), and bound `--frame-pop-rise-px` so float text rises above the top edge
+- src/index.css — RADAR-UI-1 updated `@keyframes frame-fx-float` to translate upward by `var(--frame-pop-rise-px, 96px)` while keeping scale vars and fade-out
+- src/components/__tests__/radarUi1.test.tsx — NEW RADAR-UI-1 5 tests (liquid fill heights/opacity, outline stops 100/50/25/5, large buff/debuff dots, acting brackets & 1.2x/1.5x scale, small rings preserved)
+- src/components/__tests__/radarMediumF2b2b.test.tsx — RADAR-UI-1 updated medium assertion from 40 HP/shield rings to 40 liquid fills
+- src/components/__tests__/radarLargeF2b2c.test.tsx — RADAR-UI-1 updated large assertions for 1px HP-blended outline, 0.65 shield liquid overlay, 1.5x scale & white acting brackets
+- src/utils/reduceFlashPref.ts — NEW RADAR-FX-1 local preference hook `dreamAce.reduceFlash.v1` (default ON <= 640px, OFF > 640px)
+- src/components/EffectsSettingsPanel.tsx — RADAR-FX-1 added `battle-toggle-reduce-flash` switch (`min-h-[44px]`) and one-line hint
+- src/components/BattleVfxOverlay.tsx — RADAR-FX-1 calmer radar effects when `reduceFlash` is ON (thin red hit/crit ring + `!`, no hit fill/yellow square/smoke/glow, thin green buff lines to ALL receivers, thin status rings); OFF preserves existing look
+- src/utils/cardPopupQueue.ts — RADAR-FX-1 when `lanesEnabled` and `flightDir === 'out'`, buff/debuff popups (incl. long labels) spawn near center and rise strictly inside the top third
+- src/i18n/vi.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
+- src/i18n/en.ts — RADAR-FX-1 added `fx.reduceFlashLabel`/`fx.reduceFlashHint` and updated `admin.cardPopupFlightDirOutHint`
+- src/components/__tests__/radarFx1.test.tsx — NEW RADAR-FX-1 6 tests (default pref by width, >=44px switch, calm attack/crit, all-receiver buff lines, off parity, rising buff popup on 120px card)
+- src/engine/configLoader.ts — NEW CONFIG-1a section-based AdminConfig loader (`CONFIG_SECTIONS`, `diffAdminConfig`, `buildConfigFiles`, `loadAdminConfig` with found/parse/version/types steps & fallback report, `CONFIG_CLOUD_ENABLED = false`)
+- src/engine/migration.ts — CONFIG-1a extracted reusable `sanitizeAdminConfig()` from `migrateSaveData()` preserving legacy save v16 migration behavior
+- src/components/__tests__/g4bSupportFx.test.tsx — CONFIG-1a ITEM 0 fixed test caster SP (`200 -> 400`) so `sup_genesis_wave` (scaled 248 SP at Lv10) casts instead of falling back to basic laser
+- src/i18n/vi.ts — CONFIG-1a added `configLoader.*` report & warning strings
+- src/i18n/en.ts — CONFIG-1a added `configLoader.*` report & warning strings
+- src/engine/__tests__/configLoader.test.ts — NEW CONFIG-1a 6 tests (section coverage + cloud flag, empty diff, build/load round-trip, parse/version/found fallback, type fallback, unknown key warning + sanitizer clamp)
+- src/components/gear/GearStatsBox.tsx — NEW GEAR-UI-2a single collapsible stats box shared desktop & phone (`dreamAce.gearStatsExpanded.v1`, 6 summary / 13 expanded with lucide icons, critDamage formula, always shows 0)
+- src/components/gear/GearItemCompareBlock.tsx — NEW GEAR-UI-2a extracted equipped-vs-viewed compare cards + 4-col table rendered inside docked item detail dialog
+- src/components/BottomSheet.tsx — GEAR-UI-2a added optional `dock?: 'center' | 'bottom'` (`max-h-[50dvh]`, inner scroll, no dim/blur, `aria-modal="false"`, `[X]`/Esc close; default `'center'` unchanged)
+- src/components/GearChooserBar.tsx — GEAR-UI-2a collapsible chooser box (`dreamAce.gearChooserExpanded.v1`, default collapsed, `[Mở]`/`[Thu gọn]`, 4 chips under divider)
+- src/components/GearSlotTile.tsx — GEAR-UI-2a widened desktop slot tile (`w-[132px] xl:w-[156px]`, max 2 lines)
+- src/components/GearView.tsx — GEAR-UI-2a removed desktop right column (`lg:col-span-5`), full-width top-to-bottom order (chooser -> stats -> paper doll -> cargo), docked bottom detail dialog, radar rings & glow scoped inside `gear-ship-box`
+- src/i18n/vi.ts — GEAR-UI-2a added `gear.ui.*` strings (expand/collapse, chooserHeader, 13 stat names, detectOn)
+- src/i18n/en.ts — GEAR-UI-2a added matching English `gear.ui.*` strings
+- src/components/__tests__/gearUi2a.test.tsx — NEW GEAR-UI-2a 5 tests (full-width order, chooser collapse/persist, stats 6/13 + critDamage 150% + detect 0, bottom-docked dialog no dim/blur + compare + Esc/[X], radar rings inside ship box)
+- src/components/__tests__/gearDesktopLayoutL1.test.tsx — GEAR-UI-2a updated assertions for single full-width layout, 13-stat box, and docked detail dialog
+- src/components/__tests__/gearRadarRad1b.test.tsx — GEAR-UI-2a updated assertions for collapsed Ext 1-5 tile, always-visible accuracy/stealth when expanded, and dialog trait text
+- src/components/__tests__/gearScrollFix1.test.tsx — GEAR-UI-2a removed assertions on deleted `lg:col-span-5` sticky right column
+- src/components/__tests__/gearUx1.test.tsx — GEAR-UI-2a queried compare cards/table inside docked `gear-detail-dialog`
+- src/components/__tests__/gearUx2.test.tsx — GEAR-UI-2a updated assertion for full-width `gear-stats-bar` above `gear-paper-doll`
+- src/components/__tests__/batch7.test.tsx — GEAR-UI-2a expanded collapsed `GearChooserBar` before asserting chips
+- src/components/__tests__/gearDetailActionBarU2c2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body` and scoped old bottom bar check to `div.border-t.pt-3`
+- src/components/__tests__/gearPaperDollU2c1.test.tsx — GEAR-UI-2a queried `detail-unequip-shortcut` in `document.body` portal
+- src/components/__tests__/gearSwapPickerL2.test.tsx — GEAR-UI-2a queried docked `gear-detail-dialog` in `document.body`
+- src/types/game.ts — CMD-TABS-1 added `'fleets'` to `BaseTab`
+- src/store/useGameStore.ts — CMD-TABS-1 routed `openCommandSubTab('cmdr')` directly to `activeTab: 'fleets'`
+- src/components/SidebarNav.tsx — CMD-TABS-1 added `fleets` item ("Hạm đội" / `Swords`) after `command`, exported `isFleetsTabVisible`, replaced `library` with `fleets` on mobile bar with dynamic `grid-cols-6|7|8`
+- src/components/HangarScreen.tsx — CMD-TABS-1 rendered `CommandCmdrTab` unchanged inside `CommandView` scroll wrapper on `fleets` tab (falls back to `GearView` when hidden)
+- src/components/GarageView.tsx — CMD-TABS-1 added phone-only `garage-open-library-btn` (`md:hidden`) at top of Nhân vật screen
+- src/components/command/CommandView.tsx — CMD-TABS-1 consolidated 11 tabs into 5 (`overview`, `inbox`, `nation`, `bases`, `military`) with stacked collapsible blocks (`command-section-<oldId>`, first open, only open mounted, 1-block tab headerless, `isEnabled` & badges preserved), removed `'cmdr'`, deep-link + overview buttons open & scroll to section
+- src/i18n/vi.ts — CMD-TABS-1 added `sidebar.fleets`, `command.group.*`, `command.section.open|close`
+- src/i18n/en.ts — CMD-TABS-1 added matching English keys
+- src/components/__tests__/cmdTabs1.test.tsx — NEW CMD-TABS-1 5 tests (5 tabs, toggle open/close, staff deep link, cmdr fleets + fallback, phone bar vs desktop sidebar & GarageView Library button)
+- src/components/__tests__/cmdr2a1.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1a.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1b.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1c.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmdrUi1d.test.tsx — CMD-TABS-1 rendered `CommandCmdrTab` directly
+- src/components/__tests__/cmd1a.test.tsx — CMD-TABS-1 clicked `command-section-toggle-log`
+- src/components/__tests__/cmd1b.test.tsx — CMD-TABS-1 clicked `command-tab-bases` then `command-section-toggle-staff`
+- src/components/__tests__/cmd2.test.tsx — CMD-TABS-1 clicked `command-tab-nation`
+- src/components/__tests__/cmd3.test.tsx — CMD-TABS-1 clicked `command-tab-nation` and toggled `policy`
+- src/components/__tests__/eventsMonthD.test.tsx — CMD-TABS-1 clicked `command-section-toggle-events`
+- src/components/__tests__/commandFleetTabBr21.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `fleet`
+- src/components/__tests__/libraryAdmiralsBr22.test.tsx — CMD-TABS-1 clicked `command-tab-military`
+- src/components/__tests__/takeoverBr8.test.tsx — CMD-TABS-1 checked `command-section-toggle-log` label
+- src/components/__tests__/foe2.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `intel`
+- src/components/__tests__/warehouseViewW1b1.test.tsx — CMD-TABS-1 matched mobile grid column count to visible items

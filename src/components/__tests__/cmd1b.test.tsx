@@ -164,12 +164,19 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
       });
     });
 
-    const staffTabBtn = container!.querySelector(
-      '[data-testid="command-tab-staff"]'
-    ) as HTMLButtonElement | null;
-    expect(staffTabBtn).not.toBeNull();
     act(() => {
-      staffTabBtn!.click();
+      (
+        container!.querySelector(
+          '[data-testid="command-tab-bases"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+    const staffToggleBtn = container!.querySelector(
+      '[data-testid="command-section-toggle-staff"]'
+    ) as HTMLButtonElement | null;
+    expect(staffToggleBtn).not.toBeNull();
+    act(() => {
+      staffToggleBtn!.click();
     });
 
     expect(
@@ -261,7 +268,14 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-staff"]'
+          '[data-testid="command-tab-bases"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+    act(() => {
+      (
+        container!.querySelector(
+          '[data-testid="command-section-toggle-staff"]'
         ) as HTMLButtonElement
       ).click();
     });
@@ -346,7 +360,14 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-staff"]'
+          '[data-testid="command-tab-bases"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+    act(() => {
+      (
+        container!.querySelector(
+          '[data-testid="command-section-toggle-staff"]'
         ) as HTMLButtonElement
       ).click();
     });

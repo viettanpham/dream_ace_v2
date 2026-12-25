@@ -419,8 +419,8 @@ describe('TASK BR-8 — Takeover UI & Capture Banners', () => {
     act(() => {
       root.render(createElement(CommandView));
     });
-    const logTabBtn = container.querySelector('[data-testid="command-tab-log"]');
-    expect(logTabBtn?.textContent).toBe('Nhật ký chiến trường');
+    const logToggleBtn = container.querySelector('[data-testid="command-section-toggle-log"]');
+    expect(logToggleBtn?.textContent).toContain('Nhật ký chiến trường');
 
     // CommandLogTab keeps capture + scope 'nation' takeover, hides scope 'base'
     act(() => {

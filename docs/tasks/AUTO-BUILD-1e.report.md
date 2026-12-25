@@ -1,9 +1,0 @@
-TASK AUTO-BUILD-1e — Report
-STEP 0: Only `life.fund` existed per base; monthly spend, aid received, aid asked, and next-build shortfall were absent on `life.gov`. Faction `govReport` is written in `runBaseGovernment` (`src/engine/baseGovernment.ts:2224,2255,2267,2296`); nation remaining budget comes from `computeAidBudgets`. `BaseBuildingsTab.tsx:519` already shows the policy line.
-ITEM 0 (engine): Added optional `monthKey`, `monthSpentCr`, `monthAidCr`, `aidAskCr`, `shortCr` on `BaseLifeGovState` (+ `sanitizeBaseLifeGov`), populated them in `runBaseGovernment` (no decision/cap change), exported `computeAidBudgets`, and added pure `getBaseGovLine(pilot, sectorId, day, ...)` (absent/old `monthKey` -> 0).
-ITEM 1: Added allied-only `"Chính quyền tự quyết"` top box in `CommandBasesTab.tsx` (3 lines from `govReport`, remaining aid budget, and live aid-ask sum; 2 side-by-side filter buttons `[Chờ tiền: N]` and `[Khẩn cấp: N]` with `"đang lọc"` toggle; no `"Trả về tự động"` button).
-ITEM 2: Phone view (`md:hidden`) renders compact 2-line rows (`name` underlined + `ExternalLink` + policy icon/word + chevron; line 2 `"Quỹ · Chi · Trợ"` or `"Quỹ · Xin trợ · Thiếu"`); tapping name opens `BaseInfoDialog`, chevron expands details (building, next build, emergency/wait reason, stats). Desktop table keeps existing testids/row click, adds filter + policy + summary line.
-ITEM 3: Added normal & emergency aid budget % fields in `BaseLifeAdminBlocks.tsx` (`baselife-autobuild`) with live `1.400.000 CR x pct%` examples.
-Files: `types/game.ts`, `baseLife.ts`, `baseGovernment.ts`, `CommandBasesTab.tsx`, `BaseLifeAdminBlocks.tsx`, `vi.ts`, `en.ts`, `autoBuild1e.test.tsx`. `WalletPayBox.tsx` untouched. Save version stays 16.
-Checks: 9 test files / 43 tests PASS (`autoBuild1e`, `autoBuild1c`, `cmd1a`, `eventsInfo1`, `baseBuffsBr6`, `autoBuild1a/b/d/f`, `--reporter=dot`); `npx tsc --noEmit` exit 0.
-NOT checked in a real browser

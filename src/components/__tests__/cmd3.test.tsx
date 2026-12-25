@@ -63,13 +63,21 @@ function renderCommandViewAndOpenPolicyTab() {
   act(() => {
     root!.render(createElement(CommandView));
   });
-  const policyTab = container!.querySelector(
-    '[data-testid="command-tab-policy"]'
+  const nationTab = container!.querySelector(
+    '[data-testid="command-tab-nation"]'
   ) as HTMLButtonElement | null;
-  expect(policyTab).not.toBeNull();
+  expect(nationTab).not.toBeNull();
   act(() => {
-    policyTab!.click();
+    nationTab!.click();
   });
+  const policyToggle = container!.querySelector(
+    '[data-testid="command-section-toggle-policy"]'
+  ) as HTMLButtonElement | null;
+  if (policyToggle && policyToggle.getAttribute('aria-expanded') === 'false') {
+    act(() => {
+      policyToggle.click();
+    });
+  }
 }
 
 beforeEach(() => {

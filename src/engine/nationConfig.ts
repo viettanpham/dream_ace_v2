@@ -104,6 +104,8 @@ const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'subsidy',
   'council_policy',
   'council_op',
+  'council_cmdr_share',
+  'cmdr_help',
 ];
 
 const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
@@ -119,6 +121,7 @@ const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
   'national_policy_change',
   'peace_truce',
   'spend_over_half_fund',
+  'cmdr_help',
 ];
 
 const VALID_RISK_LEVELS: ReadonlySet<NationRiskLevel> = new Set([
@@ -212,6 +215,8 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       subsidy: 3,
       council_policy: 3,
       council_op: 3,
+      council_cmdr_share: 7,
+      cmdr_help: 3,
     },
     riskByAction: {
       subsidy_over_cap: 'safe',
@@ -226,6 +231,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       national_policy_change: 'danger',
       peace_truce: 'danger',
       spend_over_half_fund: 'danger',
+      cmdr_help: 'danger',
     },
     historySize: 50,
   },

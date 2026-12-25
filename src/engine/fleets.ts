@@ -5,17 +5,36 @@ import type {
   BaseLifeConfig,
   BaseLifeGarrisonState,
   CombatUnit,
+  CommanderBaseHelpMode,
+  CommanderEscortShareConfig,
+  CommanderEscortShareKey,
+  CommanderFinalGoal,
+  CommanderFleetOrder,
   CommanderFleetsConfig,
+  CommanderGearLoan,
+  CommanderLoanPurpose,
+  CommanderOpenRoadConfig,
+  CommanderOrderKind,
+  CommanderOrderPriorityConfig,
+  CommanderPendingOrder,
+  CommanderQueuedOrder,
+  CommanderUpkeepRecord,
   Fleet,
+  FleetCommandState,
+  FleetDetachedFrom,
   FleetFaction,
   FleetFlagshipConfig,
   FleetHireConfig,
   FleetKind,
+  FleetLeaderTransit,
   FleetLogEntry,
   FleetLogKind,
+  FleetRank,
+  FleetRanksConfig,
   FleetRole,
   FleetSpeedMultConfig,
   FleetStatus,
+  FleetSupportConfig,
   FleetsConfig,
   ForceCommitColumnId,
   ForceCommitRow,
@@ -23,12 +42,18 @@ import type {
   PilotAccount,
   PilotFleetsState,
   RegularForceKind,
+  TaskForce,
+  TaskForceOriginRecord,
+  TaskForcePendingMember,
+  TaskForceStatus,
   TravelLeg,
   TravelOrderSource,
+  TravelRoute,
   WorldNewsEntry,
 } from '../types/game';
 import { getEnemyNationName } from '../utils/battleDisplay';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
+import { getBaseSiege, getSiegePct } from './baseSiege';
 import { getBaseLevel, getBaseMk } from './baseTypes';
 import { getEnemyIntelLevel } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
@@ -146,6 +171,35 @@ export const DEFAULT_FLEET_SPEED_MULT: FleetSpeedMultConfig = {
   commander: 4,
 };
 
+export const DEFAULT_COMMANDER_ESCORT_SHARE: CommanderEscortShareConfig = {
+  defend: 50,
+  assault: 50,
+  patrol: 50,
+  pirate: 50,
+  mission: 50,
+};
+
+export const DEFAULT_COMMANDER_ORDER_PRIORITY: CommanderOrderPriorityConfig = {
+  top: 1,
+  emergencyDefend: 2,
+  openRoad: 3,
+  escort: 4,
+  defend: 5,
+  assault: 5,
+  helpMission: 6,
+  patrol: 7,
+  pirate: 7,
+  wait: 10,
+};
+
+export const DEFAULT_COMMANDER_OPEN_ROAD_CONFIG: CommanderOpenRoadConfig = {
+  on: true,
+  everyDays: 3,
+  minReadyPct: 50,
+  minWinPct: 40,
+  help: true,
+};
+
 export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   switchOn: true,
   startFleets: 5,
@@ -162,10 +216,36 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
     defPct: 10,
   },
   upkeepPerGearMonth: 300,
-  upkeepWalletPct: 40,
+  upkeepNationPct: 30,
+  nationMonthlyCapCr: 500_000,
+  councilProposalDays: 7,
+  councilProposalFactorPct: 50,
   escortMin: 5,
   joinDaysMin: 1,
   joinDaysMax: 3,
+  escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
+  baseKeepHomePct: 30,
+  helpMode: 'ask',
+  helpDeadlineDays: 3,
+  helpRetryDays: 30,
+  orderPriority: { ...DEFAULT_COMMANDER_ORDER_PRIORITY },
+  openRoad: { ...DEFAULT_COMMANDER_OPEN_ROAD_CONFIG },
+};
+
+export const DEFAULT_FLEET_SUPPORT_CONFIG: FleetSupportConfig = {
+  powerPerGear: 10,
+  commanderPowerPerGear: 12,
+  lossWinPct: 10,
+  lossLosePct: 30,
+  helpMaxGear: null,
+};
+
+export const DEFAULT_FLEET_RANKS_CONFIG: FleetRanksConfig = {
+  vicePer: 50,
+  officerPer: 12,
+  captainPct: 100,
+  vicePct: 90,
+  officerPct: 80,
 };
 
 export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
@@ -193,8 +273,13 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
   commander: {
     ...DEFAULT_COMMANDER_FLEETS_CONFIG,
     elite: { ...DEFAULT_COMMANDER_FLEETS_CONFIG.elite },
+    escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
+    orderPriority: { ...DEFAULT_COMMANDER_ORDER_PRIORITY },
+    openRoad: { ...DEFAULT_COMMANDER_OPEN_ROAD_CONFIG },
   },
   speedMult: { ...DEFAULT_FLEET_SPEED_MULT },
+  support: { ...DEFAULT_FLEET_SUPPORT_CONFIG },
+  ranks: { ...DEFAULT_FLEET_RANKS_CONFIG },
 };
 
 const VALID_ROLES = new Set<FleetRole>([
@@ -322,6 +407,172 @@ export function sanitizeFleetSpeedMultConfig(
   };
 }
 
+export function cloneCommanderEscortShareConfig(
+  cfg: Partial<CommanderEscortShareConfig> | null | undefined = DEFAULT_COMMANDER_ESCORT_SHARE
+): CommanderEscortShareConfig {
+  const src = cfg ?? DEFAULT_COMMANDER_ESCORT_SHARE;
+  return {
+    defend: src.defend ?? DEFAULT_COMMANDER_ESCORT_SHARE.defend,
+    assault: src.assault ?? DEFAULT_COMMANDER_ESCORT_SHARE.assault,
+    patrol: src.patrol ?? DEFAULT_COMMANDER_ESCORT_SHARE.patrol,
+    pirate: src.pirate ?? DEFAULT_COMMANDER_ESCORT_SHARE.pirate,
+    mission: src.mission ?? DEFAULT_COMMANDER_ESCORT_SHARE.mission,
+  };
+}
+
+export function sanitizeCommanderEscortShareConfig(
+  raw?: Partial<CommanderEscortShareConfig> | null
+): CommanderEscortShareConfig {
+  const def = DEFAULT_COMMANDER_ESCORT_SHARE;
+  if (!raw || typeof raw !== 'object') {
+    return cloneCommanderEscortShareConfig(def);
+  }
+  return {
+    defend: clampPct(raw.defend, def.defend),
+    assault: clampPct(raw.assault, def.assault),
+    patrol: clampPct(raw.patrol, def.patrol),
+    pirate: clampPct(raw.pirate, def.pirate),
+    mission: clampPct(raw.mission, def.mission),
+  };
+}
+
+export function sanitizePilotCmdrEscortShare(
+  raw: unknown
+): Partial<CommanderEscortShareConfig> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const rec = raw as Record<string, unknown>;
+  const keys: CommanderEscortShareKey[] = [
+    'defend',
+    'assault',
+    'patrol',
+    'pirate',
+    'mission',
+  ];
+  const out: Partial<CommanderEscortShareConfig> = {};
+  let hasAny = false;
+  for (const key of keys) {
+    const val = rec[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      out[key] = clampPct(val, DEFAULT_COMMANDER_ESCORT_SHARE[key]);
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+/**
+ * CMDR-1c2 ITEM 2: Sanitizes optional per-save nation share (%) for commander fleet upkeep.
+ * Returns integer 0-100 when valid, or undefined to fall back to config upkeepNationPct.
+ */
+export function sanitizePilotCmdrNationSharePct(
+  raw: unknown
+): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  return Math.max(0, Math.min(100, Math.round(raw)));
+}
+
+/**
+ * CMDR-1c2 ITEM 2: Effective national fund share (%) for monthly commander fleet upkeep.
+ * Uses `pilot.cmdrNationSharePct` (0-100) when set, otherwise config `upkeepNationPct`.
+ */
+export function getEffectiveNationSharePct(
+  pilot: Pick<PilotAccount, 'cmdrNationSharePct'>,
+  cfg?:
+    | Partial<AdminConfig>
+    | Partial<FleetsConfig>
+    | Partial<CommanderFleetsConfig>
+    | null
+): number {
+  const sanitized = sanitizePilotCmdrNationSharePct(pilot.cmdrNationSharePct);
+  if (sanitized !== undefined) return sanitized;
+  if (cfg && typeof cfg === 'object') {
+    if ('fleets' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        sanitizeFleetsConfig((cfg as Partial<AdminConfig>).fleets).commander
+      ).upkeepNationPct;
+    }
+    if ('commander' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        (cfg as Partial<FleetsConfig>).commander
+      ).upkeepNationPct;
+    }
+    if ('upkeepNationPct' in cfg) {
+      return sanitizeCommanderFleetsConfig(
+        cfg as Partial<CommanderFleetsConfig>
+      ).upkeepNationPct;
+    }
+  }
+  return DEFAULT_COMMANDER_FLEETS_CONFIG.upkeepNationPct;
+}
+
+export function cloneCommanderOrderPriorityConfig(
+  cfg?: Partial<CommanderOrderPriorityConfig> | null
+): CommanderOrderPriorityConfig {
+  const def = DEFAULT_COMMANDER_ORDER_PRIORITY;
+  return {
+    top: cfg?.top ?? def.top,
+    emergencyDefend: cfg?.emergencyDefend ?? def.emergencyDefend,
+    openRoad: cfg?.openRoad ?? def.openRoad,
+    escort: cfg?.escort ?? def.escort,
+    defend: cfg?.defend ?? def.defend,
+    assault: cfg?.assault ?? def.assault,
+    helpMission: cfg?.helpMission ?? def.helpMission,
+    patrol: cfg?.patrol ?? def.patrol,
+    pirate: cfg?.pirate ?? def.pirate,
+    wait: cfg?.wait ?? def.wait,
+  };
+}
+
+export function sanitizeCommanderOrderPriorityConfig(
+  raw?: Partial<CommanderOrderPriorityConfig> | null
+): CommanderOrderPriorityConfig {
+  const def = DEFAULT_COMMANDER_ORDER_PRIORITY;
+  if (!raw || typeof raw !== 'object') {
+    return cloneCommanderOrderPriorityConfig(def);
+  }
+  return {
+    top: clampInt(raw.top, def.top, 1, 10),
+    emergencyDefend: clampInt(raw.emergencyDefend, def.emergencyDefend, 1, 10),
+    openRoad: clampInt(raw.openRoad, def.openRoad, 1, 10),
+    escort: clampInt(raw.escort, def.escort, 1, 10),
+    defend: clampInt(raw.defend, def.defend, 1, 10),
+    assault: clampInt(raw.assault, def.assault, 1, 10),
+    helpMission: clampInt(raw.helpMission, def.helpMission, 1, 10),
+    patrol: clampInt(raw.patrol, def.patrol, 1, 10),
+    pirate: clampInt(raw.pirate, def.pirate, 1, 10),
+    wait: clampInt(raw.wait, def.wait, 1, 10),
+  };
+}
+
+export function cloneCommanderOpenRoadConfig(
+  cfg?: Partial<CommanderOpenRoadConfig> | null
+): CommanderOpenRoadConfig {
+  const def = DEFAULT_COMMANDER_OPEN_ROAD_CONFIG;
+  return {
+    on: cfg?.on ?? def.on,
+    everyDays: cfg?.everyDays ?? def.everyDays,
+    minReadyPct: cfg?.minReadyPct ?? def.minReadyPct,
+    minWinPct: cfg?.minWinPct ?? def.minWinPct,
+    help: cfg?.help ?? def.help,
+  };
+}
+
+export function sanitizeCommanderOpenRoadConfig(
+  raw?: Partial<CommanderOpenRoadConfig> | null
+): CommanderOpenRoadConfig {
+  const def = DEFAULT_COMMANDER_OPEN_ROAD_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneCommanderOpenRoadConfig(def);
+  }
+  return {
+    on: raw.on !== undefined ? Boolean(raw.on) : def.on,
+    everyDays: clampInt(raw.everyDays, def.everyDays, 1, FLEETS_MAX_NUM),
+    minReadyPct: clampPct(raw.minReadyPct, def.minReadyPct),
+    minWinPct: clampPct(raw.minWinPct, def.minWinPct),
+    help: raw.help !== undefined ? Boolean(raw.help) : def.help,
+  };
+}
+
 export function cloneCommanderFleetsConfig(
   cfg: CommanderFleetsConfig = DEFAULT_COMMANDER_FLEETS_CONFIG
 ): CommanderFleetsConfig {
@@ -341,11 +592,409 @@ export function cloneCommanderFleetsConfig(
       defPct: cfg.elite.defPct,
     },
     upkeepPerGearMonth: cfg.upkeepPerGearMonth,
-    upkeepWalletPct: cfg.upkeepWalletPct,
+    upkeepNationPct:
+      cfg.upkeepNationPct ?? DEFAULT_COMMANDER_FLEETS_CONFIG.upkeepNationPct,
+    nationMonthlyCapCr:
+      cfg.nationMonthlyCapCr ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.nationMonthlyCapCr,
+    councilProposalDays:
+      cfg.councilProposalDays ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.councilProposalDays,
+    councilProposalFactorPct:
+      cfg.councilProposalFactorPct ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.councilProposalFactorPct,
     escortMin: cfg.escortMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.escortMin,
     joinDaysMin: cfg.joinDaysMin ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMin,
     joinDaysMax: cfg.joinDaysMax ?? DEFAULT_COMMANDER_FLEETS_CONFIG.joinDaysMax,
+    escortSharePct: cloneCommanderEscortShareConfig(cfg.escortSharePct),
+    baseKeepHomePct:
+      cfg.baseKeepHomePct ?? DEFAULT_COMMANDER_FLEETS_CONFIG.baseKeepHomePct,
+    helpMode: cfg.helpMode ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpMode ?? 'ask',
+    helpDeadlineDays:
+      cfg.helpDeadlineDays ??
+      DEFAULT_COMMANDER_FLEETS_CONFIG.helpDeadlineDays ??
+      3,
+    helpRetryDays:
+      cfg.helpRetryDays ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpRetryDays ?? 30,
+    orderPriority: cloneCommanderOrderPriorityConfig(cfg.orderPriority),
+    openRoad: cloneCommanderOpenRoadConfig(cfg.openRoad),
   };
+}
+
+const VALID_CMDR_HELP_MODES: ReadonlySet<CommanderBaseHelpMode> = new Set([
+  'ask',
+  'auto',
+  'never',
+]);
+
+const VALID_CMDR_LOAN_PURPOSES: ReadonlySet<CommanderLoanPurpose> = new Set([
+  'mission',
+  'defend',
+  'patrol',
+  'pirate',
+  'all',
+]);
+
+export function sanitizeCommanderBaseHelpMode(
+  raw: unknown,
+  fallback: CommanderBaseHelpMode = 'ask'
+): CommanderBaseHelpMode {
+  return typeof raw === 'string' &&
+    VALID_CMDR_HELP_MODES.has(raw as CommanderBaseHelpMode)
+    ? (raw as CommanderBaseHelpMode)
+    : fallback;
+}
+
+export function sanitizeCommanderLoans(
+  raw: unknown,
+  allyFleets?: readonly Fleet[] | null
+): CommanderGearLoan[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cmdrIds =
+    Array.isArray(allyFleets) && allyFleets.length > 0
+      ? new Set(allyFleets.filter((f) => isCommanderFleet(f)).map((f) => f.id))
+      : null;
+  const out: CommanderGearLoan[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const fleetId = typeof obj.fleetId === 'string' ? obj.fleetId.trim() : '';
+    const sectorId =
+      typeof obj.sectorId === 'string' ? obj.sectorId.trim() : '';
+    const purpose = obj.purpose as CommanderLoanPurpose;
+    if (!fleetId || !sectorId || !VALID_CMDR_LOAN_PURPOSES.has(purpose)) {
+      continue;
+    }
+    if (cmdrIds && !cmdrIds.has(fleetId)) continue;
+    let gearMax: number | null = null;
+    if (obj.gearMax === null || obj.gearMax === undefined) {
+      gearMax = null;
+    } else if (
+      typeof obj.gearMax === 'number' &&
+      Number.isFinite(obj.gearMax) &&
+      Math.floor(obj.gearMax) >= 1
+    ) {
+      gearMax = Math.min(FLEETS_MAX_NUM, Math.floor(obj.gearMax));
+    } else {
+      continue;
+    }
+    let untilDay: number | null = null;
+    if (obj.untilDay === null || obj.untilDay === undefined) {
+      untilDay = null;
+    } else if (
+      typeof obj.untilDay === 'number' &&
+      Number.isFinite(obj.untilDay)
+    ) {
+      untilDay = Math.max(0, Math.floor(obj.untilDay));
+    }
+    const missionRef =
+      typeof obj.missionRef === 'string' && obj.missionRef.trim().length > 0
+        ? obj.missionRef.trim()
+        : undefined;
+    out.push({
+      fleetId,
+      sectorId,
+      purpose,
+      gearMax,
+      untilDay,
+      ...(missionRef !== undefined ? { missionRef } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * CMDR-1d2: Ends all active commander loans for `fleetId` (e.g. when moved, recalled,
+ * or joining escort from another base) and appends one fleetLog line if any were ended.
+ */
+/**
+ * CMDR-1f ITEM 6: A standing loan has no missionRef and no untilDay expiry.
+ */
+export function isStandingCommanderLoan(
+  loan: Pick<CommanderGearLoan, 'missionRef' | 'untilDay'> | null | undefined
+): boolean {
+  if (!loan) return false;
+  const noMissionRef =
+    loan.missionRef === undefined ||
+    loan.missionRef === null ||
+    (typeof loan.missionRef === 'string' && loan.missionRef.trim().length === 0);
+  const noUntilDay = loan.untilDay === null || loan.untilDay === undefined;
+  return noMissionRef && noUntilDay;
+}
+
+/**
+ * CMDR-1f ITEM 6: Returns true when `sectorId` still has at least one standing commander loan.
+ */
+export function hasStandingLoanForBase(
+  pilot: Pick<PilotAccount, 'cmdrLoans'>,
+  sectorId: string
+): boolean {
+  const loans = pilot.cmdrLoans;
+  if (!Array.isArray(loans) || loans.length === 0) return false;
+  return loans.some((l) => l.sectorId === sectorId && isStandingCommanderLoan(l));
+}
+
+const VALID_TF_ROLES: ReadonlySet<FleetRole> = new Set([
+  'assault',
+  'defend',
+  'patrol',
+  'pirate',
+  'reserve',
+]);
+
+/**
+ * CMDR-1g ITEM 1: Sanitizes optional `pilot.taskForces` on save/load (save version stays 16).
+ */
+export function sanitizeTaskForces(
+  raw: unknown,
+  allyFleets?: readonly Fleet[] | null
+): TaskForce[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const validFleetIds =
+    Array.isArray(allyFleets) && allyFleets.length > 0
+      ? new Set(allyFleets.filter((f) => isCommanderFleet(f)).map((f) => f.id))
+      : null;
+  const seenIds = new Set<string>();
+  const out: TaskForce[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+    const targetSectorId =
+      typeof obj.targetSectorId === 'string' ? obj.targetSectorId.trim() : '';
+    if (!id || seenIds.has(id) || !targetSectorId) continue;
+
+    const rawName = typeof obj.name === 'string' ? obj.name.trim() : '';
+    const name = rawName.length > 0 ? rawName.slice(0, 48) : id;
+    const role: FleetRole =
+      typeof obj.role === 'string' && VALID_TF_ROLES.has(obj.role as FleetRole)
+        ? (obj.role as FleetRole)
+        : 'defend';
+    const days =
+      typeof obj.days === 'number' && Number.isFinite(obj.days) && obj.days >= 1
+        ? Math.floor(obj.days)
+        : null;
+    const leaderId =
+      typeof obj.leaderId === 'string' && obj.leaderId.trim().length > 0
+        ? obj.leaderId.trim()
+        : null;
+    const engageEarly = obj.engageEarly === true;
+    const createdDay =
+      typeof obj.createdDay === 'number' && Number.isFinite(obj.createdDay)
+        ? Math.max(0, Math.floor(obj.createdDay))
+        : 0;
+    const status: TaskForceStatus =
+      obj.status === 'active' ? 'active' : 'gathering';
+    const activeDay =
+      typeof obj.activeDay === 'number' && Number.isFinite(obj.activeDay)
+        ? Math.max(0, Math.floor(obj.activeDay))
+        : undefined;
+
+    const memberFleetIds: string[] = [];
+    const seenMembers = new Set<string>();
+    if (Array.isArray(obj.memberFleetIds)) {
+      for (const m of obj.memberFleetIds) {
+        if (typeof m !== 'string') continue;
+        const cleanM = m.trim();
+        if (!cleanM || seenMembers.has(cleanM)) continue;
+        if (validFleetIds && !validFleetIds.has(cleanM)) continue;
+        seenMembers.add(cleanM);
+        memberFleetIds.push(cleanM);
+      }
+    }
+
+    let originByFleetId: Record<string, TaskForceOriginRecord> | undefined;
+    if (obj.originByFleetId && typeof obj.originByFleetId === 'object') {
+      const cleanOrigins: Record<string, TaskForceOriginRecord> = {};
+      for (const [fid, rec] of Object.entries(
+        obj.originByFleetId as Record<string, unknown>
+      )) {
+        if (!rec || typeof rec !== 'object') continue;
+        const r = rec as Record<string, unknown>;
+        const sectorId =
+          typeof r.sectorId === 'string' ? r.sectorId.trim() : '';
+        if (!sectorId) continue;
+        const origStatus: 'capital' | 'at_base' | 'escort' =
+          r.status === 'escort'
+            ? 'escort'
+            : r.status === 'capital'
+              ? 'capital'
+              : 'at_base';
+        const origRole: FleetRole =
+          typeof r.role === 'string' && VALID_TF_ROLES.has(r.role as FleetRole)
+            ? (r.role as FleetRole)
+            : 'reserve';
+        cleanOrigins[fid] = { sectorId, status: origStatus, role: origRole };
+      }
+      if (Object.keys(cleanOrigins).length > 0) {
+        originByFleetId = cleanOrigins;
+      }
+    }
+
+    let pendingMembers: TaskForcePendingMember[] | undefined;
+    if (Array.isArray(obj.pendingMembers)) {
+      const cleanPending: TaskForcePendingMember[] = [];
+      const seenPending = new Set<string>();
+      for (const pm of obj.pendingMembers) {
+        if (!pm || typeof pm !== 'object') continue;
+        const p = pm as Record<string, unknown>;
+        const sourceFleetId =
+          typeof p.sourceFleetId === 'string' ? p.sourceFleetId.trim() : '';
+        const gear =
+          typeof p.gear === 'number' && Number.isFinite(p.gear)
+            ? Math.floor(p.gear)
+            : 0;
+        if (!sourceFleetId || gear < 1 || seenPending.has(sourceFleetId)) continue;
+        if (validFleetIds && !validFleetIds.has(sourceFleetId)) continue;
+        seenPending.add(sourceFleetId);
+        const pLeaderId =
+          typeof p.leaderId === 'string' && p.leaderId.trim().length > 0
+            ? p.leaderId.trim()
+            : null;
+        cleanPending.push({
+          sourceFleetId,
+          gear,
+          wholeFleet: p.wholeFleet === true,
+          ...(pLeaderId !== null ? { leaderId: pLeaderId } : {}),
+        });
+      }
+      if (cleanPending.length > 0) {
+        pendingMembers = cleanPending;
+      }
+    }
+
+    if (memberFleetIds.length === 0 && (!pendingMembers || pendingMembers.length === 0)) {
+      continue;
+    }
+
+    seenIds.add(id);
+    out.push({
+      id,
+      name,
+      targetSectorId,
+      role,
+      days,
+      leaderId,
+      memberFleetIds,
+      engageEarly,
+      createdDay,
+      status,
+      ...(activeDay !== undefined ? { activeDay } : {}),
+      ...(originByFleetId !== undefined ? { originByFleetId } : {}),
+      ...(pendingMembers !== undefined ? { pendingMembers } : {}),
+    });
+  }
+
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * CMDR-1g ITEM 3: Returns true when `fleet` belongs to a gathering task force
+ * with `engageEarly === false`, so it waits and does NOT join battles or defence.
+ */
+export function isFleetWaitingInGatheringTaskForce(
+  pilot: { taskForces?: readonly TaskForce[] } | null | undefined,
+  fleet: Pick<Fleet, 'id' | 'taskForceId'> | null | undefined
+): boolean {
+  if (!fleet?.taskForceId || !pilot?.taskForces || pilot.taskForces.length === 0) {
+    return false;
+  }
+  const tf = pilot.taskForces.find((g) => g.id === fleet.taskForceId);
+  if (!tf) return false;
+  return tf.status === 'gathering' && !tf.engageEarly;
+}
+
+/**
+ * CMDR-1f ITEM 6: Repairs any base whose `cmdrHelp` is `'auto'` without a standing loan
+ * back to `'ask'` (covers old saves and post-loan-removal state).
+ */
+export function repairOrphanAutoHelpBases(pilot: PilotAccount): PilotAccount {
+  const baseStates = pilot.baseStates;
+  if (!baseStates || typeof baseStates !== 'object') return pilot;
+  let changed = false;
+  const nextBaseStates: PilotAccount['baseStates'] = { ...baseStates };
+  for (const [secId, bs] of Object.entries(baseStates)) {
+    if (bs?.cmdrHelp === 'auto' && !hasStandingLoanForBase(pilot, secId)) {
+      nextBaseStates[secId] = { ...bs, cmdrHelp: 'ask' };
+      changed = true;
+    }
+  }
+  return changed ? { ...pilot, baseStates: nextBaseStates } : pilot;
+}
+
+export function endCommanderLoansForFleet(
+  pilot: PilotAccount,
+  fleetId: string,
+  currentDay: number,
+  reason: 'move' | 'recall' | 'join_escort',
+  logSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize
+): PilotAccount {
+  const existing = pilot.cmdrLoans;
+  if (!Array.isArray(existing) || existing.length === 0) return pilot;
+  const removedLoans = existing.filter((l) => l.fleetId === fleetId);
+  const remaining = existing.filter((l) => l.fleetId !== fleetId);
+  const removed = removedLoans.length;
+  if (removed <= 0) return pilot;
+
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  const fleetName = fleet?.name ?? fleetId;
+  const reasonVi =
+    reason === 'recall'
+      ? 'được triệu hồi'
+      : reason === 'join_escort'
+        ? 'gia nhập nhóm hộ vệ'
+        : 'di chuyển';
+  const reasonEn =
+    reason === 'recall'
+      ? 'recalled'
+      : reason === 'join_escort'
+        ? 'joined escort'
+        : 'moved';
+
+  const logEntry: FleetLogEntry = {
+    day: Math.max(0, Math.floor(currentDay || 0)),
+    faction: 'ally',
+    fleetId,
+    kind: 'order_cmd',
+    params: {
+      fleetName,
+      endedLoans: removed,
+      reason,
+    },
+    textVi: `${fleetName} ${reasonVi}: kết thúc ${removed} lệnh cho mượn GEAR`,
+    textEn: `${fleetName} ${reasonEn}: ended ${removed} GEAR loan(s)`,
+  };
+
+  // CMDR-1f ITEM 6: Any affected base with cmdrHelp === 'auto' and no remaining standing loan reverts to 'ask'.
+  const affectedSectors = new Set(removedLoans.map((l) => l.sectorId));
+  let nextBaseStates = pilot.baseStates;
+  let baseStatesChanged = false;
+  for (const secId of affectedSectors) {
+    const bs = nextBaseStates?.[secId];
+    if (
+      bs?.cmdrHelp === 'auto' &&
+      !remaining.some((l) => l.sectorId === secId && isStandingCommanderLoan(l))
+    ) {
+      if (!baseStatesChanged) {
+        nextBaseStates = { ...pilot.baseStates };
+        baseStatesChanged = true;
+      }
+      nextBaseStates[secId] = { ...bs, cmdrHelp: 'ask' };
+    }
+  }
+
+  const nextPilot: PilotAccount = {
+    ...pilot,
+    ...(baseStatesChanged ? { baseStates: nextBaseStates } : {}),
+    fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], logSize),
+  };
+  if (remaining.length > 0) {
+    nextPilot.cmdrLoans = remaining;
+  } else {
+    delete nextPilot.cmdrLoans;
+  }
+  return nextPilot;
 }
 
 export function sanitizeCommanderFleetsConfig(
@@ -400,10 +1049,171 @@ export function sanitizeCommanderFleetsConfig(
       0,
       FLEETS_MAX_NUM
     ),
-    upkeepWalletPct: clampPct(raw.upkeepWalletPct, def.upkeepWalletPct),
+    upkeepNationPct: clampPct(raw.upkeepNationPct, def.upkeepNationPct),
+    nationMonthlyCapCr: clampInt(
+      raw.nationMonthlyCapCr,
+      def.nationMonthlyCapCr,
+      0,
+      FLEETS_MAX_NUM
+    ),
+    councilProposalDays: clampInt(
+      raw.councilProposalDays,
+      def.councilProposalDays,
+      1,
+      FLEETS_MAX_NUM
+    ),
+    councilProposalFactorPct: clampPct(
+      raw.councilProposalFactorPct,
+      def.councilProposalFactorPct
+    ),
     escortMin: clampInt(raw.escortMin, def.escortMin, 0, FLEETS_MAX_NUM),
     joinDaysMin,
     joinDaysMax,
+    escortSharePct: sanitizeCommanderEscortShareConfig(raw.escortSharePct),
+    baseKeepHomePct: clampPct(raw.baseKeepHomePct, def.baseKeepHomePct),
+    helpMode: sanitizeCommanderBaseHelpMode(
+      raw.helpMode,
+      def.helpMode ?? 'ask'
+    ),
+    helpDeadlineDays: clampInt(
+      raw.helpDeadlineDays,
+      def.helpDeadlineDays ?? 3,
+      1,
+      FLEETS_MAX_NUM
+    ),
+    helpRetryDays: clampInt(
+      raw.helpRetryDays,
+      def.helpRetryDays ?? 30,
+      0,
+      FLEETS_MAX_NUM
+    ),
+    orderPriority: sanitizeCommanderOrderPriorityConfig(raw.orderPriority),
+    openRoad: sanitizeCommanderOpenRoadConfig(raw.openRoad),
+  };
+}
+
+/**
+ * CMDR-1c ITEM 1: Returns ally commander escort fleets with `status === 'escort'`
+ * and `ready > 0`, ordered by `pilot.cmdrEscortOrder` (then list order).
+ */
+export function getEscortFleetsForBattle(
+  pilot: PilotAccount,
+  rawFleetsCfg?: Partial<FleetsConfig> | null
+): Fleet[] {
+  const fleetsCfg = sanitizeFleetsConfig(rawFleetsCfg);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!fleetsCfg.switchOn || !cmdrCfg.switchOn) return [];
+  const allyList = pilot.fleets?.ally ?? [];
+  const eligible = allyList.filter(
+    (f) =>
+      isCommanderFleet(f) &&
+      f.status === 'escort' &&
+      Math.max(0, Math.floor(f.pool.ready)) > 0
+  );
+  if (eligible.length <= 1) return eligible;
+  const order = Array.isArray(pilot.cmdrEscortOrder) ? pilot.cmdrEscortOrder : [];
+  if (order.length === 0) return eligible;
+  const rankById = new Map<string, number>();
+  for (let i = 0; i < order.length; i++) {
+    if (!rankById.has(order[i])) {
+      rankById.set(order[i], i);
+    }
+  }
+  return [...eligible].sort((a, b) => {
+    const ra = rankById.get(a.id);
+    const rb = rankById.get(b.id);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+/**
+ * CMDR-1c ITEM 2b: Resolves the effective escort share (%) for a battle kind,
+ * preferring per-save `pilot.cmdrEscortShare` over config `fleets.commander.escortSharePct`.
+ */
+export function resolveCommanderEscortSharePct(
+  pilot: PilotAccount,
+  key: CommanderEscortShareKey,
+  rawFleetsCfg?: Partial<FleetsConfig> | null
+): number {
+  const cmdrCfg = sanitizeCommanderFleetsConfig(
+    sanitizeFleetsConfig(rawFleetsCfg).commander
+  );
+  const pilotVal = pilot.cmdrEscortShare?.[key];
+  if (typeof pilotVal === 'number' && Number.isFinite(pilotVal)) {
+    return clampPct(pilotVal, cmdrCfg.escortSharePct[key]);
+  }
+  return cmdrCfg.escortSharePct[key];
+}
+
+export function cloneFleetSupportConfig(
+  cfg: FleetSupportConfig = DEFAULT_FLEET_SUPPORT_CONFIG
+): FleetSupportConfig {
+  return {
+    powerPerGear: cfg.powerPerGear,
+    commanderPowerPerGear: cfg.commanderPowerPerGear,
+    lossWinPct: cfg.lossWinPct,
+    lossLosePct: cfg.lossLosePct,
+    helpMaxGear: cfg.helpMaxGear ?? null,
+  };
+}
+
+export function sanitizeFleetSupportConfig(
+  raw?: Partial<FleetSupportConfig> | null
+): FleetSupportConfig {
+  const def = DEFAULT_FLEET_SUPPORT_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneFleetSupportConfig(def);
+  }
+  const helpMaxGear =
+    raw.helpMaxGear === null || raw.helpMaxGear === undefined
+      ? null
+      : typeof raw.helpMaxGear === 'number' &&
+          Number.isFinite(raw.helpMaxGear) &&
+          raw.helpMaxGear >= 0
+        ? Math.min(FLEETS_MAX_NUM, Math.floor(raw.helpMaxGear))
+        : null;
+  return {
+    powerPerGear: clampInt(raw.powerPerGear, def.powerPerGear, 0, FLEETS_MAX_NUM),
+    commanderPowerPerGear: clampInt(
+      raw.commanderPowerPerGear,
+      def.commanderPowerPerGear,
+      0,
+      FLEETS_MAX_NUM
+    ),
+    lossWinPct: clampPct(raw.lossWinPct, def.lossWinPct),
+    lossLosePct: clampPct(raw.lossLosePct, def.lossLosePct),
+    helpMaxGear,
+  };
+}
+
+export function cloneFleetRanksConfig(
+  cfg: FleetRanksConfig = DEFAULT_FLEET_RANKS_CONFIG
+): FleetRanksConfig {
+  return {
+    vicePer: cfg.vicePer,
+    officerPer: cfg.officerPer,
+    captainPct: cfg.captainPct,
+    vicePct: cfg.vicePct,
+    officerPct: cfg.officerPct,
+  };
+}
+
+export function sanitizeFleetRanksConfig(
+  raw?: Partial<FleetRanksConfig> | null
+): FleetRanksConfig {
+  const def = DEFAULT_FLEET_RANKS_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneFleetRanksConfig(def);
+  }
+  return {
+    vicePer: clampInt(raw.vicePer, def.vicePer, 1, FLEETS_MAX_NUM),
+    officerPer: clampInt(raw.officerPer, def.officerPer, 1, FLEETS_MAX_NUM),
+    captainPct: clampInt(raw.captainPct, def.captainPct, 0, 500),
+    vicePct: clampInt(raw.vicePct, def.vicePct, 0, 500),
+    officerPct: clampInt(raw.officerPct, def.officerPct, 0, 500),
   };
 }
 
@@ -433,6 +1243,10 @@ export function cloneFleetsConfig(
     speedMult: cloneFleetSpeedMultConfig(
       cfg.speedMult ?? DEFAULT_FLEET_SPEED_MULT
     ),
+    support: cloneFleetSupportConfig(
+      cfg.support ?? DEFAULT_FLEET_SUPPORT_CONFIG
+    ),
+    ranks: cloneFleetRanksConfig(cfg.ranks ?? DEFAULT_FLEET_RANKS_CONFIG),
   };
 }
 
@@ -530,6 +1344,8 @@ export function sanitizeFleetsConfig(
     hire: sanitizeFleetHireConfig(raw.hire),
     commander: sanitizeCommanderFleetsConfig(raw.commander),
     speedMult: sanitizeFleetSpeedMultConfig(raw.speedMult),
+    support: sanitizeFleetSupportConfig(raw.support),
+    ranks: sanitizeFleetRanksConfig(raw.ranks),
   };
 }
 
@@ -663,22 +1479,24 @@ export function getCommanderFleets(list: readonly Fleet[] | undefined): Fleet[] 
 }
 
 /**
- * CMDR-1a effective GEAR cap for a fleet:
- * - maxGear === undefined -> flagship.gearCap
+ * CMDR-1a / CMDR-1f effective GEAR cap for a fleet:
  * - maxGear defined -> max(0, maxGear + (flagship.gearCap - firstFlagship.gearCap))
+ * - maxGear undefined -> max(100, current GEAR) + (flagship.gearCap - firstFlagship.gearCap)
+ *   (e.g. cruiser 100, carrier +10 = 110).
  */
 export function getFleetGearCap(
-  fleet: Pick<Fleet, 'flagship' | 'maxGear'>,
+  fleet: Pick<Fleet, 'flagship' | 'maxGear'> & { pool?: Fleet['pool'] },
   rawCfg?: Partial<FleetsConfig> | null
 ): number {
   const safe = sanitizeFleetsConfig(rawCfg);
   const fs = getFlagshipConfig(fleet.flagship, safe);
-  if (fleet.maxGear === undefined) {
-    return fs.gearCap;
-  }
   const firstCap =
     safe.flagships[0]?.gearCap ?? DEFAULT_FLEET_FLAGSHIPS[0].gearCap;
-  return Math.max(0, Math.floor(fleet.maxGear) + (fs.gearCap - firstCap));
+  const baseMaxGear =
+    fleet.maxGear !== undefined
+      ? Math.floor(fleet.maxGear)
+      : Math.max(100, fleet.pool ? fleetTotalGear({ pool: fleet.pool }) : 100);
+  return Math.max(0, baseMaxGear + (fs.gearCap - firstCap));
 }
 
 export function getFleetShortName(name: string): string {
@@ -696,6 +1514,187 @@ export function fleetTotalGear(fleet: Pick<Fleet, 'pool'>): number {
     Math.max(0, Math.floor(fleet.pool.ready)) +
     (Array.isArray(fleet.pool.damagedUntil) ? fleet.pool.damagedUntil.length : 0)
   );
+}
+
+// ---------------------------------------------------------------------------
+// CMDR-1f ITEM 2 — Fleet command rank seats & reserve reconciliation
+// ---------------------------------------------------------------------------
+
+export interface FleetCommandSeatInfo {
+  currentGear: number;
+  viceSeats: number;
+  officerSeats: number;
+  seatedCaptain: number;
+  seatedVices: number;
+  seatedOfficers: number;
+  seatedLeaders: number;
+  /** Display-only "Lính" = max(0, currentGear - seatedLeaders). */
+  soldiers: number;
+}
+
+export function getFleetCommandSeatCounts(
+  currentGear: number,
+  rawRanks?: Partial<FleetRanksConfig> | null
+): { viceSeats: number; officerSeats: number } {
+  const ranks = sanitizeFleetRanksConfig(rawRanks);
+  const safeCurrent = Math.max(0, Math.floor(currentGear));
+  // Leaders may never outnumber members: totalLeaders <= floor(current / 2).
+  // Captain holds 1 seat, so remaining non-captain leader seats = max(0, floor(current / 2) - 1).
+  const maxNonCaptain = Math.max(0, Math.floor(safeCurrent / 2) - 1);
+  const rawVices = Math.max(1, Math.floor(safeCurrent / ranks.vicePer));
+  const viceSeats = Math.min(rawVices, maxNonCaptain);
+  const rawOfficers = Math.floor(safeCurrent / ranks.officerPer);
+  const officerSeats = Math.min(rawOfficers, Math.max(0, maxNonCaptain - viceSeats));
+  return { viceSeats, officerSeats };
+}
+
+export function getFleetCommandSeatInfo(
+  fleet: Pick<Fleet, 'pool' | 'admiralId' | 'command'>,
+  rawRanks?: Partial<FleetRanksConfig> | null
+): FleetCommandSeatInfo {
+  const currentGear = fleetTotalGear(fleet);
+  const { viceSeats, officerSeats } = getFleetCommandSeatCounts(currentGear, rawRanks);
+  const seatedCaptain = fleet.admiralId ? 1 : 0;
+  const seatedVices = (fleet.command?.vices ?? [])
+    .slice(0, viceSeats)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0).length;
+  const seatedOfficers = (fleet.command?.officers ?? [])
+    .slice(0, officerSeats)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0).length;
+  const seatedLeaders = seatedCaptain + seatedVices + seatedOfficers;
+  return {
+    currentGear,
+    viceSeats,
+    officerSeats,
+    seatedCaptain,
+    seatedVices,
+    seatedOfficers,
+    seatedLeaders,
+    soldiers: Math.max(0, currentGear - seatedLeaders),
+  };
+}
+
+/**
+ * Reconciles `fleet.command` seats against current GEAR count.
+ * - If `fleet.command` is undefined, returns the fleet untouched (backwards-compatible).
+ * - If seats shrink, extra seated vices/officers move to `command.reserve` (never deleted).
+ */
+export function reconcileFleetCommandSeats(
+  fleet: Fleet,
+  rawRanks?: Partial<FleetRanksConfig> | null
+): Fleet {
+  if (!fleet.command) return fleet;
+  const { viceSeats, officerSeats } = getFleetCommandSeatCounts(
+    fleetTotalGear(fleet),
+    rawRanks
+  );
+  const prevVices = Array.isArray(fleet.command.vices) ? fleet.command.vices : [];
+  const prevOfficers = Array.isArray(fleet.command.officers)
+    ? fleet.command.officers
+    : [];
+  const nextReserve: string[] = [];
+  const seenReserve = new Set<string>();
+  const pushReserve = (id: string | null | undefined) => {
+    if (typeof id !== 'string') return;
+    const clean = id.trim();
+    if (!clean || seenReserve.has(clean)) return;
+    seenReserve.add(clean);
+    nextReserve.push(clean);
+  };
+  for (const r of fleet.command.reserve ?? []) {
+    pushReserve(r);
+  }
+
+  const nextVices: (string | null)[] = [];
+  for (let i = 0; i < viceSeats; i++) {
+    nextVices.push(prevVices[i] ?? null);
+  }
+  for (let i = viceSeats; i < prevVices.length; i++) {
+    if (prevVices[i]) pushReserve(prevVices[i]);
+  }
+
+  const nextOfficers: (string | null)[] = [];
+  for (let i = 0; i < officerSeats; i++) {
+    nextOfficers.push(prevOfficers[i] ?? null);
+  }
+  for (let i = officerSeats; i < prevOfficers.length; i++) {
+    if (prevOfficers[i]) pushReserve(prevOfficers[i]);
+  }
+
+  const nextCommand: FleetCommandState = {
+    vices: nextVices,
+    officers: nextOfficers,
+    reserve: nextReserve,
+    ...(fleet.command.transit && fleet.command.transit.length > 0
+      ? { transit: fleet.command.transit.map((t) => ({ ...t })) }
+      : {}),
+  };
+  return {
+    ...fleet,
+    command: nextCommand,
+  };
+}
+
+/**
+ * Checks whether `admiralId` is currently in transfer transit ("đang điều chuyển") on `fleet`.
+ */
+export function isFleetLeaderInTransit(
+  fleet: Pick<Fleet, 'command'> | null | undefined,
+  admiralId: string | null | undefined,
+  currentDay?: number
+): boolean {
+  if (!admiralId || !fleet?.command?.transit || fleet.command.transit.length === 0) {
+    return false;
+  }
+  const entry = fleet.command.transit.find((t) => t.admiralId === admiralId);
+  if (!entry) return false;
+  if (typeof currentDay === 'number' && Number.isFinite(currentDay)) {
+    return Math.floor(currentDay) < entry.arriveDay;
+  }
+  return true;
+}
+
+export type DetachmentDailyTickHook = (
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+) => PilotAccount;
+
+interface DetachmentHookHolder {
+  (hook: DetachmentDailyTickHook | null): void;
+  _hook?: DetachmentDailyTickHook | null;
+}
+
+export function registerDetachmentDailyTickHook(
+  hook: DetachmentDailyTickHook | null
+): void {
+  (registerDetachmentDailyTickHook as DetachmentHookHolder)._hook = hook;
+}
+
+function getDetachmentDailyTickHook(): DetachmentDailyTickHook | null {
+  return (registerDetachmentDailyTickHook as DetachmentHookHolder)._hook ?? null;
+}
+
+/** CMDR-1g ITEM 3/5: Hook registered by `taskForces.ts` so daily fleet ticks step gathering/active/expiry without circular imports. */
+export type TaskForceDailyTickHook = (
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+) => PilotAccount;
+
+interface TaskForceHookHolder {
+  (hook: TaskForceDailyTickHook | null): void;
+  _hook?: TaskForceDailyTickHook | null;
+}
+
+export function registerTaskForceDailyTickHook(
+  hook: TaskForceDailyTickHook | null
+): void {
+  (registerTaskForceDailyTickHook as TaskForceHookHolder)._hook = hook;
+}
+
+function getTaskForceDailyTickHook(): TaskForceDailyTickHook | null {
+  return (registerTaskForceDailyTickHook as TaskForceHookHolder)._hook ?? null;
 }
 
 export function getCapitalSectorIdForFaction(
@@ -861,7 +1860,6 @@ export function createInitialPilotFleets(
   const cfg = sanitizeFleetsConfig(rawCfg);
   const cmdrCfg = sanitizeCommanderFleetsConfig(cfg.commander);
   const defaultFlagship = cfg.flagships[0]?.id ?? 'cruiser';
-  const defaultCap = cfg.flagships[0]?.gearCap ?? 20;
 
   const buildFaction = (
     faction: FleetFaction
@@ -884,7 +1882,6 @@ export function createInitialPilotFleets(
     for (let i = 0; i < cfg.startFleets; i++) {
       const gearHere = Math.min(
         remainingCeiling,
-        defaultCap,
         Math.max(0, cfg.startGearPerFleet)
       );
       remainingCeiling = Math.max(0, remainingCeiling - gearHere);
@@ -896,6 +1893,7 @@ export function createInitialPilotFleets(
         id,
         name,
         faction,
+        maxGear: Math.max(100, gearHere),
         flagship: defaultFlagship,
         role: 'reserve',
         status: 'capital',
@@ -1000,13 +1998,29 @@ function sanitizeSingleFleet(
     (obj.kind === 'commander' || obj.kind === 'national')
       ? obj.kind
       : undefined;
-  const maxGear =
+  const pool = sanitizeRecoveryPool(obj.pool);
+  const currentTotalGear = fleetTotalGear({ pool });
+  const rawMaxGear =
     typeof obj.maxGear === 'number' &&
     Number.isFinite(obj.maxGear) &&
     obj.maxGear >= 0
       ? Math.min(FLEETS_MAX_NUM, Math.floor(obj.maxGear))
       : undefined;
-  const pool = sanitizeRecoveryPool(obj.pool);
+  // CMDR-1f ITEM 1: Old & new national fleets get maxGear = max(100, current GEAR).
+  const maxGear =
+    kind !== 'commander'
+      ? rawMaxGear !== undefined
+        ? Math.max(rawMaxGear, currentTotalGear)
+        : Math.max(100, currentTotalGear)
+      : rawMaxGear;
+  const helpMaxGear: number | null | undefined =
+    obj.helpMaxGear === null
+      ? null
+      : typeof obj.helpMaxGear === 'number' &&
+          Number.isFinite(obj.helpMaxGear) &&
+          obj.helpMaxGear >= 0
+        ? Math.min(FLEETS_MAX_NUM, Math.floor(obj.helpMaxGear))
+        : undefined;
   const autoOrders =
     obj.autoOrders !== undefined
       ? Boolean(obj.autoOrders)
@@ -1059,13 +2073,42 @@ function sanitizeSingleFleet(
     obj.gearLevelBonus > 0
       ? Math.floor(obj.gearLevelBonus)
       : undefined;
+  const isCmdr = faction === 'ally' && kind === 'commander';
+  const currentOrder = isCmdr
+    ? sanitizeCommanderFleetOrder(obj.currentOrder)
+    : undefined;
+  const pendingOrder = isCmdr
+    ? sanitizeCommanderQueuedOrder(obj.pendingOrder)
+    : undefined;
+  const blockedBy =
+    isCmdr && typeof obj.blockedBy === 'string' && obj.blockedBy.trim().length > 0
+      ? obj.blockedBy.trim()
+      : undefined;
+  const finalGoal = isCmdr
+    ? sanitizeCommanderQueuedOrder(obj.finalGoal)
+    : undefined;
+  const openRoadOff =
+    isCmdr && obj.openRoadOff === true ? true : undefined;
+  const lastOpenRoadAttackDay =
+    isCmdr &&
+    typeof obj.lastOpenRoadAttackDay === 'number' &&
+    Number.isFinite(obj.lastOpenRoadAttackDay)
+      ? Math.max(0, Math.floor(obj.lastOpenRoadAttackDay))
+      : undefined;
+  const command = sanitizeFleetCommandState(obj.command);
+  const detachedFrom = sanitizeFleetDetachedFrom(obj.detachedFrom);
+  const taskForceId =
+    isCmdr && typeof obj.taskForceId === 'string' && obj.taskForceId.trim().length > 0
+      ? obj.taskForceId.trim()
+      : undefined;
 
-  return {
+  const builtFleet: Fleet = {
     id,
     name,
     faction,
     ...(kind !== undefined ? { kind } : {}),
     ...(maxGear !== undefined ? { maxGear } : {}),
+    ...(helpMaxGear !== undefined ? { helpMaxGear } : {}),
     flagship,
     role,
     status,
@@ -1086,6 +2129,202 @@ function sanitizeSingleFleet(
     ...(flagshipChangeUntil !== undefined ? { flagshipChangeUntil } : {}),
     ...(pendingFlagship !== undefined ? { pendingFlagship } : {}),
     ...(preBattleStatus !== undefined ? { preBattleStatus } : {}),
+    ...(currentOrder !== undefined ? { currentOrder } : {}),
+    ...(pendingOrder !== undefined ? { pendingOrder } : {}),
+    ...(blockedBy !== undefined ? { blockedBy } : {}),
+    ...(finalGoal !== undefined ? { finalGoal } : {}),
+    ...(openRoadOff !== undefined ? { openRoadOff } : {}),
+    ...(lastOpenRoadAttackDay !== undefined ? { lastOpenRoadAttackDay } : {}),
+    ...(command !== undefined ? { command } : {}),
+    ...(detachedFrom !== undefined ? { detachedFrom } : {}),
+    ...(taskForceId !== undefined ? { taskForceId } : {}),
+  };
+  return builtFleet.command
+    ? reconcileFleetCommandSeats(builtFleet, cfg.ranks)
+    : builtFleet;
+}
+
+const VALID_FLEET_RANKS: ReadonlySet<FleetRank> = new Set([
+  'captain',
+  'vice',
+  'officer',
+]);
+
+function sanitizeFleetCommandState(raw: unknown): FleetCommandState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const cleanSeatList = (val: unknown): (string | null)[] => {
+    if (!Array.isArray(val)) return [];
+    return val.map((item) =>
+      typeof item === 'string' && item.trim().length > 0 ? item.trim() : null
+    );
+  };
+  const vices = cleanSeatList(obj.vices);
+  const officers = cleanSeatList(obj.officers);
+  const reserve: string[] = [];
+  const seenReserve = new Set<string>();
+  if (Array.isArray(obj.reserve)) {
+    for (const item of obj.reserve) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (!clean || seenReserve.has(clean)) continue;
+      seenReserve.add(clean);
+      reserve.push(clean);
+    }
+  }
+  let transit: FleetLeaderTransit[] | undefined;
+  if (Array.isArray(obj.transit)) {
+    const cleanedTransit: FleetLeaderTransit[] = [];
+    const seenTransit = new Set<string>();
+    for (const item of obj.transit) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const t = item as Record<string, unknown>;
+      const admId =
+        typeof t.admiralId === 'string' && t.admiralId.trim().length > 0
+          ? t.admiralId.trim()
+          : '';
+      if (!admId || seenTransit.has(admId)) continue;
+      if (typeof t.arriveDay !== 'number' || !Number.isFinite(t.arriveDay)) {
+        continue;
+      }
+      seenTransit.add(admId);
+      cleanedTransit.push({
+        admiralId: admId,
+        arriveDay: Math.max(0, Math.floor(t.arriveDay)),
+        ...(typeof t.fromSectorId === 'string' && t.fromSectorId.trim().length > 0
+          ? { fromSectorId: t.fromSectorId.trim() }
+          : {}),
+        ...(typeof t.toSectorId === 'string' && t.toSectorId.trim().length > 0
+          ? { toSectorId: t.toSectorId.trim() }
+          : {}),
+      });
+    }
+    if (cleanedTransit.length > 0) {
+      transit = cleanedTransit;
+    }
+  }
+  return {
+    vices,
+    officers,
+    reserve,
+    ...(transit ? { transit } : {}),
+  };
+}
+
+function sanitizeFleetDetachedFrom(raw: unknown): FleetDetachedFrom | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const fleetId =
+    typeof obj.fleetId === 'string' && obj.fleetId.trim().length > 0
+      ? obj.fleetId.trim()
+      : '';
+  if (!fleetId) return undefined;
+  const returnDay =
+    obj.returnDay === null || obj.returnDay === undefined
+      ? null
+      : typeof obj.returnDay === 'number' && Number.isFinite(obj.returnDay)
+        ? Math.max(0, Math.floor(obj.returnDay))
+        : null;
+  const leaderRank: FleetRank =
+    typeof obj.leaderRank === 'string' &&
+    VALID_FLEET_RANKS.has(obj.leaderRank as FleetRank)
+      ? (obj.leaderRank as FleetRank)
+      : 'officer';
+  const originSeat =
+    typeof obj.originSeat === 'number' &&
+    Number.isFinite(obj.originSeat) &&
+    obj.originSeat >= 0
+      ? Math.floor(obj.originSeat)
+      : undefined;
+  const returning = obj.returning === true ? true : undefined;
+  return {
+    fleetId,
+    returnDay,
+    leaderRank,
+    ...(originSeat !== undefined ? { originSeat } : {}),
+    ...(returning ? { returning: true } : {}),
+  };
+}
+
+const VALID_COMMANDER_ORDER_KINDS: ReadonlySet<CommanderOrderKind> = new Set([
+  'top',
+  'emergencyDefend',
+  'openRoad',
+  'escort',
+  'defend',
+  'assault',
+  'helpMission',
+  'patrol',
+  'pirate',
+  'wait',
+]);
+
+const VALID_COMMANDER_QUEUED_ACTIONS: ReadonlySet<CommanderQueuedOrder['action']> =
+  new Set(['move', 'recall', 'joinEscort', 'leaveEscort']);
+
+function sanitizeCommanderFleetOrder(raw: unknown): CommanderFleetOrder | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.kind !== 'string' ||
+    !VALID_COMMANDER_ORDER_KINDS.has(obj.kind as CommanderOrderKind)
+  ) {
+    return undefined;
+  }
+  const kind = obj.kind as CommanderOrderKind;
+  const priority = clampInt(
+    obj.priority,
+    DEFAULT_COMMANDER_ORDER_PRIORITY[kind],
+    1,
+    10
+  );
+  const day = clampInt(obj.day, 0, 0, FLEETS_MAX_NUM);
+  return { kind, priority, day };
+}
+
+function sanitizeCommanderQueuedOrder(
+  raw: unknown
+): CommanderQueuedOrder | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.action !== 'string' ||
+    !VALID_COMMANDER_QUEUED_ACTIONS.has(
+      obj.action as CommanderQueuedOrder['action']
+    )
+  ) {
+    return undefined;
+  }
+  if (
+    typeof obj.kind !== 'string' ||
+    !VALID_COMMANDER_ORDER_KINDS.has(obj.kind as CommanderOrderKind)
+  ) {
+    return undefined;
+  }
+  const action = obj.action as CommanderQueuedOrder['action'];
+  const kind = obj.kind as CommanderOrderKind;
+  const priority = clampInt(
+    obj.priority,
+    DEFAULT_COMMANDER_ORDER_PRIORITY[kind],
+    1,
+    10
+  );
+  const day = clampInt(obj.day, 0, 0, FLEETS_MAX_NUM);
+  const targetId =
+    typeof obj.targetId === 'string' && obj.targetId.trim().length > 0
+      ? obj.targetId.trim()
+      : undefined;
+  const role =
+    typeof obj.role === 'string' && VALID_ROLES.has(obj.role as FleetRole)
+      ? (obj.role as FleetRole)
+      : undefined;
+  return {
+    action,
+    kind,
+    priority,
+    day,
+    ...(targetId !== undefined ? { targetId } : {}),
+    ...(role !== undefined ? { role } : {}),
   };
 }
 
@@ -1187,6 +2426,7 @@ export function sanitizePilotFleets(
     obj.lastCmdrUpkeepMonth >= 0
       ? Math.floor(obj.lastCmdrUpkeepMonth)
       : undefined;
+  const lastCmdrUpkeep = sanitizeCommanderUpkeepRecord(obj.lastCmdrUpkeep);
 
   return {
     ally: allyList,
@@ -1202,6 +2442,38 @@ export function sanitizePilotFleets(
     ...(lastAiHireMonth !== undefined ? { lastAiHireMonth } : {}),
     ...(commanderInit ? { commanderInit: true } : {}),
     ...(lastCmdrUpkeepMonth !== undefined ? { lastCmdrUpkeepMonth } : {}),
+    ...(lastCmdrUpkeep !== undefined ? { lastCmdrUpkeep } : {}),
+  };
+}
+
+/**
+ * CMDR-1c2 ITEM 3: Sanitizes optional `pilot.fleets.lastCmdrUpkeep` record on save load.
+ */
+export function sanitizeCommanderUpkeepRecord(
+  raw: unknown
+): CommanderUpkeepRecord | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const day =
+    typeof obj.day === 'number' && Number.isFinite(obj.day) && obj.day >= 0
+      ? Math.floor(obj.day)
+      : null;
+  const cost =
+    typeof obj.cost === 'number' && Number.isFinite(obj.cost) && obj.cost >= 0
+      ? Math.round(obj.cost)
+      : null;
+  if (day === null || cost === null) return undefined;
+  const nonNegInt = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0;
+  return {
+    day,
+    cost,
+    nationPaid: nonNegInt(obj.nationPaid),
+    walletPaid: nonNegInt(obj.walletPaid),
+    nationInPlace: nonNegInt(obj.nationInPlace),
+    debtAdded: nonNegInt(obj.debtAdded),
+    fundShort: Boolean(obj.fundShort),
+    capHit: Boolean(obj.capHit),
   };
 }
 
@@ -1277,6 +2549,301 @@ export interface FleetActionResult {
   reason?: string;
   pilot: PilotAccount;
   fleet?: Fleet;
+  /** CMDR-1e: Base id & display name when an order is queued behind a higher-priority order. */
+  queuedBaseId?: string;
+  queuedBaseName?: string;
+  /** CMDR-1e: Blocking base id when a cut-off commander fleet switches to openRoad. */
+  blockedBy?: string;
+}
+
+export interface CommanderPickOptions {
+  max: number;
+  posted: number;
+  escort: number;
+}
+
+/**
+ * CMDR-1d2 / CMDR-1e: Returns how many commander GEAR the chỉ huy may pick for a
+ * single base job or manual battle at `sectorId`:
+ * - `posted`: commander fleets posted at `sectorId` (`status === 'at_base'`)
+ * - `escort`: escort fleets ONLY when `getCommanderPosition(pilot)` is `sectorId`
+ */
+export function getCommanderPickOptions(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): CommanderPickOptions {
+  if (!pilot.fleets || !sectorId) return { max: 0, posted: 0, escort: 0 };
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  if (!fleetsCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!cmdrCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
+
+  let posted = 0;
+  for (const f of pilot.fleets.ally) {
+    if (!isCommanderFleet(f)) continue;
+    if (isFleetWaitingInGatheringTaskForce(pilot, f)) continue;
+    if (f.status === 'at_base' && f.locationId === sectorId) {
+      posted += Math.max(0, Math.floor(f.pool.ready));
+    }
+  }
+
+  let escort = 0;
+  if (getCommanderPosition(pilot, adminConfig) === sectorId) {
+    for (const f of getEscortFleetsForBattle(pilot, fleetsCfg)) {
+      if (f.status === 'escort') {
+        escort += Math.max(0, Math.floor(f.pool.ready));
+      }
+    }
+  }
+
+  return { max: posted + escort, posted, escort };
+}
+
+export function roleToCommanderOrderKind(
+  role: FleetRole,
+  isCapitalWait = false
+): CommanderOrderKind {
+  if (isCapitalWait || role === 'reserve') return 'wait';
+  if (role === 'defend') return 'defend';
+  if (role === 'assault') return 'assault';
+  if (role === 'patrol') return 'patrol';
+  if (role === 'pirate') return 'pirate';
+  return 'wait';
+}
+
+export function getCommanderOrderPriorityMap(
+  adminConfig?: Partial<AdminConfig> | null
+): CommanderOrderPriorityConfig {
+  const cmdrCfg = sanitizeCommanderFleetsConfig(adminConfig?.fleets?.commander);
+  return sanitizeCommanderOrderPriorityConfig(cmdrCfg.orderPriority);
+}
+
+export function isBaseUnderAttackOrBesieged(
+  pilot: PilotAccount,
+  sectorId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  if (!sectorId) return false;
+  const baseState = pilot.baseStates?.[sectorId];
+  if (baseState?.underAttack) return true;
+  const node = getMapNodeById(sectorId);
+  if (!node) return false;
+  const siege = getBaseSiege(
+    baseState,
+    node.baseType,
+    adminConfig?.baseSiege,
+    adminConfig?.baseLife,
+    adminConfig?.baseTypes,
+    node.baseTypeVariant
+  );
+  const pct = getSiegePct(siege);
+  const avgPct = Math.round((pct.shieldPct + pct.hpPct) / 2);
+  const threshold = clampPct(
+    baseState?.forceCommit?.managerAuto?.besiegedAvgPct ??
+      adminConfig?.forceCommit?.managerAuto?.besiegedAvgPct,
+    70
+  );
+  return avgPct < threshold;
+}
+
+export interface EffectiveCommanderPriority {
+  priority: number;
+  kind: CommanderOrderKind;
+  emergencyElevated: boolean;
+  baseId?: string;
+}
+
+/**
+ * CMDR-1e ITEM 1: Computes effective priority (1..10, 1 = highest) of a commander fleet.
+ * While posted at an allied base that is under attack or besieged below the managerAuto
+ * threshold, effective priority is elevated to at least `orderPriority.emergencyDefend` (2).
+ */
+export function getEffectiveCommanderFleetPriority(
+  pilot: PilotAccount,
+  fleet: Fleet,
+  adminConfig?: Partial<AdminConfig> | null
+): EffectiveCommanderPriority {
+  const prioMap = getCommanderOrderPriorityMap(adminConfig);
+  const hasExplicitOrder = fleet.currentOrder !== undefined;
+  let kind: CommanderOrderKind = fleet.currentOrder?.kind ?? 'wait';
+  let basePrio: number;
+  if (hasExplicitOrder && fleet.currentOrder) {
+    basePrio = clampInt(fleet.currentOrder.priority, prioMap[kind], 1, 10);
+  } else if (fleet.status === 'escort' || fleet.status === 'joining') {
+    kind = 'escort';
+    basePrio = prioMap.escort;
+  } else {
+    // Legacy/idle fleet without explicit currentOrder defaults to wait (10) unless elevated.
+    kind = 'wait';
+    basePrio = prioMap.wait;
+  }
+
+  let emergencyElevated = false;
+  let baseId: string | undefined;
+  if (
+    (fleet.status === 'at_base' || fleet.status === 'capital') &&
+    fleet.locationId &&
+    getSectorFaction(pilot, fleet.locationId) === 'allied' &&
+    isBaseUnderAttackOrBesieged(pilot, fleet.locationId, adminConfig)
+  ) {
+    baseId = fleet.locationId;
+    if (prioMap.emergencyDefend < basePrio) {
+      basePrio = prioMap.emergencyDefend;
+      kind = 'emergencyDefend';
+      emergencyElevated = true;
+    }
+  }
+
+  return {
+    priority: basePrio,
+    kind,
+    emergencyElevated,
+    ...(baseId ? { baseId } : {}),
+  };
+}
+
+/**
+ * CMDR-1e ITEM 2: BFS shortest map path (ignoring faction) between two sector IDs.
+ */
+export function findShortestMapPath(
+  fromId: string,
+  toId: string
+): string[] | null {
+  if (!fromId || !toId) return null;
+  if (!getMapNodeById(fromId) || !getMapNodeById(toId)) return null;
+  if (fromId === toId) return [fromId];
+  const visited = new Set<string>([fromId]);
+  const parent = new Map<string, string>();
+  const queue: string[] = [fromId];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    const adj = [...neighbours(cur)].sort();
+    for (const next of adj) {
+      if (visited.has(next)) continue;
+      visited.add(next);
+      parent.set(next, cur);
+      if (next === toId) {
+        const path: string[] = [toId];
+        let step: string | undefined = cur;
+        while (step !== undefined) {
+          path.push(step);
+          step = parent.get(step);
+        }
+        path.reverse();
+        return path;
+      }
+      queue.push(next);
+    }
+  }
+  return null;
+}
+
+function computeMapHopDistancesFrom(targetId: string): Map<string, number> {
+  const dist = new Map<string, number>();
+  if (!targetId || !getMapNodeById(targetId)) return dist;
+  dist.set(targetId, 0);
+  const queue: string[] = [targetId];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    const d = dist.get(cur)!;
+    for (const nb of neighbours(cur)) {
+      if (!dist.has(nb)) {
+        dist.set(nb, d + 1);
+        queue.push(nb);
+      }
+    }
+  }
+  return dist;
+}
+
+export interface BlockedRoadPlan {
+  blockBaseId: string;
+  blockedBy: string;
+  route: TravelRoute;
+  hopsToGoal: number;
+}
+
+/**
+ * CMDR-1e ITEM 2: Finds the closest reachable allied base (by map hops to `goalSectorId`)
+ * and the first non-allied base (`blockedBy`) on the shortest map path from that base to `goalSectorId`.
+ */
+export function findBlockedRoadPlan(
+  pilot: PilotAccount,
+  fromSectorId: string,
+  goalSectorId: string,
+  fleet: Fleet,
+  adminConfig?: Partial<AdminConfig> | null
+): BlockedRoadPlan | null {
+  if (!fromSectorId || !goalSectorId) return null;
+  if (!getMapNodeById(fromSectorId) || !getMapNodeById(goalSectorId)) {
+    return null;
+  }
+  const distToGoal = computeMapHopDistancesFrom(goalSectorId);
+  if (!distToGoal.has(fromSectorId)) return null;
+
+  const alliedCandidates = getMapNodes()
+    .filter(
+      (n) =>
+        getSectorFaction(pilot, n.id) === 'allied' && distToGoal.has(n.id)
+    )
+    .map((n) => ({ id: n.id, hops: distToGoal.get(n.id)! }))
+    .sort((a, b) => {
+      if (a.hops !== b.hops) return a.hops - b.hops;
+      if (a.id === fromSectorId && b.id !== fromSectorId) return -1;
+      if (b.id === fromSectorId && a.id !== fromSectorId) return 1;
+      return a.id.localeCompare(b.id);
+    });
+
+  for (const cand of alliedCandidates) {
+    const route = computeRoute(
+      pilot,
+      'ally',
+      fromSectorId,
+      cand.id,
+      fleet,
+      adminConfig
+    );
+    if (!route) continue;
+    const shortestPath = findShortestMapPath(cand.id, goalSectorId);
+    if (!shortestPath || shortestPath.length < 2) continue;
+    const blockedBy = shortestPath
+      .slice(1)
+      .find((id) => getSectorFaction(pilot, id) !== 'allied');
+    if (!blockedBy) continue;
+    return {
+      blockBaseId: cand.id,
+      blockedBy,
+      route,
+      hopsToGoal: cand.hops,
+    };
+  }
+  return null;
+}
+
+/**
+ * CMDR-1e ITEM 3: Toggles per-fleet automatic open-road attack switch (`fleet.openRoadOff`).
+ */
+export function setCommanderFleetOpenRoadOff(
+  pilot: PilotAccount,
+  fleetId: string,
+  off: boolean,
+  rawCfg?: Partial<FleetsConfig> | null
+): FleetActionResult {
+  const cfg = sanitizeFleetsConfig(rawCfg);
+  const synced = syncCapitalFleetPoolForCapGrowth(pilot, cfg);
+  const found = findFleetInState(synced.fleets!, fleetId);
+  if (!found) return { ok: false, reason: 'not_found', pilot: synced };
+  if (found.faction !== 'ally' || !isCommanderFleet(found.fleet)) {
+    return { ok: false, reason: 'wrong_kind', pilot: synced };
+  }
+  const upd = updateFleetInPilot(synced, 'ally', fleetId, (f) => ({
+    ...f,
+    openRoadOff: off ? true : undefined,
+  }));
+  return { ok: true, pilot: upd.pilot, fleet: upd.fleet };
 }
 
 function findFleetInState(
@@ -1342,7 +2909,9 @@ export function createFleet(
   if (wantGear > fleetsState.reserve[faction]) {
     return { ok: false, reason: 'insufficient_reserve', pilot: synced };
   }
-  if (wantGear > fs.gearCap) {
+  const baseMaxGear = Math.max(100, wantGear);
+  const effectiveCap = getFleetGearCap({ flagship: fs.id, maxGear: 100 }, cfg);
+  if (wantGear > effectiveCap) {
     return { ok: false, reason: 'exceeds_flagship_cap', pilot: synced };
   }
   const totalFactionGear =
@@ -1362,6 +2931,7 @@ export function createFleet(
     id: `fleet_${faction}_${Date.now().toString(36)}_${Math.floor(rng() * 10000)}`,
     name,
     faction,
+    maxGear: Math.max(100, Math.min(baseMaxGear, 100)),
     flagship: fs.id,
     role: 'reserve',
     status: 'capital',
@@ -1513,14 +3083,24 @@ export function moveGear(
     toFleet!.pool.ready += n;
   }
 
+  // CMDR-1f ITEM 2: Reconcile command seats after GEAR count changes (extra leaders -> reserve).
+  const reconciledList = nextList.map((f) =>
+    f.command ? reconcileFleetCommandSeats(f, cfg.ranks) : f
+  );
+
   return {
     ok: true,
-    fleet: toFleet ?? fromFleet ?? undefined,
+    fleet:
+      (toFleet
+        ? reconciledList.find((f) => f.id === toFleet.id)
+        : fromFleet
+          ? reconciledList.find((f) => f.id === fromFleet.id)
+          : undefined) ?? undefined,
     pilot: {
       ...synced,
       fleets: {
         ...fleetsState,
-        [faction]: nextList,
+        [faction]: reconciledList,
         reserve: {
           ...fleetsState.reserve,
           [faction]: nextReserve,
@@ -1559,6 +3139,16 @@ export interface FleetOrderOptions {
   reasonKey?: string;
   logSize?: number;
   adminConfig?: Partial<AdminConfig> | null;
+  /** CMDR-1e: Explicit priority 1..10 (1 = highest) chosen by the chỉ huy. */
+  priority?: number;
+  /** CMDR-1e: Explicit commander order kind override. */
+  orderKind?: CommanderOrderKind;
+  /** CMDR-1e internal: Bypass priority check (e.g. leaveEscort or daily queue drain). */
+  bypassPriorityCheck?: boolean;
+  /** CMDR-1e internal: Disable blocked-road fallback when caller handles routing directly. */
+  skipBlockedFallback?: boolean;
+  /** CMDR-1e internal: Preserve original action when building finalGoal/pendingOrder. */
+  orderAction?: CommanderQueuedOrder['action'];
 }
 
 function makeOrderLogEntry(
@@ -1818,6 +3408,59 @@ export function orderMove(
     ...(opts?.adminConfig ?? {}),
     fleets: cfg,
   };
+  const today = Math.max(
+    0,
+    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
+  );
+  const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+  const isCmdr = found.faction === 'ally' && isCommanderFleet(fleet);
+  const prioMap = getCommanderOrderPriorityMap(effectiveAdminCfg);
+  const isCapitalWait =
+    targetSectorId === capitalId && role === 'reserve' && opts?.orderAction === 'recall';
+  const orderKind: CommanderOrderKind =
+    opts?.orderKind ?? roleToCommanderOrderKind(role, isCapitalWait);
+  const defaultPriority = isCapitalWait
+    ? prioMap.defend
+    : prioMap[orderKind];
+  const orderPriority =
+    opts?.priority !== undefined
+      ? clampInt(opts.priority, defaultPriority, 1, 10)
+      : defaultPriority;
+
+  // CMDR-1e ITEM 1: Priority check for commander fleets
+  if (isCmdr && !opts?.bypassPriorityCheck) {
+    const eff = getEffectiveCommanderFleetPriority(
+      synced,
+      fleet,
+      effectiveAdminCfg
+    );
+    if (orderPriority > eff.priority) {
+      const pendingOrder: CommanderPendingOrder = {
+        action: opts?.orderAction ?? (isCapitalWait ? 'recall' : 'move'),
+        kind: orderKind,
+        priority: orderPriority,
+        day: today,
+        targetId: targetSectorId,
+        role,
+      };
+      const queuedBaseId = fleet.locationId || undefined;
+      const queuedBaseName = queuedBaseId
+        ? getFleetSectorDisplayName(queuedBaseId, 'vi')
+        : undefined;
+      const upd = updateFleetInPilot(synced, 'ally', fleetId, (f) => ({
+        ...f,
+        pendingOrder,
+      }));
+      return {
+        ok: false,
+        reason: 'queued',
+        pilot: upd.pilot,
+        fleet: upd.fleet,
+        ...(queuedBaseId ? { queuedBaseId, queuedBaseName } : {}),
+      };
+    }
+  }
+
   const route = computeRoute(
     synced,
     found.faction,
@@ -1826,16 +3469,136 @@ export function orderMove(
     fleet,
     effectiveAdminCfg
   );
+  const isAuto = opts?.source === 'auto';
+  const orderedBy: TravelOrderSource = isAuto ? 'auto' : 'commander';
+
   if (!route) {
+    // CMDR-1e ITEM 2: Blocked-road fallback (commander fleets only)
+    if (isCmdr && !opts?.skipBlockedFallback) {
+      const blockPlan = findBlockedRoadPlan(
+        synced,
+        fleet.locationId,
+        targetSectorId,
+        fleet,
+        effectiveAdminCfg
+      );
+      if (blockPlan) {
+        const finalGoal: CommanderFinalGoal = {
+          action: opts?.orderAction ?? (isCapitalWait ? 'recall' : 'move'),
+          kind: orderKind,
+          priority: orderPriority,
+          day: today,
+          targetId: targetSectorId,
+          role,
+        };
+        const openRoadPriority = Math.min(orderPriority, prioMap.openRoad);
+        const openOrder: CommanderFleetOrder = {
+          kind: 'openRoad',
+          priority: openRoadPriority,
+          day: today,
+        };
+        const blockBaseVi = getFleetSectorDisplayName(blockPlan.blockBaseId, 'vi');
+        const blockBaseEn = getFleetSectorDisplayName(blockPlan.blockBaseId, 'en');
+        const blockerVi = getFleetSectorDisplayName(blockPlan.blockedBy, 'vi');
+        const blockerEn = getFleetSectorDisplayName(blockPlan.blockedBy, 'en');
+        const goalVi = getFleetSectorDisplayName(targetSectorId, 'vi');
+        const goalEn = getFleetSectorDisplayName(targetSectorId, 'en');
+        const blockLog: FleetLogEntry = {
+          day: today,
+          faction: 'ally',
+          fleetId: fleet.id,
+          kind: 'order_cmd',
+          params: {
+            openRoad: true,
+            fleetName: fleet.name,
+            blockBaseId: blockPlan.blockBaseId,
+            blockedBy: blockPlan.blockedBy,
+            goalId: targetSectorId,
+          },
+          textVi: `Đường tới ${goalVi} bị ${blockerVi} chặn — ${fleet.name} giữ ${blockBaseVi} để mở đường`,
+          textEn: `Road to ${goalEn} blocked by ${blockerEn} — ${fleet.name} holds ${blockBaseEn} to open the road`,
+        };
+
+        if (blockPlan.route.legs.length === 0) {
+          const res = updateFleetInPilot(synced, 'ally', fleetId, (f) => ({
+            ...f,
+            role: 'defend',
+            status: blockPlan.blockBaseId === capitalId ? 'capital' : 'at_base',
+            locationId: blockPlan.blockBaseId,
+            targetId: undefined,
+            etaDay: undefined,
+            route: undefined,
+            currentLegIndex: undefined,
+            legStartDay: undefined,
+            moveStartDay: undefined,
+            orderedBy: undefined,
+            recallHomeAfterLeg: undefined,
+            currentOrder: openOrder,
+            pendingOrder: undefined,
+            blockedBy: blockPlan.blockedBy,
+            finalGoal,
+            ...(isAuto ? {} : { autoOrders: false }),
+          }));
+          const nextPilot: PilotAccount = {
+            ...res.pilot,
+            fleetLog: appendFleetLog(
+              res.pilot.fleetLog,
+              [blockLog],
+              opts?.logSize ?? cfg.fleetLogSize
+            ),
+          };
+          return {
+            ok: true,
+            pilot: nextPilot,
+            fleet: res.fleet,
+            blockedBy: blockPlan.blockedBy,
+          };
+        }
+
+        const res = updateFleetInPilot(synced, 'ally', fleetId, (f) => ({
+          ...f,
+          role: 'defend',
+          status: 'moving',
+          targetId: blockPlan.blockBaseId,
+          etaDay: today + blockPlan.route.totalDays,
+          route: blockPlan.route.legs,
+          currentLegIndex: 0,
+          legStartDay: today,
+          moveStartDay: today,
+          orderedBy,
+          recallHomeAfterLeg: undefined,
+          currentOrder: openOrder,
+          pendingOrder: undefined,
+          blockedBy: blockPlan.blockedBy,
+          finalGoal,
+          ...(isAuto ? {} : { autoOrders: false }),
+        }));
+        let nextPilot: PilotAccount = {
+          ...res.pilot,
+          fleetLog: appendFleetLog(
+            res.pilot.fleetLog,
+            [blockLog],
+            opts?.logSize ?? cfg.fleetLogSize
+          ),
+        };
+        nextPilot = endCommanderLoansForFleet(
+          nextPilot,
+          fleetId,
+          today,
+          'move',
+          opts?.logSize ?? cfg.fleetLogSize
+        );
+        return {
+          ok: true,
+          pilot: nextPilot,
+          fleet: res.fleet,
+          blockedBy: blockPlan.blockedBy,
+        };
+      }
+    }
     return { ok: false, reason: 'unreachable', pilot: synced };
   }
 
-  const isAuto = opts?.source === 'auto';
-  const orderedBy: TravelOrderSource = isAuto ? 'auto' : 'commander';
-  const today = Math.max(
-    0,
-    Math.floor(currentDay ?? synced.worldClock?.worldDay ?? 0)
-  );
   const logEntry = makeOrderLogEntry(
     today,
     found.faction,
@@ -1844,7 +3607,19 @@ export function orderMove(
     role,
     opts
   );
-  const capitalId = getCapitalSectorIdForFaction(synced, found.faction);
+  const nextCurrentOrder: CommanderFleetOrder | undefined = isCmdr
+    ? {
+        kind:
+          route.legs.length === 0 && targetSectorId === capitalId && role === 'reserve'
+            ? 'wait'
+            : orderKind,
+        priority:
+          route.legs.length === 0 && targetSectorId === capitalId && role === 'reserve'
+            ? prioMap.wait
+            : orderPriority,
+        day: today,
+      }
+    : undefined;
 
   if (route.legs.length === 0) {
     const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
@@ -1859,6 +3634,15 @@ export function orderMove(
       moveStartDay: undefined,
       orderedBy: undefined,
       recallHomeAfterLeg: undefined,
+      ...(isCmdr
+        ? {
+            currentOrder: nextCurrentOrder,
+            pendingOrder: undefined,
+            blockedBy: undefined,
+            finalGoal: undefined,
+            lastOpenRoadAttackDay: undefined,
+          }
+        : {}),
       ...(isAuto ? {} : { autoOrders: false }),
     }));
     const nextPilot: PilotAccount = {
@@ -1884,9 +3668,18 @@ export function orderMove(
     moveStartDay: today,
     orderedBy,
     recallHomeAfterLeg: undefined,
+    ...(isCmdr
+      ? {
+          currentOrder: nextCurrentOrder,
+          pendingOrder: undefined,
+          blockedBy: undefined,
+          finalGoal: undefined,
+          lastOpenRoadAttackDay: undefined,
+        }
+      : {}),
     ...(isAuto ? {} : { autoOrders: false }),
   }));
-  const nextPilot: PilotAccount = {
+  let nextPilot: PilotAccount = {
     ...res.pilot,
     fleetLog: appendFleetLog(
       res.pilot.fleetLog,
@@ -1894,6 +3687,15 @@ export function orderMove(
       opts?.logSize ?? cfg.fleetLogSize
     ),
   };
+  if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+    nextPilot = endCommanderLoansForFleet(
+      nextPilot,
+      fleetId,
+      today,
+      role === 'reserve' ? 'recall' : 'move',
+      opts?.logSize ?? cfg.fleetLogSize
+    );
+  }
   return { ok: true, pilot: nextPilot, fleet: res.fleet };
 }
 
@@ -1976,7 +3778,10 @@ export function recallFleet(
   );
 
   if (fleet.status !== 'moving') {
-    const moveRes = orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, opts);
+    const moveRes = orderMove(synced, fleetId, capitalId, 'reserve', currentDay, cfg, {
+      ...opts,
+      orderAction: 'recall',
+    });
     if (
       rallyDelta < 0 &&
       moveRes.ok &&
@@ -2100,17 +3905,27 @@ export function recallFleet(
         recallHomeAfterLeg: undefined,
         ...(isAuto ? {} : { autoOrders: false }),
       }));
+      let pilotOut: PilotAccount = {
+        ...res.pilot,
+        fleetLog: appendFleetLog(
+          res.pilot.fleetLog,
+          extraLogs,
+          opts?.logSize ?? cfg.fleetLogSize
+        ),
+      };
+      if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+        pilotOut = endCommanderLoansForFleet(
+          pilotOut,
+          fleetId,
+          today,
+          'recall',
+          opts?.logSize ?? cfg.fleetLogSize
+        );
+      }
       return {
         ok: true,
         fleet: res.fleet,
-        pilot: {
-          ...res.pilot,
-          fleetLog: appendFleetLog(
-            res.pilot.fleetLog,
-            extraLogs,
-            opts?.logSize ?? cfg.fleetLogSize
-          ),
-        },
+        pilot: pilotOut,
       };
     }
 
@@ -2140,17 +3955,27 @@ export function recallFleet(
       recallHomeAfterLeg,
       ...(isAuto ? {} : { autoOrders: false }),
     }));
+    let pilotOut: PilotAccount = {
+      ...res.pilot,
+      fleetLog: appendFleetLog(
+        res.pilot.fleetLog,
+        extraLogs,
+        opts?.logSize ?? cfg.fleetLogSize
+      ),
+    };
+    if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+      pilotOut = endCommanderLoansForFleet(
+        pilotOut,
+        fleetId,
+        today,
+        'recall',
+        opts?.logSize ?? cfg.fleetLogSize
+      );
+    }
     return {
       ok: true,
       fleet: res.fleet,
-      pilot: {
-        ...res.pilot,
-        fleetLog: appendFleetLog(
-          res.pilot.fleetLog,
-          extraLogs,
-          opts?.logSize ?? cfg.fleetLogSize
-        ),
-      },
+      pilot: pilotOut,
     };
   }
 
@@ -2186,17 +4011,27 @@ export function recallFleet(
     recallHomeAfterLeg,
     ...(isAuto ? {} : { autoOrders: false }),
   }));
+  let pilotOut: PilotAccount = {
+    ...res.pilot,
+    fleetLog: appendFleetLog(
+      res.pilot.fleetLog,
+      extraLogs,
+      opts?.logSize ?? cfg.fleetLogSize
+    ),
+  };
+  if (found.faction === 'ally' && isCommanderFleet(fleet)) {
+    pilotOut = endCommanderLoansForFleet(
+      pilotOut,
+      fleetId,
+      today,
+      'recall',
+      opts?.logSize ?? cfg.fleetLogSize
+    );
+  }
   return {
     ok: true,
     fleet: res.fleet,
-    pilot: {
-      ...res.pilot,
-      fleetLog: appendFleetLog(
-        res.pilot.fleetLog,
-        extraLogs,
-        opts?.logSize ?? cfg.fleetLogSize
-      ),
-    },
+    pilot: pilotOut,
   };
 }
 
@@ -2340,6 +4175,8 @@ export interface JoinEscortFleetResult {
   days?: number;
   etaDay?: number;
   fleet?: Fleet;
+  queuedBaseId?: string;
+  queuedBaseName?: string;
 }
 
 export interface JoinEscortResult {
@@ -2347,17 +4184,27 @@ export interface JoinEscortResult {
   reason?: string;
   pilot: PilotAccount;
   results: JoinEscortFleetResult[];
+  queuedBaseId?: string;
+  queuedBaseName?: string;
+}
+
+export interface JoinEscortOptions {
+  /** CMDR-1e: Explicit priority 1..10 (1 = highest) chosen by the chỉ huy. */
+  priority?: number;
+  orderKind?: CommanderOrderKind;
+  bypassPriorityCheck?: boolean;
 }
 
 /**
- * CMDR-1b ITEM 3: Moves one or more idle commander fleets (`'capital'` or `'at_base'`)
- * into `'joining'` status to join the chỉ huy's escort group.
+ * CMDR-1b ITEM 3 / CMDR-1e ITEM 1: Moves one or more idle commander fleets (`'capital'` or `'at_base'`)
+ * into `'joining'` status to join the chỉ huy's escort group (or queues if outranked by current priority).
  */
 export function joinEscort(
   pilot: PilotAccount,
   fleetIds: readonly string[],
   currentDay?: number,
-  adminConfig?: Partial<AdminConfig> | null
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: JoinEscortOptions
 ): JoinEscortResult {
   const cfg = sanitizeFleetsConfig(adminConfig?.fleets);
   const cmdrCfg = sanitizeCommanderFleetsConfig(cfg.commander);
@@ -2374,6 +4221,14 @@ export function joinEscort(
     ...(adminConfig ?? {}),
     fleets: cfg,
   };
+  const prioMap = getCommanderOrderPriorityMap(effectiveAdminCfg);
+  const orderKind: CommanderOrderKind = opts?.orderKind ?? 'escort';
+  const defaultPriority = prioMap[orderKind];
+  const orderPriority =
+    opts?.priority !== undefined
+      ? clampInt(opts.priority, defaultPriority, 1, 10)
+      : defaultPriority;
+
   const commanderPos = getCommanderPosition(curPilot, effectiveAdminCfg);
   const results: JoinEscortFleetResult[] = [];
 
@@ -2408,6 +4263,41 @@ export function joinEscort(
       results.push({ fleetId, ok: false, reason: 'changing_flagship' });
       continue;
     }
+
+    // CMDR-1e ITEM 1: Priority check
+    if (!opts?.bypassPriorityCheck) {
+      const eff = getEffectiveCommanderFleetPriority(
+        curPilot,
+        fleet,
+        effectiveAdminCfg
+      );
+      if (orderPriority > eff.priority) {
+        const pendingOrder: CommanderPendingOrder = {
+          action: 'joinEscort',
+          kind: orderKind,
+          priority: orderPriority,
+          day: today,
+        };
+        const queuedBaseId = fleet.locationId || undefined;
+        const queuedBaseName = queuedBaseId
+          ? getFleetSectorDisplayName(queuedBaseId, 'vi')
+          : undefined;
+        const upd = updateFleetInPilot(curPilot, 'ally', fleetId, (f) => ({
+          ...f,
+          pendingOrder,
+        }));
+        curPilot = upd.pilot;
+        results.push({
+          fleetId,
+          ok: false,
+          reason: 'queued',
+          fleet: upd.fleet,
+          ...(queuedBaseId ? { queuedBaseId, queuedBaseName } : {}),
+        });
+        continue;
+      }
+    }
+
     if (!commanderPos) {
       results.push({ fleetId, ok: false, reason: 'no_route' });
       continue;
@@ -2442,8 +4332,26 @@ export function joinEscort(
       legStartDay: undefined,
       orderedBy: undefined,
       recallHomeAfterLeg: undefined,
+      currentOrder: {
+        kind: orderKind,
+        priority: orderPriority,
+        day: today,
+      },
+      pendingOrder: undefined,
+      blockedBy: undefined,
+      finalGoal: undefined,
+      lastOpenRoadAttackDay: undefined,
     }));
     curPilot = upd.pilot;
+    if (fleet.locationId !== commanderPos) {
+      curPilot = endCommanderLoansForFleet(
+        curPilot,
+        fleetId,
+        today,
+        'join_escort',
+        cfg.fleetLogSize
+      );
+    }
     results.push({
       fleetId,
       ok: true,
@@ -2454,10 +4362,16 @@ export function joinEscort(
   }
 
   const allOk = results.length > 0 && results.every((r) => r.ok);
+  const singleFail =
+    results.length === 1 && !results[0].ok ? results[0] : undefined;
   return {
     ok: allOk,
-    ...(results.length === 1 && !results[0].ok
-      ? { reason: results[0].reason }
+    ...(singleFail ? { reason: singleFail.reason } : {}),
+    ...(singleFail?.queuedBaseId
+      ? {
+          queuedBaseId: singleFail.queuedBaseId,
+          queuedBaseName: singleFail.queuedBaseName,
+        }
       : {}),
     pilot: curPilot,
     results,
@@ -2536,10 +4450,22 @@ export function leaveEscort(
     {
       ...opts,
       adminConfig: effectiveAdminCfg,
+      bypassPriorityCheck: true,
+      orderAction: opts?.orderAction ?? 'leaveEscort',
     }
   );
   if (!moveRes.ok) {
-    return { ok: false, reason: moveRes.reason, pilot: synced };
+    return {
+      ok: false,
+      reason: moveRes.reason,
+      pilot: synced,
+      ...(moveRes.queuedBaseId
+        ? {
+            queuedBaseId: moveRes.queuedBaseId,
+            queuedBaseName: moveRes.queuedBaseName,
+          }
+        : {}),
+    };
   }
 
   const nextOrder =
@@ -2571,7 +4497,9 @@ export function runDailyCommanderEscortRefill(
   if (!cfg.switchOn || !cmdrCfg.switchOn || !pilot.fleets) {
     return pilot;
   }
-  const cmdrFleets = getCommanderFleets(pilot.fleets.ally);
+  const cmdrFleets = getCommanderFleets(pilot.fleets.ally).filter(
+    (f) => !f.detachedFrom
+  );
   const minRequired = Math.min(cmdrCfg.escortMin, cmdrFleets.length);
   if (minRequired <= 0) return pilot;
 
@@ -2749,10 +4677,13 @@ export function tickFleetsForDayWithEvents(
         safeDay >= next.flagshipChangeUntil
       ) {
         const nextFlagship = next.pendingFlagship ?? next.flagship;
-        const fs = getFlagshipConfig(nextFlagship, cfg);
+        const nextCap = getFleetGearCap(
+          { ...next, flagship: nextFlagship },
+          cfg
+        );
         let nextPool = next.pool;
         if (!isCommanderFleet(next)) {
-          const overflow = Math.max(0, fleetTotalGear(next) - fs.gearCap);
+          const overflow = Math.max(0, fleetTotalGear(next) - nextCap);
           if (overflow > 0 && nextPool.ready > 0) {
             const returnToReserve = Math.min(nextPool.ready, overflow);
             nextPool = { ...nextPool, ready: nextPool.ready - returnToReserve };
@@ -2766,7 +4697,27 @@ export function tickFleetsForDayWithEvents(
           flagshipChangeUntil: undefined,
           pendingFlagship: undefined,
         };
+        if (next.command) {
+          next = reconcileFleetCommandSeats(next, cfg.ranks);
+        }
         changed = true;
+      }
+
+      // 2b. CMDR-1f ITEM 5: Clear arrived leader transfers ("đang điều chuyển")
+      if (next.command?.transit && next.command.transit.length > 0) {
+        const stillInTransit = next.command.transit.filter(
+          (t) => safeDay < t.arriveDay
+        );
+        if (stillInTransit.length !== next.command.transit.length) {
+          const nextCmd: FleetCommandState = {
+            vices: next.command.vices,
+            officers: next.command.officers,
+            reserve: next.command.reserve,
+            ...(stillInTransit.length > 0 ? { transit: stillInTransit } : {}),
+          };
+          next = { ...next, command: nextCmd };
+          changed = true;
+        }
       }
 
       // 2b. CMDR-1b ITEM 3: Joining escort arrival (no route, no re-route)
@@ -2876,6 +4827,23 @@ export function tickFleetsForDayWithEvents(
                 ? locationId
                 : capitalId ?? locationId;
             next = clearRouteFields(next, finalLoc, capitalId);
+            if (
+              faction === 'ally' &&
+              isCommanderFleet(next) &&
+              finalLoc === capitalId &&
+              next.role === 'reserve' &&
+              next.currentOrder?.kind !== 'openRoad'
+            ) {
+              const prioMap = getCommanderOrderPriorityMap(effectiveAdminCfg);
+              next = {
+                ...next,
+                currentOrder: {
+                  kind: 'wait',
+                  priority: prioMap.wait,
+                  day: safeDay,
+                },
+              };
+            }
             changed = true;
             emitArrival(faction, next, finalLoc);
             return next;
@@ -2937,6 +4905,105 @@ export function tickFleetsForDayWithEvents(
                 : getSectorFaction(synced, locationId) === ownBaseFaction
                   ? locationId
                   : capitalId ?? locationId;
+              // CMDR-1e ITEM 2: Mid-flight cut-off fallback for commander fleets
+              if (faction === 'ally' && isCommanderFleet(next)) {
+                const origGoalId = next.finalGoal?.targetId ?? targetId;
+                const blockPlan = findBlockedRoadPlan(
+                  synced,
+                  stopLoc,
+                  origGoalId,
+                  next,
+                  effectiveAdminCfg
+                );
+                if (blockPlan) {
+                  const prioMap =
+                    getCommanderOrderPriorityMap(effectiveAdminCfg);
+                  const origKind =
+                    next.finalGoal?.kind ??
+                    (next.currentOrder && next.currentOrder.kind !== 'openRoad'
+                      ? next.currentOrder.kind
+                      : roleToCommanderOrderKind(next.role));
+                  const origPrio =
+                    next.finalGoal?.priority ??
+                    (next.currentOrder && next.currentOrder.kind !== 'openRoad'
+                      ? next.currentOrder.priority
+                      : prioMap[origKind]);
+                  const finalGoal: CommanderFinalGoal = next.finalGoal ?? {
+                    action: 'move',
+                    kind: origKind,
+                    priority: origPrio,
+                    day: safeDay,
+                    targetId: origGoalId,
+                    role: next.role,
+                  };
+                  const openOrder: CommanderFleetOrder = {
+                    kind: 'openRoad',
+                    priority: Math.min(finalGoal.priority, prioMap.openRoad),
+                    day: safeDay,
+                  };
+                  const blockBaseVi = getFleetSectorDisplayName(
+                    blockPlan.blockBaseId,
+                    'vi'
+                  );
+                  const blockBaseEn = getFleetSectorDisplayName(
+                    blockPlan.blockBaseId,
+                    'en'
+                  );
+                  const blockerVi = getFleetSectorDisplayName(
+                    blockPlan.blockedBy,
+                    'vi'
+                  );
+                  const blockerEn = getFleetSectorDisplayName(
+                    blockPlan.blockedBy,
+                    'en'
+                  );
+                  const goalVi = getFleetSectorDisplayName(origGoalId, 'vi');
+                  const goalEn = getFleetSectorDisplayName(origGoalId, 'en');
+                  newLogEntries.push({
+                    day: safeDay,
+                    faction: 'ally',
+                    fleetId: next.id,
+                    kind: 'order_auto',
+                    params: {
+                      openRoad: true,
+                      fleetName: next.name,
+                      blockBaseId: blockPlan.blockBaseId,
+                      blockedBy: blockPlan.blockedBy,
+                      goalId: origGoalId,
+                    },
+                    textVi: `Đường tới ${goalVi} bị ${blockerVi} chặn — ${next.name} giữ ${blockBaseVi} để mở đường`,
+                    textEn: `Road to ${goalEn} blocked by ${blockerEn} — ${next.name} holds ${blockBaseEn} to open the road`,
+                  });
+                  changed = true;
+                  if (blockPlan.route.legs.length === 0) {
+                    next = {
+                      ...clearRouteFields(next, blockPlan.blockBaseId, capitalId),
+                      role: 'defend',
+                      currentOrder: openOrder,
+                      blockedBy: blockPlan.blockedBy,
+                      finalGoal,
+                    };
+                    return next;
+                  }
+                  next = {
+                    ...next,
+                    role: 'defend',
+                    status: 'moving',
+                    locationId: stopLoc,
+                    targetId: blockPlan.blockBaseId,
+                    route: blockPlan.route.legs,
+                    currentLegIndex: 0,
+                    legStartDay: safeDay,
+                    moveStartDay: safeDay,
+                    etaDay: safeDay + blockPlan.route.totalDays,
+                    recallHomeAfterLeg: undefined,
+                    currentOrder: openOrder,
+                    blockedBy: blockPlan.blockedBy,
+                    finalGoal,
+                  };
+                  return next;
+                }
+              }
               next = clearRouteFields(next, stopLoc, capitalId);
               changed = true;
               newLogEntries.push(
@@ -3047,6 +5114,18 @@ export function tickFleetsForDayWithEvents(
   // CMDR-1b ITEM 3 (Daily): auto-refill escort from idle capital commander fleets if below min
   nextPilot = runDailyCommanderEscortRefill(nextPilot, safeDay, effectiveAdminCfg);
 
+  // CMDR-1f ITEM 4 (Daily): step detachment returnDay triggers and arrival merges
+  const detHook = getDetachmentDailyTickHook();
+  if (detHook) {
+    nextPilot = detHook(nextPilot, safeDay, effectiveAdminCfg);
+  }
+
+  // CMDR-1g ITEM 3/5 (Daily): step task force pending launches, gathering->active, leader fallback, and days expiry
+  const tfHook = getTaskForceDailyTickHook();
+  if (tfHook) {
+    nextPilot = tfHook(nextPilot, safeDay, effectiveAdminCfg);
+  }
+
   return { pilot: nextPilot, news: emittedNews };
 }
 
@@ -3067,7 +5146,9 @@ export function tickFleetsForDay(
  * - status must be 'at_base' OR 'capital' (moving / in_battle fleets NEVER fight).
  */
 export function getEligibleFleetsForSector(
-  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'fleets'> & {
+    taskForces?: PilotAccount['taskForces'];
+  },
   faction: FleetFaction,
   sectorId: string,
   rawCfg?: Partial<FleetsConfig> | null
@@ -3080,7 +5161,8 @@ export function getEligibleFleetsForSector(
     (f) =>
       f.locationId === sectorId &&
       (f.status === 'at_base' || f.status === 'capital') &&
-      Math.max(0, Math.floor(f.pool.ready)) > 0
+      Math.max(0, Math.floor(f.pool.ready)) > 0 &&
+      !(faction === 'ally' && isFleetWaitingInGatheringTaskForce(pilot, f))
   );
 }
 
@@ -3153,7 +5235,8 @@ export function settlePostBattleFleetLosses(
   units: readonly CombatUnit[],
   currentDay: number,
   adminConfig?: Partial<AdminConfig> | null,
-  fleetIdsInBattle?: readonly string[]
+  fleetIdsInBattle?: readonly string[],
+  battleSectorId?: string | null
 ): FleetBattleLossSummary {
   if (!pilot.fleets) {
     return { pilot, damagedByFleetId: {} };
@@ -3161,6 +5244,10 @@ export function settlePostBattleFleetLosses(
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
   const recoveryCfg = sanitizeGearRecoveryConfig(adminConfig?.gearRecovery);
   const safeDay = Math.max(0, Math.floor(currentDay));
+  const cleanBattleSectorId =
+    typeof battleSectorId === 'string' && battleSectorId.trim().length > 0
+      ? battleSectorId.trim()
+      : '';
 
   const deadByFleet = new Map<string, number>();
   const touchedFleetIds = new Set<string>(fleetIdsInBattle ?? []);
@@ -3235,8 +5322,9 @@ export function settlePostBattleFleetLosses(
           : fleet.status;
 
       const losses = damagedByFleetId[fleet.id] ?? 0;
-      const baseVi = getFleetSectorDisplayName(fleet.locationId, 'vi');
-      const baseEn = getFleetSectorDisplayName(fleet.locationId, 'en');
+      const logSectorId = cleanBattleSectorId || fleet.locationId;
+      const baseVi = getFleetSectorDisplayName(logSectorId, 'vi');
+      const baseEn = getFleetSectorDisplayName(logSectorId, 'en');
       battleLogs.push({
         day: safeDay,
         faction,
@@ -3244,7 +5332,7 @@ export function settlePostBattleFleetLosses(
         kind: 'battle',
         params: {
           fleetName: fleet.name,
-          sectorId: fleet.locationId,
+          sectorId: logSectorId,
           baseNameVi: baseVi,
           baseNameEn: baseEn,
           losses,

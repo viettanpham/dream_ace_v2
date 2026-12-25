@@ -914,6 +914,12 @@ export interface AutoMissionCommittedGroup {
   total: number;
 }
 
+export interface AutoMissionFleetGroup {
+  fleetId: string;
+  count: number;
+  kind?: FleetKind;
+}
+
 export interface AutoMissionRun {
   id: string;
   sectorId: string;
@@ -923,6 +929,18 @@ export interface AutoMissionRun {
   missionKind?: BaseMissionKind;
   forceRef: string;
   committedGroups: AutoMissionCommittedGroup[];
+  /** CMDR-1d: Helper fleets that lent GEAR to this auto run (reserved until run ends or player joins). */
+  fleetGroups?: AutoMissionFleetGroup[];
+  /** CMDR-1d: Commander fleet GEAR sent on this run (optional, for UI attribution). */
+  cmdrGearSent?: number;
+  /** CMDR-1d: Total GEAR sent on our side on this run (optional, for UI attribution). */
+  totalGearSent?: number;
+  /** CMDR-1d: Estimated commander fleet kills on this run (optional, when tracked). */
+  cmdrKills?: number;
+  /** CMDR-1d3: Commander wallet payout recorded for this run (optional). */
+  paidCr?: number;
+  paidWp?: number;
+  paidExp?: number;
   ourStart: number;
   enemyStart: number;
   enemyLevel: number;
@@ -958,6 +976,8 @@ export interface AutoJoinBattleOverride {
   remainingEnemies: number;
   enemyLevel: number;
   committedGroups: AutoMissionCommittedGroup[];
+  /** CMDR-1d: Helper fleets lent to the cancelled auto run (spawn as that fleet's units on join). */
+  fleetGroups?: AutoMissionFleetGroup[];
 }
 
 export interface NationForceCommitOverride {
@@ -993,6 +1013,14 @@ export interface BaseAutoRunHistoryEntry {
   won: boolean;
   shipsLost: number;
   baseCr: number;
+  /** CMDR-1d: Optional commander fleet attribution recorded per run. */
+  cmdrGearSent?: number;
+  totalGearSent?: number;
+  cmdrKills?: number;
+  /** CMDR-1d3: Optional commander wallet payout recorded per run. */
+  paidCr?: number;
+  paidWp?: number;
+  paidExp?: number;
 }
 
 export interface BaseRuntimeState {
@@ -1021,6 +1049,14 @@ export interface BaseRuntimeState {
   forceCommit?: BaseForceCommitOverride;
   autoOrders?: BaseAutoOrdersState;
   autoRunHistory?: BaseAutoRunHistoryEntry[];
+  /** CMDR-1d: Optional per-base override (%) of ready GEAR kept home when helper fleets cover auto missions (0-100). */
+  keepHomePct?: number;
+  /** CMDR-1d: Optional per-base cap on GEAR lent by helper fleets per auto mission (null/undefined = no cap). */
+  helpMaxGear?: number | null;
+  /** CMDR-1d2: Optional per-base commander help mode ('ask' | 'auto' | 'never'; undefined = config helpMode). */
+  cmdrHelp?: CommanderBaseHelpMode;
+  /** CMDR-1d2: Optional worldDay until which this base will not re-ask for commander help after reject/expiry. */
+  cmdrHelpRetryAfterDay?: number;
 }
 
 export interface HiredWingmanBuff {
@@ -1687,6 +1723,8 @@ export interface MusterRow {
   sectorId: string;
   group: ForceCommitRowId;
   fleetId?: string;
+  /** CMDR-1c: True when this muster row represents a commander escort fleet. */
+  escort?: boolean;
   count: number;
 }
 
@@ -1699,6 +1737,10 @@ export interface LaunchBattleOptions {
   kind?: BattleKind;
   sourceId?: string | null;
   muster?: MusterOrder;
+  /** CMDR-1c: Optional exact escort GEAR count for this battle (0 = no escort). */
+  escortCount?: number;
+  /** CMDR-1e: Optional commander GEAR pick count (posted at sectorId + escort if chỉ huy is there). */
+  cmdrPick?: number;
 }
 
 export type AutoStopReason =
@@ -1728,6 +1770,10 @@ export interface AutoRepeatSession {
   kind?: BattleKind;
   sourceId?: string | null;
   muster?: MusterOrder;
+  /** CMDR-1c: Preserved manual escortCount across auto-repeat runs. */
+  escortCount?: number;
+  /** CMDR-1e: Preserved manual cmdrPick across auto-repeat runs. */
+  cmdrPick?: number;
   completedRuns: number;
   wins: number;
   consecutiveDefeats?: number;
@@ -1886,6 +1932,73 @@ export interface PilotAccount {
   commanderDebt?: number;
   /** CMDR-1b: Priority order of commander escort fleet IDs (first = first into battle, optional). */
   cmdrEscortOrder?: string[];
+  /** CMDR-1c: Optional per-save commander escort share override by battle kind (0-100). */
+  cmdrEscortShare?: Partial<CommanderEscortShareConfig>;
+  /** CMDR-1c2: Optional per-save national fund share (%) for monthly commander fleet upkeep (0-100; undefined = config upkeepNationPct). */
+  cmdrNationSharePct?: number;
+  /** CMDR-1d2: Optional explicit commander GEAR lending orders (commander fleets only). */
+  cmdrLoans?: CommanderGearLoan[];
+  /** CMDR-1g: Optional commander task forces ("đội tác chiến") gathering GEAR across commander fleets. */
+  taskForces?: TaskForce[];
+}
+
+export type TaskForceStatus = 'gathering' | 'active';
+
+export interface TaskForceOriginRecord {
+  sectorId: string;
+  status: 'capital' | 'at_base' | 'escort';
+  role: FleetRole;
+}
+
+export interface TaskForcePendingMember {
+  /** Source commander fleet id queued until its current job finishes. */
+  sourceFleetId: string;
+  /** Ready GEAR requested for this member. */
+  gear: number;
+  /** True when the whole fleet should join; false when a detachment should be split. */
+  wholeFleet: boolean;
+  /** Optional preferred detachment leader id. */
+  leaderId?: string | null;
+}
+
+export interface TaskForce {
+  id: string;
+  name: string;
+  targetSectorId: string;
+  role: FleetRole;
+  days: number | null;
+  leaderId: string | null;
+  memberFleetIds: string[];
+  engageEarly: boolean;
+  createdDay: number;
+  status: TaskForceStatus;
+  /** Day the task force reached active status (for counting `days` once active). */
+  activeDay?: number;
+  /** Original stations of whole member fleets so recall/end restores them accurately. */
+  originByFleetId?: Record<string, TaskForceOriginRecord>;
+  /** Members queued via `whenBusy: 'after'` until their current job finishes. */
+  pendingMembers?: TaskForcePendingMember[];
+}
+
+export type CommanderLoanPurpose =
+  | 'mission'
+  | 'defend'
+  | 'patrol'
+  | 'pirate'
+  | 'all';
+
+export type CommanderBaseHelpMode = 'ask' | 'auto' | 'never';
+
+export interface CommanderGearLoan {
+  fleetId: string;
+  sectorId: string;
+  purpose: CommanderLoanPurpose;
+  /** Max GEAR lent for this loan; null = as many as the base asks each time. */
+  gearMax: number | null;
+  /** Last worldDay this loan stays active (inclusive); null = standing until recalled. */
+  untilDay: number | null;
+  /** Optional mission / incident / raid reference for one-job loans. */
+  missionRef?: string | null;
 }
 
 export type FleetFaction = 'ally' | 'enemy';
@@ -1990,6 +2103,67 @@ export interface FleetSpeedMultConfig {
   commander: number;
 }
 
+export interface CommanderEscortShareConfig {
+  defend: number;
+  assault: number;
+  patrol: number;
+  pirate: number;
+  mission: number;
+}
+
+export type CommanderEscortShareKey = keyof CommanderEscortShareConfig;
+
+export type CommanderOrderKind =
+  | 'top'
+  | 'emergencyDefend'
+  | 'openRoad'
+  | 'escort'
+  | 'defend'
+  | 'assault'
+  | 'helpMission'
+  | 'patrol'
+  | 'pirate'
+  | 'wait';
+
+export interface CommanderOrderPriorityConfig {
+  top: number;
+  emergencyDefend: number;
+  openRoad: number;
+  escort: number;
+  defend: number;
+  assault: number;
+  helpMission: number;
+  patrol: number;
+  pirate: number;
+  wait: number;
+}
+
+export interface CommanderOpenRoadConfig {
+  on: boolean;
+  everyDays: number;
+  minReadyPct: number;
+  minWinPct: number;
+  help: boolean;
+}
+
+export interface CommanderFleetOrder {
+  kind: CommanderOrderKind;
+  priority: number;
+  day: number;
+}
+
+export interface CommanderQueuedOrder {
+  action: 'move' | 'recall' | 'joinEscort' | 'leaveEscort';
+  kind: CommanderOrderKind;
+  priority: number;
+  day: number;
+  targetId?: string;
+  role?: FleetRole;
+}
+
+export type CommanderPendingOrder = CommanderQueuedOrder;
+export type CommanderFinalGoal = CommanderQueuedOrder;
+
 export interface CommanderFleetsConfig {
   switchOn: boolean;
   startFleets: number;
@@ -2002,13 +2176,34 @@ export interface CommanderFleetsConfig {
   defaultMaxGear: number;
   elite: CommanderFleetsEliteConfig;
   upkeepPerGearMonth: number;
-  upkeepWalletPct: number;
+  /** CMDR-1c2: Default share (%) of monthly keep cost the national fund pays (0-100, default 30). */
+  upkeepNationPct: number;
+  /** CMDR-1c2: Max CR per month the national fund may pay in total (share + in-place, default 500000). */
+  nationMonthlyCapCr: number;
+  /** CMDR-1c2: Days until a council upkeep-share proposal auto-approves (min 1, default 7). */
+  councilProposalDays: number;
+  /** CMDR-1c2: Factor (%) the council proposes relative to current nation share (0-100, default 50). */
+  councilProposalFactorPct: number;
   /** CMDR-1b: Minimum commander fleets kept in escort group (default 5). */
   escortMin: number;
   /** CMDR-1b: Minimum days for a commander fleet to join escort (default 1). */
   joinDaysMin: number;
   /** CMDR-1b: Maximum days for a commander fleet to join escort (default 3). */
   joinDaysMax: number;
+  /** CMDR-1c: Share (%) of non-own battle places reserved first for escort fleets by battle kind (0-100). */
+  escortSharePct: CommanderEscortShareConfig;
+  /** CMDR-1c: Share (%) of ready GEAR each base group keeps at home when escorts fight alongside (0-100). */
+  baseKeepHomePct: number;
+  /** CMDR-1d2: Default base commander help mode when baseState.cmdrHelp is unset (default 'ask'). */
+  helpMode?: CommanderBaseHelpMode;
+  /** CMDR-1d2: Days before a mission starts by itself when a cmdr_help inbox request expires (default 3). */
+  helpDeadlineDays?: number;
+  /** CMDR-1d2: Cooldown days before a base asks again after reject or expiry (default 30). */
+  helpRetryDays?: number;
+  /** CMDR-1e: Default priority (1..10, 1 = highest) per commander order kind. */
+  orderPriority?: CommanderOrderPriorityConfig;
+  /** CMDR-1e: Automatic open-road attack settings when a commander fleet is cut off. */
+  openRoad?: CommanderOpenRoadConfig;
 }
 
 export interface FleetsConfig {
@@ -2035,6 +2230,63 @@ export interface FleetsConfig {
   hire?: FleetHireConfig;
   /** CMDR-1a: Commander personal guard fleets ("Hạm đội Cận vệ Commander", ally-only). */
   commander?: CommanderFleetsConfig;
+  /** CMDR-1d: Posted fleet participation in automatic raids, frontier clashes, and base auto missions. */
+  support?: FleetSupportConfig;
+  /** CMDR-1f: Command rank seat ratios & battle buff percentages. */
+  ranks?: FleetRanksConfig;
+}
+
+export type FleetRank = 'captain' | 'vice' | 'officer';
+
+export interface FleetRanksConfig {
+  /** Current GEAR per vice seat (min 1 seat when leader cap allows; default 50). */
+  vicePer: number;
+  /** Current GEAR per officer seat (default 12). */
+  officerPer: number;
+  /** Captain battle buff scaling % (default 100). */
+  captainPct: number;
+  /** Vice battle buff scaling % (default 90). */
+  vicePct: number;
+  /** Officer detachment-leader battle buff scaling % (default 80). */
+  officerPct: number;
+}
+
+export interface FleetLeaderTransit {
+  admiralId: string;
+  arriveDay: number;
+  fromSectorId?: string;
+  toSectorId?: string;
+}
+
+export interface FleetCommandState {
+  vices: (string | null)[];
+  officers: (string | null)[];
+  reserve: string[];
+  /** Leaders currently transferring to this fleet ("đang điều chuyển", no buff until arriveDay). */
+  transit?: FleetLeaderTransit[];
+}
+
+export interface FleetDetachedFrom {
+  fleetId: string;
+  returnDay: number | null;
+  leaderRank: FleetRank;
+  /** Original seat index on the source fleet (for restoring on return). */
+  originSeat?: number;
+  /** True once the detachment is traveling back to merge with its source fleet. */
+  returning?: boolean;
+}
+
+export interface FleetSupportConfig {
+  /** Auto-fight power per GEAR sent by national fleets (default 10). */
+  powerPerGear: number;
+  /** Auto-fight power per GEAR sent by commander fleets (default 12). */
+  commanderPowerPerGear: number;
+  /** % of sent fleet GEAR routed to repair/rest when side wins an auto raid/clash (0-100, default 10). */
+  lossWinPct: number;
+  /** % of sent fleet GEAR routed to repair/rest when side loses an auto raid/clash (0-100, default 30). */
+  lossLosePct: number;
+  /** Optional max GEAR lent per helper fleet to a base auto mission (null = no limit). */
+  helpMaxGear: number | null;
 }
 
 export interface Fleet {
@@ -2043,8 +2295,10 @@ export interface Fleet {
   faction: FleetFaction;
   /** CMDR-1a: Fleet ownership kind (absent = 'national'; 'commander' allowed only in pilot.fleets.ally). */
   kind?: FleetKind;
-  /** CMDR-1a: Base GEAR cap override for commander fleets (flagship cap delta added on top). */
+  /** CMDR-1a / CMDR-1f: Base GEAR cap override (flagship cap delta added on top). */
   maxGear?: number;
+  /** CMDR-1d: Optional per-fleet max GEAR lent to base auto missions (null/undefined = inherit config/base). */
+  helpMaxGear?: number | null;
   flagship: string;
   role: FleetRole;
   status: FleetStatus;
@@ -2066,6 +2320,24 @@ export interface Fleet {
   preBattleStatus?: 'capital' | 'at_base' | 'escort';
   /** BR-20: Cumulative GEAR level bonus granted by Huấn luyện admiral training (3/6 world months). */
   gearLevelBonus?: number;
+  /** CMDR-1e: Active order metadata (commander fleets). */
+  currentOrder?: CommanderFleetOrder;
+  /** CMDR-1e: Single queued next order when current order outranks the new one (commander fleets). */
+  pendingOrder?: CommanderPendingOrder;
+  /** CMDR-1e: Blocking non-allied base id when currentOrder.kind === 'openRoad'. */
+  blockedBy?: string;
+  /** CMDR-1e: Original order to resume once the blocked road opens. */
+  finalGoal?: CommanderFinalGoal;
+  /** CMDR-1e: Per-fleet switch disabling automatic open-road attacks. */
+  openRoadOff?: boolean;
+  /** CMDR-1e: Last campaign day this fleet attempted/evaluated an open-road attack. */
+  lastOpenRoadAttackDay?: number;
+  /** CMDR-1f: Optional command staff (vices, officers, reserve, and in-transit transfers). */
+  command?: FleetCommandState;
+  /** CMDR-1f: Present when this fleet is a detachment ("Biệt đội") split from a parent fleet. */
+  detachedFrom?: FleetDetachedFrom;
+  /** CMDR-1g: Optional id of the commander task force this fleet currently belongs to. */
+  taskForceId?: string;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
@@ -2190,6 +2462,19 @@ export interface PilotFleetsState {
   commanderInit?: boolean;
   /** CMDR-1a: Last world month commander fleet upkeep was settled (initialized to current month on first sight). */
   lastCmdrUpkeepMonth?: number;
+  /** CMDR-1c2: Breakdown of the most recent settled monthly commander fleet upkeep. */
+  lastCmdrUpkeep?: CommanderUpkeepRecord;
+}
+
+export interface CommanderUpkeepRecord {
+  day: number;
+  cost: number;
+  nationPaid: number;
+  walletPaid: number;
+  nationInPlace: number;
+  debtAdded: number;
+  fundShort: boolean;
+  capHit: boolean;
 }
 
 export type NationBuffId = 'guard' | 'support' | 'momentum' | 'revenge';
@@ -2608,7 +2893,8 @@ export type NationInboxActionReason =
   | 'already_closed'
   | 'no_money'
   | 'not_allied'
-  | 'invalid_choice';
+  | 'invalid_choice'
+  | 'no_ready_gear';
 
 export interface NationInboxActionResult {
   ok: boolean;
@@ -3375,6 +3661,8 @@ export interface BattleForceCommitRow {
   /** BR-18a: fleet metadata when group === 'fleet'. */
   fleetId?: string;
   fleetName?: string;
+  /** CMDR-1c: True when this fleet row is a commander escort fleet. */
+  escort?: boolean;
 }
 
 export interface BattleLifeInfo {
@@ -4518,9 +4806,15 @@ export type NationInboxActionKey =
   | 'abandon_base'
   | 'national_policy_change'
   | 'peace_truce'
-  | 'spend_over_half_fund';
+  | 'spend_over_half_fund'
+  | 'cmdr_help';
 
-export type NationInboxKind = 'subsidy' | 'council_policy' | 'council_op';
+export type NationInboxKind =
+  | 'subsidy'
+  | 'council_policy'
+  | 'council_op'
+  | 'council_cmdr_share'
+  | 'cmdr_help';
 
 export interface NationSwitchesConfig {
   managers: boolean;
@@ -5255,6 +5549,6 @@ export interface MysteryBoxesConfig {
   rows: MysteryBoxRow[];
 }
 
-export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'library';
+export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';
 
 export type ScreenState = 'TITLE' | 'HANGAR' | 'SHOP' | 'BATTLE';

@@ -100,9 +100,9 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
     const mobileGrid = container!.querySelector(
       'nav[aria-label="Mobile navigation"] > div'
     );
-    expect(mobileGrid?.className).toContain('grid-cols-6');
     const mobileBtns = Array.from(mobileGrid!.querySelectorAll('button'));
-    expect(mobileBtns).toHaveLength(6);
+    expect(mobileGrid?.className).toContain(`grid-cols-${mobileBtns.length}`);
+    expect(mobileBtns.length).toBeGreaterThanOrEqual(6);
     expect(mobileBtns[0].getAttribute('data-testid')).toBe('nav-mobile-gear');
     expect(mobileBtns[1].getAttribute('data-testid')).toBe(
       'nav-mobile-warehouse'

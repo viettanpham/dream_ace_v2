@@ -124,13 +124,21 @@ function openFleetTab() {
   act(() => {
     root!.render(createElement(CommandView));
   });
-  const fleetTabBtn = container!.querySelector(
-    '[data-testid="command-tab-fleet"]'
+  const milTabBtn = container!.querySelector(
+    '[data-testid="command-tab-military"]'
   ) as HTMLButtonElement | null;
-  expect(fleetTabBtn).not.toBeNull();
+  expect(milTabBtn).not.toBeNull();
   act(() => {
-    fleetTabBtn!.click();
+    milTabBtn!.click();
   });
+  const fleetToggle = container!.querySelector(
+    '[data-testid="command-section-toggle-fleet"]'
+  ) as HTMLButtonElement | null;
+  if (fleetToggle && fleetToggle.getAttribute('aria-expanded') === 'false') {
+    act(() => {
+      fleetToggle.click();
+    });
+  }
 }
 
 function setSelectValue(el: HTMLSelectElement, value: string) {
@@ -199,16 +207,22 @@ describe('TASK BR-21 — CommandFleetTab ("Bộ Tư lệnh") UI', () => {
     expect(labels?.textContent).toContain('Tại thủ đô: 10');
 
     const allyFleets = useGameStore.getState().pilot.fleets!.ally;
-    expect(allyFleets.length).toBe(10);
+    const regularFleets = allyFleets.filter((f) => f.kind !== 'commander');
+    expect(allyFleets.length).toBe(15);
+    expect(regularFleets.length).toBe(10);
     const cards = container!.querySelectorAll('[data-testid^="fleet-card-"]');
     expect(cards.length).toBe(10);
 
-    for (const f of allyFleets) {
+    for (const f of regularFleets) {
       const card = container!.querySelector(`[data-testid="fleet-card-${f.id}"]`);
       expect(card).not.toBeNull();
       expect(card?.textContent).toContain(f.name);
-      expect(card?.textContent).toContain('Đô đốc ');
-      expect(card?.textContent).toContain('Chuyên môn:');
+      if (f.admiralId) {
+        expect(card?.textContent).toContain('Đô đốc ');
+        expect(card?.textContent).toContain('Chuyên môn:');
+      } else {
+        expect(card?.textContent).toContain('Chưa bổ nhiệm đô đốc');
+      }
     }
   });
 

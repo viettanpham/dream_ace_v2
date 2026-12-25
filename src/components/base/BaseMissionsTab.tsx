@@ -15,6 +15,11 @@ import {
   SCOUT_COST_CREDITS,
   type ScoutMissionFailReason,
 } from '../../engine/baseMissions';
+import {
+  getCommanderPickOptions,
+  getCommanderPosition,
+} from '../../engine/fleets';
+import { getGearAllocationView } from '../../engine/fleetSupport';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -29,6 +34,7 @@ import type {
   SectorDefinition,
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
+import { BaseLinkChip } from '../command/BaseLinkChip';
 
 export interface BaseMissionsTabProps {
   sector: SectorDefinition;
@@ -91,11 +97,14 @@ export function BaseMissionsTab({
   const startBattle = useGameStore((s) => s.startBattle);
   const doScoutMission = useGameStore((s) => s.doScoutMission);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
+  const openCommandSubTab = useGameStore((s) => s.openCommandSubTab);
   const setAutoOrder = useGameStore((s) => s.setAutoOrder);
   const startAutoRun = useGameStore((s) => s.startAutoRun);
   const joinAutoRun = useGameStore((s) => s.joinAutoRun);
+  const recallCmdrLoan = useGameStore((s) => s.recallCmdrLoan);
 
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
+  const [cmdrPickState, setCmdrPickState] = useState<number | null>(null);
   const [selectedMonthsByKind, setSelectedMonthsByKind] = useState<
     Partial<Record<AutoOrderKind, number | null>>
   >({});
@@ -177,10 +186,73 @@ export function BaseMissionsTab({
     }
   };
 
+  const cmdrPickOptions = getCommanderPickOptions(pilot, sector.id, adminConfig);
+  const effectiveCmdrPick =
+    cmdrPickOptions.max <= 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            cmdrPickOptions.max,
+            cmdrPickState === null ? cmdrPickOptions.max : cmdrPickState
+          )
+        );
+  const commanderPositionId = getCommanderPosition(pilot, adminConfig);
+  const allocationView = getGearAllocationView(pilot, adminConfig);
+  const activeLoansForBase = (pilot.cmdrLoans ?? []).filter(
+    (l) => l.sectorId === sector.id
+  );
+  const lentFleetRows = (() => {
+    const byFleet = new Map<
+      string,
+      { fleetId: string; fleetName: string; used: number; max: number | null; hasLoan: boolean }
+    >();
+    for (const fRow of allocationView.fleets) {
+      const usedAtBase = fRow.lentWhere
+        .filter((w) => w.sectorId === sector.id)
+        .reduce((sum, w) => sum + w.count, 0);
+      const loans = activeLoansForBase.filter((l) => l.fleetId === fRow.fleetId);
+      if (usedAtBase <= 0 && loans.length === 0) continue;
+      let max: number | null = 0;
+      let unlimited = false;
+      for (const l of loans) {
+        if (l.gearMax === null) {
+          unlimited = true;
+          max = null;
+          break;
+        }
+        max = (max ?? 0) + Math.max(0, Math.floor(l.gearMax));
+      }
+      byFleet.set(fRow.fleetId, {
+        fleetId: fRow.fleetId,
+        fleetName: fRow.fleetName,
+        used: usedAtBase,
+        max: loans.length > 0 ? (unlimited ? null : max) : fRow.lentMax,
+        hasLoan: loans.length > 0,
+      });
+    }
+    return Array.from(byFleet.values());
+  })();
+
+  const renderSentenceWithBaseChip = (
+    key: TranslationKey,
+    targetSectorId: string
+  ) => {
+    const parts = t(key, { base: '__BASE_CHIP__' }).split('__BASE_CHIP__');
+    return (
+      <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+        {parts[0] ? <span>{parts[0]}</span> : null}
+        <BaseLinkChip sectorId={targetSectorId} />
+        {parts[1] ? <span>{parts[1]}</span> : null}
+      </span>
+    );
+  };
+
   const handleDeployMission = (missionId: string) => {
     startBattle(sector.id, {
       kind: 'mission',
       sourceId: missionId,
+      ...(cmdrPickOptions.max > 0 ? { cmdrPick: effectiveCmdrPick } : {}),
     });
     openBaseScreen(null);
   };
@@ -207,11 +279,14 @@ export function BaseMissionsTab({
   );
 
   const handleAutoDispatchMission = (mission: BaseMission) => {
-    const res = startAutoRun({
-      kind: 'mission',
-      sectorId: sector.id,
-      sourceId: mission.id,
-    });
+    const res = startAutoRun(
+      {
+        kind: 'mission',
+        sectorId: sector.id,
+        sourceId: mission.id,
+      },
+      cmdrPickOptions.max > 0 ? { cmdrPick: effectiveCmdrPick } : undefined
+    );
     if (res.ok) {
       setResultMsg({
         ok: true,
@@ -231,6 +306,21 @@ export function BaseMissionsTab({
     }
   };
 
+  const handleRecallFleetLoan = (fleetId: string, fleetName: string) => {
+    const res = recallCmdrLoan(fleetId, sector.id);
+    if (res.ok) {
+      setResultMsg({
+        ok: true,
+        text: t('baseScreen.missions.cmdrLoanRecallDone', { fleet: fleetName }),
+      });
+    } else {
+      setResultMsg({
+        ok: false,
+        text: t('baseScreen.missions.cmdrLoanRecallFail'),
+      });
+    }
+  };
+
   return (
     <div data-testid="base-missions-tab" className="space-y-4 min-w-0">
       <div className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 min-w-0">
@@ -244,6 +334,143 @@ export function BaseMissionsTab({
           })}
         </span>
       </div>
+
+      {/* VSS Commander fleets joining & loaned GEAR */}
+      <section
+        data-testid="base-missions-cmdr-panel"
+        className="rounded-lg border border-slate-800 bg-[#0D1320] p-3 sm:p-4 space-y-2.5 min-w-0"
+      >
+        {commanderPositionId && (
+          <p
+            data-testid="base-missions-cmdr-position"
+            className="text-xs text-slate-300 leading-snug break-words"
+          >
+            {renderSentenceWithBaseChip(
+              'baseScreen.missions.cmdrPositionLine',
+              commanderPositionId
+            )}
+          </p>
+        )}
+
+        {cmdrPickOptions.max > 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-xs font-semibold text-slate-100 break-words">
+                {t('baseScreen.missions.cmdrJoinLabel')}
+              </p>
+              <p className="text-[11px] font-mono-nums text-slate-400 break-words">
+                {t('baseScreen.missions.cmdrJoinHint', {
+                  n: effectiveCmdrPick,
+                  max: cmdrPickOptions.max,
+                  posted: cmdrPickOptions.posted,
+                  escort: cmdrPickOptions.escort,
+                })}
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="base-missions-cmdr-dec"
+                aria-label={t('baseScreen.missions.cmdrJoinDec')}
+                disabled={effectiveCmdrPick <= 0}
+                onClick={() =>
+                  setCmdrPickState(Math.max(0, effectiveCmdrPick - 1))
+                }
+                className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+              >
+                −
+              </button>
+              <span
+                data-testid="base-missions-cmdr-count"
+                className="min-w-[36px] text-center font-mono-nums text-sm font-bold text-slate-100"
+              >
+                {effectiveCmdrPick}
+              </span>
+              <button
+                type="button"
+                data-testid="base-missions-cmdr-inc"
+                aria-label={t('baseScreen.missions.cmdrJoinInc')}
+                disabled={effectiveCmdrPick >= cmdrPickOptions.max}
+                onClick={() =>
+                  setCmdrPickState(
+                    Math.min(cmdrPickOptions.max, effectiveCmdrPick + 1)
+                  )
+                }
+                className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-testid="base-missions-cmdr-empty"
+            className="flex flex-wrap items-center justify-between gap-2 min-w-0"
+          >
+            <p className="text-xs text-slate-400 break-words min-w-0">
+              {renderSentenceWithBaseChip(
+                'baseScreen.missions.cmdrEmptyLine',
+                sector.id
+              )}
+            </p>
+            <button
+              type="button"
+              data-testid="base-missions-cmdr-open-tab"
+              onClick={() => {
+                openCommandSubTab('cmdr');
+                openBaseScreen(null);
+              }}
+              className="min-h-[44px] px-3 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer shrink-0"
+            >
+              {t('baseScreen.missions.cmdrOpenTabBtn')}
+            </button>
+          </div>
+        )}
+
+        {lentFleetRows.length > 0 && (
+          <div
+            data-testid="base-missions-cmdr-loans"
+            className="pt-2 border-t border-slate-800/80 space-y-1.5 min-w-0"
+          >
+            <h3 className="text-xs font-semibold text-slate-300">
+              {t('baseScreen.missions.cmdrLoansHeading')}
+            </h3>
+            <ul className="space-y-1.5 min-w-0">
+              {lentFleetRows.map((row) => {
+                const maxLabel =
+                  row.max === null
+                    ? t('baseScreen.missions.cmdrLoanUnlimited')
+                    : String(row.max);
+                return (
+                  <li
+                    key={row.fleetId}
+                    data-testid={`base-missions-cmdr-loan-${row.fleetId}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/75 px-3 py-1.5 text-xs min-w-0"
+                  >
+                    <span className="font-mono-nums text-slate-200 break-words min-w-0">
+                      {t('baseScreen.missions.cmdrLoanRow', {
+                        fleet: row.fleetName,
+                        used: row.used,
+                        max: maxLabel,
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid={`base-missions-cmdr-recall-${row.fleetId}`}
+                      onClick={() =>
+                        handleRecallFleetLoan(row.fleetId, row.fleetName)
+                      }
+                      className="min-h-[44px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
+                    >
+                      {t('baseScreen.missions.cmdrLoanRecallBtn')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </section>
 
       {runningAutoRuns.length > 0 && (
         <section

@@ -274,8 +274,17 @@ describe('TASK GEAR-UX-2 — GEAR visual upgrade', () => {
     expect(statsBar).not.toBeNull();
     expect(supplyDesktop).not.toBeNull();
 
-    // statsBar sits inside the center column directly before the desktop SupplyLoadoutBar
-    expect(statsBar.parentElement).toBe(supplyDesktop.parentElement?.parentElement);
+    // GEAR-UI-2a: single full-width gear-stats-bar sits above gear-paper-doll and SupplyLoadoutBar
+    const paperDoll = container!.querySelector(
+      '[data-testid="gear-paper-doll"]'
+    ) as HTMLElement;
+    expect(paperDoll).not.toBeNull();
+    expect(
+      Boolean(
+        statsBar.compareDocumentPosition(paperDoll) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      )
+    ).toBe(true);
     expect(
       Boolean(
         statsBar.compareDocumentPosition(supplyDesktop) &

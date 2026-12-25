@@ -26,6 +26,7 @@ import {
   type UnitEffectQueueState,
 } from '../utils/battleVfx';
 import { resolveFxTone, resolveFxToneColor } from '../utils/fxTone';
+import { useReduceFlashPref } from '../utils/reduceFlashPref';
 
 export interface ManualAimLineSpec {
   fromId: string;
@@ -291,6 +292,7 @@ export function BattleVfxOverlay({
   osReducedMotion = false,
   autoReducedNoticeVisible = false,
 }: BattleVfxOverlayProps) {
+  const [reduceFlash] = useReduceFlashPref();
   const [unitQueue, setUnitQueue] = useState<UnitEffectQueueState<QueuedUnitVfx>>(
     () => createUnitEffectQueue<QueuedUnitVfx>()
   );
@@ -628,6 +630,7 @@ export function BattleVfxOverlay({
       data-testid="radar-vfx-overlay"
       data-effects-mode={vfxConfig.mode}
       data-reduced-motion={vfxConfig.reducedMotion ? 'true' : 'false'}
+      data-reduce-flash={reduceFlash ? 'true' : 'false'}
       data-particles-enabled={vfxConfig.showDecorativeParticles ? 'true' : 'false'}
       className="pointer-events-none absolute inset-0 overflow-hidden z-20"
     >
@@ -766,8 +769,11 @@ export function BattleVfxOverlay({
           const isHealFx = fx.kind === 'heal';
           const fxTone = resolveFxTone(fx);
           const toneColor = resolveFxToneColor(fx);
+          const isCalmBuffLines =
+            vfxConfig.mode !== 'off' && reduceFlash && isHealFx && fxTone === 'buff';
           const canSendHealProjectile =
-            isHealFx && vfxConfig.showProjectiles && battleSpeed < 5;
+            isHealFx &&
+            (isCalmBuffLines || (vfxConfig.showProjectiles && battleSpeed < 5));
           const healProjDurationMs = Math.max(
             85,
             Math.round(vfxDurationMs * 0.72)
@@ -776,19 +782,20 @@ export function BattleVfxOverlay({
             120,
             Math.round(400 / Math.max(1, battleSpeed))
           );
+          const healTargetsFiltered = targetIds.filter((tid) => {
+            const tPt = snap.targets[tid];
+            if (!tPt) return false;
+            const isSelfTarget =
+              (actor ? tid === actor.id : false) ||
+              (Math.abs(tPt.x - snap.from.x) < 1 &&
+                Math.abs(tPt.y - snap.from.y) < 1);
+            return !isSelfTarget;
+          });
           const healProjectileTargetSet = canSendHealProjectile
             ? new Set(
-                targetIds
-                  .filter((tid) => {
-                    const tPt = snap.targets[tid];
-                    if (!tPt) return false;
-                    const isSelfTarget =
-                      (actor ? tid === actor.id : false) ||
-                      (Math.abs(tPt.x - snap.from.x) < 1 &&
-                        Math.abs(tPt.y - snap.from.y) < 1);
-                    return !isSelfTarget;
-                  })
-                  .slice(0, 3)
+                isCalmBuffLines
+                  ? healTargetsFiltered
+                  : healTargetsFiltered.slice(0, 3)
               )
             : new Set<string>();
 
@@ -818,8 +825,8 @@ export function BattleVfxOverlay({
                       height: '38px',
                       marginLeft: '-19px',
                       marginTop: '-19px',
-                      border: `2px solid ${toneColor}`,
-                      boxShadow: `0 0 12px ${toneColor}`,
+                      border: `${reduceFlash ? '1.5px' : '2px'} solid ${toneColor}`,
+                      boxShadow: reduceFlash ? 'none' : `0 0 12px ${toneColor}`,
                       '--vfx-dur': `${casterGlowDurationMs}ms`,
                     } as CSSProperties
                   }
@@ -852,7 +859,29 @@ export function BattleVfxOverlay({
                   return (
                     <div key={targetId} className="absolute inset-0">
                       {firesHealProj &&
-                        (vfxConfig.reducedMotion ? (
+                        (isCalmBuffLines ? (
+                          <div
+                            data-testid={`vfx-buff-line-${fx.id}-${targetId}`}
+                            data-fx-tone={fxTone}
+                            data-reduced-marker="true"
+                            className="vfx-reduced-marker absolute"
+                            style={
+                              {
+                                left: from.leftCss,
+                                top: from.topCss,
+                                width: `${hDist.toFixed(1)}px`,
+                                height: '1.5px',
+                                marginTop: '-0.75px',
+                                transformOrigin: '0% 50%',
+                                transform: `rotate(${hAngleDeg.toFixed(2)}deg)`,
+                                borderRadius: '9999px',
+                                background: toneColor,
+                                boxShadow: 'none',
+                                '--vfx-dur': `${Math.max(160, Math.round(vfxDurationMs * 0.72))}ms`,
+                              } as CSSProperties
+                            }
+                          />
+                        ) : vfxConfig.reducedMotion ? (
                           <div
                             data-testid={`vfx-heal-proj-${fx.id}-${targetId}`}
                             data-fx-tone={fxTone}
@@ -863,12 +892,15 @@ export function BattleVfxOverlay({
                                 left: from.leftCss,
                                 top: from.topCss,
                                 width: `${hDist.toFixed(1)}px`,
-                                height: '3px',
-                                marginTop: '-1.5px',
+                                height: reduceFlash ? '2px' : '3px',
+                                marginTop: reduceFlash ? '-1px' : '-1.5px',
                                 transformOrigin: '0% 50%',
                                 transform: `rotate(${hAngleDeg.toFixed(2)}deg)`,
                                 borderRadius: '9999px',
-                                background: `linear-gradient(90deg, transparent 0%, ${toneColor} 45%, #ffffff 100%)`,
+                                background: reduceFlash
+                                  ? toneColor
+                                  : `linear-gradient(90deg, transparent 0%, ${toneColor} 45%, #ffffff 100%)`,
+                                boxShadow: reduceFlash ? 'none' : undefined,
                                 '--vfx-dur': `${Math.max(160, Math.round(vfxDurationMs * 0.65))}ms`,
                               } as CSSProperties
                             }
@@ -882,13 +914,15 @@ export function BattleVfxOverlay({
                               {
                                 left: from.leftCss,
                                 top: from.topCss,
-                                width: '18px',
-                                height: '5px',
-                                marginLeft: '-9px',
-                                marginTop: '-2.5px',
+                                width: reduceFlash ? '14px' : '18px',
+                                height: reduceFlash ? '2.5px' : '5px',
+                                marginLeft: reduceFlash ? '-7px' : '-9px',
+                                marginTop: reduceFlash ? '-1.25px' : '-2.5px',
                                 borderRadius: '9999px',
-                                background: `linear-gradient(90deg, transparent 0%, ${toneColor} 45%, #ffffff 100%)`,
-                                boxShadow: `0 0 8px ${toneColor}`,
+                                background: reduceFlash
+                                  ? toneColor
+                                  : `linear-gradient(90deg, transparent 0%, ${toneColor} 45%, #ffffff 100%)`,
+                                boxShadow: reduceFlash ? 'none' : `0 0 8px ${toneColor}`,
                                 '--dx1': `${(hDx * 0.14).toFixed(1)}px`,
                                 '--dy1': `${(hDy * 0.14).toFixed(1)}px`,
                                 '--dx2': `${(hDx * 0.86).toFixed(1)}px`,
@@ -915,10 +949,12 @@ export function BattleVfxOverlay({
                               height: '44px',
                               marginLeft: '-22px',
                               marginTop: '-22px',
-                              border: `2px solid ${toneColor}`,
-                              boxShadow: `0 0 10px ${toneColor}`,
+                              border: `${reduceFlash ? '1.5px' : '2px'} solid ${toneColor}`,
+                              boxShadow: reduceFlash ? 'none' : `0 0 10px ${toneColor}`,
                               animationDelay:
-                                ringDelayMs > 0 ? `${ringDelayMs}ms` : undefined,
+                                ringDelayMs > 0 && !isCalmBuffLines
+                                  ? `${ringDelayMs}ms`
+                                  : undefined,
                               '--vfx-dur': `${vfxDurationMs}ms`,
                             } as CSSProperties
                           }
@@ -929,7 +965,7 @@ export function BattleVfxOverlay({
                                 key={cIdx}
                                 data-testid={`vfx-buff-caret-${fx.id}-${targetId}-${cIdx}`}
                                 className={
-                                  vfxConfig.reducedMotion
+                                  vfxConfig.reducedMotion || reduceFlash
                                     ? 'vfx-reduced-marker absolute text-[9px] leading-none font-bold select-none'
                                     : 'vfx-buff-caret absolute text-[9px] leading-none font-bold select-none'
                                 }
@@ -940,8 +976,8 @@ export function BattleVfxOverlay({
                                     marginLeft: '-4px',
                                     marginTop: '-5px',
                                     color: toneColor,
-                                    textShadow: `0 0 6px ${toneColor}`,
-                                    animationDelay: `${ringDelayMs + cIdx * 55}ms`,
+                                    textShadow: reduceFlash ? 'none' : `0 0 6px ${toneColor}`,
+                                    animationDelay: `${(isCalmBuffLines ? 0 : ringDelayMs) + cIdx * 55}ms`,
                                     '--vfx-dur': `${Math.max(140, Math.round(vfxDurationMs * 0.9))}ms`,
                                   } as CSSProperties
                                 }
@@ -1019,12 +1055,22 @@ export function BattleVfxOverlay({
                               left: from.leftCss,
                               top: from.topCss,
                               width: `${dist.toFixed(1)}px`,
-                              height: weaponStyle === 'beam' ? '5px' : '3px',
-                              marginTop: weaponStyle === 'beam' ? '-2.5px' : '-1.5px',
+                              height: reduceFlash
+                                ? '2px'
+                                : weaponStyle === 'beam'
+                                ? '5px'
+                                : '3px',
+                              marginTop: reduceFlash
+                                ? '-1px'
+                                : weaponStyle === 'beam'
+                                ? '-2.5px'
+                                : '-1.5px',
                               transformOrigin: '0% 50%',
                               transform: `rotate(${angleDeg.toFixed(2)}deg)`,
                               borderRadius: '9999px',
-                              background: `linear-gradient(90deg, transparent 0%, ${palette.primary} 45%, ${palette.core} 100%)`,
+                              background: reduceFlash
+                                ? palette.primary
+                                : `linear-gradient(90deg, transparent 0%, ${palette.primary} 45%, ${palette.core} 100%)`,
                               '--vfx-dur': `${Math.max(160, Math.round(vfxDurationMs * 0.65))}ms`,
                             } as CSSProperties
                           }
@@ -1040,14 +1086,16 @@ export function BattleVfxOverlay({
                                   left: from.leftCss,
                                   top: from.topCss,
                                   width: `${dist.toFixed(1)}px`,
-                                  height: isAlly ? '6px' : '8px',
-                                  marginTop: isAlly ? '-3px' : '-4px',
+                                  height: reduceFlash ? '2px' : isAlly ? '6px' : '8px',
+                                  marginTop: reduceFlash ? '-1px' : isAlly ? '-3px' : '-4px',
                                   transformOrigin: '0% 50%',
                                   borderRadius: isAlly ? '9999px' : '2px',
-                                  background: isAlly
+                                  background: reduceFlash
+                                    ? palette.primary
+                                    : isAlly
                                     ? `linear-gradient(180deg, transparent, ${palette.primary}, #ffffff, ${palette.primary}, transparent)`
                                     : `repeating-linear-gradient(90deg, ${palette.primary} 0px, ${palette.core} 8px, #ef4444 14px)`,
-                                  boxShadow: `0 0 10px ${palette.glow}`,
+                                  boxShadow: reduceFlash ? 'none' : `0 0 10px ${palette.glow}`,
                                   '--ang': `${angleDeg.toFixed(2)}deg`,
                                   '--vfx-dur': `${vfxDurationMs}ms`,
                                 } as CSSProperties
@@ -1064,16 +1112,18 @@ export function BattleVfxOverlay({
                                   {
                                     left: from.leftCss,
                                     top: from.topCss,
-                                    width: '18px',
-                                    height: '8px',
-                                    marginLeft: '-9px',
-                                    marginTop: '-4px',
+                                    width: reduceFlash ? '12px' : '18px',
+                                    height: reduceFlash ? '4px' : '8px',
+                                    marginLeft: reduceFlash ? '-6px' : '-9px',
+                                    marginTop: reduceFlash ? '-2px' : '-4px',
                                     // Distinct team shapes: ally pointed nose, enemy notched diamond
                                     clipPath: isAlly
                                       ? 'polygon(0% 15%, 72% 0%, 100% 50%, 72% 100%, 0% 85%, 18% 50%)'
                                       : 'polygon(0% 50%, 28% 0%, 100% 25%, 82% 50%, 100% 75%, 28% 100%)',
-                                    background: `linear-gradient(90deg, ${palette.primary}, ${palette.core})`,
-                                    boxShadow: `0 0 8px ${palette.glow}`,
+                                    background: reduceFlash
+                                      ? palette.primary
+                                      : `linear-gradient(90deg, ${palette.primary}, ${palette.core})`,
+                                    boxShadow: reduceFlash ? 'none' : `0 0 8px ${palette.glow}`,
                                     '--mx1': `${relMx1.toFixed(1)}px`,
                                     '--my1': `${relMy1.toFixed(1)}px`,
                                     '--mx2': `${relMx2.toFixed(1)}px`,
@@ -1087,8 +1137,9 @@ export function BattleVfxOverlay({
                                   } as CSSProperties
                                 }
                               />
-                              {/* Decorative smoke trail puffs (Full mode at x1..x3 only) */}
-                              {vfxConfig.showDecorativeParticles &&
+                              {/* Decorative smoke trail puffs (Full mode at x1..x3 only; hidden in reduceFlash) */}
+                              {!reduceFlash &&
+                                vfxConfig.showDecorativeParticles &&
                                 [
                                   {
                                     leftCss: puff1LeftCss,
@@ -1131,14 +1182,24 @@ export function BattleVfxOverlay({
                                 {
                                   left: from.leftCss,
                                   top: from.topCss,
-                                  width: weaponStyle === 'area' ? '22px' : '20px',
-                                  height: weaponStyle === 'area' ? '7px' : '5px',
-                                  marginLeft: '-10px',
-                                  marginTop: '-2.5px',
+                                  width: reduceFlash
+                                    ? '14px'
+                                    : weaponStyle === 'area'
+                                    ? '22px'
+                                    : '20px',
+                                  height: reduceFlash
+                                    ? '2.5px'
+                                    : weaponStyle === 'area'
+                                    ? '7px'
+                                    : '5px',
+                                  marginLeft: reduceFlash ? '-7px' : '-10px',
+                                  marginTop: reduceFlash ? '-1.25px' : '-2.5px',
                                   // Distinct team shape: ally tapered lance, enemy blocky bolt
                                   borderRadius: isAlly ? '2px 9999px 9999px 2px' : '1px',
-                                  background: `linear-gradient(90deg, transparent 0%, ${palette.primary} 42%, ${palette.core} 100%)`,
-                                  boxShadow: `0 0 8px ${palette.glow}`,
+                                  background: reduceFlash
+                                    ? palette.primary
+                                    : `linear-gradient(90deg, transparent 0%, ${palette.primary} 42%, ${palette.core} 100%)`,
+                                  boxShadow: reduceFlash ? 'none' : `0 0 8px ${palette.glow}`,
                                   '--dx1': `${(relEndX * 0.14).toFixed(1)}px`,
                                   '--dy1': `${(relEndY * 0.14).toFixed(1)}px`,
                                   '--dx2': `${(relEndX * 0.86).toFixed(1)}px`,
@@ -1191,9 +1252,10 @@ export function BattleVfxOverlay({
                               height: '50px',
                               marginLeft: '-25px',
                               marginTop: '-25px',
-                              border: '2.5px solid #38bdf8',
-                              boxShadow:
-                                'inset 0 0 8px rgba(56, 189, 248, 0.5), 0 0 12px rgba(56, 189, 248, 0.5)',
+                              border: `${reduceFlash ? '1.5px' : '2.5px'} solid #38bdf8`,
+                              boxShadow: reduceFlash
+                                ? 'none'
+                                : 'inset 0 0 8px rgba(56, 189, 248, 0.5), 0 0 12px rgba(56, 189, 248, 0.5)',
                               animationDelay: `${impactDelayMs}ms`,
                               '--vfx-dur': `${impactDurMs}ms`,
                             } as CSSProperties
@@ -1202,44 +1264,83 @@ export function BattleVfxOverlay({
                       )}
 
                     {vfxConfig.showMainImpactOrHeal && outcome === 'crit' && (
-                      <>
-                        <div
-                          data-testid={`vfx-crit-flash-${fx.id}-${targetId}`}
-                          className="vfx-crit-flash absolute"
-                          style={
-                            {
-                              left: to.leftCss,
-                              top: to.topCss,
-                              width: '56px',
-                              height: '56px',
-                              marginLeft: '-28px',
-                              marginTop: '-28px',
-                              borderRadius: '4px',
-                              border: '3px solid #fef08a',
-                              background: 'rgba(254, 240, 138, 0.28)',
-                              boxShadow: '0 0 16px rgba(250, 204, 21, 0.7)',
-                              animationDelay: `${impactDelayMs}ms`,
-                              '--vfx-dur': `${impactDurMs}ms`,
-                            } as CSSProperties
-                          }
-                        />
-                        <div
-                          className="vfx-ring-expand absolute rounded-full"
-                          style={
-                            {
-                              left: to.leftCss,
-                              top: to.topCss,
-                              width: '66px',
-                              height: '66px',
-                              marginLeft: '-33px',
-                              marginTop: '-33px',
-                              border: '3px double #facc15',
-                              animationDelay: `${impactDelayMs}ms`,
-                              '--vfx-dur': `${impactDurMs}ms`,
-                            } as CSSProperties
-                          }
-                        />
-                      </>
+                      reduceFlash ? (
+                        <>
+                          <div
+                            data-testid={`vfx-impact-${fx.id}-${targetId}`}
+                            className="vfx-ring-expand absolute rounded-full"
+                            style={
+                              {
+                                left: to.leftCss,
+                                top: to.topCss,
+                                width: '44px',
+                                height: '44px',
+                                marginLeft: '-22px',
+                                marginTop: '-22px',
+                                border: '1.5px solid #ef4444',
+                                backgroundColor: 'transparent',
+                                animationDelay: `${impactDelayMs}ms`,
+                                '--vfx-dur': `${impactDurMs}ms`,
+                              } as CSSProperties
+                            }
+                          />
+                          <span
+                            data-testid={`vfx-crit-bang-${fx.id}-${targetId}`}
+                            className="vfx-reduced-marker absolute text-[12px] font-black leading-none text-red-400 select-none"
+                            style={
+                              {
+                                left: to.leftCss,
+                                top: to.topCss,
+                                marginLeft: '14px',
+                                marginTop: '-22px',
+                                animationDelay: `${impactDelayMs}ms`,
+                                '--vfx-dur': `${impactDurMs}ms`,
+                              } as CSSProperties
+                            }
+                          >
+                            !
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div
+                            data-testid={`vfx-crit-flash-${fx.id}-${targetId}`}
+                            className="vfx-crit-flash absolute"
+                            style={
+                              {
+                                left: to.leftCss,
+                                top: to.topCss,
+                                width: '56px',
+                                height: '56px',
+                                marginLeft: '-28px',
+                                marginTop: '-28px',
+                                borderRadius: '4px',
+                                border: '3px solid #fef08a',
+                                background: 'rgba(254, 240, 138, 0.28)',
+                                boxShadow: '0 0 16px rgba(250, 204, 21, 0.7)',
+                                animationDelay: `${impactDelayMs}ms`,
+                                '--vfx-dur': `${impactDurMs}ms`,
+                              } as CSSProperties
+                            }
+                          />
+                          <div
+                            className="vfx-ring-expand absolute rounded-full"
+                            style={
+                              {
+                                left: to.leftCss,
+                                top: to.topCss,
+                                width: '66px',
+                                height: '66px',
+                                marginLeft: '-33px',
+                                marginTop: '-33px',
+                                border: '3px double #facc15',
+                                animationDelay: `${impactDelayMs}ms`,
+                                '--vfx-dur': `${impactDurMs}ms`,
+                              } as CSSProperties
+                            }
+                          />
+                        </>
+                      )
                     )}
 
                     {vfxConfig.showMainImpactOrHeal && outcome === 'normal' && (
@@ -1284,16 +1385,19 @@ export function BattleVfxOverlay({
                                 : '-19px',
                             // Distinct shapes: circle for ally/missile/area, sharp diamond border for enemy cannon
                             borderRadius:
-                              !isAlly && weaponStyle === 'cannon' ? '4px' : '9999px',
-                            border: `2.5px ${
+                              reduceFlash || !(!isAlly && weaponStyle === 'cannon')
+                                ? '9999px'
+                                : '4px',
+                            border: `${reduceFlash ? '1.5px' : '2.5px'} ${
                               weaponStyle === 'area' && isSecondaryAreaHit
                                 ? 'dashed'
                                 : 'solid'
-                            } ${palette.primary}`,
-                            background:
-                              weaponStyle === 'missile' || weaponStyle === 'area'
-                                ? palette.glow
-                                : 'transparent',
+                            } ${reduceFlash ? '#ef4444' : palette.primary}`,
+                            background: reduceFlash
+                              ? 'transparent'
+                              : weaponStyle === 'missile' || weaponStyle === 'area'
+                              ? palette.glow
+                              : 'transparent',
                             animationDelay: `${impactDelayMs}ms`,
                             '--vfx-dur': `${impactDurMs}ms`,
                           } as CSSProperties
@@ -1318,8 +1422,16 @@ export function BattleVfxOverlay({
           return (
             <div
               key={`hit-${unitId}`}
-              data-testid={`radar-hit-flash-${unitId}`}
-              className="vfx-hit-flash-html absolute rounded-full"
+              data-testid={
+                reduceFlash
+                  ? `radar-hit-ring-${unitId}`
+                  : `radar-hit-flash-${unitId}`
+              }
+              className={
+                reduceFlash
+                  ? 'vfx-ring-expand absolute rounded-full'
+                  : 'vfx-hit-flash-html absolute rounded-full'
+              }
               style={
                 {
                   left: pt.leftCss,
@@ -1328,8 +1440,16 @@ export function BattleVfxOverlay({
                   height: '44px',
                   marginLeft: '-22px',
                   marginTop: '-22px',
-                  border: isShielded ? '2.5px solid #38bdf8' : '2.5px solid #fef08a',
-                  backgroundColor: isShielded
+                  border: reduceFlash
+                    ? isShielded
+                      ? '1.5px solid #38bdf8'
+                      : '1.5px solid #ef4444'
+                    : isShielded
+                    ? '2.5px solid #38bdf8'
+                    : '2.5px solid #fef08a',
+                  backgroundColor: reduceFlash
+                    ? 'transparent'
+                    : isShielded
                     ? 'rgba(56, 189, 248, 0.25)'
                     : 'rgba(255, 255, 255, 0.35)',
                   '--vfx-dur': `${hitFlashDurationMs}ms`,
@@ -1393,8 +1513,8 @@ export function BattleVfxOverlay({
                       height: '48px',
                       marginLeft: '-24px',
                       marginTop: '-24px',
-                      border: '2.5px solid #34d399',
-                      boxShadow: '0 0 10px rgba(52, 211, 153, 0.45)',
+                      border: `${reduceFlash ? '1.5px' : '2.5px'} solid #34d399`,
+                      boxShadow: reduceFlash ? 'none' : '0 0 10px rgba(52, 211, 153, 0.45)',
                       '--vfx-dur': dur,
                     } as CSSProperties
                   }
@@ -1441,8 +1561,8 @@ export function BattleVfxOverlay({
                       height: '50px',
                       marginLeft: '-25px',
                       marginTop: '-25px',
-                      border: '2.5px solid #38bdf8',
-                      boxShadow: '0 0 10px rgba(56, 189, 248, 0.5)',
+                      border: `${reduceFlash ? '1.5px' : '2.5px'} solid #38bdf8`,
+                      boxShadow: reduceFlash ? 'none' : '0 0 10px rgba(56, 189, 248, 0.5)',
                       '--vfx-dur': dur,
                     } as CSSProperties
                   }
@@ -1469,8 +1589,10 @@ export function BattleVfxOverlay({
                       height: '44px',
                       marginLeft: '-22px',
                       marginTop: '-22px',
-                      border: '2px solid #c084fc',
-                      backgroundColor: 'rgba(192, 132, 252, 0.16)',
+                      border: `${reduceFlash ? '1.5px' : '2px'} solid #c084fc`,
+                      backgroundColor: reduceFlash
+                        ? 'transparent'
+                        : 'rgba(192, 132, 252, 0.16)',
                       '--vfx-dur': dur,
                     } as CSSProperties
                   }
@@ -1497,7 +1619,7 @@ export function BattleVfxOverlay({
                       height: '46px',
                       marginLeft: '-23px',
                       marginTop: '-23px',
-                      border: '2px solid #4ade80',
+                      border: `${reduceFlash ? '1.5px' : '2px'} solid #4ade80`,
                       '--vfx-dur': dur,
                     } as CSSProperties
                   }
@@ -1525,8 +1647,8 @@ export function BattleVfxOverlay({
                       height: '46px',
                       marginLeft: '-23px',
                       marginTop: '-23px',
-                      border: '2px dashed #f87171',
-                      boxShadow: '0 0 8px rgba(248, 113, 113, 0.45)',
+                      border: `${reduceFlash ? '1.5px' : '2px'} dashed #f87171`,
+                      boxShadow: reduceFlash ? 'none' : '0 0 8px rgba(248, 113, 113, 0.45)',
                       '--vfx-dur': dur,
                     } as CSSProperties
                   }

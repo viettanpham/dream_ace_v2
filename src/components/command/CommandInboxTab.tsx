@@ -35,6 +35,7 @@ import {
   dispatchInboxDecision,
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
+import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
@@ -324,7 +325,10 @@ export function CommandInboxTab({
     btn: InboxDecisionButtonKind
   ) => {
     let res;
-    if (item.kind === 'council_policy') {
+    if (
+      item.kind === 'council_policy' ||
+      item.kind === 'council_cmdr_share'
+    ) {
       res = resolveInboxItem(item.id, btn === 'reject' ? 'reject' : 'approve');
     } else if (btn === 'approve') {
       const chosenPayer: ManagerActionPayer = viewerIsCommander
@@ -396,6 +400,150 @@ export function CommandInboxTab({
                 ? t('command.inbox.expiryRule.danger')
                 : t('command.inbox.expiryRule.auto');
             const cardReason = reasonsById[item.id];
+
+            if (item.kind === 'cmdr_help') {
+              return (
+                <CmdrHelpInboxCard
+                  key={item.id}
+                  item={item}
+                  pilot={pilot}
+                  remainingDays={remainingDays}
+                  isInteractive={isInteractiveDecisions}
+                  cardReason={cardReason}
+                  onResolve={(id, choice, editedAmount) => {
+                    const res = resolveInboxItem(
+                      id,
+                      choice,
+                      undefined,
+                      editedAmount
+                    );
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      const key = `command.inbox.reason.${res.reason}` as TranslationKey;
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: t(key),
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
+
+            if (item.kind === 'council_cmdr_share') {
+              const rawPayload =
+                item.payload && typeof item.payload === 'object'
+                  ? (item.payload as {
+                      newPct?: number;
+                      oldPct?: number;
+                    })
+                  : {};
+              const newPct =
+                typeof rawPayload.newPct === 'number' &&
+                Number.isFinite(rawPayload.newPct)
+                  ? Math.max(0, Math.min(100, Math.round(rawPayload.newPct)))
+                  : 0;
+              const oldPct =
+                typeof rawPayload.oldPct === 'number' &&
+                Number.isFinite(rawPayload.oldPct)
+                  ? Math.max(0, Math.min(100, Math.round(rawPayload.oldPct)))
+                  : typeof pilot.cmdrNationSharePct === 'number'
+                    ? Math.max(0, Math.min(100, Math.round(pilot.cmdrNationSharePct)))
+                    : 0;
+              const daysLeft = Math.max(0, Math.ceil(remainingDays));
+
+              return (
+                <article
+                  key={item.id}
+                  data-testid={`inbox-card-${item.id}`}
+                  className="rounded-lg border border-amber-500/35 bg-slate-900/80 p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <h3
+                      data-testid={`inbox-cmdr-share-title-${item.id}`}
+                      className="text-sm font-semibold text-amber-200 break-words min-w-0"
+                    >
+                      {t('command.inbox.cmdrShareTitle', { pct: newPct })}
+                    </h3>
+                    <span
+                      data-testid={`inbox-risk-${item.id}`}
+                      className={`inline-flex items-center px-2 py-0.5 rounded border text-xs font-semibold shrink-0 ${RISK_STYLE[item.risk]}`}
+                    >
+                      {t(riskKey)}
+                    </span>
+                  </div>
+
+                  <div className="rounded border border-slate-800 bg-slate-950/65 px-3 py-2 flex flex-col gap-1 text-xs text-slate-200 font-mono-nums min-w-0">
+                    <p
+                      data-testid={`inbox-cmdr-share-current-${item.id}`}
+                      className="break-words"
+                    >
+                      {t('command.inbox.cmdrShareCurrent', {
+                        cur: oldPct,
+                        next: newPct,
+                      })}
+                    </p>
+                    <p
+                      data-testid={`inbox-cmdr-share-days-${item.id}`}
+                      className="text-slate-300 break-words"
+                    >
+                      {remainingDays > 0
+                        ? t('command.inbox.cmdrShareDaysLeft', {
+                            days: daysLeft,
+                          })
+                        : t('command.inbox.cmdrShareAutoDue')}
+                    </p>
+                  </div>
+
+                  <p
+                    data-testid={`inbox-cmdr-share-auto-rule-${item.id}`}
+                    className="text-xs text-slate-400 break-words"
+                  >
+                    {remainingDays > 0
+                      ? t('command.inbox.cmdrShareAutoRule', {
+                          days: daysLeft,
+                        })
+                      : t('command.inbox.cmdrShareAutoDue')}
+                  </p>
+
+                  {isInteractiveDecisions && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
+                      <button
+                        type="button"
+                        data-testid={`inbox-btn-approve-${item.id}`}
+                        onClick={() => handleDecision(item, 'approve')}
+                        className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        {t('command.inbox.btnCmdrShareApprove')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`inbox-btn-reject-${item.id}`}
+                        onClick={() => handleDecision(item, 'reject')}
+                        className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        {t('command.inbox.btnCmdrShareReject')}
+                      </button>
+                    </div>
+                  )}
+
+                  {cardReason && (
+                    <p
+                      data-testid={`inbox-reason-${item.id}`}
+                      className="text-xs text-rose-300 font-medium break-words"
+                    >
+                      {cardReason}
+                    </p>
+                  )}
+                </article>
+              );
+            }
 
             if (item.kind === 'council_policy') {
               const info = parseCouncilPolicyItem(
@@ -794,6 +942,45 @@ export function CommandInboxTab({
                   Number.isFinite(item.resolvedDay)
                     ? formatWorldDateFull(item.resolvedDay, worldTimeCfg, lang)
                     : '—';
+
+                if (item.kind === 'council_cmdr_share') {
+                  const rawPayload =
+                    item.payload && typeof item.payload === 'object'
+                      ? (item.payload as {
+                          newPct?: number;
+                          oldPct?: number;
+                        })
+                      : {};
+                  const newPct =
+                    typeof rawPayload.newPct === 'number' &&
+                    Number.isFinite(rawPayload.newPct)
+                      ? Math.max(0, Math.min(100, Math.round(rawPayload.newPct)))
+                      : 0;
+                  const oldPct =
+                    typeof rawPayload.oldPct === 'number' &&
+                    Number.isFinite(rawPayload.oldPct)
+                      ? Math.max(0, Math.min(100, Math.round(rawPayload.oldPct)))
+                      : 0;
+                  return (
+                    <li
+                      key={item.id}
+                      data-testid={`inbox-closed-row-${item.id}`}
+                      className="py-1.5 text-xs text-slate-300 min-w-0"
+                    >
+                      <div className="px-2 py-1.5 rounded flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="font-semibold text-slate-200 break-words">
+                          {t('command.inbox.history.cmdrShareSummary', {
+                            cur: oldPct,
+                            next: newPct,
+                          })}
+                        </span>
+                        <span className="text-slate-400 font-mono-nums shrink-0">
+                          {statusText} · {resolvedByText} · {resolvedWhenText}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                }
 
                 if (item.kind === 'council_policy') {
                   const info = parseCouncilPolicyItem(

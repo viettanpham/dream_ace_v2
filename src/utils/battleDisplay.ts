@@ -1015,6 +1015,113 @@ export function computeUnitRingArcs(
   };
 }
 
+function lerpChannel(a: number, b: number, t: number): number {
+  return Math.round(a + (b - a) * t);
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return `#${[clamp(r), clamp(g), clamp(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * Smooth HP-blended 1px outline colour for medium & large radar markers:
+ * 100% #22c55e -> 50% #facc15 -> 25% #f97316 -> 10% and below #ef4444.
+ */
+export function computeLiquidHpOutlineColor(hp: number, maxHp: number): string {
+  const ratio =
+    Number.isFinite(maxHp) && maxHp > 0
+      ? Math.max(0, Math.min(1, (Number.isFinite(hp) ? hp : 0) / maxHp))
+      : 0;
+  if (ratio <= 0.1) return '#ef4444';
+  if (ratio >= 1) return '#22c55e';
+  if (ratio >= 0.5) {
+    const t = (ratio - 0.5) / 0.5; // 0 at 50% (#facc15), 1 at 100% (#22c55e)
+    return rgbToHex(
+      lerpChannel(250, 34, t),
+      lerpChannel(204, 197, t),
+      lerpChannel(21, 94, t)
+    );
+  }
+  if (ratio >= 0.25) {
+    const t = (ratio - 0.25) / 0.25; // 0 at 25% (#f97316), 1 at 50% (#facc15)
+    return rgbToHex(
+      lerpChannel(249, 250, t),
+      lerpChannel(115, 204, t),
+      lerpChannel(22, 21, t)
+    );
+  }
+  // 0.10..0.25: #ef4444 -> #f97316
+  const t = (ratio - 0.1) / 0.15;
+  return rgbToHex(
+    lerpChannel(239, 249, t),
+    lerpChannel(68, 115, t),
+    lerpChannel(68, 22, t)
+  );
+}
+
+export interface LiquidFillMetrics {
+  hpRatio: number;
+  shieldRatio: number;
+  fillRadius: number;
+  hpHeight: number;
+  hpY: number;
+  shieldHeight: number;
+  shieldY: number;
+  outlineColor: string;
+}
+
+/**
+ * Liquid fill geometry inside a centered SVG team shape (`-fillRadius..+fillRadius`).
+ * Empty background is black; green HP rises from the bottom; blue shield (~65% opacity)
+ * overlays from the bottom so the HP level stays visible.
+ */
+export function computeLiquidFillMetrics(
+  hp: number,
+  maxHp: number,
+  shield: number,
+  maxShield: number,
+  shapeRadius: number
+): LiquidFillMetrics {
+  const safeMaxHp = Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 0;
+  const safeHp = Number.isFinite(hp) && hp > 0 ? hp : 0;
+  const safeMaxShield =
+    Number.isFinite(maxShield) && maxShield > 0 ? maxShield : 0;
+  const safeShield = Number.isFinite(shield) && shield > 0 ? shield : 0;
+
+  const hpRatio =
+    safeMaxHp > 0 ? Math.max(0, Math.min(1, safeHp / safeMaxHp)) : 0;
+  const shieldRatio =
+    safeShield <= 0
+      ? 0
+      : safeMaxShield > 0
+        ? Math.max(0, Math.min(1, safeShield / safeMaxShield))
+        : safeMaxHp > 0
+          ? Math.max(0, Math.min(1, safeShield / safeMaxHp))
+          : 1;
+
+  const gapInset = shapeRadius >= 12 ? 2 : 1.5;
+  const fillRadius = Math.max(2, Number((shapeRadius - gapInset).toFixed(2)));
+  const diameter = fillRadius * 2;
+  const hpHeight = Number((diameter * hpRatio).toFixed(2));
+  const hpY = Number((fillRadius - hpHeight).toFixed(2));
+  const shieldHeight = Number((diameter * shieldRatio).toFixed(2));
+  const shieldY = Number((fillRadius - shieldHeight).toFixed(2));
+
+  return {
+    hpRatio,
+    shieldRatio,
+    fillRadius,
+    hpHeight,
+    hpY,
+    shieldHeight,
+    shieldY,
+    outlineColor: computeLiquidHpOutlineColor(safeHp, safeMaxHp),
+  };
+}
+
 /**
  * Caps visible status icons under a radar unit marker (default 3) and returns overflow count (+N).
  */

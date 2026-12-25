@@ -1080,7 +1080,8 @@ export function pickCardPopupStartPoint(
   rng: () => number = Math.random,
   insetPx: number = CARD_POPUP_INSET_PX,
   laneOrSide?: CardPopupLaneSlot | 'left' | 'right' | null,
-  flightDir: CardPopupFlightDir = DEFAULT_CARD_POPUP_FLIGHT_DIR
+  flightDir: CardPopupFlightDir = DEFAULT_CARD_POPUP_FLIGHT_DIR,
+  isRisingBuffDebuff: boolean = false
 ): CardPopupStartPoint {
   const safeW = Math.max(
     24,
@@ -1104,18 +1105,20 @@ export function pickCardPopupStartPoint(
   let y = minY;
   let edge: CardEdge;
 
+  const resolvedDir = sanitizeCardPopupFlightDir(flightDir);
   if (
-    laneOrSide &&
-    laneOrSide !== 'random'
+    (laneOrSide && laneOrSide !== 'random') ||
+    (isRisingBuffDebuff && resolvedDir === 'out')
   ) {
-    const resolvedDir = sanitizeCardPopupFlightDir(flightDir);
     if (resolvedDir === 'out') {
       edge =
         laneOrSide === 'left' || laneOrSide === 'right'
           ? laneOrSide
-          : isLeftZoneSlot(laneOrSide)
-          ? 'left'
-          : 'right';
+          : laneOrSide && laneOrSide !== 'random'
+          ? isLeftZoneSlot(laneOrSide)
+            ? 'left'
+            : 'right'
+          : 'top';
       const rollJx = Math.min(1, Math.max(0, rng()));
       const rollJy = Math.min(1, Math.max(0, rng()));
       const rawX = centerX + (rollJx * 2 - 1) * CARD_POPUP_CENTER_JITTER_PX;
@@ -1128,13 +1131,17 @@ export function pickCardPopupStartPoint(
         edge = laneOrSide;
         x = edge === 'left' ? minX : maxX;
         y = minY + rollPos * (maxY - minY);
-      } else {
+      } else if (laneOrSide && laneOrSide !== 'random') {
         const rect = CARD_POPUP_ZONES[laneOrSide];
         edge = isLeftZoneSlot(laneOrSide) ? 'left' : 'right';
         x = edge === 'left' ? minX : maxX;
         const rowMinY = minY + rect.yMin * (maxY - minY);
         const rowMaxY = minY + rect.yMax * (maxY - minY);
         y = rowMinY + rollPos * (rowMaxY - rowMinY);
+      } else {
+        edge = 'top';
+        x = centerX;
+        y = minY;
       }
     }
   } else {
@@ -1185,7 +1192,8 @@ export function pickCardPopupEndPoint(
   rng: () => number = Math.random,
   laneRect?: CardPopupZoneRect | null,
   flightDir?: CardPopupFlightDir | null,
-  startPoint?: Pick<CardPopupStartPoint, 'x' | 'y'> | null
+  startPoint?: Pick<CardPopupStartPoint, 'x' | 'y'> | null,
+  isRisingBuffDebuff: boolean = false
 ): CardPopupEndPoint {
   const safeW = Math.max(
     24,
@@ -1302,6 +1310,19 @@ export function pickCardPopupEndPoint(
       minY = centerY;
       maxY = centerY;
     }
+  }
+
+  // Buff/debuff popups in 'out' mode always rise from center to near the top edge
+  // (strictly inside the top third of the card and inside card bounds).
+  if (isRisingBuffDebuff && flightDir === 'out') {
+    const topThirdMax = Math.max(halfH, safeH / 3 - 1);
+    const riseMinY = Math.max(halfH, Math.min(CARD_POPUP_INSET_PX, cardMinY));
+    const riseMaxY = Math.max(
+      riseMinY,
+      Math.min(cardMaxY, safeH * 0.3, topThirdMax)
+    );
+    minY = Math.min(riseMinY, topThirdMax);
+    maxY = Math.max(minY, Math.min(riseMaxY, topThirdMax));
   }
 
   const candidates: CardPopupEndPoint[] = [];
@@ -1615,6 +1636,10 @@ export function syncCardPopupQueue(
       cardSize.width ?? CARD_POPUP_FALLBACK_WIDTH_PX,
       endScalePct
     );
+    const isRisingBuffDebuff =
+      lanesEnabled &&
+      flightDir === 'out' &&
+      getCardPopupCategory(nextPopup) === 'buff_debuff';
     const startPoint = pickCardPopupStartPoint(
       nextPopup,
       cardSize.width,
@@ -1622,7 +1647,8 @@ export function syncCardPopupQueue(
       rng,
       CARD_POPUP_INSET_PX,
       activeZoneId,
-      flightDir
+      flightDir,
+      isRisingBuffDebuff
     );
     const endPoint = pickCardPopupEndPoint(
       zoneCfg,
@@ -1637,7 +1663,8 @@ export function syncCardPopupQueue(
       rng,
       laneRect,
       flightDir,
-      startPoint
+      startPoint,
+      isRisingBuffDebuff
     );
     nextActive.push({
       popup: nextPopup,

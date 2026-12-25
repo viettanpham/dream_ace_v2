@@ -1,0 +1,887 @@
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ChevronRight,
+  CornerDownLeft,
+  Navigation,
+  Shield,
+  ShoppingCart,
+  Users,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  formatAdmiralDisplayName,
+  getScaledEffectValue,
+  resolveAdmiralById,
+  type ResolvedAdmiral,
+} from '../../engine/admirals';
+import {
+  dispatchCommanderFleets,
+  joinEscort,
+  leaveEscort,
+  type CommanderFleetViewRow,
+} from '../../engine/commanderFleets';
+import {
+  getFleetCommandSeatInfo,
+  getFleetGearCap,
+  recallFleet,
+  sanitizeFleetRanksConfig,
+} from '../../engine/fleets';
+import { getGearAllocationView } from '../../engine/fleetSupport';
+import { useI18n } from '../../i18n';
+import type { TranslationKey } from '../../i18n/en';
+import type {
+  AdminConfig,
+  AutoMissionKind,
+  Fleet,
+  FleetRole,
+  PilotAccount,
+} from '../../types/game';
+import { BaseLinkChip } from './BaseLinkChip';
+import { formatCmdrError } from './CommandCmdrDialogs';
+import type { DispatchBaseOption } from './CommandCmdrEscortSection';
+import {
+  CommandCmdrOfficerDialog,
+  isBeneficialEffect,
+  scaleEffectForRank,
+} from './CommandCmdrOfficerDialog';
+import {
+  commitFleetPilotUpdate,
+  FLEET_ROLES,
+  formatAdmiralEffectText,
+} from './fleetUiHelpers';
+
+export interface CommandCmdrFleetDetailProps {
+  pilot: PilotAccount;
+  adminConfig: AdminConfig;
+  row: CommanderFleetViewRow;
+  fleet: Fleet;
+  capitalId: string;
+  commanderPos: string;
+  worldDay: number;
+  escortMinRequired: number;
+  sortedDispatchBases: DispatchBaseOption[];
+  renderDispatchOptionLabel: (b: DispatchBaseOption) => string;
+  onBack: () => void;
+  onOpenBuyGear: (fleetId: string) => void;
+}
+
+
+function purposeToRoleLabelKey(purpose: AutoMissionKind): TranslationKey {
+  switch (purpose) {
+    case 'patrol':
+      return 'command.cmdr.detail.gearState.patrol';
+    case 'pirate':
+      return 'command.cmdr.detail.gearState.pirate';
+    case 'mission':
+      return 'command.cmdr.share.mission';
+  }
+}
+
+function postedRoleLabelKey(role: FleetRole): TranslationKey {
+  switch (role) {
+    case 'patrol':
+      return 'command.cmdr.detail.gearState.patrol';
+    case 'defend':
+      return 'command.cmdr.detail.gearState.defend';
+    case 'assault':
+      return 'command.cmdr.detail.gearState.assault';
+    case 'pirate':
+      return 'command.cmdr.detail.gearState.pirate';
+    default:
+      return 'command.cmdr.detail.gearState.free';
+  }
+}
+
+interface OfficerSeatRow {
+  key: string;
+  rankLabel: string;
+  admiralId: string | null;
+  resolved: ResolvedAdmiral | null;
+  inTransit: boolean;
+  rankPct: number;
+  isOfficer: boolean;
+  inactiveOfficerOnMain: boolean;
+}
+
+export function CommandCmdrFleetDetail({
+  pilot,
+  adminConfig,
+  row,
+  fleet,
+  capitalId,
+  commanderPos,
+  worldDay,
+  escortMinRequired,
+  sortedDispatchBases,
+  renderDispatchOptionLabel,
+  onBack,
+  onOpenBuyGear,
+}: CommandCmdrFleetDetailProps) {
+  const { lang, t } = useI18n();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionMode, setActionMode] = useState<'none' | 'leave' | 'dispatch'>('none');
+  const [targetBaseId, setTargetBaseId] = useState('');
+  const [targetRole, setTargetRole] = useState<FleetRole>(
+    row.role === 'reserve' ? 'defend' : row.role
+  );
+  const [selectedOfficerKey, setSelectedOfficerKey] = useState<string | null>(null);
+
+  const ranksCfg = useMemo(
+    () => sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks),
+    [adminConfig?.fleets?.ranks]
+  );
+
+  const seatInfo = useMemo(
+    () => getFleetCommandSeatInfo(fleet, ranksCfg),
+    [fleet, ranksCfg]
+  );
+
+  const maxGear = useMemo(
+    () => getFleetGearCap(fleet, adminConfig?.fleets),
+    [fleet, adminConfig?.fleets]
+  );
+
+  const allocRow = useMemo(() => {
+    const alloc = getGearAllocationView(pilot, adminConfig);
+    return alloc.fleets.find((f) => f.fleetId === fleet.id) ?? null;
+  }, [pilot, adminConfig, fleet.id]);
+
+  const transitSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const tr of fleet.command?.transit ?? []) {
+      if (tr.admiralId && tr.arriveDay > worldDay) {
+        set.add(tr.admiralId);
+      }
+    }
+    return set;
+  }, [fleet.command?.transit, worldDay]);
+
+  const captainResolved = useMemo(
+    () =>
+      fleet.admiralId
+        ? resolveAdmiralById(pilot, fleet.admiralId, adminConfig?.admirals)
+        : null,
+    [pilot, fleet.admiralId, adminConfig?.admirals]
+  );
+
+  const parentFleetName = useMemo(() => {
+    const parentId = fleet.detachedFrom?.fleetId;
+    if (!parentId) return null;
+    const found = (pilot.fleets?.ally ?? []).find((f) => f.id === parentId);
+    return found?.name ?? null;
+  }, [fleet.detachedFrom?.fleetId, pilot.fleets?.ally]);
+
+  const officerRows = useMemo<OfficerSeatRow[]>(() => {
+    const rows: OfficerSeatRow[] = [];
+    const build = (
+      key: string,
+      rankLabel: string,
+      admiralId: string | null | undefined,
+      rankPct: number,
+      isOfficer: boolean
+    ): OfficerSeatRow => {
+      const id = typeof admiralId === 'string' && admiralId.length > 0 ? admiralId : null;
+      const inTransit = id ? transitSet.has(id) : false;
+      const resolved = id
+        ? resolveAdmiralById(pilot, id, adminConfig?.admirals)
+        : null;
+      return {
+        key,
+        rankLabel,
+        admiralId: id,
+        resolved,
+        inTransit,
+        rankPct,
+        isOfficer,
+        inactiveOfficerOnMain: isOfficer && !fleet.detachedFrom,
+      };
+    };
+
+    rows.push(
+      build(
+        'captain',
+        t('command.fleet.rank.captain'),
+        fleet.admiralId,
+        ranksCfg.captainPct,
+        false
+      )
+    );
+
+    const vices = fleet.command?.vices ?? [];
+    for (let i = 0; i < seatInfo.viceSeats; i += 1) {
+      rows.push(
+        build(
+          `vice-${i}`,
+          t('command.fleet.rank.vice'),
+          vices[i],
+          ranksCfg.vicePct,
+          false
+        )
+      );
+    }
+
+    const officers = fleet.command?.officers ?? [];
+    for (let i = 0; i < seatInfo.officerSeats; i += 1) {
+      rows.push(
+        build(
+          `officer-${i}`,
+          t('command.fleet.rank.officer'),
+          officers[i],
+          ranksCfg.officerPct,
+          true
+        )
+      );
+    }
+
+    return rows;
+  }, [
+    pilot,
+    adminConfig?.admirals,
+    fleet.admiralId,
+    fleet.command?.vices,
+    fleet.command?.officers,
+    fleet.detachedFrom,
+    seatInfo.viceSeats,
+    seatInfo.officerSeats,
+    ranksCfg.captainPct,
+    ranksCfg.vicePct,
+    ranksCfg.officerPct,
+    transitSet,
+    t,
+  ]);
+
+  // GEAR breakdown rows (non-zero ONLY, NO "Lính" line)
+  const damagedCount = Array.isArray(fleet.pool.damagedUntil)
+    ? fleet.pool.damagedUntil.length
+    : 0;
+  const restCount = Array.isArray(fleet.pool.restUntil)
+    ? fleet.pool.restUntil.length
+    : 0;
+  const lentEntries = useMemo(() => {
+    const map = new Map<string, { sectorId: string; purpose: AutoMissionKind; count: number }>();
+    for (const e of allocRow?.lentWhere ?? []) {
+      if (e.count <= 0) continue;
+      const k = `${e.sectorId}:${e.purpose}`;
+      const existing = map.get(k);
+      if (existing) {
+        existing.count += e.count;
+      } else {
+        map.set(k, { sectorId: e.sectorId, purpose: e.purpose, count: e.count });
+      }
+    }
+    return Array.from(map.values());
+  }, [allocRow?.lentWhere]);
+
+  const freeCount = allocRow ? allocRow.free : row.ready;
+  const inBattleCount = allocRow
+    ? allocRow.inBattle
+    : row.status === 'in_battle'
+      ? row.ready
+      : 0;
+  const lentNowCount = allocRow ? allocRow.lentNow : 0;
+
+  const isEscort = row.group === 'escort';
+  const isWaiting = row.group === 'waiting';
+  const isPosted = row.group === 'posted';
+  const isMovingGroup =
+    row.group === 'moving' || row.group === 'joining' || row.group === 'blocked';
+
+  const openActionPicker = (mode: 'leave' | 'dispatch') => {
+    setActionError(null);
+    if (actionMode === mode) {
+      setActionMode('none');
+      return;
+    }
+    const excludeId = mode === 'leave' ? commanderPos : row.locationId;
+    const defaultTarget =
+      sortedDispatchBases.find((b) => b.id !== excludeId)?.id ??
+      sortedDispatchBases[0]?.id ??
+      capitalId;
+    setTargetBaseId(defaultTarget);
+    setTargetRole(row.role === 'reserve' ? 'defend' : row.role);
+    setActionMode(mode);
+  };
+
+  const handleJoin = () => {
+    setActionError(null);
+    const res = joinEscort(pilot, [fleet.id], worldDay, adminConfig);
+    if (!res.ok) {
+      const reason = res.reason ?? res.results.find((r) => !r.ok)?.reason;
+      setActionError(formatCmdrError(reason, t));
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+  };
+
+  const handleConfirmLeave = () => {
+    setActionError(null);
+    const res = leaveEscort(
+      pilot,
+      fleet.id,
+      targetBaseId,
+      targetRole,
+      worldDay,
+      adminConfig,
+      { source: 'commander', adminConfig }
+    );
+    if (!res.ok) {
+      setActionError(formatCmdrError(res.reason, t, { min: escortMinRequired }));
+      return;
+    }
+    setActionMode('none');
+    commitFleetPilotUpdate(res.pilot);
+  };
+
+  const handleConfirmDispatch = () => {
+    setActionError(null);
+    const res = dispatchCommanderFleets(
+      pilot,
+      [fleet.id],
+      targetBaseId,
+      targetRole,
+      worldDay,
+      adminConfig,
+      { source: 'commander', adminConfig }
+    );
+    if (!res.ok) {
+      const reason = res.results.find((r) => !r.ok)?.reason;
+      setActionError(formatCmdrError(reason, t, { min: escortMinRequired }));
+      return;
+    }
+    setActionMode('none');
+    commitFleetPilotUpdate(res.pilot);
+  };
+
+  const handleRecall = () => {
+    setActionError(null);
+    const res = recallFleet(pilot, fleet.id, worldDay, adminConfig.fleets, {
+      source: 'commander',
+      adminConfig,
+    });
+    if (!res.ok) {
+      setActionError(formatCmdrError(res.reason, t, { min: escortMinRequired }));
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+  };
+
+  const managedLine =
+    captainResolved && parentFleetName
+      ? t('command.cmdr.detail.managedByWithParent', {
+          name: captainResolved.name,
+          parent: parentFleetName,
+        })
+      : captainResolved
+        ? t('command.cmdr.detail.managedBy', { name: captainResolved.name })
+        : parentFleetName
+          ? t('command.cmdr.detail.attachedTo', { parent: parentFleetName })
+          : null;
+
+  const canBuyGear = isEscort || isWaiting || isPosted;
+
+  return (
+    <div data-testid="cmdr-fleet-detail" className="flex flex-col gap-3 min-w-0">
+      {/* Header / Identity */}
+      <section className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <button
+            type="button"
+            data-testid="cmdr-detail-back-btn"
+            onClick={onBack}
+            className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{t('command.cmdr.detail.backBtn')}</span>
+          </button>
+        </div>
+
+        <div className="space-y-1 min-w-0">
+          <h2
+            data-testid="cmdr-detail-title"
+            className="text-sm sm:text-base font-bold text-slate-100 break-words"
+          >
+            {t('command.cmdr.detail.title', { name: row.name })}
+          </h2>
+
+          {managedLine && (
+            <p
+              data-testid="cmdr-detail-managed"
+              className="text-xs sm:text-sm text-slate-200 break-words"
+            >
+              {managedLine}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-300 min-w-0">
+            <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+              <span>{t('command.cmdr.detail.hqLabel')}</span>
+              {capitalId && <BaseLinkChip sectorId={capitalId} />}
+            </span>
+            <span data-testid="cmdr-detail-role" className="text-sky-200">
+              {t('command.cmdr.detail.roleLabel', {
+                role: t(`command.fleet.role.${row.role}` as TranslationKey),
+              })}
+            </span>
+            <span className="text-slate-300">
+              {t('command.cmdr.detail.flagshipLabel', { name: row.flagshipName })}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* ITEM 3 — GEAR status section (non-zero only, no "Lính" line) */}
+      <section
+        data-testid="cmdr-detail-gear-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+            <Shield className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
+            <span className="break-words">{t('command.cmdr.detail.gearTitle')}</span>
+          </h3>
+          <span
+            data-testid="cmdr-detail-gear-total"
+            className="text-xs sm:text-sm font-mono-nums font-bold text-emerald-300 whitespace-nowrap"
+          >
+            {t('command.cmdr.detail.gearTotalLine', {
+              ready: row.ready,
+              total: row.total,
+              max: maxGear,
+            })}
+          </span>
+        </div>
+
+        <ul className="space-y-1.5 text-xs text-slate-200 min-w-0">
+          {inBattleCount > 0 && (
+            <li
+              data-testid="cmdr-gear-line-in-battle"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-rose-200">
+                {t('command.cmdr.detail.gearState.inBattle')}:
+              </span>
+              <span className="font-mono-nums font-bold">{inBattleCount}</span>
+              {row.locationId && (
+                <>
+                  <span className="text-slate-400">·</span>
+                  <BaseLinkChip sectorId={row.locationId} />
+                </>
+              )}
+            </li>
+          )}
+
+          {freeCount > 0 && isEscort && (
+            <li
+              data-testid="cmdr-gear-line-escort"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-cyan-500/25 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-cyan-200">
+                {t('command.cmdr.detail.gearState.escort')}:
+              </span>
+              <span className="font-mono-nums font-bold">{freeCount}</span>
+              {(commanderPos || row.locationId) && (
+                <>
+                  <span className="text-slate-400">·</span>
+                  <BaseLinkChip sectorId={commanderPos || row.locationId} />
+                </>
+              )}
+            </li>
+          )}
+
+          {freeCount > 0 && isMovingGroup && (
+            <li
+              data-testid="cmdr-gear-line-moving"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-amber-500/25 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-amber-200">
+                {t('command.cmdr.detail.gearState.moving')}:
+              </span>
+              <span className="font-mono-nums font-bold">{freeCount}</span>
+              {row.locationId && <BaseLinkChip sectorId={row.locationId} />}
+              {row.targetId && (
+                <>
+                  <span aria-hidden="true" className="text-slate-500">
+                    →
+                  </span>
+                  <BaseLinkChip sectorId={row.targetId} />
+                </>
+              )}
+              {row.daysLeft !== null && (
+                <span className="font-mono-nums text-amber-200">
+                  ({t('command.cmdr.moving.daysLeft', { days: row.daysLeft })})
+                </span>
+              )}
+            </li>
+          )}
+
+          {freeCount > 0 && isPosted && (
+            <li
+              data-testid="cmdr-gear-line-posted"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-emerald-500/25 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-emerald-200">
+                {t(postedRoleLabelKey(row.role))}:
+              </span>
+              <span className="font-mono-nums font-bold">{freeCount}</span>
+              {row.locationId && (
+                <>
+                  <span className="text-slate-400">·</span>
+                  <BaseLinkChip sectorId={row.locationId} />
+                </>
+              )}
+            </li>
+          )}
+
+          {freeCount > 0 && isWaiting && (
+            <li
+              data-testid="cmdr-gear-line-free"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-sky-500/25 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-sky-200">
+                {t('command.cmdr.detail.gearState.free')}:
+              </span>
+              <span className="font-mono-nums font-bold">{freeCount}</span>
+              {row.locationId && (
+                <>
+                  <span className="text-slate-400">·</span>
+                  <BaseLinkChip sectorId={row.locationId} />
+                </>
+              )}
+            </li>
+          )}
+
+          {lentEntries.map((entry) => (
+            <li
+              key={`${entry.sectorId}:${entry.purpose}`}
+              data-testid={`cmdr-gear-line-lent-${entry.sectorId}-${entry.purpose}`}
+              className="flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/30 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-indigo-200">
+                {t('command.cmdr.detail.gearState.lent')} ({t(purposeToRoleLabelKey(entry.purpose))}):
+              </span>
+              <span className="font-mono-nums font-bold">{entry.count}</span>
+              <span className="text-slate-400">·</span>
+              <BaseLinkChip sectorId={entry.sectorId} />
+            </li>
+          ))}
+
+          {lentEntries.length === 0 && lentNowCount > 0 && (
+            <li
+              data-testid="cmdr-gear-line-lent"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-indigo-500/30 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-indigo-200">
+                {t('command.cmdr.detail.gearState.lent')}:
+              </span>
+              <span className="font-mono-nums font-bold">{lentNowCount}</span>
+            </li>
+          )}
+
+          {damagedCount > 0 && (
+            <li
+              data-testid="cmdr-gear-line-damaged"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-amber-500/30 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-amber-200">
+                {t('command.cmdr.detail.gearState.damaged')}:
+              </span>
+              <span className="font-mono-nums font-bold">{damagedCount}</span>
+            </li>
+          )}
+
+          {restCount > 0 && (
+            <li
+              data-testid="cmdr-gear-line-rest"
+              className="flex flex-wrap items-center gap-1.5 rounded border border-slate-700 bg-slate-950/60 px-2.5 py-1.5 min-w-0"
+            >
+              <span className="font-semibold text-slate-300">
+                {t('command.cmdr.detail.gearState.rest')}:
+              </span>
+              <span className="font-mono-nums font-bold">{restCount}</span>
+            </li>
+          )}
+        </ul>
+      </section>
+
+      {/* ITEM 4 — Officers section (filled rows open detail dialog; empty rows stay non-tappable) */}
+      <section
+        data-testid="cmdr-detail-officers-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5">
+          <Users className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <span>{t('command.cmdr.detail.officersTitle')}</span>
+        </h3>
+
+        <div className="space-y-2 min-w-0">
+          {officerRows.map((seat) => {
+            const isOpenable = Boolean(seat.admiralId && seat.resolved);
+            const seatHeader = (
+              <div className="flex flex-wrap items-baseline justify-between gap-2 min-w-0">
+                <span className="text-xs font-bold text-amber-200 shrink-0">
+                  {seat.rankLabel}
+                </span>
+                {seat.admiralId && !seat.inTransit && seat.resolved && (
+                  <span className="text-[11px] font-mono-nums text-slate-400">
+                    {t('command.cmdr.detail.rankScaleNote', { pct: seat.rankPct })}
+                  </span>
+                )}
+              </div>
+            );
+
+            if (!isOpenable) {
+              return (
+                <div
+                  key={seat.key}
+                  data-testid={`cmdr-officer-row-${seat.key}`}
+                  className="rounded border border-slate-800 bg-slate-950/60 p-2.5 space-y-1.5 min-w-0"
+                >
+                  {seatHeader}
+                  {!seat.admiralId ? (
+                    <p className="text-xs text-slate-400">
+                      {t('command.cmdr.detail.emptySeat')}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-300 break-words">{seat.admiralId}</p>
+                  )}
+                </div>
+              );
+            }
+
+            const resolved = seat.resolved!;
+            return (
+              <button
+                key={seat.key}
+                type="button"
+                data-testid={`cmdr-officer-row-${seat.key}`}
+                aria-label={t('command.cmdr.detail.openOfficerAria', {
+                  rank: seat.rankLabel,
+                  name: resolved.name,
+                })}
+                onClick={() => setSelectedOfficerKey(seat.key)}
+                className="w-full min-h-[44px] text-left rounded border border-slate-800 bg-slate-950/60 hover:bg-slate-900/90 hover:border-slate-700 p-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer min-w-0"
+              >
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  {seatHeader}
+                  {seat.inTransit ? (
+                    <p className="text-xs text-amber-200 break-words">
+                      {formatAdmiralDisplayName(resolved, lang)} ·{' '}
+                      {t('command.fleet.inTransit')}
+                    </p>
+                  ) : (
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-xs sm:text-sm font-semibold text-slate-100 break-words">
+                        {formatAdmiralDisplayName(resolved, lang)}
+                      </p>
+                      {seat.inactiveOfficerOnMain ? (
+                        <p className="text-xs text-slate-400 break-words">
+                          {t('command.cmdr.detail.officerDetachmentOnly', {
+                            pct: seat.rankPct,
+                          })}
+                        </p>
+                      ) : resolved.classDef.effects.length === 0 ? (
+                        <p className="text-xs text-slate-400">
+                          {t('command.cmdr.detail.noEffects')}
+                        </p>
+                      ) : (
+                        <ul className="space-y-1 min-w-0">
+                          {resolved.classDef.effects.map((eff, i) => {
+                            const scaledEff = scaleEffectForRank(eff, seat.rankPct);
+                            const scaledVal = getScaledEffectValue(scaledEff, resolved);
+                            const good = isBeneficialEffect(eff.key, scaledVal);
+                            const text = formatAdmiralEffectText(
+                              scaledEff,
+                              resolved,
+                              lang
+                            );
+                            return (
+                              <li
+                                key={`${seat.key}-eff-${i}`}
+                                className={`text-xs flex items-start gap-1.5 min-w-0 break-words ${
+                                  good ? 'text-emerald-300' : 'text-rose-300'
+                                }`}
+                              >
+                                {good ? (
+                                  <ArrowUp
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-400"
+                                    aria-label={t('command.cmdr.detail.buffUp')}
+                                  />
+                                ) : (
+                                  <ArrowDown
+                                    className="w-3.5 h-3.5 shrink-0 mt-0.5 text-rose-400"
+                                    aria-label={t('command.cmdr.detail.buffDown')}
+                                  />
+                                )}
+                                <span className="min-w-0 break-words">{text}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <ChevronRight
+                  className="w-4 h-4 shrink-0 text-slate-400"
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ITEM 5 — Status-appropriate actions */}
+      <section
+        data-testid="cmdr-detail-actions-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <h3 className="text-xs sm:text-sm font-bold text-slate-100">
+          {t('command.cmdr.detail.actionsTitle')}
+        </h3>
+
+        {actionError && (
+          <p
+            data-testid="cmdr-detail-error"
+            className="text-xs text-rose-300 flex items-center gap-1.5 break-words"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{actionError}</span>
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {canBuyGear && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-buy-btn"
+              onClick={() => onOpenBuyGear(fleet.id)}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('command.cmdr.buyGearBtn')}</span>
+            </button>
+          )}
+
+          {isWaiting && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-join-btn"
+              onClick={handleJoin}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-100 cursor-pointer whitespace-nowrap"
+            >
+              {t('command.cmdr.waiting.joinBtn')}
+            </button>
+          )}
+
+          {isEscort && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-leave-btn"
+              onClick={() => openActionPicker('leave')}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
+            >
+              {t('command.cmdr.escort.leaveBtn')}
+            </button>
+          )}
+
+          {(isWaiting || isPosted) && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-dispatch-btn"
+              onClick={() => openActionPicker('dispatch')}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('command.cmdr.detail.dispatchBtn')}</span>
+            </button>
+          )}
+
+          {isMovingGroup && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-recall-btn"
+              onClick={handleRecall}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <CornerDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('command.cmdr.moving.recallBtn')}</span>
+            </button>
+          )}
+
+          {isPosted && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-return-btn"
+              onClick={handleRecall}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <CornerDownLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('command.cmdr.posted.returnCapitalBtn')}</span>
+            </button>
+          )}
+        </div>
+
+        {(actionMode === 'leave' || actionMode === 'dispatch') && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80 min-w-0">
+            <select
+              data-testid="cmdr-detail-target-select"
+              value={targetBaseId}
+              onChange={(e) => setTargetBaseId(e.target.value)}
+              className="flex-1 min-w-[140px] min-h-[44px] md:min-h-[34px] px-2 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+            >
+              {sortedDispatchBases.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {renderDispatchOptionLabel(b)}
+                </option>
+              ))}
+            </select>
+            <select
+              data-testid="cmdr-detail-role-select"
+              value={targetRole}
+              onChange={(e) => setTargetRole(e.target.value as FleetRole)}
+              className="min-h-[44px] md:min-h-[34px] px-2 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+            >
+              {FLEET_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`command.fleet.role.${r}` as TranslationKey)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-testid="cmdr-detail-confirm-action-btn"
+              onClick={
+                actionMode === 'leave' ? handleConfirmLeave : handleConfirmDispatch
+              }
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer whitespace-nowrap"
+            >
+              {actionMode === 'leave'
+                ? t('command.cmdr.escort.leaveConfirm')
+                : t('common.confirm')}
+            </button>
+          </div>
+        )}
+      </section>
+
+      {selectedOfficerKey && (() => {
+        const seat = officerRows.find((s) => s.key === selectedOfficerKey);
+        if (!seat || !seat.resolved) return null;
+        return (
+          <CommandCmdrOfficerDialog
+            resolved={seat.resolved}
+            rankLabel={seat.rankLabel}
+            rankPct={seat.rankPct}
+            isOfficerSeat={seat.isOfficer}
+            inactiveOfficerOnMain={seat.inactiveOfficerOnMain}
+            inTransit={seat.inTransit}
+            onClose={() => setSelectedOfficerKey(null)}
+          />
+        );
+      })()}
+    </div>
+  );
+}

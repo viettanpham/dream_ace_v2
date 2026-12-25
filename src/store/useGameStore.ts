@@ -210,10 +210,15 @@ import {
   ensureCommanderEscortInit,
   hireNationalGear as applyHireNationalGear,
   markFleetsInBattle,
+  sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   settlePostBattleFleetLosses,
   type HireNationalGearResult,
 } from '../engine/fleets';
+import {
+  recallLoan as applyRecallCommanderLoan,
+  type CommanderLoanActionResult,
+} from '../engine/fleetSupport';
 import { sanitizeTravelConfig } from '../engine/travel';
 import {
   ensureStartingFleetAdmirals,
@@ -624,6 +629,7 @@ import type {
   ItemInstance,
   ItemRarity,
   Language,
+  CommanderLoanPurpose,
   LaunchBattleOptions,
   MapPackDefinition,
   MechClassId,
@@ -981,8 +987,10 @@ interface GameStoreState {
   resolveInboxItem: (
     id: string,
     choice: NationInboxChoice,
-    payer?: ManagerActionPayer
+    payer?: ManagerActionPayer,
+    editedAmount?: number
   ) => NationInboxActionResult;
+  setCmdrNationSharePct: (pct: number) => void;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
   buyIntelItem: (itemId: string, payer: IntelMerchantPayer) => BuyIntelItemResult;
@@ -1298,7 +1306,15 @@ interface GameStoreState {
   // Battle actions
   startBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
   reloadBattle: (sectorId?: string, opts?: LaunchBattleOptions) => void;
-  startAutoRun: (missionRef: AutoMissionRef) => StartAutoRunResult;
+  startAutoRun: (
+    missionRef: AutoMissionRef,
+    opts?: { cmdrPick?: number }
+  ) => StartAutoRunResult;
+  recallCmdrLoan: (
+    fleetId: string,
+    sectorId: string,
+    purpose?: CommanderLoanPurpose
+  ) => CommanderLoanActionResult;
   setAutoOrder: (
     sectorId: string,
     kind: 'patrol' | 'pirate',
@@ -1308,6 +1324,7 @@ interface GameStoreState {
   joinAutoRun: (runId: string) => boolean;
   confirmPrestage: () => void;
   setPrestageUseSpareGear: (use: boolean) => void;
+  setPrestageCmdrPick: (cmdrPick: number | undefined) => void;
   cancelPrestage: () => void;
   selectTarget: (unitId: string) => void;
   selectAllyTarget: (unitId: string) => void;
@@ -1918,7 +1935,8 @@ function finalizeBattleOutcome(
           updatedUnits,
           battleSettlementDay,
           state.adminConfig,
-          battleFleetIds
+          battleFleetIds,
+          battle.sectorId
         ).pilot
       : pilotAfterLifeBattle;
   const pilotAfterAdmiralOutcome = recordBattleOutcomeForAdmirals(
@@ -2817,6 +2835,18 @@ function launchBattleForSector(
           state.autoRepeatSession.muster?.targetSectorId === targetSectorId
         ? state.autoRepeatSession.muster
         : undefined;
+  const effectiveEscortCount =
+    opts?.escortCount !== undefined
+      ? opts.escortCount
+      : state.autoRepeatSession?.active
+        ? state.autoRepeatSession.escortCount
+        : undefined;
+  const effectiveCmdrPick =
+    opts?.cmdrPick !== undefined
+      ? opts.cmdrPick
+      : state.autoRepeatSession?.active
+        ? state.autoRepeatSession.cmdrPick
+        : undefined;
   const battleState = createInitialBattleState(
     state.pilot,
     targetSectorId,
@@ -2829,7 +2859,9 @@ function launchBattleForSector(
     undefined,
     undefined,
     undefined,
-    effectiveMuster
+    effectiveMuster,
+    effectiveEscortCount,
+    effectiveCmdrPick
   );
   soundFx.playConfirm();
 
@@ -3267,6 +3299,16 @@ export const useGameStore = create<GameStoreState>()(
         const state = get();
         if (isBattleActive(state)) return;
         soundFx.playClick();
+        if (tab === 'cmdr') {
+          set({
+            screen: 'HANGAR',
+            activeTab: 'fleets',
+            libraryWideView: false,
+            openBaseScreenId: null,
+            commandTabRequest: null,
+          });
+          return;
+        }
         set({
           screen: 'HANGAR',
           activeTab: 'command',
@@ -4148,6 +4190,16 @@ export const useGameStore = create<GameStoreState>()(
           opts.muster.targetSectorId === chosenSector
             ? opts.muster
             : undefined;
+        const sessionEscortCount =
+          typeof opts?.escortCount === 'number' &&
+          Number.isFinite(opts.escortCount)
+            ? Math.max(0, Math.floor(opts.escortCount))
+            : undefined;
+        const sessionCmdrPick =
+          typeof opts?.cmdrPick === 'number' &&
+          Number.isFinite(opts.cmdrPick)
+            ? Math.max(0, Math.floor(opts.cmdrPick))
+            : undefined;
         soundFx.playConfirm();
         set({
           autoRepeatLimit: chosenLimit,
@@ -4160,6 +4212,12 @@ export const useGameStore = create<GameStoreState>()(
             kind: resolvedKind,
             sourceId: resolvedSourceId,
             ...(sessionMuster ? { muster: sessionMuster } : {}),
+            ...(sessionEscortCount !== undefined
+              ? { escortCount: sessionEscortCount }
+              : {}),
+            ...(sessionCmdrPick !== undefined
+              ? { cmdrPick: sessionCmdrPick }
+              : {}),
             completedRuns: 0,
             wins: 0,
             consecutiveDefeats: 0,
@@ -4178,6 +4236,12 @@ export const useGameStore = create<GameStoreState>()(
             kind: resolvedKind,
             sourceId: resolvedSourceId,
             ...(sessionMuster ? { muster: sessionMuster } : {}),
+            ...(sessionEscortCount !== undefined
+              ? { escortCount: sessionEscortCount }
+              : {}),
+            ...(sessionCmdrPick !== undefined
+              ? { cmdrPick: sessionCmdrPick }
+              : {}),
           });
         } else if (state.battle.prestage?.active) {
           get().confirmPrestage();
@@ -4981,7 +5045,7 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: false, reason: res.reason };
       },
 
-      resolveInboxItem: (id, choice, payer) => {
+      resolveInboxItem: (id, choice, payer, editedAmount) => {
         const state = get();
         const res = resolveNationInboxItem(
           state.pilot,
@@ -4990,7 +5054,8 @@ export const useGameStore = create<GameStoreState>()(
           payer,
           state.adminConfig.nation,
           state.adminConfig.baseLife,
-          'commander'
+          'commander',
+          editedAmount
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4999,6 +5064,22 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, item: res.item };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      setCmdrNationSharePct: (pct) => {
+        const state = get();
+        if (!state.pilot) return;
+        const safePct = Number.isFinite(pct)
+          ? Math.max(0, Math.min(100, Math.round(pct)))
+          : sanitizeCommanderFleetsConfig(state.adminConfig?.fleets?.commander)
+              .upkeepNationPct;
+        set({
+          pilot: {
+            ...state.pilot,
+            cmdrNationSharePct: safePct,
+          },
+          hasSaveData: true,
+        });
       },
 
       withdrawNationToCommander: (amount) => {
@@ -7911,13 +7992,35 @@ export const useGameStore = create<GameStoreState>()(
         launchBattleForSector(get(), set, sectorId, opts);
       },
 
-      startAutoRun: (missionRef) => {
+      startAutoRun: (missionRef, opts) => {
         const state = get();
         const res = startAutoMissionRun(
           state.pilot,
           missionRef,
           state.adminConfig,
-          Math.random
+          Math.random,
+          opts?.cmdrPick !== undefined
+            ? { cmdrPick: opts.cmdrPick }
+            : undefined
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      recallCmdrLoan: (fleetId, sectorId, purpose) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const res = applyRecallCommanderLoan(
+          state.pilot,
+          fleetId,
+          sectorId,
+          purpose,
+          { currentDay, adminConfig: state.adminConfig }
         );
         if (res.ok && res.pilot !== state.pilot) {
           set({ pilot: res.pilot, hasSaveData: true });
@@ -7978,6 +8081,9 @@ export const useGameStore = create<GameStoreState>()(
             remainingEnemies: Math.max(1, run.enemyLeft),
             enemyLevel: run.enemyLevel,
             committedGroups: run.committedGroups,
+            ...(run.fleetGroups && run.fleetGroups.length > 0
+              ? { fleetGroups: run.fleetGroups }
+              : {}),
           }
         );
 
@@ -8077,6 +8183,50 @@ export const useGameStore = create<GameStoreState>()(
         set({ battle: nextBattle });
       },
 
+      setPrestageCmdrPick: (cmdrPick) => {
+        const state = get();
+        const { battle } = state;
+        if (!battle || !battle.prestage?.active || battle.summary) return;
+        let restoredPilot = battle.forceRef
+          ? releaseBaseGear(state.pilot, battle.forceRef)
+          : state.pilot;
+        const prevFleetIds = Array.from(
+          new Set(
+            battle.units
+              .map((u) => (u.forceGroup === 'fleet' ? u.fleetId : undefined))
+              .filter((id): id is string => Boolean(id))
+          )
+        );
+        if (prevFleetIds.length > 0) {
+          restoredPilot = settlePostBattleFleetLosses(
+            restoredPilot,
+            [],
+            Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
+            state.adminConfig,
+            prevFleetIds,
+            battle.sectorId
+          ).pilot;
+        }
+        const safePick =
+          typeof cmdrPick === 'number' && Number.isFinite(cmdrPick)
+            ? Math.max(0, Math.floor(cmdrPick))
+            : undefined;
+        launchBattleForSector(
+          { ...state, pilot: restoredPilot, battle: null },
+          set,
+          battle.sectorId,
+          {
+            kind: battle.kind,
+            sourceId: battle.sourceId ?? null,
+            ...(battle.sizeOverride !== undefined &&
+            battle.sizeOverride !== null
+              ? { sizeOverride: battle.sizeOverride }
+              : {}),
+            cmdrPick: safePick,
+          }
+        );
+      },
+
       cancelPrestage: () => {
         const state = get();
         const { battle } = state;
@@ -8098,7 +8248,8 @@ export const useGameStore = create<GameStoreState>()(
             [],
             Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
             state.adminConfig,
-            cancelFleetIds
+            cancelFleetIds,
+            battle.sectorId
           ).pilot;
         }
         const pilotPatch =
@@ -9693,7 +9844,8 @@ export const useGameStore = create<GameStoreState>()(
                 [],
                 Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0)),
                 state.adminConfig,
-                exitFleetIds
+                exitFleetIds,
+                state.battle.sectorId
               ).pilot;
             }
           }
@@ -10509,6 +10661,7 @@ export const useGameStore = create<GameStoreState>()(
           admirals: undefined,
           commanderDebt: undefined,
           cmdrEscortOrder: undefined,
+          cmdrNationSharePct: undefined,
         };
         nextPilot = ensureCommanderEscortInit(
           nextPilot,
@@ -10618,6 +10771,7 @@ export const useGameStore = create<GameStoreState>()(
           admirals: undefined,
           commanderDebt: undefined,
           cmdrEscortOrder: undefined,
+          cmdrNationSharePct: undefined,
         };
         nextFreshPilot = ensureCommanderEscortInit(
           nextFreshPilot,

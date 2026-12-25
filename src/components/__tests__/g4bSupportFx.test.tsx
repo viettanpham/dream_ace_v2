@@ -214,8 +214,8 @@ describe('G4b: Support FX tone + radar buff projectile + card floating numbers',
         const caster = makeUnit('caster', 'Medic', 'ally', 'middle', {
           isPlayer: true,
           equippedSkillIds: [skillId],
-          // (TEST-FIX / B1): sup_genesis_wave (70 SP) scales above 80 SP at Lv10
-          sp: 200,
+          // (TEST-FIX / B1 / CONFIG-1a): sup_genesis_wave scales to 248 SP at Lv10
+          sp: 400,
           hp: 200,
         });
         const ally = makeUnit('ally1', 'Vanguard', 'ally', 'front', {

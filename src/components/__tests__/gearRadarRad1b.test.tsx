@@ -63,11 +63,11 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
     expect(emptyDesktopRadar.textContent).toContain('RADAR');
     expect(emptyDesktopRadar.textContent).toContain('—');
 
-    const ext1Desktop = container!.querySelector(
-      '[data-testid="gear-slot-tile-desktop-ext1"]'
-    ) as HTMLButtonElement;
-    expect(ext1Desktop.disabled).toBe(true);
-    expect(ext1Desktop.getAttribute('data-locked')).toBe('true');
+    const extCollapsed = container!.querySelector(
+      '[data-testid="gear-ext-locked-collapsed"]'
+    ) as HTMLElement;
+    expect(extCollapsed).not.toBeNull();
+    expect(extCollapsed.textContent).toContain('Ext 1-5');
 
     // Equip a radar item and verify filled tile + tap selection opens detail panel
     const hunter = generateItemInstance(
@@ -102,7 +102,7 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
       filledDesktopRadar.click();
     });
     expect(filledDesktopRadar.className).toContain('border-sky-400');
-    expect(container!.querySelector('[data-testid="detail-unequip-shortcut"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="detail-unequip-shortcut"]')).not.toBeNull();
   });
 
   it('2) formatItemTraitsList returns accuracy and stealth lines in vi and en', () => {
@@ -123,8 +123,11 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
     act(() => {
       root!.render(createElement(GearView));
     });
-    expect(container!.querySelector('[data-testid="gear-derived-accuracy"]')).toBeNull();
-    expect(container!.querySelector('[data-testid="gear-stealth-detect-chip"]')).toBeNull();
+    act(() => {
+      (container!.querySelector('[data-testid="gear-stats-toggle"]') as HTMLButtonElement).click();
+    });
+    expect(container!.querySelector('[data-testid="gear-derived-accuracy"]')?.textContent).toContain('0%');
+    expect(container!.querySelector('[data-testid="gear-stealth-detect-chip"]')?.textContent).toContain('0');
 
     act(() => {
       root!.render(createElement(GarageView));
@@ -163,7 +166,7 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
     expect(gearAcc?.textContent).toContain('Chính xác');
     expect(gearAcc?.textContent).toContain('8%');
     expect(gearAcc?.getAttribute('title')).toBe('Giảm né tránh của mục tiêu 8 điểm');
-    expect(gearChip).toBeNull();
+    expect(gearChip?.textContent).toContain('0');
 
     act(() => {
       root!.render(createElement(GarageView));
@@ -201,13 +204,12 @@ describe('TASK RAD1b — GEAR live Radar tile + Accuracy / Stealth UI text', () 
       card.click();
     });
 
-    const previewAcc = container!.querySelector('[data-testid="gear-derived-accuracy"]');
-    expect(previewAcc).not.toBeNull();
-    expect(previewAcc?.textContent).toContain('8%');
-    expect(previewAcc?.textContent).toContain('+8');
-    expect(
-      container!.querySelector('[data-testid="gear-stealth-detect-chip"]')
-    ).toBeNull();
+    const dialog = document.body.querySelector(
+      '[data-testid="gear-detail-dialog"]'
+    ) as HTMLElement;
+    expect(dialog).not.toBeNull();
+    expect(dialog.textContent).toContain('Chính xác +8%');
+    expect(dialog.querySelector('[data-testid="gear-compare-table"]')).not.toBeNull();
   });
 
   it('5) cargo tab RADAR is present from EQUIPMENT_SLOTS', () => {

@@ -232,7 +232,7 @@ describe('TASK U2c-1 — GEAR 12-slot paper-doll', () => {
       mainBtn.click();
     });
     expect(
-      container!.querySelector('[data-testid="detail-unequip-shortcut"]')
+      document.body.querySelector('[data-testid="detail-unequip-shortcut"]')
     ).not.toBeNull();
     expect(mainBtn.className).toContain('border-sky-400');
   });
