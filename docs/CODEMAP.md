@@ -2189,3 +2189,26 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/takeoverBr8.test.tsx — CMD-TABS-1 checked `command-section-toggle-log` label
 - src/components/__tests__/foe2.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `intel`
 - src/components/__tests__/warehouseViewW1b1.test.tsx — CMD-TABS-1 matched mobile grid column count to visible items
+
+- src/types/game.ts — P2-1a added optional Buildings v2 fields, `BaseLifeBuildingRulesConfig`, build NM/WP fields, and `coreBuildingsV2Applied`
+- src/data/baseBuildings.ts — P2-1a added `cho`/`trung_tam_chi_huy`, formula helpers, `getBuildingDisplayName`, and `migrateBuildingsCatalogV2`
+- src/engine/baseEffects.ts — P2-1a registered active keys (`siegeShieldMaxPct`, `siegeHpPlus`, `managerSeatsPlus`, `buildQueuePlus`) and building-native keys
+- src/engine/baseModifiers.ts — P2-1a routed building effect rows through generic `sumEffectRows` and exposed `mods.later`
+- src/engine/baseSiege.ts — P2-1a applied `siegeShieldMaxPct` and `siegeHpPlus` after type/level/MK in `getBaseSiegeMax`
+- src/engine/managers.ts — P2-1a added `floor(managerSeatsPlus)` via `getBaseExtraManagerSeats` in `getBaseManagerSeats`
+- src/engine/enemyFaction.ts — P2-1a wired `getBaseExtraManagerSeats` into `getHostileBaseManagerSeats`
+- src/engine/baseLifeConfig.ts — P2-1a added `buildingRules` defaults/sanitizer (`bacTimeMult`, `byType`) and `buildingsV2Applied` migration
+- src/engine/baseBuildingsEngine.ts — P2-1a added 3 core no-slot buildings, `buildQueuePlus` crews, bậc time/NM/WP costs, and extra `canBuild` fields
+- src/engine/baseLife.ts — P2-1a initialized 3 core Lv1 buildings on every base, sanitized NM/WP fields, and kept 10% floor in `advanceBaseSupply`
+- src/engine/baseEconomy.ts — P2-1a fell back to `def.costL1` in `computeBaseMonthlyUpkeep` when `costByLevel[0]` is absent
+- src/engine/baseGovernment.ts — P2-1a passed `nationWp`/NM stock to `canBuild` in auto-build paths so unaffordable builds are skipped
+- src/engine/migration.ts — P2-1a added once-only `coreBuildingsV2Applied` migration keeping `CURRENT_SAVE_VERSION = 16`
+- src/components/base/BaseBuildingsTab.tsx — P2-1a mapped `not_enough_nm` and `not_enough_wp` refusal texts
+- src/i18n/vi.ts — P2-1a added `baseScreen.buildings.reasonNm` and `reasonWp` Vietnamese strings
+- src/i18n/en.ts — P2-1a added `baseScreen.buildings.reasonNm` and `reasonWp` English strings
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-1a new 5-test suite covering formula scaling, core buildings, crews/capital time, bậc NM/WP, and siege shield bonus
+- src/components/__tests__/cmd1b.test.tsx — P2-1a ITEM 0 updated test expectations to match current copy/sections
+- src/components/__tests__/cmd2.test.tsx — P2-1a ITEM 0 updated test expectations to match current nation tab
+- src/components/__tests__/cmd3.test.tsx — P2-1a ITEM 0 updated test expectations to match current policy/economy labels
+- src/engine/__tests__/autoBuild1a.test.ts — P2-1a updated `NO_SLOT_BUILDING_IDS` assertion for 3 core buildings
+- src/engine/__tests__/baseTypesBr3a.test.ts — P2-1a supplied `fundWp` for L3->L4 bậc step test

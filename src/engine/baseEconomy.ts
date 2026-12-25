@@ -813,7 +813,7 @@ export function computeBaseMonthlyUpkeep(
   for (const b of toCompletedBuildingInputs(life.buildings)) {
     const def = buildingMap.get(b.id);
     if (!def) continue;
-    const costL1 = Math.max(0, def.costByLevel[0] ?? 0);
+    const costL1 = Math.max(0, def.costByLevel[0] ?? def.costL1 ?? 0);
     buildingUpkeep += Math.round(b.level * ((costL1 * 0.1) / 10));
   }
 

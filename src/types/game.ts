@@ -455,6 +455,9 @@ export interface BaseLifeBuildingState {
   buildPayer?: BaseBuildPayer;
   buildCost?: number;
   buildDays?: number;
+  buildNmCost?: number;
+  buildWpCost?: number;
+  buildWpNationPaid?: number;
 }
 
 export type BaseMissionKind =
@@ -523,6 +526,7 @@ export interface BaseLifeState {
   traits: string[];
   fund: number;
   fundWp?: number;
+  nmStock?: number;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -1896,6 +1900,7 @@ export interface PilotAccount {
   nationFund?: number;
   nationWp?: number;
   nationInitApplied?: boolean;
+  coreBuildingsV2Applied?: boolean;
   wpExchange?: PilotWpExchangeState;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
@@ -4499,6 +4504,12 @@ export interface BaseLifeBuildingEffects {
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
   subGate?: number;
+  supplyCapPlus?: number;
+  siegeShieldMaxPct?: number;
+  siegeHpPlus?: number;
+  managerSeatsPlus?: number;
+  buildQueuePlus?: number;
+  marketTaxPct?: number;
 }
 
 export interface BaseTypePassiveEffects
@@ -4544,17 +4555,51 @@ export interface BaseTypesConfig {
   customRows?: CustomBaseTypeRow[];
 }
 
+export type BuildingCategory =
+  | 'core'
+  | 'economy'
+  | 'welfare'
+  | 'military'
+  | 'logistics'
+  | 'capital'
+  | 'sub';
+
+export type BuildingJobGroup =
+  | 'mining'
+  | 'industry'
+  | 'trade'
+  | 'service'
+  | 'leisure'
+  | 'research'
+  | 'military';
+
+export interface BuildingEffectFormula {
+  key: string;
+  atL1: number;
+  perLevel: number;
+  perBac: number;
+}
+
 export interface BaseLifeBuildingDef {
   id: string;
   nameVi: string;
   nameEn: string;
+  category?: BuildingCategory;
+  jobGroup?: BuildingJobGroup;
+  namesByBac?: string[];
   maxLevel: number;
   minTier: number;
   capitalOnly: boolean;
   notForCapital?: boolean;
+  costL1?: number;
+  costGrowthPct?: number;
+  nmPerBac?: number;
+  wpPerBac?: number;
+  jobsPctPerLevel?: number;
   costByLevel: number[];
   staffPerLevel?: number;
   effectsByLevel: BaseLifeBuildingEffects[];
+  effects?: BuildingEffectFormula[];
 }
 
 export type BaseLifePrebuiltByTier = Record<string, string[]>;
@@ -4565,6 +4610,15 @@ export interface BaseLifeBuildingsCrewsConfig {
   crewsPerMk: { default: number } & Partial<Record<BaseType, number>>;
 }
 
+export interface BaseLifeBuildingTypeRule {
+  buildTimePct: number;
+}
+
+export interface BaseLifeBuildingsRulesConfig {
+  bacTimeMult: number[];
+  byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>>;
+}
+
 export interface BaseLifeBuildingsConfig {
   baseBuildDays: number;
   discountFirstN: number;
@@ -4573,6 +4627,8 @@ export interface BaseLifeBuildingsConfig {
   catalog: BaseLifeBuildingDef[];
   prebuiltByTier: BaseLifePrebuiltByTier;
   crews: BaseLifeBuildingsCrewsConfig;
+  buildingRules?: BaseLifeBuildingsRulesConfig;
+  buildingsV2Applied?: boolean;
 }
 
 export interface BaseLifeTraitEffects {

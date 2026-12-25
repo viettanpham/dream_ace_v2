@@ -287,11 +287,11 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     );
     expect(effectLis).toHaveLength(2);
     expect(effectLis[0].getAttribute('data-effect-active')).toBe('true');
-    expect(effectLis[0].textContent).not.toContain('chờ PHẦN 2');
+    expect(effectLis[0].textContent).not.toContain('Chưa hoạt động');
 
     expect(effectLis[1].getAttribute('data-effect-active')).toBe('false');
     expect(effectLis[1].textContent).toContain('Độ hài lòng +10 điểm');
-    expect(effectLis[1].textContent).toContain('chờ PHẦN 2');
+    expect(effectLis[1].textContent).toContain('Chưa hoạt động');
   });
 
   it('3) hire/assign buttons call store actions with right args and display reasons when disabled or failed', () => {
@@ -524,7 +524,7 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     );
     expect(emptyLine).not.toBeNull();
     expect(emptyLine!.textContent).toContain('Trưởng căn cứ:');
-    expect(emptyLine!.textContent).toContain('Phó quan (chưa có trưởng căn cứ)');
+    expect(emptyLine!.textContent).toContain('Quyền quản lý (chưa có trưởng căn cứ)');
 
     // 3) switches.managers ON with 4 assigned -> shows up to 3 names + title + effect
     const pilotWith4 = clonePilot(pilot);

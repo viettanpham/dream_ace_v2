@@ -158,6 +158,38 @@ export function getBaseTierForManagerSeats(
  * Number of manager seats for an ALLIED base (0 for non-allied bases).
  * Capital always uses tier 5 (index 4).
  */
+export function getBaseExtraManagerSeats(
+  pilot: Pick<PilotAccount, 'baseStates'>,
+  sectorId: string,
+  lifeCfg: BaseLifeConfig
+): number {
+  const life = pilot.baseStates?.[sectorId]?.life;
+  if (!life) return 0;
+  const node = getMapNodeById(sectorId);
+  const mods = getBaseModifiers(
+    {
+      baseType: node?.baseType,
+      ...(node?.baseTypeVariant ? { baseTypeVariant: node.baseTypeVariant } : {}),
+      tier: life.tier,
+      traits: life.traits,
+      buildings: (life.buildings ?? [])
+        .filter((b) => b.level > 0)
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      allBuildings: life.buildings,
+      staffAvailable: Number.MAX_SAFE_INTEGER,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
+      ...(life.capitalScaled !== undefined
+        ? { capitalScaled: life.capitalScaled }
+        : {}),
+    },
+    lifeCfg
+  );
+  return Math.max(0, Math.floor(mods.extra.managerSeatsPlus ?? 0));
+}
+
 export function getBaseManagerSeats(
   pilot: Pick<PilotAccount, 'baseStates'>,
   sectorId: string,
@@ -168,7 +200,11 @@ export function getBaseManagerSeats(
   const nationCfg = sanitizeNationConfig(rawNationCfg);
   const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const tier = getBaseTierForManagerSeats(pilot, sectorId, lifeCfg);
-  return Math.max(0, Math.floor(nationCfg.managers.seatsByTier[tier - 1] ?? 0));
+  const baseSeats = Math.max(
+    0,
+    Math.floor(nationCfg.managers.seatsByTier[tier - 1] ?? 0)
+  );
+  return baseSeats + getBaseExtraManagerSeats(pilot, sectorId, lifeCfg);
 }
 
 /**

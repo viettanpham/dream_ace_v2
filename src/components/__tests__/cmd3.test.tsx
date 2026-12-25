@@ -158,14 +158,14 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     const tabContent = container!.querySelector(
       '[data-testid="command-policy-tab"]'
     )!;
-    expect(tabContent.textContent).toContain('Chính sách đang áp dụng (1/2)');
+    expect(tabContent.textContent).toContain('Chính sách đang áp dụng (1/4)');
     expect(tabContent.textContent).not.toMatch(/Ô\s*[12]/);
 
     const card0 = container!.querySelector(
-      '[data-testid="policy-active-card-0"]'
+      '[data-testid="policy-active-card-domestic-0"]'
     )!;
     const card1 = container!.querySelector(
-      '[data-testid="policy-active-card-1"]'
+      '[data-testid="policy-active-card-domestic-1"]'
     )!;
     expect(card0.textContent).toContain('Chính sách áp dụng 1');
     expect(card0.textContent).toContain('Tổng động viên');
@@ -174,7 +174,7 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     expect(card1.textContent).toContain('Chính sách áp dụng 2');
     expect(card1.textContent).toContain('Trống');
 
-    // Manual slot shows "Anh chọn" and [Trả về tự động] + later effect tag when applicable
+    // Manual slot shows "Chỉ huy chọn" and [Trả về tự động] + inactive effect tag when applicable
     const adminWithLater = makeAdmin({ policies: true, council: false });
     adminWithLater.nation = {
       ...adminWithLater.nation!,
@@ -207,13 +207,13 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     });
 
     const card0Manual = container!.querySelector(
-      '[data-testid="policy-active-card-0"]'
+      '[data-testid="policy-active-card-domestic-0"]'
     )!;
     expect(card0Manual.textContent).toContain('An sinh cư dân');
-    expect(card0Manual.textContent).toContain('Anh chọn');
-    expect(card0Manual.textContent).toContain('chờ PHẦN 2');
+    expect(card0Manual.textContent).toContain('Chỉ huy chọn');
+    expect(card0Manual.textContent).toContain('Chưa hoạt động');
     expect(
-      container!.querySelector('[data-testid="policy-return-auto-0"]')
+      container!.querySelector('[data-testid="policy-return-auto-domestic-0"]')
     ).not.toBeNull();
   });
 
@@ -248,9 +248,13 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     });
 
     expect(setPolicySlotSpy).toHaveBeenCalledTimes(1);
-    expect(setPolicySlotSpy).toHaveBeenLastCalledWith(1, 'uu_tien_kinh_te');
+    expect(setPolicySlotSpy).toHaveBeenLastCalledWith(
+      1,
+      'uu_tien_kinh_te',
+      'domestic'
+    );
     expect(container!.textContent).toContain(
-      'Chính sách này sẽ do anh chọn, không tự động đổi nữa'
+      'Chính sách này sẽ do chỉ huy chọn, không tự động đổi nữa'
     );
 
     // Now make all slots full -> clicking [Áp dụng] on another policy opens replace dialog
@@ -284,7 +288,7 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     expect(dialog!.textContent).toContain('Tổng động viên');
     expect(dialog!.textContent).toContain('Ưu tiên kinh tế');
     expect(dialog!.textContent).toContain(
-      'Chính sách này sẽ do anh chọn, không tự động đổi nữa'
+      'Chính sách này sẽ do chỉ huy chọn, không tự động đổi nữa'
     );
 
     const opt1 = container!.querySelector(
@@ -304,7 +308,8 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     expect(setPolicySlotSpy).toHaveBeenCalledTimes(2);
     expect(setPolicySlotSpy).toHaveBeenLastCalledWith(
       1,
-      'tang_cuong_tuan_tra'
+      'tang_cuong_tuan_tra',
+      'domestic'
     );
     expect(
       container!.querySelector('[data-testid="policy-replace-dialog"]')
@@ -389,14 +394,14 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
       'Hội đồng (2 trưởng căn cứ đang nhiệm)'
     );
     expect(councilSection.textContent).toContain(
-      'Đề xuất: Tổng động viên → Tăng cường tuần tra · 4 thuận / 2 chống · còn'
+      'Đề xuất: [Liên Minh VSS] Tổng động viên → [Liên Minh VSS] Tăng cường tuần tra · 4 thuận / 2 chống · còn'
     );
     expect(councilSection.textContent).toContain(`${mgrA.name} ✓`);
     expect(councilSection.textContent).toContain(`${mgrB.name} ✗`);
     expect(councilSection.textContent).toContain(
-      'Hết hạn mà anh không bấm: kết quả hội đồng được áp dụng'
+      'Hết hạn mà chỉ huy không bấm: kết quả hội đồng được áp dụng'
     );
-    expect(councilSection.textContent).toContain('Đề xuất tiếp theo: tháng 6');
+    expect(councilSection.textContent).toContain('Đề xuất tiếp theo: tháng 06/2150');
 
     const vetoBtn = container!.querySelector(
       '[data-testid="policy-council-veto-btn"]'

@@ -151,13 +151,16 @@ describe('BR-3a: 16 base types, level/MK, gate & bậc, base HP/shield', () => {
     expect(refused.requiredMk).toBe(1);
 
     // Same building at MK-I (level >= 10 + mo_rong L1) is allowed
-    const lifeMk1 = makeLife([
-      { id: 'khu_dan_cu', level: 3 },
-      { id: 'ben_tau', level: 3 },
-      { id: 'kho_tiep_te', level: 3 },
-      { id: 'doanh_trai', level: 3 },
-      { id: 'mo_rong', level: 1 },
-    ]);
+    const lifeMk1 = {
+      ...makeLife([
+        { id: 'khu_dan_cu', level: 3 },
+        { id: 'ben_tau', level: 3 },
+        { id: 'kho_tiep_te', level: 3 },
+        { id: 'doanh_trai', level: 3 },
+        { id: 'mo_rong', level: 1 },
+      ]),
+      fundWp: 50,
+    };
     expect(getBaseMk(lifeMk1)).toBe(1);
     const allowed = canBuild(lifeMk1, 'doanh_trai', cfg, 10, {
       baseType: 'outpost',

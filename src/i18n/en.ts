@@ -5329,6 +5329,8 @@ export const EN_TRANSLATIONS = {
   'baseScreen.buildings.reasonOneAtATime': 'Another build is already in progress',
   'baseScreen.buildings.reasonCrewsBusy': 'All build crews are busy',
   'baseScreen.buildings.reasonMoney': 'Not enough credits',
+  'baseScreen.buildings.reasonNm': 'Not enough Nano Material',
+  'baseScreen.buildings.reasonWp': 'Not enough WP',
   'baseScreen.buildings.reasonMoneyBase': 'Base fund has not enough credits',
   'baseScreen.buildings.reasonMoneyCmd': 'Commander wallet has not enough credits',
   'baseScreen.buildings.reasonTier': 'Base tier too low',

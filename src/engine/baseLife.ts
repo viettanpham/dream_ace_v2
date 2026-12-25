@@ -41,10 +41,14 @@ import {
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
-import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
+import {
+  completeFinishedBuildingsForLife,
+  ensureCoreBuildingsOnLife,
+} from './baseBuildingsEngine';
 import { runBaseGovernment } from './baseGovernment';
 import { tickTakeoversForDay } from './baseCapture';
 import {
+  applyReductionFloor,
   checkDailyCapitalGuardTrigger,
   getSupportRecruitCostPct,
 } from './nationBuffs';
@@ -206,6 +210,24 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       typeof b.buildDays === 'number' && Number.isFinite(b.buildDays) && b.buildDays >= 0
         ? Math.round(b.buildDays)
         : undefined;
+    const buildNmCost =
+      typeof b.buildNmCost === 'number' &&
+      Number.isFinite(b.buildNmCost) &&
+      b.buildNmCost >= 0
+        ? Math.round(b.buildNmCost)
+        : undefined;
+    const buildWpCost =
+      typeof b.buildWpCost === 'number' &&
+      Number.isFinite(b.buildWpCost) &&
+      b.buildWpCost >= 0
+        ? Math.round(b.buildWpCost)
+        : undefined;
+    const buildWpNationPaid =
+      typeof b.buildWpNationPaid === 'number' &&
+      Number.isFinite(b.buildWpNationPaid) &&
+      b.buildWpNationPaid >= 0
+        ? Math.round(b.buildWpNationPaid)
+        : undefined;
     out.push({
       id,
       level,
@@ -214,6 +236,9 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       ...(buildPayer !== undefined ? { buildPayer } : {}),
       ...(buildCost !== undefined ? { buildCost } : {}),
       ...(buildDays !== undefined ? { buildDays } : {}),
+      ...(buildNmCost !== undefined ? { buildNmCost } : {}),
+      ...(buildWpCost !== undefined ? { buildWpCost } : {}),
+      ...(buildWpNationPaid !== undefined ? { buildWpNationPaid } : {}),
     });
   }
   return out;
@@ -493,6 +518,10 @@ export function sanitizeBaseLifeState(
     typeof src.fundWp === 'number' && Number.isFinite(src.fundWp)
       ? Math.max(0, Math.round(src.fundWp))
       : undefined;
+  const nmStock =
+    typeof src.nmStock === 'number' && Number.isFinite(src.nmStock)
+      ? Math.max(0, Math.min(999_999_999, Math.round(src.nmStock)))
+      : undefined;
   const rawBm =
     src.battleMonth && typeof src.battleMonth === 'object'
       ? src.battleMonth
@@ -611,6 +640,7 @@ export function sanitizeBaseLifeState(
     traits,
     fund,
     ...(fundWp !== undefined ? { fundWp } : {}),
+    ...(nmStock !== undefined ? { nmStock } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
@@ -1365,7 +1395,7 @@ export function initBaseLife(
         )
       : 0;
 
-    const draftLife: BaseLifeState = ensureLifeLocalAndPatrolSquads(
+    const draftLifeBase: BaseLifeState = ensureLifeLocalAndPatrolSquads(
       {
         tier,
         pop: startPop,
@@ -1391,6 +1421,7 @@ export function initBaseLife(
       forceCommitCfg,
       baseTypesCfg
     );
+    const draftLife: BaseLifeState = ensureCoreBuildingsOnLife(draftLifeBase, cfg);
 
     const mods = getBaseModifiers(
       {
@@ -1448,6 +1479,7 @@ export function initBaseLife(
   return {
     ...pilot,
     baseStates: nextBaseStates,
+    coreBuildingsV2Applied: true,
   };
 }
 
@@ -1712,17 +1744,17 @@ export function computeSupplyStep(params: {
   const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 2);
 
   if (underAttack) {
-    const supplyDecay = Math.max(
-      0,
-      cfg.supply.decayUnderAttackPerDay * safeDays * (1 + supplyDecayPct / 100)
+    const supplyDecay = applyReductionFloor(
+      cfg.supply.decayUnderAttackPerDay * safeDays,
+      supplyDecayPct
     );
     return round2(clamp(supply - supplyDecay, 0, supplyCap));
   }
 
   if (supply > passiveLevel) {
-    const supplyDecay = Math.max(
-      0,
-      cfg.supply.decayPerDay * safeDays * (1 + supplyDecayPct / 100)
+    const supplyDecay = applyReductionFloor(
+      cfg.supply.decayPerDay * safeDays,
+      supplyDecayPct
     );
     return round2(
       clamp(Math.max(passiveLevel, supply - supplyDecay), 0, supplyCap)

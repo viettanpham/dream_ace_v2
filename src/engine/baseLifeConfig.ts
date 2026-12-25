@@ -17,6 +17,8 @@ import type {
   BaseLifeAutoBuildPolicyConfig,
   BaseLifeBuildingsConfig,
   BaseLifeBuildingsCrewsConfig,
+  BaseLifeBuildingsRulesConfig,
+  BaseLifeBuildingTypeRule,
   BaseLifeCapitalScaleConfig,
   BaseLifeChiVienConfig,
   BaseLifeClashesConfig,
@@ -38,6 +40,19 @@ import type {
   BaseLifeTraitsConfig,
   BaseType,
 } from '../types/game';
+
+export const DEFAULT_BASE_LIFE_BUILDING_RULES: BaseLifeBuildingsRulesConfig = {
+  bacTimeMult: [1, 1.5, 1.75, 2, 2.5],
+  byType: {
+    capital: { buildTimePct: -50 },
+    habitat_station: { buildTimePct: -25 },
+    fortress: { buildTimePct: -25 },
+    shipyard: { buildTimePct: -25 },
+    logistics_hub: { buildTimePct: -25 },
+    transit_station: { buildTimePct: -25 },
+    mining_station: { buildTimePct: -25 },
+  },
+};
 
 export const DEFAULT_BASE_LIFE_SECURITY_V2: BaseLifeSecurityV2Config = {
   baseline1Hop: 20000,
@@ -393,6 +408,19 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         capital: 2,
       },
     },
+    buildingRules: {
+      bacTimeMult: [...DEFAULT_BASE_LIFE_BUILDING_RULES.bacTimeMult],
+      byType: {
+        capital: { buildTimePct: -50 },
+        habitat_station: { buildTimePct: -25 },
+        fortress: { buildTimePct: -25 },
+        shipyard: { buildTimePct: -25 },
+        logistics_hub: { buildTimePct: -25 },
+        transit_station: { buildTimePct: -25 },
+        mining_station: { buildTimePct: -25 },
+      },
+    },
+    buildingsV2Applied: true,
   },
   traits: {
     maxPerBase: 2,
@@ -496,6 +524,63 @@ export function cloneBuildingsCrewsConfig(
       ...(raw?.crewsPerMk ?? {}),
     },
   };
+}
+
+export function cloneBuildingsRulesConfig(
+  raw?: Partial<BaseLifeBuildingsRulesConfig> | null
+): BaseLifeBuildingsRulesConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDING_RULES;
+  const byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>> = {};
+  for (const [k, v] of Object.entries(def.byType)) {
+    if (v) byType[k as BaseType] = { buildTimePct: v.buildTimePct };
+  }
+  if (raw?.byType && typeof raw.byType === 'object') {
+    for (const [k, v] of Object.entries(raw.byType)) {
+      if (v && typeof v.buildTimePct === 'number' && Number.isFinite(v.buildTimePct)) {
+        byType[k as BaseType] = { buildTimePct: v.buildTimePct };
+      }
+    }
+  }
+  const bacTimeMult =
+    Array.isArray(raw?.bacTimeMult) && raw.bacTimeMult.length > 0
+      ? raw.bacTimeMult.map((n, i) =>
+          typeof n === 'number' && Number.isFinite(n)
+            ? n
+            : (def.bacTimeMult[i] ?? def.bacTimeMult[def.bacTimeMult.length - 1] ?? 1)
+        )
+      : [...def.bacTimeMult];
+  return { bacTimeMult, byType };
+}
+
+export function sanitizeBuildingsRulesConfig(
+  raw?: unknown
+): BaseLifeBuildingsRulesConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDING_RULES;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneBuildingsRulesConfig(def);
+  }
+  const r = raw as Partial<BaseLifeBuildingsRulesConfig>;
+  const rawMults = Array.isArray(r.bacTimeMult) ? r.bacTimeMult : [];
+  const bacTimeMult = def.bacTimeMult.map((fb, idx) =>
+    clampFloat(rawMults[idx], fb, 0.1, 100)
+  );
+  const rawByType =
+    r.byType && typeof r.byType === 'object' && !Array.isArray(r.byType)
+      ? (r.byType as Partial<Record<BaseType, unknown>>)
+      : {};
+  const byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>> = {};
+  for (const bt of BASE_TYPES) {
+    const provided = rawByType[bt];
+    const defRule = def.byType[bt];
+    if (provided && typeof provided === 'object' && !Array.isArray(provided)) {
+      const p = provided as Partial<BaseLifeBuildingTypeRule>;
+      const pct = clampFloat(p.buildTimePct, defRule?.buildTimePct ?? 0, -100, 100);
+      byType[bt] = { buildTimePct: pct };
+    } else if (defRule) {
+      byType[bt] = { buildTimePct: defRule.buildTimePct };
+    }
+  }
+  return { bacTimeMult, byType };
 }
 
 export function sanitizeBuildingsCrewsConfig(
@@ -813,6 +898,10 @@ export function cloneBaseLifeConfig(
       catalog: cloneBaseBuildingCatalog(cfg.buildings.catalog),
       prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
       crews: cloneBuildingsCrewsConfig(cfg.buildings.crews),
+      buildingRules: cloneBuildingsRulesConfig(cfg.buildings.buildingRules),
+      ...(cfg.buildings.buildingsV2Applied !== undefined
+        ? { buildingsV2Applied: cfg.buildings.buildingsV2Applied }
+        : {}),
     },
     traits: {
       ...cfg.traits,
@@ -1421,7 +1510,9 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     obj.buildings && typeof obj.buildings === 'object'
       ? (obj.buildings as Partial<BaseLifeBuildingsConfig>)
       : {};
-  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog);
+  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog, {
+    buildingsV2Applied: rawBuildings.buildingsV2Applied,
+  });
   const buildings: BaseLifeBuildingsConfig = {
     baseBuildDays: clampInt(rawBuildings.baseBuildDays, def.buildings.baseBuildDays, 0),
     discountFirstN: clampInt(
@@ -1434,6 +1525,8 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     catalog,
     prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
     crews: sanitizeBuildingsCrewsConfig(rawBuildings.crews),
+    buildingRules: sanitizeBuildingsRulesConfig(rawBuildings.buildingRules),
+    buildingsV2Applied: true,
   };
 
   const rawTraits =

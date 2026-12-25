@@ -171,7 +171,12 @@ describe('AUTO-BUILD-1a — crews, core no-slot, upgrade effects, capital leaks'
     cfg.switches.life = true;
     cfg.switches.buildings = true;
 
-    expect(NO_SLOT_BUILDING_IDS).toEqual(['khu_dan_cu', 'mo_rong']);
+    expect(NO_SLOT_BUILDING_IDS).toEqual([
+      'khu_dan_cu',
+      'cho',
+      'trung_tam_chi_huy',
+      'mo_rong',
+    ]);
 
     const basePilot = initBaseLife(
       createFreshCampaignState('SlotTest', 'striker').pilot,

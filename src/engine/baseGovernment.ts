@@ -916,13 +916,28 @@ export function pickNextBuild(
       }
     }
 
+    const nationWpAvail =
+      faction === 'allied'
+        ? Math.max(0, Math.floor(pilot.nationWp ?? 0))
+        : Math.max(0, Math.floor(pilot.enemyFaction?.fundWp ?? 0));
     const check = canBuild(life, cand.buildingId, cfg, safeDay, {
       baseType: sector.baseType,
       payer: 'base',
+      nationWp: nationWpAvail,
+      ...(typeof life.nmStock === 'number' ? { nmStock: life.nmStock } : {}),
       nationBuffsCfg,
       admiralBuildTimePct,
     });
     if (!check.ok && check.reason !== 'not_enough_money') {
+      continue;
+    }
+    if (check.wpCost > Math.max(0, Math.floor(life.fundWp ?? 0)) + nationWpAvail) {
+      continue;
+    }
+    if (
+      check.nmCost > 0 &&
+      Math.max(0, life.nmStock ?? 0) < check.nmCost
+    ) {
       continue;
     }
 
@@ -2009,13 +2024,33 @@ export function runBaseGovernment(
               const grantKey = `${node.id}::${candId}`;
               if (factionAid.buildingGrants.includes(grantKey)) continue;
 
+              const emNationWp =
+                faction === 'allied'
+                  ? Math.max(0, Math.floor(working.nationWp ?? 0))
+                  : Math.max(0, Math.floor(working.enemyFaction?.fundWp ?? 0));
               const check = canBuild(curLife, candId, cfg, safeDay, {
                 baseType: node.baseType,
                 payer: 'base',
+                nationWp: emNationWp,
+                ...(typeof curLife.nmStock === 'number'
+                  ? { nmStock: curLife.nmStock }
+                  : {}),
                 nationBuffsCfg,
                 admiralBuildTimePct,
               });
               if (!check.ok && check.reason !== 'not_enough_money') continue;
+              if (
+                check.wpCost >
+                Math.max(0, Math.floor(curLife.fundWp ?? 0)) + emNationWp
+              ) {
+                continue;
+              }
+              if (
+                check.nmCost > 0 &&
+                Math.max(0, curLife.nmStock ?? 0) < check.nmCost
+              ) {
+                continue;
+              }
               const failsMoneyOrReserve =
                 !check.ok || curLife.fund - check.cost < reserve;
               if (!failsMoneyOrReserve || check.cost <= 0) continue;
@@ -2095,13 +2130,33 @@ export function runBaseGovernment(
               const grantKey = `${node.id}::${candId}`;
               if (factionAid.buildingGrants.includes(grantKey)) continue;
 
+              const normNationWp =
+                faction === 'allied'
+                  ? Math.max(0, Math.floor(working.nationWp ?? 0))
+                  : Math.max(0, Math.floor(working.enemyFaction?.fundWp ?? 0));
               const check = canBuild(curLife, candId, cfg, safeDay, {
                 baseType: node.baseType,
                 payer: 'base',
+                nationWp: normNationWp,
+                ...(typeof curLife.nmStock === 'number'
+                  ? { nmStock: curLife.nmStock }
+                  : {}),
                 nationBuffsCfg,
                 admiralBuildTimePct,
               });
               if (!check.ok && check.reason !== 'not_enough_money') continue;
+              if (
+                check.wpCost >
+                Math.max(0, Math.floor(curLife.fundWp ?? 0)) + normNationWp
+              ) {
+                continue;
+              }
+              if (
+                check.nmCost > 0 &&
+                Math.max(0, curLife.nmStock ?? 0) < check.nmCost
+              ) {
+                continue;
+              }
               const failsMoneyOrReserve =
                 !check.ok || curLife.fund - check.cost < reserve;
               if (!failsMoneyOrReserve || check.cost <= 0) continue;

@@ -176,6 +176,10 @@ function mapBuildingReason(
       return t('baseScreen.buildings.reasonCrewsBusy');
     case 'not_enough_money':
       return t('baseScreen.buildings.reasonMoney');
+    case 'not_enough_nm':
+      return t('baseScreen.buildings.reasonNm');
+    case 'not_enough_wp':
+      return t('baseScreen.buildings.reasonWp');
     case 'tier_too_low':
       return t('baseScreen.buildings.reasonTier');
     case 'mk_too_low':

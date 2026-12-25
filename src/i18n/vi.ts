@@ -5331,6 +5331,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.buildings.reasonOneAtATime': 'Đang có công trình đang xây',
   'baseScreen.buildings.reasonCrewsBusy': 'Các đội xây dựng đều đang bận',
   'baseScreen.buildings.reasonMoney': 'Không đủ tiền',
+  'baseScreen.buildings.reasonNm': 'Thiếu Vật liệu nano',
+  'baseScreen.buildings.reasonWp': 'Thiếu WP',
   'baseScreen.buildings.reasonMoneyBase': 'Quỹ căn cứ không đủ tiền',
   'baseScreen.buildings.reasonMoneyCmd': 'Ví chỉ huy không đủ tiền',
   'baseScreen.buildings.reasonTier': 'Chưa đủ cấp căn cứ',

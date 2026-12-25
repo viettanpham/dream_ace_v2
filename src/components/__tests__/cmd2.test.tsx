@@ -353,7 +353,7 @@ describe('CMD-2 — Nation Fund, Inbox, Sidebar Badge & Base Situation Dialog', 
     pilot.nationInbox = { items };
 
     const resolveSpy = vi.fn((id, choice, payer) => {
-      if (id === 'ni_sub_1' && choice === 'approve') {
+      if (id === 'ni_sub_1' && choice === 'approve' && payer === 'nation') {
         return { ok: false as const, reason: 'no_money' as const };
       }
       return initialResolveInbox(id, choice, payer);
@@ -431,16 +431,28 @@ describe('CMD-2 — Nation Fund, Inbox, Sidebar Badge & Base Situation Dialog', 
         ?.textContent
     ).toContain('Không đủ CR để chi trả');
 
+    const payerSelect = container!.querySelector(
+      '[data-testid="inbox-payer-select-ni_sub_1"]'
+    ) as HTMLSelectElement;
+    expect(payerSelect).not.toBeNull();
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLSelectElement.prototype,
+        'value'
+      )?.set;
+      setter?.call(payerSelect, 'commander');
+      payerSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="inbox-btn-commander-ni_sub_1"]'
+          '[data-testid="inbox-btn-approve-ni_sub_1"]'
         ) as HTMLButtonElement
       ).click();
     });
     expect(resolveSpy).toHaveBeenLastCalledWith(
       'ni_sub_1',
-      'commander_wallet',
+      'approve',
       'commander'
     );
 

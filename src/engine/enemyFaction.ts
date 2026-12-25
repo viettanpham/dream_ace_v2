@@ -44,6 +44,7 @@ import {
 import {
   computeBaseManagerNeeds,
   computeRawManagerFit,
+  getBaseExtraManagerSeats,
   getBaseTierForManagerSeats,
 } from './managers';
 import {
@@ -1373,7 +1374,11 @@ export function getHostileBaseManagerSeats(
   const nationCfg = sanitizeNationConfig(rawNationCfg);
   const lifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const tier = getBaseTierForManagerSeats(pilot, sectorId, lifeCfg);
-  return Math.max(0, Math.floor(nationCfg.managers.seatsByTier[tier - 1] ?? 0));
+  const baseSeats = Math.max(
+    0,
+    Math.floor(nationCfg.managers.seatsByTier[tier - 1] ?? 0)
+  );
+  return baseSeats + getBaseExtraManagerSeats(pilot, sectorId, lifeCfg);
 }
 
 function getAllSectorIds(pilot: Pick<PilotAccount, 'baseStates'>): string[] {
