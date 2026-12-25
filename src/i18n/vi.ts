@@ -5764,6 +5764,18 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.emergency_aid': 'Chi viện khẩn cấp',
   'command.fund.kind.trade': 'Giao thương',
   'command.fund.kind.market_fee': 'Phí Chợ',
+  'command.fund.kind.purchase_tax': 'Thuế mua sắm',
+  'command.fund.kind.interest': 'Lãi quỹ quốc gia',
+  'command.fund.kind.welfare': 'An sinh xã hội',
+  'baseScreen.jobs.stoppedShortage': 'Thiếu nhân lực',
+  'baseScreen.jobs.heavyTaxWarn': 'Thuế rất nặng',
+  'baseScreen.jobs.group.mining': 'Khai khoáng',
+  'baseScreen.jobs.group.industry': 'Công nghiệp',
+  'baseScreen.jobs.group.trade': 'Thương mại',
+  'baseScreen.jobs.group.service': 'Dịch vụ',
+  'baseScreen.jobs.group.leisure': 'Giải trí',
+  'baseScreen.jobs.group.research': 'Nghiên cứu',
+  'baseScreen.jobs.group.military': 'Quân sự',
   'command.fund.sentence.battle_tax':
     'Trận đánh ở {base}: quỹ quốc gia được bổ sung {amounts} từ chiến lợi phẩm / GEAR / thiết bị địch bỏ lại',
   'command.fund.sentence.battle_base':

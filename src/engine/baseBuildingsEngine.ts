@@ -32,8 +32,10 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeAutoBuildConfig,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeJobsConfig,
   sanitizeBaseLifeNanoConfig,
 } from './baseLifeConfig';
+import { computeBuildingJobAllocations } from './baseJobs';
 import { recordNmMonthDelta } from './nanoMaterial';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -397,6 +399,15 @@ export function getStaffUsage(
 ): StaffUsageResult {
   const resolvedBaseType: BaseType =
     baseType ?? (life.tier >= 5 ? 'capital' : 'outpost');
+  if (sanitizeBaseLifeJobsConfig(cfg.jobs).enabled) {
+    const alloc = computeBuildingJobAllocations(life, resolvedBaseType, cfg);
+    return {
+      needed: alloc.totalJobs,
+      available: alloc.workforce,
+      crewUsed: alloc.gearCrews,
+      share: alloc.staffingRatio,
+    };
+  }
   const effectiveTier = getEffectiveBaseTier(life, cfg, resolvedBaseType);
   const isCapital = resolvedBaseType === 'capital';
   const buildingMap = getCatalogMap(cfg);

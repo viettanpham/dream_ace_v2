@@ -23,7 +23,13 @@ import type {
 } from '../types/game';
 import { addBaseBuffEvent } from './baseBuffs';
 import {
+  applyPurchaseTax,
+  computeBuildingJobAllocations,
+  getBaseJobsView,
+} from './baseJobs';
+import {
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeJobsConfig,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
@@ -147,6 +153,10 @@ export function getBasePeopleUsed(
   baseType: BaseType,
   cfg: BaseLifeConfig
 ): number {
+  if (sanitizeBaseLifeJobsConfig(cfg.jobs).enabled) {
+    const alloc = computeBuildingJobAllocations(life, baseType, cfg);
+    return Math.round(alloc.totalFilled + alloc.gearCrews);
+  }
   const effectiveTier = Math.max(
     1,
     Math.min(Math.min(5, cfg.tiers.length), getBaseMk(life, baseType) + 1)
@@ -686,11 +696,16 @@ export function computeMonthlyIncomeSplit(
       cfg,
       faction
     );
+    const jobsTaxIncome =
+      sanitizeBaseLifeJobsConfig(cfg.jobs).enabled && st.life
+        ? getBaseJobsView(st.life, sector.baseType, cfg).taxIncome
+        : 0;
+    const regularBaseCredits = baseCredits + jobsTaxIncome;
     const tradeBonus = Math.max(
       0,
       Math.round(extraCreditsBySector?.[sector.id] ?? 0)
     );
-    const baseTotalCredits = baseCredits + tradeBonus;
+    const baseTotalCredits = regularBaseCredits + tradeBonus;
     warPointsEarned += sector.monthlyWarPoints;
 
     let splitBasePct = cfg.economy.splitBasePct;
@@ -739,11 +754,13 @@ export function computeMonthlyIncomeSplit(
     }
     if (nationShare > 0) {
       if (tradeBonus > 0) {
-        const baseOnlyBaseShare = Math.round((baseCredits * splitBasePct) / 100);
-        const baseOnlyRem = Math.max(0, baseCredits - baseOnlyBaseShare);
+        const baseOnlyBaseShare = Math.round(
+          (regularBaseCredits * splitBasePct) / 100
+        );
+        const baseOnlyRem = Math.max(0, regularBaseCredits - baseOnlyBaseShare);
         const baseOnlyNationShare = Math.min(
           baseOnlyRem,
-          Math.round((baseCredits * splitNationPct) / 100)
+          Math.round((regularBaseCredits * splitNationPct) / 100)
         );
         const tradeNationShare = Math.max(0, nationShare - baseOnlyNationShare);
         const regularNationShare = nationShare - tradeNationShare;
@@ -1435,20 +1452,29 @@ export function recruitBaseGarrison(
     garrison: nextGarrison,
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    faction
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1514,20 +1540,29 @@ export function hireBaseSupport(
     },
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    'allied'
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1586,20 +1621,29 @@ export function buyBaseSupply(
     supply: nextSupply,
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    faction
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1934,13 +1978,19 @@ export function applyMonthlyEnemyEconomy(
       cfg,
       'hostile'
     );
+    const jobsTaxIncome =
+      sanitizeBaseLifeJobsConfig(cfg.jobs).enabled && preSt.life
+        ? getBaseJobsView(preSt.life, sector.baseType, cfg).taxIncome
+        : 0;
     const tradeBonus = Math.max(
       0,
       Math.round(tradeExtraBySector?.[sector.id] ?? 0)
     );
     const totalCredits = Math.max(
       0,
-      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult) + tradeBonus
+      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult) +
+        jobsTaxIncome +
+        tradeBonus
     );
     if (totalCredits <= 0) continue;
 
@@ -2106,7 +2156,17 @@ export function applyMonthlyEnemyEconomy(
       );
       let recruited = 0;
 
-      const baseMonthlyShare = enemyBaseShareBySector[sector.id] ?? 0;
+      const baseMonthlyShare = computeBaseMonthlyCrShare(
+        sector,
+        {
+          ...cur,
+          faction: 'hostile',
+          status: 'operational',
+          life,
+        },
+        cfg,
+        'hostile'
+      );
       while (
         recruited < maxRefillPerMonth &&
         currentTotal < cap &&

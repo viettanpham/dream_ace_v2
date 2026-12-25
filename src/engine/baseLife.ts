@@ -13,6 +13,8 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeGovState,
   BaseLifeHistory,
+  BaseLifeLastJobsGroupEntry,
+  BaseLifeLastJobsMonth,
   BaseLifeLastNmMonth,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
@@ -21,12 +23,14 @@ import type {
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
+  BaseLifeTaxMode,
   BaseMission,
   BaseMissionKind,
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  BuildingJobGroup,
   ForceCommitConfig,
   NationConfig,
   PilotAccount,
@@ -35,10 +39,12 @@ import type {
   WorldTimeConfig,
 } from '../types/game';
 import {
+  ALL_JOB_GROUPS,
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
   NANO_MAX_STORAGE,
+  sanitizeBaseLifeJobsConfig,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
@@ -657,6 +663,111 @@ export function sanitizeBaseLifeState(
       ? clamp(Math.round(src.chiVienKeepPct), 0, 100)
       : undefined;
 
+  // P2-3: Optional jobs/tax/welfare fields
+  const jobsCfg = sanitizeBaseLifeJobsConfig(cfg.jobs);
+  let tax: Partial<Record<BuildingJobGroup, number>> | undefined;
+  if (src.tax && typeof src.tax === 'object') {
+    const cleanTax: Partial<Record<BuildingJobGroup, number>> = {};
+    for (const g of ALL_JOB_GROUPS) {
+      const v = (src.tax as Record<string, unknown>)[g];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        cleanTax[g] = clamp(Math.round(v), jobsCfg.localTaxMin, jobsCfg.localTaxMax);
+      }
+    }
+    if (Object.keys(cleanTax).length > 0) tax = cleanTax;
+  }
+  let taxAuto: Partial<Record<BuildingJobGroup, number>> | undefined;
+  if (src.taxAuto && typeof src.taxAuto === 'object') {
+    const cleanAuto: Partial<Record<BuildingJobGroup, number>> = {};
+    for (const g of ALL_JOB_GROUPS) {
+      const v = (src.taxAuto as Record<string, unknown>)[g];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        cleanAuto[g] = clamp(Math.round(v), jobsCfg.autoTaxMin, jobsCfg.autoTaxMax);
+      }
+    }
+    if (Object.keys(cleanAuto).length > 0) taxAuto = cleanAuto;
+  }
+  const welfareLevelPct =
+    typeof src.welfareLevelPct === 'number' &&
+    Number.isFinite(src.welfareLevelPct)
+      ? clamp(Math.round(src.welfareLevelPct), 0, jobsCfg.welfare.maxLevelPct)
+      : undefined;
+  const welfareManual =
+    typeof src.welfareManual === 'boolean' ? src.welfareManual : undefined;
+
+  let lastJobsMonth: BaseLifeLastJobsMonth | undefined;
+  if (src.lastJobsMonth && typeof src.lastJobsMonth === 'object') {
+    const rawJm = src.lastJobsMonth as Partial<BaseLifeLastJobsMonth>;
+    const rawGroups =
+      rawJm.groups && typeof rawJm.groups === 'object'
+        ? (rawJm.groups as Partial<Record<BuildingJobGroup, Partial<BaseLifeLastJobsGroupEntry>>>)
+        : {};
+    const cleanGroups = {} as Record<BuildingJobGroup, BaseLifeLastJobsGroupEntry>;
+    for (const g of ALL_JOB_GROUPS) {
+      const rg = rawGroups[g];
+      const mode: BaseLifeTaxMode = rg?.mode === 'manual' ? 'manual' : 'auto';
+      cleanGroups[g] = {
+        jobs:
+          typeof rg?.jobs === 'number' && Number.isFinite(rg.jobs) && rg.jobs >= 0
+            ? Math.floor(rg.jobs)
+            : 0,
+        filled:
+          typeof rg?.filled === 'number' && Number.isFinite(rg.filled) && rg.filled >= 0
+            ? Math.floor(rg.filled)
+            : 0,
+        output:
+          typeof rg?.output === 'number' && Number.isFinite(rg.output) && rg.output >= 0
+            ? round2(rg.output)
+            : 0,
+        rate:
+          typeof rg?.rate === 'number' && Number.isFinite(rg.rate)
+            ? clamp(Math.round(rg.rate), 0, 100)
+            : jobsCfg.nationalTaxPct[g],
+        mode,
+        tax:
+          typeof rg?.tax === 'number' && Number.isFinite(rg.tax) && rg.tax >= 0
+            ? Math.floor(rg.tax)
+            : 0,
+      };
+    }
+    lastJobsMonth = {
+      workforce:
+        typeof rawJm.workforce === 'number' &&
+        Number.isFinite(rawJm.workforce) &&
+        rawJm.workforce >= 0
+          ? Math.floor(rawJm.workforce)
+          : 0,
+      unemploymentPct:
+        typeof rawJm.unemploymentPct === 'number' &&
+        Number.isFinite(rawJm.unemploymentPct)
+          ? round2(clamp(rawJm.unemploymentPct, 0, 100))
+          : 0,
+      stoppedBuildings: Array.isArray(rawJm.stoppedBuildings)
+        ? rawJm.stoppedBuildings.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        : [],
+      groups: cleanGroups,
+      taxIncome:
+        typeof rawJm.taxIncome === 'number' &&
+        Number.isFinite(rawJm.taxIncome) &&
+        rawJm.taxIncome >= 0
+          ? Math.floor(rawJm.taxIncome)
+          : 0,
+      welfareCost:
+        typeof rawJm.welfareCost === 'number' &&
+        Number.isFinite(rawJm.welfareCost) &&
+        rawJm.welfareCost >= 0
+          ? Math.floor(rawJm.welfareCost)
+          : 0,
+      ...(typeof rawJm.month === 'number' &&
+      Number.isFinite(rawJm.month) &&
+      rawJm.month >= 0
+        ? { month: Math.floor(rawJm.month) }
+        : {}),
+    };
+  }
+
   return {
     tier,
     pop,
@@ -672,6 +783,11 @@ export function sanitizeBaseLifeState(
     ...(fundWp !== undefined ? { fundWp } : {}),
     ...(nmStock !== undefined ? { nmStock } : {}),
     ...(lastNmMonth !== undefined ? { lastNmMonth } : {}),
+    ...(tax !== undefined ? { tax } : {}),
+    ...(taxAuto !== undefined ? { taxAuto } : {}),
+    ...(welfareLevelPct !== undefined ? { welfareLevelPct } : {}),
+    ...(welfareManual !== undefined ? { welfareManual } : {}),
+    ...(lastJobsMonth !== undefined ? { lastJobsMonth } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),

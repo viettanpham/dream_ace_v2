@@ -538,6 +538,16 @@ export interface BaseLifeState {
   fundWp?: number;
   nmStock?: number;
   lastNmMonth?: BaseLifeLastNmMonth;
+  /** P2-3: Manual per-group tax rate overrides (0..100). */
+  tax?: Partial<Record<BuildingJobGroup, number>>;
+  /** P2-3: Government auto per-group tax rates (autoTaxMin..autoTaxMax). */
+  taxAuto?: Partial<Record<BuildingJobGroup, number>>;
+  /** P2-3: Base social welfare level % (0..maxLevelPct, default 100). */
+  welfareLevelPct?: number;
+  /** P2-3: True when chỉ huy manually set welfare level (auto government leaves it unchanged). */
+  welfareManual?: boolean;
+  /** P2-3: Last monthly jobs/tax/welfare summary for UI. */
+  lastJobsMonth?: BaseLifeLastJobsMonth;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -2883,7 +2893,10 @@ export type NationLedgerKind =
   | 'build_aid'
   | 'emergency_aid'
   | 'trade'
-  | 'market_fee';
+  | 'market_fee'
+  | 'purchase_tax'
+  | 'interest'
+  | 'welfare';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -4619,6 +4632,7 @@ export interface BaseLifeBuildingDef {
   nmPerBac?: number;
   wpPerBac?: number;
   jobsPctPerLevel?: number;
+  minStaffPct?: number;
   costByLevel: number[];
   staffPerLevel?: number;
   effectsByLevel: BaseLifeBuildingEffects[];
@@ -4861,6 +4875,60 @@ export interface BaseLifeNanoConfig {
   shareBelowPct: number;
 }
 
+export type BaseLifeTaxMode = 'manual' | 'auto';
+
+export interface BaseLifeLastJobsGroupEntry {
+  jobs: number;
+  filled: number;
+  output: number;
+  rate: number;
+  mode: BaseLifeTaxMode;
+  tax: number;
+  heavyWarn?: boolean;
+}
+
+export interface BaseLifeLastJobsMonth {
+  workforce: number;
+  unemploymentPct: number;
+  stoppedBuildings: string[];
+  groups: Record<BuildingJobGroup, BaseLifeLastJobsGroupEntry>;
+  taxIncome: number;
+  welfareCost: number;
+  month?: number;
+}
+
+export interface BaseLifeJobsWelfareConfig {
+  costPer1000PerMonth: number;
+  cancelPctAt100: number;
+  extraHappinessPer100Above200: number;
+  maxLevelPct: number;
+}
+
+export interface BaseLifeJobsPurchaseTaxConfig {
+  basePct: number;
+  nationPct: number;
+}
+
+export interface BaseLifeJobsConfig {
+  enabled: boolean;
+  workforcePct: number;
+  minStaffPct: number;
+  outputPer1000: Record<BuildingJobGroup, number>;
+  nationalTaxPct: Record<BuildingJobGroup, number>;
+  localTaxMin: number;
+  localTaxMax: number;
+  autoTaxMin: number;
+  autoTaxMax: number;
+  heavyTaxWarnPct: number;
+  autoStepPerMonth: number;
+  autoLowerBelowHappiness: number;
+  autoRaiseAboveHappiness: number;
+  fundTargetMonths: number;
+  welfare: BaseLifeJobsWelfareConfig;
+  purchaseTax: BaseLifeJobsPurchaseTaxConfig;
+  nationInterestEnabled: boolean;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4881,6 +4949,7 @@ export interface BaseLifeConfig {
   autoBuild?: BaseLifeAutoBuildConfig;
   trade?: BaseLifeTradeConfig;
   nano?: BaseLifeNanoConfig;
+  jobs?: BaseLifeJobsConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';
@@ -4974,6 +5043,7 @@ export interface NationPoliciesConfig {
   domesticSlots: number;
   slots: number;
   autoOffensiveAvgPct?: number;
+  welfarePolicyApplied?: boolean;
   list: NationPolicyDef[];
 }
 

@@ -2248,3 +2248,20 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — P2-2 added `worldNews.nm_share`, `worldNews.nm_share_hostile`, and `command.fund.kind.market_fee`
 - docs/design/WORLD-LIFE.md — P2-2 appended PHẦN 2 — P2-2 Vật liệu nano (NM) rules and defaults
 - src/engine/__tests__/nanoMaterialP22.test.ts — P2-2 new 5-test suite covering mining x2.0, overflow auto-sell, battle loot, Chợ exchange, and 2-hop nearest warehouse sharing
+- src/engine/baseJobs.ts — P2-3 new jobs/tax/welfare/purchase-tax/nation-interest engine (`computeBuildingJobAllocations`, `getBaseJobsView`, `getBuildingStaffing`, `getBaseStaffingRatio`, `setBaseTax`, `setBaseTaxAuto`, `stepBaseAutoTaxForMonth`, `setBaseWelfare`, `computeWelfareEffect`, `computeWelfareCost`, `applyMonthlyBaseJobsTick`, `applyPurchaseTax`, `applyMonthlyNationInterest`)
+- src/types/game.ts — P2-3 added `BaseLifeJobsConfig`, `BaseLifeLastJobsMonth`, optional `BaseLifeState` jobs/tax/welfare fields, `'purchase_tax'|'interest'|'welfare'` ledger kinds, `minStaffPct`, `welfarePolicyApplied`
+- src/engine/baseLifeConfig.ts — P2-3 added `ALL_JOB_GROUPS`, `DEFAULT_BASE_LIFE_JOBS`, `cloneBaseLifeJobsConfig`, `sanitizeBaseLifeJobsConfig`, wired `jobs` block into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-3 promoted `marketTaxPct`, `taxOutputPct`, `nationInterestPct`, `industryOutputPct`, `groupOutputPct.*` to `'active'` and registered `welfareNationPayPct`/`welfareCancelPct`
+- src/engine/nationConfig.ts — P2-3 added domestic policy `an_sinh_xa_hoi` (`welfareNationPayPct: 50`, `welfareCancelPct: 100`) and one-time save migration injection
+- src/engine/nationInbox.ts — P2-3 added `'purchase_tax'`, `'interest'`, `'welfare'` to `VALID_LEDGER_KINDS` and daily merge for `'purchase_tax'`
+- src/engine/baseModifiers.ts — P2-3 wired per-building job staffing (`ratio` scaling and stopped-building effect filtering keeping housing/defence)
+- src/engine/baseBuildingsEngine.ts — P2-3 switched `getStaffUsage` to jobs system when `baseLife.jobs.enabled` is true
+- src/engine/baseEconomy.ts — P2-3 switched `getBasePeopleUsed` to jobs filled+crew, added `taxIncome` before split for allied & hostile, wired `base_purchase` tax on recruit/support/supply
+- src/engine/nanoMaterial.ts — P2-3 wired default `hooks.staffing` to `getBaseStaffingRatio`
+- src/engine/baseLife.ts — P2-3 sanitized optional `tax`, `taxAuto`, `welfareLevelPct`, `welfareManual`, `lastJobsMonth` in `sanitizeBaseLifeState` (save version stays 16)
+- src/engine/mapWorld.ts — P2-3 invoked `applyMonthlyBaseJobsTick` and `applyMonthlyNationInterest` on month tick for both factions
+- src/store/useGameStore.ts — P2-3 wired `applyPurchaseTax('commander_shop')` across all 8 chỉ huy CR shop purchase points
+- src/i18n/vi.ts — P2-3 added ledger kinds (`purchase_tax`, `interest`, `welfare`), warnings (`Thiếu nhân lực`, `Thuế rất nặng`), and 7 job group names
+- src/i18n/en.ts — P2-3 added ledger kinds (`purchase_tax`, `interest`, `welfare`), warnings (`Understaffed`, `Very heavy tax`), and 7 job group names
+- docs/design/WORLD-LIFE.md — P2-3 appended PHẦN 2 — P2-3 jobs, taxes, social welfare, purchase tax, and nation interest rules
+- src/engine/__tests__/baseJobsP23.test.ts — P2-3 new 5-test suite covering unemployment 12.5%, 30% min-staff & stopped building, 750 CR tax before split, manual 80% warn vs auto <=30%, and 200% welfare + An sinh xã hội

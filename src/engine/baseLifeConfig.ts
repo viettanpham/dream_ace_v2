@@ -25,6 +25,9 @@ import type {
   BaseLifeConfig,
   BaseLifeEconomyConfig,
   BaseLifeGarrisonConfig,
+  BaseLifeJobsConfig,
+  BaseLifeJobsPurchaseTaxConfig,
+  BaseLifeJobsWelfareConfig,
   BaseLifeNanoConfig,
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
@@ -40,6 +43,7 @@ import type {
   BaseLifeTradeConfig,
   BaseLifeTraitsConfig,
   BaseType,
+  BuildingJobGroup,
 } from '../types/game';
 
 export const DEFAULT_BASE_LIFE_BUILDING_RULES: BaseLifeBuildingsRulesConfig = {
@@ -507,6 +511,49 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     sharePctPerMonth: 10,
     shareBelowPct: 30,
   },
+  jobs: {
+    enabled: true,
+    workforcePct: 60,
+    minStaffPct: 30,
+    outputPer1000: {
+      mining: 20,
+      industry: 30,
+      trade: 25,
+      service: 15,
+      leisure: 20,
+      research: 10,
+      military: 0,
+    },
+    nationalTaxPct: {
+      mining: 10,
+      industry: 10,
+      trade: 10,
+      service: 10,
+      leisure: 10,
+      research: 10,
+      military: 10,
+    },
+    localTaxMin: 0,
+    localTaxMax: 100,
+    autoTaxMin: 0,
+    autoTaxMax: 30,
+    heavyTaxWarnPct: 50,
+    autoStepPerMonth: 1,
+    autoLowerBelowHappiness: 40,
+    autoRaiseAboveHappiness: 70,
+    fundTargetMonths: 6,
+    welfare: {
+      costPer1000PerMonth: 5,
+      cancelPctAt100: 50,
+      extraHappinessPer100Above200: 3,
+      maxLevelPct: 300,
+    },
+    purchaseTax: {
+      basePct: 5,
+      nationPct: 0,
+    },
+    nationInterestEnabled: true,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -932,6 +979,7 @@ export function cloneBaseLifeConfig(
     autoBuild: sanitizeAutoBuildConfig(cfg.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(cfg.trade),
     nano: sanitizeBaseLifeNanoConfig(cfg.nano),
+    jobs: sanitizeBaseLifeJobsConfig(cfg.jobs),
   };
 }
 
@@ -1587,6 +1635,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     autoBuild: sanitizeAutoBuildConfig(obj.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(obj.trade),
     nano: sanitizeBaseLifeNanoConfig(obj.nano),
+    jobs: sanitizeBaseLifeJobsConfig(obj.jobs),
   };
 }
 
@@ -1755,4 +1804,187 @@ export function sanitizeBaseLifeNanoConfig(
     shareBelowPct: clampFloat(src.shareBelowPct, def.shareBelowPct, 0, 100),
   };
 }
+
+export const ALL_JOB_GROUPS: readonly BuildingJobGroup[] = [
+  'mining',
+  'industry',
+  'trade',
+  'service',
+  'leisure',
+  'research',
+  'military',
+];
+
+export const DEFAULT_BASE_LIFE_JOBS: BaseLifeJobsConfig = {
+  enabled: true,
+  workforcePct: 60,
+  minStaffPct: 30,
+  outputPer1000: {
+    mining: 20,
+    industry: 30,
+    trade: 25,
+    service: 15,
+    leisure: 20,
+    research: 10,
+    military: 0,
+  },
+  nationalTaxPct: {
+    mining: 10,
+    industry: 10,
+    trade: 10,
+    service: 10,
+    leisure: 10,
+    research: 10,
+    military: 10,
+  },
+  localTaxMin: 0,
+  localTaxMax: 100,
+  autoTaxMin: 0,
+  autoTaxMax: 30,
+  heavyTaxWarnPct: 50,
+  autoStepPerMonth: 1,
+  autoLowerBelowHappiness: 40,
+  autoRaiseAboveHappiness: 70,
+  fundTargetMonths: 6,
+  welfare: {
+    costPer1000PerMonth: 5,
+    cancelPctAt100: 50,
+    extraHappinessPer100Above200: 3,
+    maxLevelPct: 300,
+  },
+  purchaseTax: {
+    basePct: 5,
+    nationPct: 0,
+  },
+  nationInterestEnabled: true,
+};
+
+export function cloneBaseLifeJobsConfig(
+  cfg: BaseLifeJobsConfig = DEFAULT_BASE_LIFE_JOBS
+): BaseLifeJobsConfig {
+  return {
+    ...cfg,
+    outputPer1000: { ...cfg.outputPer1000 },
+    nationalTaxPct: { ...cfg.nationalTaxPct },
+    welfare: { ...cfg.welfare },
+    purchaseTax: { ...cfg.purchaseTax },
+  };
+}
+
+export function sanitizeBaseLifeJobsConfig(
+  raw?: Partial<BaseLifeJobsConfig> | null
+): BaseLifeJobsConfig {
+  const def = DEFAULT_BASE_LIFE_JOBS;
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeJobsConfig(def);
+  }
+  const src = raw as Partial<BaseLifeJobsConfig>;
+  const rawOut =
+    src.outputPer1000 && typeof src.outputPer1000 === 'object'
+      ? (src.outputPer1000 as Partial<Record<BuildingJobGroup, unknown>>)
+      : {};
+  const outputPer1000 = {} as Record<BuildingJobGroup, number>;
+  for (const g of ALL_JOB_GROUPS) {
+    outputPer1000[g] = clampFloat(rawOut[g], def.outputPer1000[g], 0, 999_999_999);
+  }
+
+  const rawNat =
+    src.nationalTaxPct && typeof src.nationalTaxPct === 'object'
+      ? (src.nationalTaxPct as Partial<Record<BuildingJobGroup, unknown>>)
+      : {};
+  const nationalTaxPct = {} as Record<BuildingJobGroup, number>;
+  for (const g of ALL_JOB_GROUPS) {
+    nationalTaxPct[g] = clampFloat(rawNat[g], def.nationalTaxPct[g], 0, 100);
+  }
+
+  const localTaxMin = clampFloat(src.localTaxMin, def.localTaxMin, 0, 100);
+  const localTaxMax = Math.max(
+    localTaxMin,
+    clampFloat(src.localTaxMax, def.localTaxMax, 0, 100)
+  );
+  const autoTaxMin = clampFloat(src.autoTaxMin, def.autoTaxMin, 0, 100);
+  const autoTaxMax = Math.max(
+    autoTaxMin,
+    clampFloat(src.autoTaxMax, def.autoTaxMax, 0, 100)
+  );
+
+  const rawWelfare =
+    src.welfare && typeof src.welfare === 'object'
+      ? (src.welfare as Partial<BaseLifeJobsWelfareConfig>)
+      : {};
+  const welfare: BaseLifeJobsWelfareConfig = {
+    costPer1000PerMonth: clampFloat(
+      rawWelfare.costPer1000PerMonth,
+      def.welfare.costPer1000PerMonth,
+      0,
+      999_999_999
+    ),
+    cancelPctAt100: clampFloat(
+      rawWelfare.cancelPctAt100,
+      def.welfare.cancelPctAt100,
+      0,
+      100
+    ),
+    extraHappinessPer100Above200: clampFloat(
+      rawWelfare.extraHappinessPer100Above200,
+      def.welfare.extraHappinessPer100Above200,
+      0,
+      100
+    ),
+    maxLevelPct: clampInt(
+      rawWelfare.maxLevelPct,
+      def.welfare.maxLevelPct,
+      0,
+      999_999_999
+    ),
+  };
+
+  const rawPt =
+    src.purchaseTax && typeof src.purchaseTax === 'object'
+      ? (src.purchaseTax as Partial<BaseLifeJobsPurchaseTaxConfig>)
+      : {};
+  const purchaseTax: BaseLifeJobsPurchaseTaxConfig = {
+    basePct: clampFloat(rawPt.basePct, def.purchaseTax.basePct, 0, 100),
+    nationPct: clampFloat(rawPt.nationPct, def.purchaseTax.nationPct, 0, 100),
+  };
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    workforcePct: clampFloat(src.workforcePct, def.workforcePct, 0, 100),
+    minStaffPct: clampFloat(src.minStaffPct, def.minStaffPct, 0, 100),
+    outputPer1000,
+    nationalTaxPct,
+    localTaxMin,
+    localTaxMax,
+    autoTaxMin,
+    autoTaxMax,
+    heavyTaxWarnPct: clampFloat(src.heavyTaxWarnPct, def.heavyTaxWarnPct, 0, 100),
+    autoStepPerMonth: clampFloat(src.autoStepPerMonth, def.autoStepPerMonth, 0, 100),
+    autoLowerBelowHappiness: clampFloat(
+      src.autoLowerBelowHappiness,
+      def.autoLowerBelowHappiness,
+      0,
+      100
+    ),
+    autoRaiseAboveHappiness: clampFloat(
+      src.autoRaiseAboveHappiness,
+      def.autoRaiseAboveHappiness,
+      0,
+      100
+    ),
+    fundTargetMonths: clampFloat(
+      src.fundTargetMonths,
+      def.fundTargetMonths,
+      0,
+      999_999_999
+    ),
+    welfare,
+    purchaseTax,
+    nationInterestEnabled:
+      typeof src.nationInterestEnabled === 'boolean'
+        ? src.nationInterestEnabled
+        : def.nationInterestEnabled,
+  };
+}
+
 

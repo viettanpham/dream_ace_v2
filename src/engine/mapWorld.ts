@@ -74,6 +74,10 @@ import {
 } from './enemyFaction';
 import { computeMonthlyTradeRoutes } from './tradeRoutes';
 import { applyMonthlyNanoMaterial } from './nanoMaterial';
+import {
+  applyMonthlyBaseJobsTick,
+  applyMonthlyNationInterest,
+} from './baseJobs';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -836,6 +840,27 @@ export function advanceCampaignMonth(
         ].slice(-newsCap),
       };
     }
+    const jobsTickRes = applyMonthlyBaseJobsTick(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = jobsTickRes.pilot;
+    const interestRes = applyMonthlyNationInterest(
+      nextPilotEcon,
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = interestRes.pilot;
     if (nationCfg?.switches?.enemyLeaders) {
       const foeRes = runMonthlyEnemyFactionTick(
         nextPilotEcon,

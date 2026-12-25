@@ -14,6 +14,12 @@ import type {
 } from '../types/game';
 import { sumEffectRows } from './baseEffects';
 import {
+  computeBuildingJobAllocations,
+  HOUSING_AND_DEFENCE_EFFECT_KEYS,
+  type BuildingJobAllocation,
+} from './baseJobs';
+import { sanitizeBaseLifeJobsConfig } from './baseLifeConfig';
+import {
   getBaseMk,
   getBaseTypeRow,
   type BaseTypesConfigInput,
@@ -41,6 +47,8 @@ export interface BaseLifeModifierInput {
   /** CAPITAL-1a: Optional MK floor forwarded to getBaseMk so effectiveTier sees scaled capital MK. */
   mkFloor?: number;
   capitalScaled?: boolean;
+  /** P2-3: Optional precomputed building job allocations (avoids recomputing from baseJobs). */
+  jobAllocations?: Record<string, BuildingJobAllocation>;
 }
 
 export interface BaseModifiers {
@@ -246,16 +254,64 @@ export function getBaseModifiers(
     combinedEffectRows.push({ key: 'nmOutputPct', value: traitNmOutputPct });
   }
 
+  const jobsCfg = sanitizeBaseLifeJobsConfig(cfg.jobs);
+  const useJobsStaffing =
+    jobsCfg.enabled &&
+    safeLife.staffAvailable === undefined &&
+    (safeLife.jobAllocations !== undefined || safeLife.pop !== undefined);
+  const jobAllocById: Record<string, BuildingJobAllocation> | undefined =
+    useJobsStaffing
+      ? (safeLife.jobAllocations ??
+        computeBuildingJobAllocations(
+          {
+            tier: safeLife.tier,
+            pop: safeLife.pop,
+            traits: safeLife.traits,
+            buildings: (safeLife.buildings ?? []).map((b) => ({
+              id: b.id,
+              level: b.level,
+              doneDay: null,
+              ...(typeof b.prebuilt === 'boolean' ? { prebuilt: b.prebuilt } : {}),
+            })),
+            garrison: safeLife.garrison,
+            support: safeLife.support,
+            mkFloor: safeLife.mkFloor,
+            capitalScaled: safeLife.capitalScaled,
+          },
+          safeLife.baseType ?? (isCapital ? 'capital' : 'outpost'),
+          cfg,
+          {
+            baseTypesCfg,
+            baseTypeVariant: safeLife.baseTypeVariant,
+          }
+        ).byBuildingId)
+      : undefined;
+
   for (const item of activeBuildings) {
     const bRows = getBuildingLevelEffectRows(item.def, item.level);
     if (bRows.length === 0) continue;
-    const share = item.neededStaff > 0 ? globalShare : 1;
+    const alloc = jobAllocById?.[item.def.id];
     const hasRepairDaysMinus = bRows.some(
       (r) => r.key === 'repairDaysMinus' && r.value !== 0
     );
     for (const row of bRows) {
       if (row.key === 'tierUp') continue;
       if (row.key === 'repairDays' && hasRepairDaysMinus) continue;
+      if (alloc) {
+        const keepWhenStopped = HOUSING_AND_DEFENCE_EFFECT_KEYS.has(row.key);
+        if (alloc.stopped) {
+          if (!keepWhenStopped) continue;
+          combinedEffectRows.push({ key: row.key, value: row.value });
+          continue;
+        }
+        const scaled =
+          keepWhenStopped || row.key === 'pirateMult' || alloc.jobs <= 0
+            ? row.value
+            : row.value * alloc.ratio;
+        combinedEffectRows.push({ key: row.key, value: scaled });
+        continue;
+      }
+      const share = item.neededStaff > 0 ? globalShare : 1;
       const scaled =
         row.key === 'pirateMult' ? row.value : row.value * share;
       combinedEffectRows.push({ key: row.key, value: scaled });

@@ -95,6 +95,9 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'emergency_aid',
   'trade',
   'market_fee',
+  'purchase_tax',
+  'interest',
+  'welfare',
 ]);
 
 function clamp(n: number, min: number, max: number): number {
@@ -130,7 +133,7 @@ export function appendNationLedger(
     if (
       roundedAmount === 0 &&
       !(
-        e.kind === 'battle_tax' &&
+        (e.kind === 'battle_tax' || e.kind === 'purchase_tax') &&
         ((baseCr ?? 0) > 0 || (baseWp ?? 0) > 0)
       )
     ) {
@@ -187,14 +190,20 @@ export function appendNationLedger(
       ...(detail && detail.length > 0 ? { detail } : {}),
       ...(personName !== undefined ? { personName } : {}),
     };
-    if (cleanEntry.kind === 'battle_tax') {
+    if (
+      cleanEntry.kind === 'battle_tax' ||
+      cleanEntry.kind === 'purchase_tax'
+    ) {
       let mergedIdx = -1;
       for (let i = merged.length - 1; i >= 0; i -= 1) {
         const tail = merged[i];
-        if (tail.day !== cleanEntry.day || tail.kind !== cleanEntry.kind) {
+        if (tail.day !== cleanEntry.day) {
           break;
         }
-        if (tail.currency === cleanEntry.currency) {
+        if (
+          tail.kind === cleanEntry.kind &&
+          tail.currency === cleanEntry.currency
+        ) {
           mergedIdx = i;
           break;
         }

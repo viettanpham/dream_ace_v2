@@ -20,6 +20,7 @@ import {
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeNanoConfig,
 } from './baseLifeConfig';
+import { getBaseStaffingRatio } from './baseJobs';
 import { getBaseModifiers } from './baseModifiers';
 import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
@@ -688,7 +689,12 @@ export function applyMonthlyNanoMaterial(
       adminCfg?.baseTypes
     );
 
-    const rawStaff = hooks?.staffing ? hooks.staffing(sectorId, life) : 1;
+    const rawStaff = hooks?.staffing
+      ? hooks.staffing(sectorId, life)
+      : getBaseStaffingRatio(life, baseType, baseLifeCfg, {
+          baseTypesCfg: adminCfg?.baseTypes,
+          baseTypeVariant,
+        });
     const staffing =
       typeof rawStaff === 'number' && Number.isFinite(rawStaff)
         ? Math.max(0, rawStaff)

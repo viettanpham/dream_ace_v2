@@ -100,6 +100,7 @@ import {
   applyEnemyBattleFund,
   applyExchangeNationWp,
 } from '../engine/battleFund';
+import { applyPurchaseTax } from '../engine/baseJobs';
 import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
@@ -3560,19 +3561,24 @@ export const useGameStore = create<GameStoreState>()(
           ? enforceFormationCapacities(baseFormation, state.adminConfig.formation)
           : autoPlaceFormation(baseFormation, state.adminConfig.formation);
 
-        const unlockedPilot: PilotAccount = {
-          ...state.pilot,
-          credits: state.pilot.credits - cost,
-          activeGearId: classId,
-          squadFormation: nextFormation,
-          gears: {
-            ...state.pilot.gears,
-            [classId]: {
-              ...targetGear,
-              owned: true,
+        const unlockedPilot: PilotAccount = applyPurchaseTax(
+          {
+            ...state.pilot,
+            credits: state.pilot.credits - cost,
+            activeGearId: classId,
+            squadFormation: nextFormation,
+            gears: {
+              ...state.pilot.gears,
+              [classId]: {
+                ...targetGear,
+                owned: true,
+              },
             },
           },
-        };
+          cost,
+          'commander_shop',
+          state.adminConfig
+        ).pilot;
         const withStarter = grantStarterSetToGear(
           unlockedPilot,
           classId,
@@ -6334,11 +6340,16 @@ export const useGameStore = create<GameStoreState>()(
 
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - listing.price,
-            inventory: [purchasedItem, ...state.pilot.inventory],
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - listing.price,
+              inventory: [purchasedItem, ...state.pilot.inventory],
+            },
+            listing.price,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           shopStock: nextStock,
           hasSaveData: true,
         });
@@ -6399,11 +6410,16 @@ export const useGameStore = create<GameStoreState>()(
 
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - totalCost,
-            consumables: nextConsumables,
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - totalCost,
+              consumables: nextConsumables,
+            },
+            totalCost,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           supplyShopStock: nextSupplyStock,
           hasSaveData: true,
         });
@@ -6600,14 +6616,22 @@ export const useGameStore = create<GameStoreState>()(
         const nextCards = addOwnedCard(state.pilot.cards, info.cardId, bought);
 
         soundFx.playConfirm();
+        const cardBuyerPilot: PilotAccount = {
+          ...state.pilot,
+          ...(isWp
+            ? { warPoints: (state.pilot.warPoints ?? 0) - totalCost }
+            : { credits: state.pilot.credits - totalCost }),
+          cards: nextCards,
+        };
         set({
-          pilot: {
-            ...state.pilot,
-            ...(isWp
-              ? { warPoints: (state.pilot.warPoints ?? 0) - totalCost }
-              : { credits: state.pilot.credits - totalCost }),
-            cards: nextCards,
-          },
+          pilot: isWp
+            ? cardBuyerPilot
+            : applyPurchaseTax(
+                cardBuyerPilot,
+                totalCost,
+                'commander_shop',
+                state.adminConfig
+              ).pilot,
           ...(isWp
             ? { valueCardStockWp: nextStock }
             : { valueCardStockCredit: nextStock }),
@@ -6793,11 +6817,16 @@ export const useGameStore = create<GameStoreState>()(
         );
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - totalCost,
-            consumables: addRes.consumables,
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - totalCost,
+              consumables: addRes.consumables,
+            },
+            totalCost,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           crateShopStockCredit: nextStock,
           hasSaveData: true,
         });
@@ -7186,10 +7215,15 @@ export const useGameStore = create<GameStoreState>()(
 
         soundFx.playClick();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - cost,
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - cost,
+            },
+            cost,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           supplyShopStock: nextCreditStock,
           supplyShopStockWp: nextWpStock,
           voucherShopStockWp: nextVoucherStockWp,
@@ -7214,10 +7248,15 @@ export const useGameStore = create<GameStoreState>()(
         const activeGear = state.pilot.gears[state.pilot.activeGearId];
         soundFx.playClick();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - cost,
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - cost,
+            },
+            cost,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           shopStock: generateCategorizedShopStock(
             activeGear.level,
             buildShopOptionsFromState(state.pilot, state.adminConfig)
@@ -7242,11 +7281,16 @@ export const useGameStore = create<GameStoreState>()(
         });
         soundFx.playConfirm();
         set({
-          pilot: {
-            ...state.pilot,
-            credits: state.pilot.credits - offer.creditPrice,
-            medals: nextMedals,
-          },
+          pilot: applyPurchaseTax(
+            {
+              ...state.pilot,
+              credits: state.pilot.credits - offer.creditPrice,
+              medals: nextMedals,
+            },
+            offer.creditPrice,
+            'commander_shop',
+            state.adminConfig
+          ).pilot,
           blackMarketOffer: { ...offer, soldOut: true },
           hasSaveData: true,
         });

@@ -389,6 +389,19 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
           { key: 'supplyDecayPct', value: 10 },
         ],
       },
+      {
+        id: 'an_sinh_xa_hoi',
+        nameVi: 'An sinh xã hội',
+        nameEn: 'Social Welfare',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Quỹ quốc gia chịu 50% chi phí an sinh căn cứ',
+        downsideEn: 'Nation fund pays 50% of base welfare costs',
+        effects: [
+          { key: 'welfareNationPayPct', value: 50 },
+          { key: 'welfareCancelPct', value: 100 },
+        ],
+      },
     ],
   },
   council: {
@@ -403,7 +416,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       ],
       economy: ['phat_trien_hoa_binh', 'uu_tien_kinh_te'],
       logistics: ['phong_thu_chieu_sau', 'tang_cuong_tuan_tra'],
-      civil: ['phat_trien_hoa_binh', 'mo_cua_nhap_cu'],
+      civil: ['phat_trien_hoa_binh', 'mo_cua_nhap_cu', 'an_sinh_xa_hoi'],
       intel: ['canh_gioi_bien_phong', 'tang_cuong_tuan_tra'],
     },
   },
@@ -856,7 +869,24 @@ function sanitizePolicies(raw: unknown): NationPoliciesConfig {
       effects,
     });
   }
-  return { postureSlots, domesticSlots, slots, autoOffensiveAvgPct, list };
+  if (r.welfarePolicyApplied !== true && !seen.has('an_sinh_xa_hoi')) {
+    const defWelfare = defById.get('an_sinh_xa_hoi');
+    if (defWelfare) {
+      list.push({
+        ...defWelfare,
+        conflictsWith: [...(defWelfare.conflictsWith ?? [])],
+        effects: defWelfare.effects.map((e) => ({ ...e })),
+      });
+    }
+  }
+  return {
+    postureSlots,
+    domesticSlots,
+    slots,
+    autoOffensiveAvgPct,
+    welfarePolicyApplied: true,
+    list,
+  };
 }
 
 export const DEFAULT_NATION_ENEMY_ECONOMY: NationEnemyEconomyConfig = {

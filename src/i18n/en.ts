@@ -5764,6 +5764,18 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.emergency_aid': 'Emergency relief',
   'command.fund.kind.trade': 'Trade',
   'command.fund.kind.market_fee': 'Market fee',
+  'command.fund.kind.purchase_tax': 'Purchase tax',
+  'command.fund.kind.interest': 'Nation fund interest',
+  'command.fund.kind.welfare': 'Social welfare',
+  'baseScreen.jobs.stoppedShortage': 'Understaffed',
+  'baseScreen.jobs.heavyTaxWarn': 'Very heavy tax',
+  'baseScreen.jobs.group.mining': 'Mining',
+  'baseScreen.jobs.group.industry': 'Industry',
+  'baseScreen.jobs.group.trade': 'Trade',
+  'baseScreen.jobs.group.service': 'Service',
+  'baseScreen.jobs.group.leisure': 'Leisure',
+  'baseScreen.jobs.group.research': 'Research',
+  'baseScreen.jobs.group.military': 'Military',
   'command.fund.sentence.battle_tax':
     'Battle at {base}: nation fund gained {amounts} from loot / GEAR / abandoned enemy gear',
   'command.fund.sentence.battle_base':
