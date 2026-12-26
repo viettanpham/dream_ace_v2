@@ -113,7 +113,9 @@ import {
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
+import { getEffectiveBattleCeiling } from '../engine/battleSize';
 import {
+  getCommanderPickOptions,
   isCommanderFleet,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
@@ -646,6 +648,9 @@ export function MapView() {
   const [showTensionLines, setShowTensionLines] = useState(false);
   const [escortOverrideByKey, setEscortOverrideByKey] = useState<
     Record<string, number>
+  >({});
+  const [escortInputDraftByKey, setEscortInputDraftByKey] = useState<
+    Record<string, string>
   >({});
   const escortReadyTotal = useMemo(() => {
     const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
@@ -3001,15 +3006,30 @@ export function MapView() {
                               adminConfig
                             ).reduce((acc, g) => acc + g.total, 0)
                           : 0;
+                      const cmdrPickOpts = getCommanderPickOptions(
+                        pilot,
+                        selectedSector.id,
+                        adminConfig
+                      );
+                      const cmdrManualAvail =
+                        cmdrPickOpts.posted + escortReadyTotal;
+                      const cmdrAutoAvail = cmdrPickOpts.max;
+                      const hasAnyCmdrFleet =
+                        cmdrManualAvail > 0 || cmdrAutoAvail > 0;
                       const autoNoReadyGear =
                         !matchingAutoRun &&
                         supportsAuto &&
                         Boolean(autoMissionRef) &&
-                        autoReadyCount <= 0;
+                        autoReadyCount <= 0 &&
+                        cmdrAutoAvail <= 0;
 
                       const escortStateKey = `${selectedSector.id}:${opt.kind}:${opt.sourceId ?? 'default'}`;
                       const showEscortStepper =
-                        !matchingAutoRun && escortReadyTotal > 0;
+                        !matchingAutoRun && hasAnyCmdrFleet;
+                      const baseLeadGear = Math.max(
+                        0,
+                        Math.floor(autoMissionsCfg.baseLeadGear ?? 1)
+                      );
                       const defaultEscortPlan = showEscortStepper
                         ? getForceCommitView(
                             pilot,
@@ -3020,39 +3040,86 @@ export function MapView() {
                             opt.sizeOverride ?? adminConfig.battleSizeOverride
                           )
                         : null;
-                      const defaultEscortCount = defaultEscortPlan
-                        ? defaultEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? Math.max(0, r.count) : 0),
-                            0
-                          )
+                      const manualCeiling = defaultEscortPlan
+                        ? defaultEscortPlan.ally.battleCeiling
                         : 0;
-                      const maxEscortCount = defaultEscortPlan
-                        ? Math.min(
-                            escortReadyTotal,
-                            Math.max(
-                              0,
-                              defaultEscortPlan.ally.battleCeiling -
-                                defaultEscortPlan.ally.nonBaseCount
+                      const cmdrSquadCount = defaultEscortPlan
+                        ? defaultEscortPlan.ally.nonBaseCount
+                        : 1;
+                      const manualFreePlaces = Math.max(
+                        0,
+                        manualCeiling - cmdrSquadCount
+                      );
+                      const baseReadyForLead = supportsAuto
+                        ? autoReadyCount
+                        : defaultEscortPlan?.ally.hasCommittingBase
+                          ? Math.max(0, defaultEscortPlan.ally.totalRequested)
+                          : 0;
+                      const manualLeadGear = Math.min(
+                        baseLeadGear,
+                        baseReadyForLead,
+                        manualFreePlaces
+                      );
+                      const manualMax = Math.min(
+                        cmdrManualAvail,
+                        Math.max(0, manualFreePlaces - manualLeadGear)
+                      );
+                      const battleCeilingGlobal =
+                        getEffectiveBattleCeiling(adminConfig);
+                      const autoTotalEst =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              battleCeilingGlobal,
+                              Math.max(autoReadyCount, optionSize)
                             )
-                          )
-                        : 0;
+                          : 0;
+                      const autoLeadGear = Math.min(
+                        baseLeadGear,
+                        autoReadyCount,
+                        autoTotalEst
+                      );
+                      const autoMax =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              cmdrAutoAvail,
+                              Math.max(0, autoTotalEst - autoLeadGear)
+                            )
+                          : 0;
+                      const rowMax =
+                        supportsAuto && autoMissionRef
+                          ? Math.max(manualMax, autoMax)
+                          : manualMax;
                       const hasManualEscort =
                         showEscortStepper &&
                         Object.prototype.hasOwnProperty.call(
                           escortOverrideByKey,
                           escortStateKey
                         );
-                      const effectiveEscortCount = hasManualEscort
+                      const defaultDisplayCount =
+                        manualFreePlaces > 0 ? manualMax : autoMax;
+                      const effectiveRowCount = hasManualEscort
+                        ? Math.max(
+                            0,
+                            Math.min(rowMax, escortOverrideByKey[escortStateKey])
+                          )
+                        : defaultDisplayCount;
+                      const effectiveManualCount = hasManualEscort
                         ? Math.max(
                             0,
                             Math.min(
-                              maxEscortCount,
+                              manualMax,
                               escortOverrideByKey[escortStateKey]
                             )
                           )
-                        : Math.max(0, Math.min(maxEscortCount, defaultEscortCount));
+                        : manualMax;
+                      const effectiveAutoCount = hasManualEscort
+                        ? Math.max(
+                            0,
+                            Math.min(autoMax, escortOverrideByKey[escortStateKey])
+                          )
+                        : autoMax;
                       const liveEscortPlan =
-                        showEscortStepper && hasManualEscort
+                        showEscortStepper && manualFreePlaces > 0
                           ? getForceCommitView(
                               pilot,
                               selectedSector.id,
@@ -3060,29 +3127,80 @@ export function MapView() {
                               adminConfig,
                               opt.sourceId ?? null,
                               opt.sizeOverride ?? adminConfig.battleSizeOverride,
-                              effectiveEscortCount
+                              effectiveManualCount,
+                              effectiveManualCount
                             )
                           : defaultEscortPlan;
-                      const liveEscortJoined = liveEscortPlan
-                        ? liveEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? Math.max(0, r.count) : 0),
-                            0
-                          )
-                        : 0;
                       const liveBaseJoined = liveEscortPlan
                         ? liveEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? 0 : Math.max(0, r.count)),
+                            (sum, r) =>
+                              sum + (r.escort ? 0 : Math.max(0, r.count)),
                             0
                           )
                         : 0;
-                      const liveOwnCount = liveEscortPlan
-                        ? liveEscortPlan.ally.nonBaseCount
-                        : 1;
-                      const liveTotalAlly =
-                        liveOwnCount + liveBaseJoined + liveEscortJoined;
-                      const liveStayHome = liveEscortPlan
-                        ? liveEscortPlan.ally.stayedHome
-                        : 0;
+                      const autoBaseEst =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              autoReadyCount,
+                              Math.max(0, autoTotalEst - effectiveAutoCount)
+                            )
+                          : 0;
+                      const hasInputDraft = Object.prototype.hasOwnProperty.call(
+                        escortInputDraftByKey,
+                        escortStateKey
+                      );
+                      const inputValueStr = hasInputDraft
+                        ? escortInputDraftByKey[escortStateKey]
+                        : String(effectiveRowCount);
+                      const setEscortNumber = (nextVal: number) => {
+                        const clamped = Math.max(
+                          0,
+                          Math.min(rowMax, Math.floor(nextVal))
+                        );
+                        setEscortOverrideByKey((prev) => ({
+                          ...prev,
+                          [escortStateKey]: clamped,
+                        }));
+                        setEscortInputDraftByKey((prev) => {
+                          if (
+                            !Object.prototype.hasOwnProperty.call(
+                              prev,
+                              escortStateKey
+                            )
+                          ) {
+                            return prev;
+                          }
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                      };
+                      const commitEscortInput = () => {
+                        const raw = escortInputDraftByKey[escortStateKey];
+                        if (raw === undefined) return;
+                        const parsed = parseInt(raw.trim(), 10);
+                        if (Number.isFinite(parsed)) {
+                          setEscortNumber(parsed);
+                        } else {
+                          setEscortInputDraftByKey((prev) => {
+                            const next = { ...prev };
+                            delete next[escortStateKey];
+                            return next;
+                          });
+                        }
+                      };
+                      const resetEscortToDefault = () => {
+                        setEscortOverrideByKey((prev) => {
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                        setEscortInputDraftByKey((prev) => {
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                      };
 
                       return (
                         <div key={optionKey}>
@@ -3132,8 +3250,11 @@ export function MapView() {
                                     startBattle(selectedSector.id, {
                                       kind: opt.kind,
                                       sourceId: opt.sourceId ?? null,
-                                      ...(hasManualEscort
-                                        ? { escortCount: effectiveEscortCount }
+                                      ...(showEscortStepper
+                                        ? {
+                                            escortCount: effectiveManualCount,
+                                            cmdrPick: effectiveManualCount,
+                                          }
                                         : {}),
                                     });
                                   }
@@ -3173,7 +3294,12 @@ export function MapView() {
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (autoNoReadyGear) return;
-                                        const res = startAutoRun(autoMissionRef);
+                                        const res = startAutoRun(
+                                          autoMissionRef,
+                                          hasManualEscort
+                                            ? { cmdrPick: effectiveAutoCount }
+                                            : undefined
+                                        );
                                         if (res.ok) {
                                           setAutoRunFeedback(null);
                                         } else {
@@ -3227,30 +3353,33 @@ export function MapView() {
                               {t('map.autoRun.noReadyGearDisabled')}
                             </p>
                           )}
-                          {showEscortStepper && maxEscortCount > 0 && (
+                          {showEscortStepper && (
                             <div
                               data-testid={`map-option-escort-row-${opt.kind}`}
                               onClick={(e) => e.stopPropagation()}
                               className="mt-1 rounded border border-amber-500/25 bg-slate-950/70 px-2.5 py-1.5 flex flex-col gap-1 min-w-0"
                             >
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="text-xs font-semibold text-amber-200 whitespace-nowrap">
-                                  {t('battle.escortRowLabel')}
+                                <span className="text-xs font-semibold text-amber-200 break-words">
+                                  {t('battle.cmdrOptionRowLabel')}
                                 </span>
-                                <div className="inline-flex items-center gap-1">
+                                <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                  <button
+                                    type="button"
+                                    data-testid={`map-option-escort-min-${opt.kind}`}
+                                    disabled={effectiveRowCount <= 0}
+                                    onClick={() => setEscortNumber(0)}
+                                    className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[36px] px-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    {t('prestage.escortJoinMin')}
+                                  </button>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-dec-${opt.kind}`}
                                     aria-label={t('battle.escortDecAria')}
-                                    disabled={effectiveEscortCount <= 0}
+                                    disabled={effectiveRowCount <= 0}
                                     onClick={() =>
-                                      setEscortOverrideByKey((prev) => ({
-                                        ...prev,
-                                        [escortStateKey]: Math.max(
-                                          0,
-                                          effectiveEscortCount - 1
-                                        ),
-                                      }))
+                                      setEscortNumber(effectiveRowCount - 1)
                                     }
                                     className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                                   >
@@ -3258,62 +3387,100 @@ export function MapView() {
                                   </button>
                                   <span
                                     data-testid={`map-option-escort-val-${opt.kind}`}
-                                    className="min-w-[2ch] text-center font-mono-nums text-xs font-bold text-slate-100"
+                                    className="sr-only"
                                   >
-                                    {effectiveEscortCount}
+                                    {effectiveRowCount}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    data-testid={`map-option-escort-input-${opt.kind}`}
+                                    aria-label={t('prestage.escortJoinInput')}
+                                    value={inputValueStr}
+                                    onChange={(e) => {
+                                      const raw = e.target.value;
+                                      setEscortInputDraftByKey((prev) => ({
+                                        ...prev,
+                                        [escortStateKey]: raw,
+                                      }));
+                                      const parsed = parseInt(raw.trim(), 10);
+                                      if (Number.isFinite(parsed)) {
+                                        setEscortOverrideByKey((prev) => ({
+                                          ...prev,
+                                          [escortStateKey]: Math.max(
+                                            0,
+                                            Math.min(rowMax, parsed)
+                                          ),
+                                        }));
+                                      }
+                                    }}
+                                    onBlur={commitEscortInput}
+                                    onKeyDown={(e) => {
+                                      e.stopPropagation();
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        commitEscortInput();
+                                      }
+                                    }}
+                                    className="w-12 min-h-[44px] sm:min-h-[28px] px-1.5 rounded border border-slate-700 bg-slate-900 text-center font-mono-nums text-xs font-bold text-slate-100 focus:outline-none focus:border-amber-400"
+                                  />
+                                  <span className="text-[11px] font-mono-nums text-slate-400 shrink-0">
+                                    {t('battle.escortMaxUnit', {
+                                      max: rowMax,
+                                    })}
                                   </span>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-inc-${opt.kind}`}
                                     aria-label={t('battle.escortIncAria')}
-                                    disabled={effectiveEscortCount >= maxEscortCount}
+                                    disabled={effectiveRowCount >= rowMax}
                                     onClick={() =>
-                                      setEscortOverrideByKey((prev) => ({
-                                        ...prev,
-                                        [escortStateKey]: Math.min(
-                                          maxEscortCount,
-                                          effectiveEscortCount + 1
-                                        ),
-                                      }))
+                                      setEscortNumber(effectiveRowCount + 1)
                                     }
                                     className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                                   >
                                     +
                                   </button>
-                                  <span className="text-[11px] font-mono-nums text-slate-400">
-                                    {t('battle.escortMaxUnit', {
-                                      max: maxEscortCount,
-                                    })}
-                                  </span>
-                                </div>
-                                {hasManualEscort && (
+                                  <button
+                                    type="button"
+                                    data-testid={`map-option-escort-max-${opt.kind}`}
+                                    disabled={effectiveRowCount >= rowMax}
+                                    onClick={() => setEscortNumber(rowMax)}
+                                    className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[36px] px-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    {t('prestage.escortJoinMax')}
+                                  </button>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-default-${opt.kind}`}
-                                    onClick={() =>
-                                      setEscortOverrideByKey((prev) => {
-                                        const next = { ...prev };
-                                        delete next[escortStateKey];
-                                        return next;
-                                      })
-                                    }
+                                    onClick={resetEscortToDefault}
                                     className="min-h-[44px] sm:min-h-[28px] px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] font-semibold text-sky-300 cursor-pointer whitespace-nowrap"
                                   >
                                     {t('battle.escortDefaultBtn')}
                                   </button>
-                                )}
+                                </div>
                               </div>
                               <p
                                 data-testid={`map-option-escort-live-${opt.kind}`}
                                 className="text-[11px] font-mono-nums text-slate-300 break-words"
                               >
-                                {t('battle.escortLiveLine', {
-                                  total: liveTotalAlly,
-                                  own: liveOwnCount,
-                                  base: liveBaseJoined,
-                                  escort: liveEscortJoined,
-                                  stay: liveStayHome,
-                                })}
+                                {manualFreePlaces <= 0
+                                  ? supportsAuto && autoMissionRef
+                                    ? `${t('battle.cmdrOptionManualFull', {
+                                        n: manualCeiling,
+                                      })} · ${t('battle.cmdrOptionLineAuto', {
+                                        base: autoBaseEst,
+                                        fleet: effectiveAutoCount,
+                                      })}`
+                                    : t('battle.cmdrOptionManualFull', {
+                                        n: manualCeiling,
+                                      })
+                                  : t('battle.cmdrOptionLineManual', {
+                                      base: liveBaseJoined,
+                                      fleet: effectiveManualCount,
+                                      cmdr: cmdrSquadCount,
+                                    })}
                               </p>
                             </div>
                           )}

@@ -1,3 +1,4 @@
+import { sanitizeAutoMissionsConfig } from '../../engine/autoMissions';
 import {
   DEFAULT_COMMANDER_FLEETS_CONFIG,
   DEFAULT_COMMANDER_OPEN_ROAD_CONFIG,
@@ -31,6 +32,7 @@ export function CommanderFleetsAdminBlock({
 }: CommanderFleetsAdminBlockProps) {
   const fleetsCfg = sanitizeFleetsConfig(adminConfig.fleets);
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  const autoMissionsCfg = sanitizeAutoMissionsConfig(adminConfig.autoMissions);
   const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
   const speedCfg = sanitizeFleetSpeedMultConfig(fleetsCfg.speedMult);
   const helpMode: CommanderBaseHelpMode =
@@ -562,6 +564,32 @@ export function CommanderFleetsAdminBlock({
               keep: Math.ceil((10 * cmdrCfg.baseKeepHomePct) / 100),
             }),
             onChange: (raw) => updatePct('baseKeepHomePct', raw),
+          })}
+          {renderNumberField({
+            testId: 'admin-auto-missions-base-lead-gear',
+            label: t('admin.cmdrFleets.baseLeadGear'),
+            value: autoMissionsCfg.baseLeadGear ?? 1,
+            max: MAX_ADMIN_NUMBER,
+            example: t('admin.cmdrFleets.baseLeadGearEx', {
+              x: autoMissionsCfg.baseLeadGear ?? 1,
+              lead: Math.min(8, autoMissionsCfg.baseLeadGear ?? 1),
+              rest: Math.max(0, 8 - Math.min(8, autoMissionsCfg.baseLeadGear ?? 1)),
+            }),
+            onChange: (raw) => {
+              if (raw === '') return;
+              const parsed = Number(raw);
+              if (!Number.isFinite(parsed)) return;
+              const clamped = Math.max(
+                0,
+                Math.min(MAX_ADMIN_NUMBER, Math.round(parsed))
+              );
+              adminUpdateConfig({
+                autoMissions: sanitizeAutoMissionsConfig({
+                  ...autoMissionsCfg,
+                  baseLeadGear: clamped,
+                }),
+              });
+            },
           })}
           {shareRows.map(({ key, labelKey }) => {
             const pct = cmdrCfg.escortSharePct[key];

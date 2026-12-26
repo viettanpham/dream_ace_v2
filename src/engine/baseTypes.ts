@@ -308,7 +308,7 @@ export const DEFAULT_BASE_TYPE_TABLE: Record<BaseType, BaseTypeRow> = {
     genWeightMid: 0,
     templateFrom: 'colony',
     passiveVi: 'Trần dân +30%, hài lòng tăng, nhận tị nạn trước.',
-    passiveEffects: { popCapPct: 30 },
+    passiveEffects: { popCapPct: 30, refugeeIntakePct: 50 },
   },
   hightech_station: {
     id: 'hightech_station',
@@ -454,6 +454,8 @@ const VALID_PASSIVE_EFFECT_KEYS: readonly (keyof BaseTypePassiveEffects)[] = [
   'buildCostPct',
   'siegeDamageTakenPct',
   'nmOutputPct',
+  'refugeeIntakePct',
+  'transportSpeedPct',
 ] as const;
 
 const VALID_BASE_TYPE_SET = new Set<string>(ALL_BASE_TYPES);
@@ -549,6 +551,17 @@ function sanitizeBuiltInRow(
         )
       ) {
         cleanedPe.nmOutputPct = def.passiveEffects.nmOutputPct;
+      }
+      if (
+        def.passiveEffects.refugeeIntakePct !== undefined &&
+        cleanedPe.refugeeIntakePct === undefined &&
+        !(
+          r.passiveEffects &&
+          typeof r.passiveEffects === 'object' &&
+          'refugeeIntakePct' in (r.passiveEffects as Record<string, unknown>)
+        )
+      ) {
+        cleanedPe.refugeeIntakePct = def.passiveEffects.refugeeIntakePct;
       }
       return cleanedPe;
     })(),

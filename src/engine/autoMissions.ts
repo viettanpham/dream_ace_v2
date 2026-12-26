@@ -95,6 +95,7 @@ export const DEFAULT_AUTO_MISSIONS_CONFIG: AutoMissionsConfig = {
   lossPctLoser: 50,
   lossPctWinner: 20,
   defaultAutoPatrolOn: true,
+  baseLeadGear: 1,
 };
 
 const AUTO_GROUPS: readonly ForceCommitGroupId[] = [
@@ -131,6 +132,7 @@ export function cloneAutoMissionsConfig(
     lossPctLoser: cfg.lossPctLoser,
     lossPctWinner: cfg.lossPctWinner,
     defaultAutoPatrolOn: Boolean(cfg.defaultAutoPatrolOn),
+    baseLeadGear: cfg.baseLeadGear ?? DEFAULT_AUTO_MISSIONS_CONFIG.baseLeadGear ?? 1,
   };
 }
 
@@ -162,6 +164,12 @@ export function sanitizeAutoMissionsConfig(
       typeof raw.defaultAutoPatrolOn === 'boolean'
         ? raw.defaultAutoPatrolOn
         : def.defaultAutoPatrolOn,
+    baseLeadGear: clampInt(
+      raw.baseLeadGear,
+      def.baseLeadGear ?? 1,
+      0,
+      AUTO_MISSIONS_MAX
+    ),
   };
 }
 
@@ -801,6 +809,31 @@ export function computeCommittedGroupsForAuto(
   return committed;
 }
 
+function sliceCommittedGroups(
+  groups: readonly AutoMissionCommittedGroup[],
+  maxCount: number
+): AutoMissionCommittedGroup[] {
+  let remaining = Math.max(0, Math.floor(maxCount));
+  if (remaining <= 0) return [];
+  const out: AutoMissionCommittedGroup[] = [];
+  for (const g of groups) {
+    if (remaining <= 0) break;
+    const takeTotal = Math.min(remaining, Math.max(0, Math.floor(g.total)));
+    if (takeTotal <= 0) continue;
+    const regularCount = Math.min(Math.max(0, Math.floor(g.regularCount)), takeTotal);
+    const spareCount = Math.min(
+      Math.max(0, Math.floor(g.spareCount)),
+      Math.max(0, takeTotal - regularCount)
+    );
+    const total = regularCount + spareCount;
+    if (total > 0) {
+      out.push({ group: g.group, regularCount, spareCount, total });
+      remaining -= total;
+    }
+  }
+  return out;
+}
+
 export function startAutoMissionRun(
   pilot: PilotAccount,
   ref: AutoMissionRef,
@@ -865,6 +898,10 @@ export function startAutoMissionRun(
     adminConfig
   );
   const fullBaseCount = baseGroupsFull.reduce((acc, g) => acc + g.total, 0);
+  const availCmdrGear =
+    faction === 'allied'
+      ? Math.max(0, getCommanderPickOptions(pilot, sectorId, adminConfig).max)
+      : 0;
   const hasExplicitCmdrPick = opts?.cmdrPick !== undefined;
   const requestedCmdrPick =
     hasExplicitCmdrPick &&
@@ -872,23 +909,25 @@ export function startAutoMissionRun(
     typeof opts.cmdrPick === 'number' &&
     Number.isFinite(opts.cmdrPick) &&
     opts.cmdrPick > 0
-      ? Math.min(
-          Math.floor(opts.cmdrPick),
-          getCommanderPickOptions(pilot, sectorId, adminConfig).max
-        )
+      ? Math.min(Math.floor(opts.cmdrPick), availCmdrGear)
       : 0;
-  const totalAvailHelpers = getTotalAvailableHelperGear(
+  const totalAvailNationalHelpers = getTotalAvailableHelperGear(
     pilot,
     sectorId,
     faction,
     ref.kind,
     adminConfig,
     undefined,
-    { sourceId: ref.sourceId ?? undefined, currentDay }
+    { sourceId: ref.sourceId ?? undefined, currentDay, skipCommanderLoans: true }
   );
-  const totalAvailHelpersWithPick =
-    hasExplicitCmdrPick ? totalAvailHelpers + requestedCmdrPick : totalAvailHelpers;
-  if (fullBaseCount <= 0 && totalAvailHelpersWithPick <= 0) {
+  const effectiveAvailCmdr = hasExplicitCmdrPick
+    ? requestedCmdrPick
+    : availCmdrGear;
+  if (
+    fullBaseCount <= 0 &&
+    effectiveAvailCmdr <= 0 &&
+    totalAvailNationalHelpers <= 0
+  ) {
     return { ok: false, reason: 'no_ready_gear', pilot };
   }
 
@@ -1003,61 +1042,54 @@ export function startAutoMissionRun(
       ? rollTangVienExtraGear(ownTvStacks, adminConfig?.baseBuffs, rng)
       : 0;
 
-  // CMDR-1d ITEM 2: Keep some local GEAR home ONLY when a helper fleet can fill the gap
-  let committedGroups = baseGroupsFull;
-  let baseCount = fullBaseCount;
-  if (totalAvailHelpersWithPick > 0 && fullBaseCount > 0) {
-    const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
-    const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
-    const keepHomePct =
-      typeof bs.keepHomePct === 'number' && Number.isFinite(bs.keepHomePct)
-        ? Math.max(0, Math.min(100, bs.keepHomePct))
-        : cmdrCfg.baseKeepHomePct;
-    if (keepHomePct > 0) {
-      const baseGroupsKept = computeCommittedGroupsForAuto(
-        pilot,
-        sectorId,
-        column,
-        currentDay,
-        adminConfig,
-        { keepHomePct }
-      );
-      const keptBaseCount = baseGroupsKept.reduce((acc, g) => acc + g.total, 0);
-      const gap = fullBaseCount - keptBaseCount;
-      if (gap > 0 && totalAvailHelpersWithPick >= gap) {
-        committedGroups = baseGroupsKept;
-        baseCount = keptBaseCount;
-      }
-    }
-  }
+  // P2-5 ITEM 0: Keep the SAME total mission size as today; fill order:
+  // 1) base lead GEAR (min(baseLeadGear, fullBaseCount, targetTotal))
+  // 2) VSS Commander GEAR (posted + escort as getCommanderPickOptions; or explicit cmdrPick clamped to avail & total - lead)
+  // 3) other fleets (or base first when explicit cmdrPick is given so base fills the rest)
+  // 4) base tops up whatever is still missing up to fullBaseCount
+  const targetTotal = Math.min(
+    battleCeiling,
+    Math.max(fullBaseCount, enemyStart)
+  );
+  const baseLeadCfg = Math.max(0, Math.floor(autoCfg.baseLeadGear ?? 1));
+  const leadCount = Math.min(baseLeadCfg, fullBaseCount, targetTotal);
 
-  // CMDR-1d ITEM 3 + CMDR-1d2 ITEM 3: Lend helper fleet GEAR (or apply explicit one-time cmdrPick)
   let fleetGroups: AutoMissionFleetGroup[] = [];
   let nationalLent = 0;
   let cmdrLent = 0;
+  let baseCount = leadCount;
+
+  const cmdrTarget = hasExplicitCmdrPick
+    ? Math.min(
+        requestedCmdrPick,
+        availCmdrGear,
+        Math.max(0, targetTotal - leadCount)
+      )
+    : Math.min(availCmdrGear, Math.max(0, targetTotal - leadCount));
+
+  if (cmdrTarget > 0 && faction === 'allied') {
+    const pickRes = reserveCommanderPickForAutoMission(
+      workingPilot,
+      sectorId,
+      cmdrTarget,
+      ref.kind,
+      currentDay,
+      adminConfig
+    );
+    workingPilot = pickRes.pilot;
+    fleetGroups = [...pickRes.fleetGroups];
+    cmdrLent = pickRes.picked;
+  }
+
   if (hasExplicitCmdrPick) {
-    const pickTarget = Math.min(
-      requestedCmdrPick,
-      Math.max(0, battleCeiling - baseCount)
+    // Explicit cmdrPick: base fills the rest first up to fullBaseCount, then national helpers if still short
+    const baseTopUp = Math.min(
+      Math.max(0, fullBaseCount - leadCount),
+      Math.max(0, targetTotal - leadCount - cmdrLent)
     );
-    if (pickTarget > 0) {
-      const pickRes = reserveCommanderPickForAutoMission(
-        workingPilot,
-        sectorId,
-        pickTarget,
-        ref.kind,
-        currentDay,
-        adminConfig
-      );
-      workingPilot = pickRes.pilot;
-      fleetGroups = [...pickRes.fleetGroups];
-      cmdrLent = pickRes.picked;
-    }
-    const remainingNeed = Math.min(
-      Math.max(0, battleCeiling - baseCount - cmdrLent),
-      Math.max(0, enemyStart - baseCount - cmdrLent)
-    );
-    if (remainingNeed > 0 && totalAvailHelpers > 0) {
+    baseCount = leadCount + baseTopUp;
+    const remainingNeed = Math.max(0, targetTotal - baseCount - cmdrLent);
+    if (remainingNeed > 0 && totalAvailNationalHelpers > 0) {
       const lendRes = lendFleetsForAutoMission(
         workingPilot,
         sectorId,
@@ -1076,28 +1108,35 @@ export function startAutoMissionRun(
       nationalLent = lendRes.nationalLent;
     }
   } else {
-    const needForHelpers = Math.min(
-      Math.max(0, battleCeiling - baseCount),
-      Math.max(0, enemyStart - baseCount)
-    );
-    if (needForHelpers > 0 && totalAvailHelpers > 0) {
+    // Default auto order: lead -> VSS Commander GEAR -> other (national) fleets -> base top-up
+    const needForOther = Math.max(0, targetTotal - leadCount - cmdrLent);
+    if (needForOther > 0 && totalAvailNationalHelpers > 0) {
       const lendRes = lendFleetsForAutoMission(
         workingPilot,
         sectorId,
         faction,
         ref.kind,
-        needForHelpers,
+        needForOther,
         currentDay,
         adminConfig,
         undefined,
-        { sourceId: ref.sourceId ?? undefined }
+        { sourceId: ref.sourceId ?? undefined, skipCommanderLoans: true }
       );
       workingPilot = lendRes.pilot;
-      fleetGroups = lendRes.fleetGroups;
+      if (lendRes.fleetGroups.length > 0) {
+        fleetGroups = [...fleetGroups, ...lendRes.fleetGroups];
+      }
       nationalLent = lendRes.nationalLent;
-      cmdrLent = lendRes.cmdrLent;
     }
+    const baseTopUp = Math.min(
+      Math.max(0, fullBaseCount - leadCount),
+      Math.max(0, targetTotal - leadCount - cmdrLent - nationalLent)
+    );
+    baseCount = leadCount + baseTopUp;
   }
+
+  const committedGroups = sliceCommittedGroups(baseGroupsFull, baseCount);
+  baseCount = committedGroups.reduce((acc, g) => acc + g.total, 0);
 
   const ourStart = baseCount + nationalLent + cmdrLent;
   if (ourStart <= 0) {

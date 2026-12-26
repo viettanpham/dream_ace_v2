@@ -4505,6 +4505,10 @@ export const EN_TRANSLATIONS = {
     'Base populations were restored after a bug fix',
   'worldNews.pop_monthly_report':
     'VSS population {monthYear}: {total} ({pctStr}) · born +{born} · died −{died} · arrived +{arrived} · left −{left}',
+  'worldNews.pop_monthly_report_m2_suffix':
+    ' · refugees +{refugeesIn} · moved out {movedOut}',
+  'worldNews.residents_refugees_lost':
+    'Refugees last month: refused {refused} · left the map {leftMap}',
   'worldNews.nm_share':
     'Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
   'worldNews.nm_share_hostile':
@@ -9027,6 +9031,8 @@ export const EN_TRANSLATIONS = {
   'admin.cmdrFleets.joinDaysMaxEx': 'Ex: Up to {max} days for a fleet to join escort.',
   'admin.cmdrFleets.baseKeepHomePct': 'Base keep-home share (%)',
   'admin.cmdrFleets.baseKeepHomePctEx': 'Ex: 10 ready GEAR -> keep {keep} at home when escorted.',
+  'admin.cmdrFleets.baseLeadGear': 'Auto mission base lead GEAR',
+  'admin.cmdrFleets.baseLeadGearEx': 'Ex: set {x} → size-8 auto mission sends at least {lead} base lead GEAR, remaining {rest} prioritize Commander fleets.',
   'admin.cmdrFleets.escortShareDefend': 'Escort share — Defend (%)',
   'admin.cmdrFleets.escortShareAssault': 'Escort share — Assault (%)',
   'admin.cmdrFleets.escortSharePatrol': 'Escort share — Patrol (%)',
@@ -9081,6 +9087,10 @@ export const EN_TRANSLATIONS = {
   'battle.escortDecAria': 'Decrease escort GEAR joining battle',
   'battle.escortIncAria': 'Increase escort GEAR joining battle',
   'battle.escortLiveLine': 'Allies {total} = commander {own} + base {base} + escort {escort} · {stay} stay at base',
+  'battle.cmdrOptionRowLabel': 'Commander fleet joining:',
+  'battle.cmdrOptionLineAuto': 'Base {base} · Fleet {fleet}',
+  'battle.cmdrOptionLineManual': 'Base {base} · Fleet {fleet} · Commander {cmdr}',
+  'battle.cmdrOptionManualFull': 'Commander squad already fills all {n} slots',
   'summary.cmdrContribution': 'including ~{amount} CR from VSS Commander fleets',
   'cmdr.taskForce.label': 'Task force',
   'cmdr.taskForce.status.gathering': 'Gathering',

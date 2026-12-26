@@ -79,6 +79,7 @@ import {
   applyMonthlyNationInterest,
 } from './baseJobs';
 import { applyYearlySettlementPass } from './residentMood';
+import { runMonthlyRefugeePolicyTick } from './residentMigration';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -892,6 +893,23 @@ export function advanceCampaignMonth(
       baseLife: resolvedLifeCfg,
     });
     if (resolvedLifeCfg.switches.life) {
+      const refPolicyRes = runMonthlyRefugeePolicyTick(
+        nextPilotEcon,
+        econWorldDay,
+        resolvedLifeCfg,
+        { nodes: allNodes }
+      );
+      nextPilotEcon = refPolicyRes.pilot;
+      if (refPolicyRes.news.length > 0) {
+        const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+        nextPilotEcon = {
+          ...nextPilotEcon,
+          worldNews: [
+            ...(nextPilotEcon.worldNews ?? []),
+            ...refPolicyRes.news,
+          ].slice(-newsCap),
+        };
+      }
       nextPilotEcon = applyMonthlyPopReportRollover(
         nextPilotEcon,
         resolvedLifeCfg,

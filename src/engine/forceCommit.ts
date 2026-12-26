@@ -2208,40 +2208,43 @@ export function planBattleForceCommit(params: {
   let excludeFleetIds: ReadonlySet<string> | undefined;
 
   if (hasCmdrPick) {
-    // CMDR-1e ITEM 7: Reuse getCommanderPickOptions (posted commander fleets at sectorId + escort when chỉ huy is there).
-    const pickOpts = getCommanderPickOptions(
-      params.pilot,
-      params.sectorId,
-      params.adminConfig
-    );
-    manualEscortRequested = Math.min(
-      Math.max(0, Math.floor(params.cmdrPick!)),
-      pickOpts.max
-    );
+    // CMDR-1e ITEM 7 + P2-5 ITEM 0: Posted commander fleets at sectorId + escort fleets traveling with chỉ huy.
     const postedIds = new Set<string>();
     const fleetsCfg = sanitizeFleetsConfig(params.adminConfig?.fleets);
     const cmdrCfgPick = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+    let pickPoolReady = 0;
     if (fleetsCfg.switchOn && cmdrCfgPick.switchOn && params.pilot.fleets) {
       for (const f of params.pilot.fleets.ally) {
         if (!isCommanderFleet(f)) continue;
         if (isFleetWaitingInGatheringTaskForce(params.pilot, f)) continue;
         if (f.status === 'at_base' && f.locationId === params.sectorId) {
           postedIds.add(f.id);
-          if (Math.floor(f.pool.ready) > 0) {
+          const ready = Math.max(0, Math.floor(f.pool.ready));
+          if (ready > 0) {
             escortFleets.push(f);
+            pickPoolReady += ready;
           }
         }
       }
-      if (getCommanderPosition(params.pilot, params.adminConfig) === params.sectorId) {
+      if (
+        includeEscorts ||
+        getCommanderPosition(params.pilot, params.adminConfig) === params.sectorId
+      ) {
         for (const ef of getEscortFleetsForBattle(params.pilot, fleetsCfg)) {
-          if (ef.status === 'escort' && Math.floor(ef.pool.ready) > 0 && !postedIds.has(ef.id)) {
+          const ready = Math.max(0, Math.floor(ef.pool.ready));
+          if (ef.status === 'escort' && ready > 0 && !postedIds.has(ef.id)) {
             escortFleets.push(ef);
+            pickPoolReady += ready;
           }
         }
       }
     }
     excludeFleetIds = postedIds;
-    escortReadyTotal = pickOpts.max;
+    escortReadyTotal = pickPoolReady;
+    manualEscortRequested = Math.min(
+      Math.max(0, Math.floor(params.cmdrPick!)),
+      pickPoolReady
+    );
   } else {
     escortFleets = includeEscorts
       ? getEscortFleetsForBattle(params.pilot, params.adminConfig?.fleets)
@@ -2612,7 +2615,8 @@ export function getForceCommitView(
   adminConfig?: Partial<AdminConfig>,
   sourceId?: string | null,
   sizeOverride?: number | null,
-  escortCount?: number
+  escortCount?: number,
+  cmdrPick?: number
 ): ForceCommitView {
   const cfg = sanitizeForceCommitConfig(adminConfig?.forceCommit);
   const battleCeiling = getEffectiveBattleCeiling(adminConfig);
@@ -2698,6 +2702,7 @@ export function getForceCommitView(
     rng: () => 0.5,
     includeEscorts: !hasAdminSizeOverride,
     ...(escortCount !== undefined ? { escortCount } : {}),
+    ...(cmdrPick !== undefined ? { cmdrPick } : {}),
     ...(fixedSize ? { allyCeilingOverride: allyCap } : {}),
     ...(cleanOverride !== null ? { skipEnemyCommit: true } : {}),
     enemySizeForCap: cleanOverride ?? rolledFallback?.enemies ?? 0,

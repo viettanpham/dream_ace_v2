@@ -1205,7 +1205,7 @@ export function stepBaseWelfareAutoLevel(
   return current;
 }
 
-function estimateBaseMonthlyUpkeep(
+export function estimateBaseMonthlyUpkeep(
   life: BaseLifeState,
   cfg: BaseLifeConfig
 ): number {

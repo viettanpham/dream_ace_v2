@@ -314,6 +314,15 @@ export function formatWorldNewsParts(
           arrived: Number(params.arrived ?? 0).toLocaleString(locale),
           left: Number(params.left ?? 0).toLocaleString(locale),
         });
+        if (
+          params.refugeesIn !== undefined ||
+          params.movedOut !== undefined
+        ) {
+          body += t('worldNews.pop_monthly_report_m2_suffix', {
+            refugeesIn: Number(params.refugeesIn ?? 0).toLocaleString(locale),
+            movedOut: Number(params.movedOut ?? 0).toLocaleString(locale),
+          });
+        }
       } else if (params.type === 'nm_share') {
         const bases = Number(params.bases ?? 0).toLocaleString(locale);
         const nm = Number(params.nm ?? 0).toLocaleString(locale);
@@ -761,6 +770,16 @@ export function formatWorldNewsParts(
           Math.floor(Number(params.total ?? 0))
         ).toLocaleString(locale);
         body = t('worldNews.residents_nation_settle', { year, total });
+      } else if (resType === 'refugees_lost') {
+        const refused = Math.max(
+          0,
+          Math.floor(Number(params.refused ?? 0))
+        ).toLocaleString(locale);
+        const leftMap = Math.max(
+          0,
+          Math.floor(Number(params.leftMap ?? 0))
+        ).toLocaleString(locale);
+        body = t('worldNews.residents_refugees_lost', { refused, leftMap });
       } else {
         const count = Math.max(
           0,

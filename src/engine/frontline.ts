@@ -136,23 +136,46 @@ function getAlliedIntelExtra(
   return { intelRangePlus, revealHidden };
 }
 
-function nodesWithinHops(startId: string, maxHops: number): Set<string> {
-  const visited = new Set<string>([startId]);
-  if (maxHops <= 0) return visited;
-  let frontier: string[] = [startId];
-  for (let depth = 0; depth < maxHops && frontier.length > 0; depth++) {
-    const next: string[] = [];
-    for (const curr of frontier) {
-      for (const nb of neighbours(curr)) {
-        if (!visited.has(nb)) {
-          visited.add(nb);
-          next.push(nb);
-        }
+/**
+ * P2-5: BFS hop distances from `startId` across the sector link graph.
+ * Returns Map<sectorId, hops> with startId -> 0.
+ */
+export function getHopsMapFrom(
+  startId: string,
+  maxHops = Number.POSITIVE_INFINITY
+): Map<string, number> {
+  const dist = new Map<string, number>();
+  if (!startId) return dist;
+  dist.set(startId, 0);
+  if (maxHops <= 0) return dist;
+  const queue: string[] = [startId];
+  let head = 0;
+  while (head < queue.length) {
+    const curr = queue[head++];
+    const d = dist.get(curr) ?? 0;
+    if (d >= maxHops) continue;
+    for (const nb of neighbours(curr)) {
+      if (!dist.has(nb)) {
+        dist.set(nb, d + 1);
+        queue.push(nb);
       }
     }
-    frontier = next;
   }
-  return visited;
+  return dist;
+}
+
+/**
+ * P2-5: Shortest hop distance between two sector IDs (0 if equal, Infinity if unreachable).
+ */
+export function getHopDistance(fromId: string, toId: string): number {
+  if (!fromId || !toId) return Number.POSITIVE_INFINITY;
+  if (fromId === toId) return 0;
+  const dist = getHopsMapFrom(fromId);
+  return dist.get(toId) ?? Number.POSITIVE_INFINITY;
+}
+
+function nodesWithinHops(startId: string, maxHops: number): Set<string> {
+  return new Set(getHopsMapFrom(startId, maxHops).keys());
 }
 
 function computeIntelExtendedVisibleSet(

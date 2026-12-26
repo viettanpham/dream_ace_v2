@@ -4508,6 +4508,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.pop_fix_restore': 'Dân cư các căn cứ được phục hồi sau sửa lỗi',
   'worldNews.pop_monthly_report':
     'Dân số VSS tháng {monthYear}: {total} ({pctStr}) · sinh +{born} · mất −{died} · đến +{arrived} · đi −{left}',
+  'worldNews.pop_monthly_report_m2_suffix':
+    ' · tị nạn +{refugeesIn} · chuyển đi {movedOut}',
+  'worldNews.residents_refugees_lost':
+    'Tị nạn tháng qua: bị từ chối {refused} · rời khỏi bản đồ {leftMap}',
   'worldNews.nm_share':
     'Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
   'worldNews.nm_share_hostile':
@@ -9023,6 +9027,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.cmdrFleets.joinDaysMaxEx': 'VD: Tối đa {max} ngày để hạm tới gia nhập đoàn hộ vệ.',
   'admin.cmdrFleets.baseKeepHomePct': 'Căn cứ giữ lại ở nhà (%)',
   'admin.cmdrFleets.baseKeepHomePctEx': 'VD: 10 GEAR sẵn sàng -> giữ {keep} ở nhà khi có hộ vệ.',
+  'admin.cmdrFleets.baseLeadGear': 'GEAR căn cứ dẫn đầu nhiệm vụ tự động',
+  'admin.cmdrFleets.baseLeadGearEx': 'VD đặt {x} → nhiệm vụ tự động cỡ 8 gửi tối thiểu {lead} GEAR căn cứ dẫn đầu, {rest} chỗ còn lại ưu tiên Hạm Commander.',
   'admin.cmdrFleets.escortShareDefend': 'Chia chỗ hộ vệ — Phòng thủ (%)',
   'admin.cmdrFleets.escortShareAssault': 'Chia chỗ hộ vệ — Tấn công (%)',
   'admin.cmdrFleets.escortSharePatrol': 'Chia chỗ hộ vệ — Tuần tra (%)',
@@ -9077,6 +9083,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'battle.escortDecAria': 'Giảm số GEAR hộ vệ tham chiến',
   'battle.escortIncAria': 'Tăng số GEAR hộ vệ tham chiến',
   'battle.escortLiveLine': 'Phe ta {total} = chỉ huy {own} + căn cứ {base} + hộ vệ {escort} · {stay} quân ở lại căn cứ',
+  'battle.cmdrOptionRowLabel': 'Hạm Commander tham chiến:',
+  'battle.cmdrOptionLineAuto': 'Căn cứ {base} · Hạm {fleet}',
+  'battle.cmdrOptionLineManual': 'Căn cứ {base} · Hạm {fleet} · Chỉ huy {cmdr}',
+  'battle.cmdrOptionManualFull': 'Đội chỉ huy đã đủ {n} chỗ',
   'summary.cmdrContribution': 'trong đó nhờ hạm VSS Commander ~{amount} CR',
   'cmdr.taskForce.label': 'Đội tác chiến',
   'cmdr.taskForce.status.gathering': 'Đang tập hợp',

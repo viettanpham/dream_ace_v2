@@ -102,6 +102,10 @@ import {
 } from '../engine/battleFund';
 import { applyPurchaseTax } from '../engine/baseJobs';
 import {
+  setRefugeePolicy as applySetRefugeePolicy,
+  setRefugeePolicyAuto as applySetRefugeePolicyAuto,
+} from '../engine/residentMigration';
+import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
   computeRepairFee,
@@ -1311,6 +1315,11 @@ interface GameStoreState {
     missionRef: AutoMissionRef,
     opts?: { cmdrPick?: number }
   ) => StartAutoRunResult;
+  setRefugeePolicy: (
+    sectorId: string,
+    value: 'nhan_dao' | 'can_bang' | 'dong_cua'
+  ) => void;
+  setRefugeePolicyAuto: (sectorId: string) => void;
   recallCmdrLoan: (
     fleetId: string,
     sectorId: string,
@@ -8059,6 +8068,31 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: res.pilot, hasSaveData: true });
         }
         return res;
+      },
+
+      setRefugeePolicy: (sectorId, value) => {
+        const state = get();
+        const nextPilot = applySetRefugeePolicy(
+          state.pilot,
+          sectorId,
+          value,
+          state.adminConfig.baseLife
+        );
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+      },
+
+      setRefugeePolicyAuto: (sectorId) => {
+        const state = get();
+        const nextPilot = applySetRefugeePolicyAuto(
+          state.pilot,
+          sectorId,
+          state.adminConfig.baseLife
+        );
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
       },
 
       recallCmdrLoan: (fleetId, sectorId, purpose) => {

@@ -565,7 +565,7 @@ export function getTotalAvailableHelperGear(
   purpose: AutoMissionKind,
   adminConfig?: Partial<AdminConfig> | null,
   commanderLendableFn: CommanderLendableProvider = getCommanderLendable,
-  opts?: CommanderLendableOptions
+  opts?: CommanderLendableOptions & { skipCommanderLoans?: boolean }
 ): number {
   if (!pilot.fleets) return 0;
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
@@ -590,7 +590,7 @@ export function getTotalAvailableHelperGear(
     total += cap === null ? ready : Math.min(ready, cap);
   }
 
-  if (faction === 'allied') {
+  if (faction === 'allied' && !opts?.skipCommanderLoans) {
     const offers = commanderLendableFn(
       pilot,
       sectorId,
@@ -2059,7 +2059,7 @@ export function reserveCommanderPickForAutoMission(
     }
   }
   if (getCommanderPosition(pilot, adminConfig) === sectorId) {
-    for (const f of getEscortFleetsForBattle(pilot)) {
+    for (const f of getEscortFleetsForBattle(pilot, fleetsCfg)) {
       if (f.status === 'escort') candidates.push(f);
     }
   }

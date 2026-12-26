@@ -28,6 +28,7 @@ import type {
   BaseLifeJobsConfig,
   BaseLifeJobsPurchaseTaxConfig,
   BaseLifeJobsWelfareConfig,
+  BaseLifeMigration2Config,
   BaseLifeMoodBandTerms,
   BaseLifeMoodConfig,
   BaseLifeNanoConfig,
@@ -585,6 +586,23 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     initialSettledPct: 70,
     unrestYearlyPct: 50,
   },
+  migration2: {
+    enabled: true,
+    warStayPct: 80,
+    warStayHappyBonusMax: 20,
+    unemploymentPullPerPoint: 1,
+    jobsPushWeight: 0.3,
+    capitalBonusPct: 20,
+    daysPerHop: 3,
+    minTravelDays: 1,
+    outsideRefugeePctPerMonth: 0.3,
+    outsideRefugeeHops: 2,
+    policyAuto: true,
+    reputationPerMonth: 1,
+    reputationAttractionPct: 0.2,
+    policyLoyaltyPoints: 5,
+    policyLoyaltyMonths: 12,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -1012,6 +1030,7 @@ export function cloneBaseLifeConfig(
     nano: sanitizeBaseLifeNanoConfig(cfg.nano),
     jobs: sanitizeBaseLifeJobsConfig(cfg.jobs),
     mood: sanitizeBaseLifeMoodConfig(cfg.mood),
+    migration2: sanitizeBaseLifeMigration2Config(cfg.migration2),
   };
 }
 
@@ -1669,6 +1688,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     nano: sanitizeBaseLifeNanoConfig(obj.nano),
     jobs: sanitizeBaseLifeJobsConfig(obj.jobs),
     mood: sanitizeBaseLifeMoodConfig(obj.mood),
+    migration2: sanitizeBaseLifeMigration2Config(obj.migration2),
   };
 }
 
@@ -2140,6 +2160,103 @@ export function sanitizeBaseLifeMoodConfig(raw?: unknown): BaseLifeMoodConfig {
     ),
   };
 }
+
+export const DEFAULT_BASE_LIFE_MIGRATION2_CONFIG: BaseLifeMigration2Config = {
+  enabled: true,
+  warStayPct: 80,
+  warStayHappyBonusMax: 20,
+  unemploymentPullPerPoint: 1,
+  jobsPushWeight: 0.3,
+  capitalBonusPct: 20,
+  daysPerHop: 3,
+  minTravelDays: 1,
+  outsideRefugeePctPerMonth: 0.3,
+  outsideRefugeeHops: 2,
+  policyAuto: true,
+  reputationPerMonth: 1,
+  reputationAttractionPct: 0.2,
+  policyLoyaltyPoints: 5,
+  policyLoyaltyMonths: 12,
+};
+
+export function sanitizeBaseLifeMigration2Config(
+  raw?: unknown
+): BaseLifeMigration2Config {
+  const def = DEFAULT_BASE_LIFE_MIGRATION2_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeMigration2Config>)
+      : {};
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    warStayPct: clampFloat(src.warStayPct, def.warStayPct, 0, 100),
+    warStayHappyBonusMax: clampFloat(
+      src.warStayHappyBonusMax,
+      def.warStayHappyBonusMax,
+      0,
+      100
+    ),
+    unemploymentPullPerPoint: clampFloat(
+      src.unemploymentPullPerPoint,
+      def.unemploymentPullPerPoint,
+      0,
+      100
+    ),
+    jobsPushWeight: clampFloat(src.jobsPushWeight, def.jobsPushWeight, 0, 100),
+    capitalBonusPct: clampFloat(
+      src.capitalBonusPct,
+      def.capitalBonusPct,
+      0,
+      100
+    ),
+    daysPerHop: clampFloat(src.daysPerHop, def.daysPerHop, 0, 999_999_999),
+    minTravelDays: clampInt(
+      src.minTravelDays,
+      def.minTravelDays,
+      0,
+      999_999_999
+    ),
+    outsideRefugeePctPerMonth: clampFloat(
+      src.outsideRefugeePctPerMonth,
+      def.outsideRefugeePctPerMonth,
+      0,
+      100
+    ),
+    outsideRefugeeHops: clampInt(
+      src.outsideRefugeeHops,
+      def.outsideRefugeeHops,
+      0,
+      999_999_999
+    ),
+    policyAuto:
+      typeof src.policyAuto === 'boolean' ? src.policyAuto : def.policyAuto,
+    reputationPerMonth: clampFloat(
+      src.reputationPerMonth,
+      def.reputationPerMonth,
+      0,
+      100
+    ),
+    reputationAttractionPct: clampFloat(
+      src.reputationAttractionPct,
+      def.reputationAttractionPct,
+      0,
+      100
+    ),
+    policyLoyaltyPoints: clampFloat(
+      src.policyLoyaltyPoints,
+      def.policyLoyaltyPoints,
+      0,
+      100
+    ),
+    policyLoyaltyMonths: clampInt(
+      src.policyLoyaltyMonths,
+      def.policyLoyaltyMonths,
+      0,
+      999_999_999
+    ),
+  };
+}
+
 
 
 

@@ -497,6 +497,52 @@ export interface BaseLifePopMonthCounters {
   died: number;
   arrived: number;
   left: number;
+  /** P2-5: Refugees accepted into this base during the month. */
+  refugeesIn?: number;
+  /** P2-5: Refugees refused at this base during the month. */
+  refugeesRefused?: number;
+  /** P2-5: Residents who moved out to another base during the month. */
+  movedOut?: number;
+  /** P2-5: Residents who moved in from another base during the month. */
+  movedIn?: number;
+}
+
+export type RefugeePolicyMode = 'auto' | 'manual';
+export type RefugeePolicyValue = 'nhan_dao' | 'can_bang' | 'dong_cua';
+
+export interface BaseRefugeePolicyState {
+  mode: RefugeePolicyMode;
+  value: RefugeePolicyValue;
+  /** P2-5: Active policy loyalty modifier (+/- policyLoyaltyPoints). */
+  loyaltyDelta?: number;
+  /** P2-5: Remaining world months for active policy loyalty modifier. */
+  loyaltyMonthsLeft?: number;
+}
+
+export type ResidentTransitKind = 'migrate' | 'refugee' | 'relocate';
+
+export interface ResidentTransitEntry {
+  faction: 'allied' | 'hostile';
+  from: string;
+  to: string;
+  count: number;
+  arriveDay: number;
+  kind: ResidentTransitKind;
+  /** Internal marker: true after a refugee group has already been redirected once. */
+  redirected?: boolean;
+}
+
+export interface PilotResidentsState {
+  transit: ResidentTransitEntry[];
+  reputation: {
+    allied: number;
+    hostile: number;
+  };
+  /** Fractional carry for daily outside-refugee generation per base. */
+  outsideRefugeeCarry?: Record<string, number>;
+  /** Monthly counters for refugees refused or leaving the map (for news summary). */
+  refusedMonth?: { allied: number; hostile: number };
+  leftMapMonth?: { allied: number; hostile: number };
 }
 
 export interface BaseLifeLastPopMonth extends BaseLifePopMonthCounters {
@@ -558,6 +604,8 @@ export interface BaseLifeState {
   unrest?: number;
   /** P2-4: One-time flag marking initial settled/cohorts/unrest split applied. */
   settledV1Applied?: boolean;
+  /** P2-5: Optional per-base refugee policy state. */
+  refugeePolicy?: BaseRefugeePolicyState;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -924,6 +972,7 @@ export interface AutoMissionsConfig {
   lossPctLoser: number;
   lossPctWinner: number;
   defaultAutoPatrolOn: boolean;
+  baseLeadGear?: number;
 }
 
 export type AutoOrderKind = 'patrol' | 'pirate';
@@ -1964,6 +2013,8 @@ export interface PilotAccount {
   lastBattleSectorId?: string;
   /** AUTO-BUILD-1f: Monthly allied base government summary (last 12 months). */
   govReport?: GovMonthlyReportEntry[];
+  /** P2-5: Optional resident transit queue and faction refugee reputation. */
+  residents?: PilotResidentsState;
   /** AUTO-BUILD-1f: Monthly faction aid budgets and grant trackers (optional). */
   govAidState?: PilotGovAidState;
   /** CMDR-1a: Unpaid commander fleet upkeep covered by the national fund (optional). */
@@ -4556,6 +4607,8 @@ export interface BaseTypePassiveEffects
   buildCostPct?: number;
   siegeDamageTakenPct?: number;
   nmOutputPct?: number;
+  refugeeIntakePct?: number;
+  transportSpeedPct?: number;
 }
 
 export interface BaseTypeRow {
@@ -4972,6 +5025,24 @@ export interface BaseLifeMoodConfig {
   unrestYearlyPct: number;
 }
 
+export interface BaseLifeMigration2Config {
+  enabled: boolean;
+  warStayPct: number;
+  warStayHappyBonusMax: number;
+  unemploymentPullPerPoint: number;
+  jobsPushWeight: number;
+  capitalBonusPct: number;
+  daysPerHop: number;
+  minTravelDays: number;
+  outsideRefugeePctPerMonth: number;
+  outsideRefugeeHops: number;
+  policyAuto: boolean;
+  reputationPerMonth: number;
+  reputationAttractionPct: number;
+  policyLoyaltyPoints: number;
+  policyLoyaltyMonths: number;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -4994,6 +5065,7 @@ export interface BaseLifeConfig {
   nano?: BaseLifeNanoConfig;
   jobs?: BaseLifeJobsConfig;
   mood?: BaseLifeMoodConfig;
+  migration2?: BaseLifeMigration2Config;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

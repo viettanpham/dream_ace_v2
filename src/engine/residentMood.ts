@@ -684,7 +684,16 @@ export function getLoyaltyPct(
   const rawLoyalty = mods.extra.loyaltyPlus;
   const loyaltyPlus: number =
     typeof rawLoyalty === 'number' && Number.isFinite(rawLoyalty) ? rawLoyalty : 0;
-  return round4(clamp(basePct + loyaltyPlus, 0, 100));
+  const rp = (safeLife as Partial<BaseLifeState>).refugeePolicy;
+  const policyLoyaltyDelta =
+    rp &&
+    typeof rp.loyaltyDelta === 'number' &&
+    Number.isFinite(rp.loyaltyDelta) &&
+    typeof rp.loyaltyMonthsLeft === 'number' &&
+    rp.loyaltyMonthsLeft > 0
+      ? rp.loyaltyDelta
+      : 0;
+  return round4(clamp(basePct + loyaltyPlus + policyLoyaltyDelta, 0, 100));
 }
 
 export interface YearlySettlementResult {

@@ -276,6 +276,8 @@ import type {
   QuickSellFilterConfig,
   ShopItemListing,
   StarterSetConfig,
+  PilotResidentsState,
+  ResidentTransitEntry,
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
@@ -3716,6 +3718,78 @@ export function migrateSaveData(
       ...(() => {
         const cleanAutoRuns = sanitizeAutoRuns(rawPilot.autoRuns);
         return cleanAutoRuns ? { autoRuns: cleanAutoRuns } : {};
+      })(),
+      ...(() => {
+        const rawRes = rawPilot.residents;
+        if (!rawRes || typeof rawRes !== 'object') return {};
+        const src = rawRes as Partial<PilotResidentsState>;
+        const rawTransit = Array.isArray(src.transit) ? src.transit : [];
+        const transit: ResidentTransitEntry[] = [];
+        for (const item of rawTransit) {
+          if (!item || typeof item !== 'object') continue;
+          const e = item as Partial<ResidentTransitEntry>;
+          const faction = e.faction === 'hostile' ? 'hostile' : 'allied';
+          const from = typeof e.from === 'string' ? e.from : '';
+          const to = typeof e.to === 'string' ? e.to : '';
+          const count =
+            typeof e.count === 'number' && Number.isFinite(e.count)
+              ? Math.max(0, Math.floor(e.count))
+              : 0;
+          const arriveDay =
+            typeof e.arriveDay === 'number' && Number.isFinite(e.arriveDay)
+              ? Math.max(0, Math.floor(e.arriveDay))
+              : 0;
+          const kind =
+            e.kind === 'refugee' || e.kind === 'relocate' || e.kind === 'migrate'
+              ? e.kind
+              : 'migrate';
+          if (!to || count <= 0) continue;
+          transit.push({
+            faction,
+            from,
+            to,
+            count,
+            arriveDay,
+            kind,
+            ...(e.redirected === true ? { redirected: true } : {}),
+          });
+        }
+        const repSrc =
+          src.reputation && typeof src.reputation === 'object'
+            ? (src.reputation as { allied?: unknown; hostile?: unknown })
+            : {};
+        const clampRep = (v: unknown) =>
+          typeof v === 'number' && Number.isFinite(v)
+            ? Math.max(-100, Math.min(100, v))
+            : 0;
+        const carryOut: Record<string, number> = {};
+        if (src.outsideRefugeeCarry && typeof src.outsideRefugeeCarry === 'object') {
+          for (const [k, v] of Object.entries(src.outsideRefugeeCarry)) {
+            if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+              carryOut[k] = v;
+            }
+          }
+        }
+        const cleanPair = (p: unknown): { allied: number; hostile: number } | undefined => {
+          if (!p || typeof p !== 'object') return undefined;
+          const o = p as { allied?: unknown; hostile?: unknown };
+          const a = typeof o.allied === 'number' && Number.isFinite(o.allied) ? Math.max(0, Math.floor(o.allied)) : 0;
+          const h = typeof o.hostile === 'number' && Number.isFinite(o.hostile) ? Math.max(0, Math.floor(o.hostile)) : 0;
+          return a > 0 || h > 0 ? { allied: a, hostile: h } : undefined;
+        };
+        const refusedMonth = cleanPair(src.refusedMonth);
+        const leftMapMonth = cleanPair(src.leftMapMonth);
+        const cleanResidents: PilotResidentsState = {
+          transit,
+          reputation: {
+            allied: clampRep(repSrc.allied),
+            hostile: clampRep(repSrc.hostile),
+          },
+          ...(Object.keys(carryOut).length > 0 ? { outsideRefugeeCarry: carryOut } : {}),
+          ...(refusedMonth ? { refusedMonth } : {}),
+          ...(leftMapMonth ? { leftMapMonth } : {}),
+        };
+        return { residents: cleanResidents };
       })(),
     };
 

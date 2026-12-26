@@ -2284,3 +2284,29 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/buildingsV2P21a.test.ts — P2-4 ITEM 0(c) updated 2 stale expectations (`marketTaxPct` active, `nmStock: 4000` for active nano)
 - src/components/__tests__/prestageDialogP24.test.tsx — P2-4 ITEM 0 new 3-test suite for pinned footer/single scroll, clamping over M + cap note, and posted+escort count/Max
 - src/engine/__tests__/residentMoodP24.test.ts — P2-4 new 5-test suite for happiness drift, strike 70%/enthusiasm 125% + mood OFF pop identity, nation weighted average, settled 0.5x leaving, and yearly pass + capture unrest
+
+- src/types/game.ts — P2-5 added `AutoMissionsConfig.baseLeadGear`, `BaseLifeMigration2Config`, `BaseRefugeePolicyState`, `ResidentTransitEntry`, `PilotResidentsState`, optional `PilotAccount.residents`, `BaseLifePopMonthCounters.{refugeesIn,refugeesRefused,movedOut,movedIn}`, and `BaseTypePassiveEffects.{refugeeIntakePct,transportSpeedPct}`
+- src/engine/autoMissions.ts — P2-5 added `baseLeadGear` default/sanitizer (`1`), `sliceCommittedGroups()`, and `startAutoMissionRun()` fill order (`baseLead -> VSS Commander GEAR -> other fleets -> base top-up`) + explicit `cmdrPick` clamp
+- src/engine/fleetSupport.ts — P2-5 added `skipCommanderLoans` on `getTotalAvailableHelperGear()` and passed `fleetsCfg` to escort lookup in `reserveCommanderPickForAutoMission()`
+- src/engine/forceCommit.ts — P2-5 included escorts in `planBattleForceCommit()` `hasCmdrPick` path and added optional `cmdrPick` param to `getForceCommitView()`
+- src/components/admin/CommanderFleetsAdminBlock.tsx — P2-5 added `admin-auto-missions-base-lead-gear` field with live example inside collapsed `nation-cmdr-fleets` AdminSection
+- src/components/MapView.tsx — P2-5 rendered commander pick row (`[Min][-][input]/M[+][Max][Mặc định]`) + `Căn cứ X · Hạm Y` breakdown on every base mission option (`>= 44px` touch targets, no 360px overflow)
+- src/components/__tests__/autoMissionCmdrP25.test.tsx — P2-5 ITEM 0 new 4-test suite covering 1+7 fill + reward share, 4-ready base top-up, typed `cmdrPick` 2, and every mission option rendering the row
+- src/engine/residentMigration.ts — P2-5 new pure engine for free resident movement, war/living leaver routing, hub-sped transit queue, outside refugees, auto/manual refugee policy (`nhan_dao`/`can_bang`/`dong_cua`), faction reputation, and monthly refused/left-map news
+- src/engine/baseLifeConfig.ts — P2-5 added `DEFAULT_BASE_LIFE_MIGRATION2_CONFIG` and `sanitizeBaseLifeMigration2Config()` wired into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-5 promoted `transportSpeedPct` and `refugeeIntakePct` to `'active'`
+- src/engine/baseTypes.ts — P2-5 added `refugeeIntakePct: 50` to `habitat_station` passive effects and whitelisted `refugeeIntakePct`/`transportSpeedPct`
+- src/engine/baseModifiers.ts — P2-5 forwarded `refugeeIntakePct` and `transportSpeedPct` passive effects into `BaseModifiers.extra`
+- src/engine/frontline.ts — P2-5 exported BFS `getHopsMapFrom()` and `getHopDistance()` helpers
+- src/engine/migration.ts — P2-5 preserved and sanitized optional `PilotAccount.residents` in pilot rebuild (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseJobs.ts — P2-5 exported `estimateBaseMonthlyUpkeep()` for monthly refugee policy auto evaluation
+- src/engine/residentMood.ts — P2-5 applied `life.refugeePolicy.loyaltyDelta` (while `loyaltyMonthsLeft > 0`) inside `getLoyaltyPct()`
+- src/engine/baseLife.ts — P2-5 removed immigration gate, added unemployment pull/jobs push and war vs living split in `computePopulationStep()`, wired transit routing/outside refugees/arrivals in `runLifeUpdate()`, and aggregated `refugeesIn`/`refugeesRefused`/`movedOut`/`movedIn` in `applyMonthlyPopReportRollover()`
+- src/engine/mapWorld.ts — P2-5 invoked `runMonthlyRefugeePolicyTick()` before monthly pop rollover in `advanceCampaignMonth()` and appended refused/left-map news
+- src/store/useGameStore.ts — P2-5 added `setRefugeePolicy()` and `setRefugeePolicyAuto()` store actions
+- src/utils/worldNewsFormat.ts — P2-5 appended `tị nạn +R · chuyển đi M` suffix on `pop_monthly_report` and formatted `residents` `refugees_lost` news
+- src/i18n/vi.ts — P2-5 added `admin.cmdrFleets.baseLeadGear*`, `battle.cmdrOption*`, `worldNews.pop_monthly_report_migration_suffix`, and `worldNews.residents_refugees_lost*`
+- src/i18n/en.ts — P2-5 added `admin.cmdrFleets.baseLeadGear*`, `battle.cmdrOption*`, `worldNews.pop_monthly_report_migration_suffix`, and `worldNews.residents_refugees_lost*`
+- docs/design/WORLD-LIFE.md — P2-5 appended `PHẦN 2 — P2-5` rules & defaults summary
+- src/engine/__tests__/residentMigrationP25.test.ts — P2-5 new 5-test suite covering 20% unemployment pull + OFF parity, unemployed migration + capital preference, war leaver 90/10 split to neutral, `dong_cua`/`nhan_dao` refusal & ±1 reputation/loyalty, and Hub `transportSpeedPct` transit days + `cohorts[0]` arrival
+

@@ -418,6 +418,16 @@ export function getBaseModifiers(
       if (pe.nmOutputPct) {
         extra.nmOutputPct = round2((extra.nmOutputPct ?? 0) + pe.nmOutputPct);
       }
+      if (pe.refugeeIntakePct) {
+        extra.refugeeIntakePct = round2(
+          (extra.refugeeIntakePct ?? 0) + pe.refugeeIntakePct
+        );
+      }
+      if (pe.transportSpeedPct) {
+        extra.transportSpeedPct = round2(
+          (extra.transportSpeedPct ?? 0) + pe.transportSpeedPct
+        );
+      }
     }
   }
 
