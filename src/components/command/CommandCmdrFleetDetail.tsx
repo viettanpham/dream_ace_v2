@@ -8,6 +8,7 @@ import {
   Navigation,
   Shield,
   ShoppingCart,
+  Swords,
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -29,17 +30,21 @@ import {
   recallFleet,
   sanitizeFleetRanksConfig,
 } from '../../engine/fleets';
+import { getFleetSelfFightView } from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
+import { useGameStore } from '../../store/useGameStore';
 import type {
   AdminConfig,
   AutoMissionKind,
   Fleet,
   FleetRole,
+  FleetSelfFightConfig,
+  FleetSelfFightMode,
   PilotAccount,
 } from '../../types/game';
-import { BaseLinkChip } from './BaseLinkChip';
+import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import { formatCmdrError } from './CommandCmdrDialogs';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
 import {
@@ -121,6 +126,8 @@ export function CommandCmdrFleetDetail({
   onOpenBuyGear,
 }: CommandCmdrFleetDetailProps) {
   const { lang, t } = useI18n();
+  const setFleetSelfFight = useGameStore((s) => s.setFleetSelfFight);
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<'none' | 'leave' | 'dispatch'>('none');
   const [targetBaseId, setTargetBaseId] = useState('');
@@ -128,6 +135,92 @@ export function CommandCmdrFleetDetail({
     row.role === 'reserve' ? 'defend' : row.role
   );
   const [selectedOfficerKey, setSelectedOfficerKey] = useState<string | null>(null);
+
+  const selfFightView = useMemo(
+    () => getFleetSelfFightView(pilot, fleet, adminConfig),
+    [pilot, fleet, adminConfig]
+  );
+
+  const selfFightModes: FleetSelfFightMode[] = ['here', 'base', 'commander'];
+  const effectiveSelfBaseId = useMemo(() => {
+    const saved = selfFightView.config.sectorId;
+    if (saved && sortedDispatchBases.some((b) => b.id === saved)) return saved;
+    if (sortedDispatchBases.some((b) => b.id === fleet.locationId)) {
+      return fleet.locationId;
+    }
+    return sortedDispatchBases[0]?.id ?? capitalId ?? '';
+  }, [selfFightView.config.sectorId, sortedDispatchBases, fleet.locationId, capitalId]);
+
+  const updateSelfFight = (next: {
+    off?: boolean;
+    mode: FleetSelfFightMode;
+    sectorId?: string;
+  }) => {
+    const payload: FleetSelfFightConfig = {
+      ...(next.off ? { off: true } : {}),
+      mode: next.mode,
+      ...(next.mode === 'base' && next.sectorId
+        ? { sectorId: next.sectorId }
+        : {}),
+    };
+    setFleetSelfFight(fleet.id, payload);
+  };
+
+  const handleToggleSelfFight = () => {
+    const nextOff = !selfFightView.config.off;
+    updateSelfFight({
+      off: nextOff,
+      mode: selfFightView.config.mode,
+      sectorId:
+        selfFightView.config.mode === 'base'
+          ? selfFightView.config.sectorId ?? effectiveSelfBaseId
+          : undefined,
+    });
+  };
+
+  const handleSelfFightModeChange = (mode: FleetSelfFightMode) => {
+    updateSelfFight({
+      off: selfFightView.config.off,
+      mode,
+      sectorId:
+        mode === 'base'
+          ? effectiveSelfBaseId || undefined
+          : undefined,
+    });
+  };
+
+  const handleSelfFightBaseChange = (sectorId: string) => {
+    updateSelfFight({
+      off: selfFightView.config.off,
+      mode: 'base',
+      sectorId: sectorId || undefined,
+    });
+  };
+
+  const selfFightStatusText = (() => {
+    if (selfFightView.currentRun) {
+      const run = selfFightView.currentRun;
+      const baseName = safeGetSectorDisplayName(lang, run.sectorId);
+      const kindLabel = t(`command.cmdr.selfFight.kind.${run.kind}` as TranslationKey);
+      return t('command.cmdr.selfFight.statusRunning', {
+        base: baseName,
+        kind: kindLabel,
+        hours: run.hoursLeft.toLocaleString(locale),
+      });
+    }
+    const reason = selfFightView.restReason ?? 'nothing_to_fight';
+    if (reason === 'low_ready') {
+      return t('command.cmdr.selfFight.reason.low_ready', {
+        min: selfFightView.minReadyPct,
+        ready: selfFightView.readyPct,
+      });
+    }
+    return t(`command.cmdr.selfFight.reason.${reason}` as TranslationKey);
+  })();
+
+  const selfFightIsProfit = selfFightView.profit >= 0;
+  const selfFightProfitAbs = Math.abs(Math.round(selfFightView.profit)).toLocaleString(locale);
+  const selfFightUpkeepText = Math.round(selfFightView.upkeep).toLocaleString(locale);
 
   const ranksCfg = useMemo(
     () => sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks),
@@ -604,6 +697,151 @@ export function CommandCmdrFleetDetail({
             </li>
           )}
         </ul>
+      </section>
+
+      {/* CMDR-SELF-2 ITEM 1 — Self-fight ("Tự đánh") block */}
+      <section
+        data-testid="cmdr-detail-self-fight-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+            <Swords className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <span>{t('command.cmdr.selfFight.title')}</span>
+          </h3>
+          <button
+            type="button"
+            data-testid="cmdr-self-fight-toggle"
+            aria-pressed={!selfFightView.config.off}
+            aria-label={t('command.cmdr.selfFight.switchAria')}
+            onClick={handleToggleSelfFight}
+            className={`min-h-[44px] md:min-h-[32px] px-3.5 rounded border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              !selfFightView.config.off
+                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25'
+                : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {!selfFightView.config.off
+              ? t('command.cmdr.selfFight.on')
+              : t('command.cmdr.selfFight.off')}
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+          <span className="text-xs font-medium text-slate-300 shrink-0">
+            {t('command.cmdr.selfFight.targetLabel')}
+          </span>
+
+          {/* Desktop: three choices side by side */}
+          <div
+            role="group"
+            aria-label={t('command.cmdr.selfFight.targetLabel')}
+            className="hidden sm:flex sm:flex-wrap items-center gap-1.5 min-w-0"
+          >
+            {selfFightModes.map((mode) => {
+              const active = selfFightView.config.mode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`cmdr-self-fight-mode-${mode}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelfFightModeChange(mode)}
+                  className={`min-h-[32px] px-3 rounded border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                    active
+                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-100'
+                      : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:text-slate-100 hover:border-slate-600'
+                  }`}
+                >
+                  {t(`command.cmdr.selfFight.mode.${mode}` as TranslationKey)}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Phone (390px): dropdown target selector */}
+          <select
+            data-testid="cmdr-self-fight-mode-select"
+            aria-label={t('command.cmdr.selfFight.targetLabel')}
+            value={selfFightView.config.mode}
+            onChange={(e) =>
+              handleSelfFightModeChange(e.target.value as FleetSelfFightMode)
+            }
+            className="sm:hidden w-full min-h-[44px] rounded border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100"
+          >
+            {selfFightModes.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`command.cmdr.selfFight.mode.${mode}` as TranslationKey)}
+              </option>
+            ))}
+          </select>
+
+          {selfFightView.config.mode === 'base' && (
+            <select
+              data-testid="cmdr-self-fight-base-select"
+              aria-label={t('command.cmdr.selfFight.baseSelectLabel')}
+              value={
+                selfFightView.config.sectorId &&
+                sortedDispatchBases.some(
+                  (b) => b.id === selfFightView.config.sectorId
+                )
+                  ? selfFightView.config.sectorId
+                  : effectiveSelfBaseId
+              }
+              onChange={(e) => handleSelfFightBaseChange(e.target.value)}
+              className="w-full sm:w-auto sm:min-w-[200px] min-h-[44px] sm:min-h-[32px] rounded border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100"
+            >
+              {sortedDispatchBases.length === 0 ? (
+                <option value="">
+                  {t('command.cmdr.selfFight.baseSelectPlaceholder')}
+                </option>
+              ) : (
+                sortedDispatchBases.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {renderDispatchOptionLabel(b)}
+                  </option>
+                ))
+              )}
+            </select>
+          )}
+        </div>
+
+        <p
+          data-testid="cmdr-self-fight-status"
+          className="text-xs text-slate-200 break-words"
+        >
+          {selfFightStatusText}
+        </p>
+
+        <div className="space-y-1 pt-1.5 border-t border-slate-800/80 text-xs font-mono-nums min-w-0">
+          <p
+            data-testid="cmdr-self-fight-month-summary"
+            className="text-slate-200 break-words"
+          >
+            {t('command.cmdr.selfFight.monthSummary', {
+              battles: selfFightView.monthStats.battles.toLocaleString(locale),
+              cr: selfFightView.monthStats.cr.toLocaleString(locale),
+              wp: selfFightView.monthStats.wp.toLocaleString(locale),
+              exp: selfFightView.monthStats.exp.toLocaleString(locale),
+            })}
+          </p>
+          <p
+            data-testid="cmdr-self-fight-profit-line"
+            className={`break-words ${
+              selfFightIsProfit ? 'text-emerald-300' : 'text-rose-300'
+            }`}
+          >
+            {t(
+              selfFightIsProfit
+                ? 'command.cmdr.selfFight.upkeepProfit'
+                : 'command.cmdr.selfFight.upkeepLoss',
+              {
+                upkeep: selfFightUpkeepText,
+                amount: selfFightProfitAbs,
+              }
+            )}
+          </p>
+        </div>
       </section>
 
       {/* ITEM 4 — Officers section (filled rows open detail dialog; empty rows stay non-tappable) */}

@@ -19,6 +19,10 @@ import {
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
 } from '../../engine/fleets';
+import {
+  getFleetSelfFightView,
+  type FleetSelfFightView,
+} from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
 import { computeRoute } from '../../engine/travel';
 import { useI18n } from '../../i18n';
@@ -156,6 +160,14 @@ export function CommandCmdrTab() {
     () => getGearAllocationView(pilot, adminConfig),
     [pilot, adminConfig]
   );
+
+  const selfFightByFleetId = useMemo(() => {
+    const m = new Map<string, FleetSelfFightView>();
+    for (const f of pilot.fleets?.ally ?? []) {
+      m.set(f.id, getFleetSelfFightView(pilot, f, adminConfig));
+    }
+    return m;
+  }, [pilot, adminConfig]);
 
   const allocByFleetId = useMemo(() => {
     const m = new Map<string, (typeof allocationView.fleets)[number]>();
@@ -502,6 +514,7 @@ export function CommandCmdrTab() {
                 <CommandCmdrByFleet
                   rows={view.rows}
                   allocByFleetId={allocByFleetId}
+                  selfFightByFleetId={selfFightByFleetId}
                   capitalId={capitalId}
                   commanderPos={commanderPos}
                   onOpenFleetDetail={setSelectedFleetId}

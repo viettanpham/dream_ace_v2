@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import type { CommanderFleetViewRow } from '../../engine/commanderFleets';
+import type { FleetSelfFightView } from '../../engine/fleetSelfFight';
 import type { CommanderFleetAllocationRow } from '../../engine/fleetSupport';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -9,6 +10,7 @@ import { buildCmdrFleetPlaces, type CmdrPlaceLine } from './cmdrPlaces';
 export interface CommandCmdrByFleetProps {
   rows: CommanderFleetViewRow[];
   allocByFleetId: Map<string, CommanderFleetAllocationRow>;
+  selfFightByFleetId?: Map<string, FleetSelfFightView>;
   capitalId: string;
   commanderPos: string;
   onOpenFleetDetail: (fleetId: string) => void;
@@ -56,12 +58,14 @@ export function renderCmdrPlaceLine(
 export function CommandCmdrByFleet({
   rows,
   allocByFleetId,
+  selfFightByFleetId,
   capitalId,
   commanderPos,
   onOpenFleetDetail,
   renderStatusText,
 }: CommandCmdrByFleetProps) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
 
   if (rows.length === 0) {
     return (
@@ -105,6 +109,44 @@ export function CommandCmdrByFleet({
                   >
                     {renderStatusText(row)}
                   </div>
+                  {(() => {
+                    const sf = selfFightByFleetId?.get(row.id);
+                    if (!sf) return null;
+                    let text: string;
+                    if (sf.config.off) {
+                      text = t('command.cmdr.selfFight.cardOff');
+                    } else if (sf.currentRun) {
+                      const absAmt = Math.abs(Math.round(sf.profit)).toLocaleString(locale);
+                      text = t(
+                        sf.profit >= 0
+                          ? 'command.cmdr.selfFight.cardOnProfit'
+                          : 'command.cmdr.selfFight.cardOnLoss',
+                        { amount: absAmt }
+                      );
+                    } else {
+                      const r =
+                        sf.restReason && sf.restReason !== 'off'
+                          ? sf.restReason
+                          : 'nothing_to_fight';
+                      const shortReason =
+                        r === 'low_ready'
+                          ? t('command.cmdr.selfFight.reasonShort.low_ready', {
+                              min: sf.minReadyPct,
+                            })
+                          : t(`command.cmdr.selfFight.reasonShort.${r}` as TranslationKey);
+                      text = t('command.cmdr.selfFight.cardRest', {
+                        reason: shortReason,
+                      });
+                    }
+                    return (
+                      <p
+                        data-testid={`cmdr-fleet-self-fight-${row.id}`}
+                        className="text-xs text-slate-300 min-w-0 break-words"
+                      >
+                        {text}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
 

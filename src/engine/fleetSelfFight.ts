@@ -1,7 +1,10 @@
 import type {
   AdminConfig,
+  AutoMissionKind,
+  BaseMissionKind,
   Fleet,
   FleetSelfFightConfig,
+  FleetSelfFightStats,
   PilotAccount,
 } from '../types/game';
 import {
@@ -10,9 +13,14 @@ import {
   startAutoMissionRun,
   type AutoMissionRef,
 } from './autoMissions';
-import { dispatchCommanderFleets } from './commanderFleets';
 import {
+  dispatchCommanderFleets,
+  getCommanderUpkeepView,
+} from './commanderFleets';
+import {
+  fleetTotalGear,
   getCapitalSectorIdForFaction,
+  getCommanderFleets,
   getCommanderPosition,
   getFleetGearCap,
   isCommanderFleet,
@@ -29,6 +37,170 @@ export function getEffectiveFleetSelfFight(fleet: Fleet): FleetSelfFightConfig {
     return { mode: 'here' };
   }
   return sanitizeFleetSelfFightConfig(fleet.selfFight) ?? { mode: 'here' };
+}
+
+export type FleetSelfFightRestReason =
+  | 'off'
+  | 'admin_off'
+  | 'moving_busy'
+  | 'low_ready'
+  | 'base_not_allied'
+  | 'nothing_to_fight';
+
+export interface FleetSelfFightCurrentRunView {
+  id: string;
+  sectorId: string;
+  kind: AutoMissionKind;
+  missionKind?: BaseMissionKind;
+  round: number;
+  rounds: number;
+  hoursLeft: number;
+}
+
+export interface FleetSelfFightView {
+  config: FleetSelfFightConfig;
+  currentRun: FleetSelfFightCurrentRunView | null;
+  restReason: FleetSelfFightRestReason | null;
+  readyPct: number;
+  minReadyPct: number;
+  standingSectorId: string | null;
+  monthStats: FleetSelfFightStats;
+  upkeep: number;
+  profit: number;
+}
+
+/**
+ * CMDR-SELF-2 STEP 0: Pure read-only view for commander fleet self-fight UI.
+ * Computes current run + hours left, rest reason, current-month stats (else zeros),
+ * wallet upkeep share split by total GEAR, and profit (month CR - upkeep).
+ */
+export function getFleetSelfFightView(
+  pilot: PilotAccount,
+  fleet: Fleet,
+  adminConfig?: Partial<AdminConfig> | null
+): FleetSelfFightView {
+  const config = getEffectiveFleetSelfFight(fleet);
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  const selfCfg = sanitizeCommanderSelfFightConfig(cmdrCfg.selfFight);
+  const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
+
+  const cap = Math.max(1, getFleetGearCap(fleet, fleetsCfg));
+  const ready = Math.max(0, Math.floor(fleet.pool.ready));
+  const readyPct = Math.floor((ready * 100) / cap);
+  const minReadyPct = selfCfg.minReadyPct;
+  const standingSectorId = getCommanderFleetStandingSector(
+    pilot,
+    fleet,
+    adminConfig
+  );
+
+  // Current active self-fight run
+  const activeRun = (pilot.autoRuns ?? []).find(
+    (r) => r.selfFleetId === fleet.id && r.round < r.rounds
+  );
+  const currentRun: FleetSelfFightCurrentRunView | null = activeRun
+    ? {
+        id: activeRun.id,
+        sectorId: activeRun.sectorId,
+        kind: activeRun.kind,
+        ...(activeRun.missionKind ? { missionKind: activeRun.missionKind } : {}),
+        round: activeRun.round,
+        rounds: activeRun.rounds,
+        hoursLeft: Math.max(
+          0,
+          Math.ceil((activeRun.rounds - activeRun.round) * activeRun.hoursPerRound)
+        ),
+      }
+    : null;
+
+  // Rest reason (only when not currently running a self-fight run)
+  let restReason: FleetSelfFightRestReason | null = null;
+  if (!currentRun) {
+    if (config.off) {
+      restReason = 'off';
+    } else if (
+      !fleetsCfg.switchOn ||
+      !cmdrCfg.switchOn ||
+      !selfCfg.enabled ||
+      !autoCfg.switchOn
+    ) {
+      restReason = 'admin_off';
+    } else if (!isCommanderFleetIdleForSelfFight(pilot, fleet)) {
+      restReason = 'moving_busy';
+    } else if (
+      config.mode === 'base' &&
+      (!config.sectorId ||
+        getSectorFaction(pilot, config.sectorId) !== 'allied')
+    ) {
+      restReason = 'base_not_allied';
+    } else if (
+      config.mode === 'commander' &&
+      (() => {
+        const cmdrPos = getCommanderPosition(pilot, adminConfig);
+        return !cmdrPos || getSectorFaction(pilot, cmdrPos) !== 'allied';
+      })()
+    ) {
+      restReason = 'base_not_allied';
+    } else if (
+      config.mode === 'here' &&
+      (!standingSectorId ||
+        getSectorFaction(pilot, standingSectorId) !== 'allied')
+    ) {
+      restReason = 'base_not_allied';
+    } else if (ready <= 0 || (ready * 100) / cap < minReadyPct) {
+      restReason = 'low_ready';
+    } else {
+      restReason = 'nothing_to_fight';
+    }
+  }
+
+  // Month stats (only if matching current pilot.campaignMonth, else zeros)
+  const currentMonth = Math.max(1, Math.floor(pilot.campaignMonth || 1));
+  const rawStats = fleet.selfStats;
+  const monthStats: FleetSelfFightStats =
+    rawStats && rawStats.month === currentMonth
+      ? {
+          month: currentMonth,
+          cr: Math.max(0, Math.round(rawStats.cr)),
+          wp: Math.max(0, Math.round(rawStats.wp)),
+          exp: Math.max(0, Math.round(rawStats.exp)),
+          battles: Math.max(0, Math.floor(rawStats.battles)),
+        }
+      : {
+          month: currentMonth,
+          cr: 0,
+          wp: 0,
+          exp: 0,
+          battles: 0,
+        };
+
+  // Upkeep: commander wallet part split by this fleet total GEAR / all commander fleets total GEAR
+  const upkeepView = getCommanderUpkeepView(pilot, adminConfig);
+  const allCmdrFleets = getCommanderFleets(pilot.fleets?.ally);
+  const allTotalGear = allCmdrFleets.reduce(
+    (sum, f) => sum + fleetTotalGear(f),
+    0
+  );
+  const thisTotalGear = fleetTotalGear(fleet);
+  const upkeep =
+    allTotalGear > 0 && thisTotalGear > 0
+      ? Math.round((upkeepView.walletPart * thisTotalGear) / allTotalGear)
+      : 0;
+
+  const profit = monthStats.cr - upkeep;
+
+  return {
+    config,
+    currentRun,
+    restReason,
+    readyPct,
+    minReadyPct,
+    standingSectorId,
+    monthStats,
+    upkeep,
+    profit,
+  };
 }
 
 /**
