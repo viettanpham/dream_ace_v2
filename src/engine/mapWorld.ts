@@ -18,7 +18,7 @@ import {
   sanitizeBaseSiegeConfig,
   type SiegeBattleForceInput,
 } from './baseSiege';
-import { getBaseTypeRow } from './baseTypes';
+import { getBaseTypeRow, sanitizeBaseTypesConfig } from './baseTypes';
 import {
   addBaseBuffEvent,
   applyMonthlyBaseBuffDecay,
@@ -852,7 +852,7 @@ export function advanceCampaignMonth(
       {
         baseLife: resolvedLifeCfg,
         nation: resolvedNationCfg,
-        ...(baseTypesCfg ? { baseTypes: baseTypesCfg } : {}),
+        ...(baseTypesCfg ? { baseTypes: sanitizeBaseTypesConfig(baseTypesCfg) } : {}),
       },
       allNodes
     );

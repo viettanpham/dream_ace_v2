@@ -2359,4 +2359,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — CMDR-SELF-1 added `fleetSupport.selfFightLogWin` and `fleetSupport.selfFightLogLose`
 - src/engine/__tests__/cmdrSelf1.test.ts — CMDR-SELF-1 new 6-test suite (old-save default + wallet credit delta + log + stats, off/switch-off, <30% ready gate, mode `'commander'` follow, single-fleet GEAR reserve/return, manual launch cancels self run & frees GEAR)
 
-
+- src/engine/baseProduction.ts — P2-7a new GEAR production engine (`computeGearUnitPrice()`, `computeBaseGearLevel()`, `computeBaseGearUnitPrice()`, `computePlannedGearProduction()`, `getGearSaleMult()`, `registerGearSaleMultHook()`, `formatGearProductionLine()`, `applyMonthlyBaseProduction()` for both factions with Chợ NM buy, nation subsidy, garrison-first fill, `'sell'`/`'send'` surplus)
+- src/engine/baseLifeConfig.ts — P2-7a added `DEFAULT_BASE_LIFE_PRODUCTION_CONFIG` and `sanitizeBaseLifeProductionConfig()` on `baseLife.production`
+- src/engine/nationConfig.ts — P2-7a added `DEFAULT_NATION_GEAR_SUBSIDY_CONFIG` and `sanitizeNationGearSubsidyConfig()` on `nation.gearSubsidy`
+- src/engine/baseEffects.ts — P2-7a activated `gearPerMonth` and `gearLevelPlus` building effects
+- src/engine/nationInbox.ts — P2-7a added `'gear_subsidy'` nation fund ledger kind
+- src/engine/baseLife.ts — P2-7a added optional `lastGearMonth` sanitization in `sanitizeBaseLifeState()` (called by `migration.ts`, save v16 unchanged)
+- src/engine/mapWorld.ts — P2-7a wired `applyMonthlyBaseProduction()` in `advanceCampaignMonth()` after income, upkeep & NM mining
+- src/utils/worldNewsFormat.ts — P2-7a added `gear_production` monthly news formatting
+- src/types/game.ts — P2-7a added `BaseLifeProductionConfig`, `NationGearSubsidyConfig`, `BaseLifeLastGearMonth`, and `'gear_subsidy'` ledger kind
+- src/i18n/vi.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
+- src/i18n/en.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
+- src/engine/__tests__/baseProductionP27a.test.ts — P2-7a new 6-test suite (Lv70 pricing + format, Academy level bonus, low fund + NM market buy, 30% nation subsidy + budget cap, garrison-first + sell/send + `lastGearMonth` sanitizer, switch off)

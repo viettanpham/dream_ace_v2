@@ -1027,7 +1027,7 @@ export function applyMonthlyBaseProduction(
             baseLife: baseLifeCfg,
             nation: nationCfg,
           },
-          { orderedBy: 'government' }
+          { orderedBy: 'auto' }
         );
         if (moveRes.ok) {
           curPilot = moveRes.pilot;

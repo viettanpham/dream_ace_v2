@@ -33,7 +33,8 @@ function makeLife(overrides: Partial<BaseLifeState> = {}): BaseLifeState {
     nmStock: 1_000_000,
     garrison: { ready: 0, damagedUntil: [] },
     support: { ready: 0, damagedUntil: [] },
-    buildings: [{ id: 'xuong_che_tao', level: 21, doneDay: null }], // Bậc III -> gearPerMonth = 3
+    buildings: [{ id: 'xuong_che_tao', level: 7, doneDay: null }], // Bậc III -> gearPerMonth = 3
+    mkFloor: 2, // effectiveTier = 3 -> garrisonCap = 8
     lastUpdateDay: 0,
     happiness: 60,
     ...overrides,
@@ -171,12 +172,15 @@ function makeFixture(opts?: {
     baseStates,
     enemyFaction: {
       ...(pilot.enemyFaction ?? {
+        name: 'Foe',
         leaderId: 'E01',
-        leaderSinceMonth: 1,
-        nextElectionMonth: 25,
-        activePolicyIds: [],
-        doctrineId: 'E01',
-        fund: 0,
+        termStartMonth: 1,
+        termsServed: 1,
+        approval: 50,
+        approvalVss: 50,
+        startHostileCount: 1,
+        startAlliedCount: 2,
+        history: [],
       }),
       fund: opts?.hostileNationFund ?? 5_000_000,
       fundCr: opts?.hostileNationFund ?? 5_000_000,
@@ -243,7 +247,7 @@ describe('P2-7a — Base GEAR production (both factions)', () => {
       ...lifeNoAcad,
       buildings: [
         ...lifeNoAcad.buildings,
-        { id: 'hoc_vien', level: 21, doneDay: null }, // Bậc III -> +3
+        { id: 'hoc_vien', level: 7, doneDay: null }, // Bậc III -> +3
       ],
     };
     const lvAcadBac3 = computeBaseGearLevel(
@@ -262,7 +266,7 @@ describe('P2-7a — Base GEAR production (both factions)', () => {
       gearSubsidy: { enabled: false, pct: 0, budgetPerMonth: 0 },
       alliedLife: {
         // 4 planned units, low fund, zero NM stock so it must buy NM at Chợ
-        buildings: [{ id: 'xuong_che_tao', level: 31, doneDay: null }], // Bậc IV -> 4/month
+        buildings: [{ id: 'xuong_che_tao', level: 10, doneDay: null }], // Bậc IV -> 4/month
         nmStock: 0,
         garrison: { ready: 0, damagedUntil: [] },
       },
@@ -317,8 +321,9 @@ describe('P2-7a — Base GEAR production (both factions)', () => {
       alliedFund: 5_000_000,
       alliedNationFund: 5_000_000,
       alliedLife: {
-        buildings: [{ id: 'xuong_che_tao', level: 21, doneDay: null }], // 3 units
-        garrison: { ready: 0, damagedUntil: [] }, // cap >= 8 so all go to garrison (no sale revenue)
+        buildings: [{ id: 'xuong_che_tao', level: 7, doneDay: null }], // Bậc III -> 3 units
+        mkFloor: 2, // effectiveTier = 3 -> cap = 8 so all go to garrison (no sale revenue)
+        garrison: { ready: 0, damagedUntil: [] },
       },
       hostileLife: {
         buildings: [{ id: 'xuong_che_tao', level: 1, doneDay: null }], // 1 unit for hostile too
@@ -367,9 +372,10 @@ describe('P2-7a — Base GEAR production (both factions)', () => {
       gearSubsidy: { enabled: false, pct: 0, budgetPerMonth: 0 },
       production: { surplusMode: 'sell', saleMultPct: 150 },
       alliedLife: {
-        tier: 2, // garrisonCap = 6
+        tier: 2,
+        mkFloor: 1, // effectiveTier = 2 -> garrisonCap = 6
         garrison: { ready: 4, damagedUntil: [] }, // room = 2
-        buildings: [{ id: 'xuong_che_tao', level: 41, doneDay: null }], // Bậc V -> 5 units
+        buildings: [{ id: 'xuong_che_tao', level: 13, doneDay: null }], // Bậc V -> 5 units
       },
       hostileLife: { buildings: [] },
     });
@@ -413,7 +419,8 @@ describe('P2-7a — Base GEAR production (both factions)', () => {
 
     // Mode 'send' transfers surplus to nearest same-faction under-cap base via moveBaseGear
     admin.baseLife!.production!.surplusMode = 'send';
-    pilot.baseStates[baseA2].life!.tier = 1; // cap = 4
+    pilot.baseStates[baseA2].life!.tier = 1;
+    pilot.baseStates[baseA2].life!.mkFloor = 0; // effectiveTier = 1 -> cap = 4
     pilot.baseStates[baseA2].life!.garrison = { ready: 2, damagedUntil: [] }; // room = 2
     pilot.baseStates[baseH].life!.buildings = [];
 
