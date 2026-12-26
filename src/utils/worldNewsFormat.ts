@@ -795,6 +795,28 @@ export function formatWorldNewsParts(
                 sector,
                 amount,
               });
+      } else if (resType === 'relocate_ministry') {
+        const fromId = String(params.fromId ?? entry.sectorId ?? '');
+        const toId = String(params.toId ?? '');
+        const viaId = typeof params.viaId === 'string' ? params.viaId : '';
+        const fromName = fromId ? getSectorName(lang, fromId) : sector;
+        const toName = toId ? getSectorName(lang, toId) : '';
+        const fleets = Math.max(0, Math.floor(Number(params.fleets ?? 0)));
+        const days = Math.max(1, Math.floor(Number(params.days ?? 1)));
+        body = viaId
+          ? t('worldNews.residents_relocate_ministry_via', {
+              from: fromName,
+              to: toName,
+              via: getSectorName(lang, viaId),
+              fleets,
+              days,
+            })
+          : t('worldNews.residents_relocate_ministry', {
+              from: fromName,
+              to: toName,
+              fleets,
+              days,
+            });
       } else {
         const count = Math.max(
           0,

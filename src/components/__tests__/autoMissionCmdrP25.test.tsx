@@ -393,8 +393,8 @@ describe('P2-5 ITEM 0 — Commander GEAR on EVERY base mission', () => {
       expect(row.querySelector('[data-testid^="map-option-escort-default-"]')).not.toBeNull();
       const liveText =
         row.querySelector('[data-testid^="map-option-escort-live-"]')?.textContent ?? '';
-      expect(liveText).toContain('Căn cứ');
-      expect(liveText).toContain('Hạm');
+      expect(liveText.toLowerCase()).toContain('căn cứ');
+      expect(liveText.toLowerCase()).toContain('hạm');
     });
   });
 });

@@ -4518,6 +4518,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chỉ huy chuyển {amount} CR từ Quỹ xã hội hóa sang quỹ căn cứ {sector}.',
   'worldNews.residents_social_transfer_gov':
     'Chính quyền {sector} trích {amount} CR từ Quỹ xã hội hóa bù chi phí duy trì.',
+  'worldNews.residents_relocate_ministry':
+    'Bộ An dân: di dân {from} → {to} ({fleets} đội, {days} ngày)',
+  'worldNews.residents_relocate_ministry_via':
+    'Bộ An dân: di dân {from} → {to} qua {via} ({fleets} đội, {days} ngày)',
   'worldNews.nm_share':
     'Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
   'worldNews.nm_share_hostile':
@@ -9090,9 +9094,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'battle.escortIncAria': 'Tăng số GEAR hộ vệ tham chiến',
   'battle.escortLiveLine': 'Phe ta {total} = chỉ huy {own} + căn cứ {base} + hộ vệ {escort} · {stay} quân ở lại căn cứ',
   'battle.cmdrOptionRowLabel': 'Hạm Commander tham chiến:',
-  'battle.cmdrOptionLineAuto': 'Căn cứ {base} · Hạm {fleet}',
-  'battle.cmdrOptionLineManual': 'Căn cứ {base} · Hạm {fleet} · Chỉ huy {cmdr}',
-  'battle.cmdrOptionManualFull': 'Đội chỉ huy đã đủ {n} chỗ',
+  'battle.cmdrOptionLineAuto': 'Tự điều quân: căn cứ {base} · hạm {fleet}',
+  'battle.cmdrOptionLineManual': 'Đánh tay: căn cứ {base} · hạm {fleet} · chỉ huy {cmdr}',
+  'battle.cmdrOptionManualFull': 'Đánh tay: đội chỉ huy {cmdr} GEAR, trận chỉ nhận {max} chỗ nên hạm không vào thêm',
+  'battle.cmdrOptionAutoElsewhere': 'Chỉ huy đang ở {currentBase}. Đánh 1 trận tại {thisBase} để đóng quân, hạm hộ vệ mới tham chiến được (hạm hộ vệ sẵn sàng: {n} GEAR)',
+  'battle.cmdrOptionAutoNoReady': 'Không có hạm VSS Commander sẵn sàng',
+  'battle.cmdrOptionAutoNoPlace': 'Trận đã đủ chỗ',
   'summary.cmdrContribution': 'trong đó nhờ hạm VSS Commander ~{amount} CR',
   'cmdr.taskForce.label': 'Đội tác chiến',
   'cmdr.taskForce.status.gathering': 'Đang tập hợp',

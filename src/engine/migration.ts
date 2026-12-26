@@ -277,7 +277,12 @@ import type {
   ShopItemListing,
   StarterSetConfig,
   PilotResidentsState,
+  RelocationLentFleetRecord,
+  RelocationOrder,
+  RelocationOrderLeg,
   ResidentTransitEntry,
+  ResidentsLogEntry,
+  ResidentsLogKind,
   SupplyShopListing,
   SupplyShopRefreshState,
   SupplyShopWpListing,
@@ -3752,6 +3757,17 @@ export function migrateSaveData(
             arriveDay,
             kind,
             ...(e.redirected === true ? { redirected: true } : {}),
+            ...(typeof e.relayFinalTo === 'string' && e.relayFinalTo.length > 0
+              ? { relayFinalTo: e.relayFinalTo }
+              : {}),
+            ...(typeof e.relayNextDays === 'number' &&
+            Number.isFinite(e.relayNextDays) &&
+            e.relayNextDays > 0
+              ? { relayNextDays: Math.floor(e.relayNextDays) }
+              : {}),
+            ...(typeof e.relayOrderId === 'string' && e.relayOrderId.length > 0
+              ? { relayOrderId: e.relayOrderId }
+              : {}),
           });
         }
         const repSrc =
@@ -3779,6 +3795,127 @@ export function migrateSaveData(
         };
         const refusedMonth = cleanPair(src.refusedMonth);
         const leftMapMonth = cleanPair(src.leftMapMonth);
+
+        const cleanOrders: RelocationOrder[] = [];
+        if (Array.isArray(src.orders)) {
+          for (const rawOrd of src.orders) {
+            if (!rawOrd || typeof rawOrd !== 'object') continue;
+            const o = rawOrd as Partial<RelocationOrder>;
+            if (
+              typeof o.id !== 'string' ||
+              !o.id ||
+              typeof o.from !== 'string' ||
+              !o.from ||
+              typeof o.to !== 'string' ||
+              !o.to
+            ) {
+              continue;
+            }
+            const oFaction = o.faction === 'hostile' ? 'hostile' : 'allied';
+            const oBy = o.by === 'bo_an_dan' ? 'bo_an_dan' : 'chi_huy';
+            const oStatus =
+              o.status === 'done' || o.status === 'cancelled' || o.status === 'active'
+                ? o.status
+                : 'active';
+            const oLegs: RelocationOrderLeg[] = Array.isArray(o.legs)
+              ? o.legs
+                  .filter(
+                    (l): l is RelocationOrderLeg =>
+                      Boolean(l && typeof l === 'object' && typeof l.from === 'string' && typeof l.to === 'string')
+                  )
+                  .map((l) => ({
+                    from: l.from,
+                    to: l.to,
+                    kind:
+                      l.kind === 'gate' || l.kind === 'subgate' || l.kind === 'flight'
+                        ? l.kind
+                        : 'flight',
+                    days:
+                      typeof l.days === 'number' && Number.isFinite(l.days)
+                        ? Math.max(0, Math.floor(l.days))
+                        : 1,
+                    ...(l.piratePenalty === true ? { piratePenalty: true } : {}),
+                    ...(l.dangerPenalty === true ? { dangerPenalty: true } : {}),
+                    ...(typeof l.segmentIndex === 'number' && Number.isFinite(l.segmentIndex)
+                      ? { segmentIndex: Math.floor(l.segmentIndex) }
+                      : {}),
+                  }))
+              : [];
+            const oLent: RelocationLentFleetRecord[] = Array.isArray(o.lentFleets)
+              ? o.lentFleets
+                  .filter(
+                    (lf): lf is RelocationLentFleetRecord =>
+                      Boolean(lf && typeof lf === 'object' && typeof lf.lenderId === 'string' && lf.lenderId)
+                  )
+                  .map((lf) => ({
+                    lenderId: lf.lenderId,
+                    count: Math.max(0, Math.floor(Number(lf.count) || 0)),
+                    arriveOriginDay: Math.max(0, Math.floor(Number(lf.arriveOriginDay) || 0)),
+                    returnHomeDay: Math.max(0, Math.floor(Number(lf.returnHomeDay) || 0)),
+                  }))
+                  .filter((lf) => lf.count > 0)
+              : [];
+            cleanOrders.push({
+              id: o.id,
+              faction: oFaction,
+              from: o.from,
+              to: o.to,
+              ...(typeof o.relayVia === 'string' && o.relayVia ? { relayVia: o.relayVia } : {}),
+              legs: oLegs,
+              routeDays: Math.max(1, Math.floor(Number(o.routeDays) || 1)),
+              ...(typeof o.relaySecondLegDays === 'number' && Number.isFinite(o.relaySecondLegDays)
+                ? { relaySecondLegDays: Math.max(1, Math.floor(o.relaySecondLegDays)) }
+                : {}),
+              fleets: Math.max(1, Math.floor(Number(o.fleets) || 1)),
+              ...(typeof o.relayFleets === 'number' && Number.isFinite(o.relayFleets)
+                ? { relayFleets: Math.max(0, Math.floor(o.relayFleets)) }
+                : {}),
+              days: Math.max(1, Math.floor(Number(o.days) || 1)),
+              ...(typeof o.daysDone === 'number' && Number.isFinite(o.daysDone)
+                ? { daysDone: Math.max(0, Math.floor(o.daysDone)) }
+                : {}),
+              startDay: Math.max(0, Math.floor(Number(o.startDay) || 0)),
+              endDay: Math.max(0, Math.floor(Number(o.endDay) || 0)),
+              by: oBy,
+              status: oStatus,
+              ...(typeof o.movedTotal === 'number' && Number.isFinite(o.movedTotal)
+                ? { movedTotal: Math.max(0, Math.floor(o.movedTotal)) }
+                : {}),
+              ...(typeof o.moverCarry === 'number' && Number.isFinite(o.moverCarry)
+                ? { moverCarry: Math.max(0, o.moverCarry) }
+                : {}),
+              ...(oLent.length > 0 ? { lentFleets: oLent } : {}),
+            });
+          }
+        }
+
+        const VALID_LOG_KINDS: ReadonlySet<ResidentsLogKind> = new Set([
+          'settle',
+          'relocate',
+          'refugee',
+          'camp',
+          'policy',
+          'fleet',
+        ]);
+        const cleanLog: ResidentsLogEntry[] = [];
+        if (Array.isArray(src.log)) {
+          for (const rawL of src.log) {
+            if (!rawL || typeof rawL !== 'object') continue;
+            const le = rawL as Partial<ResidentsLogEntry>;
+            if (typeof le.sectorId !== 'string' || !le.sectorId) continue;
+            if (!le.kind || !VALID_LOG_KINDS.has(le.kind)) continue;
+            cleanLog.push({
+              day: Math.max(0, Math.floor(Number(le.day) || 0)),
+              faction: le.faction === 'hostile' ? 'hostile' : 'allied',
+              kind: le.kind,
+              sectorId: le.sectorId,
+              ...(typeof le.otherId === 'string' && le.otherId ? { otherId: le.otherId } : {}),
+              n: Math.max(0, Math.floor(Number(le.n) || 0)),
+            });
+          }
+        }
+        const trimmedLog = cleanLog.length > 100 ? cleanLog.slice(-100) : cleanLog;
+
         const cleanResidents: PilotResidentsState = {
           transit,
           reputation: {
@@ -3788,6 +3925,9 @@ export function migrateSaveData(
           ...(Object.keys(carryOut).length > 0 ? { outsideRefugeeCarry: carryOut } : {}),
           ...(refusedMonth ? { refusedMonth } : {}),
           ...(leftMapMonth ? { leftMapMonth } : {}),
+          ...(cleanOrders.length > 0 ? { orders: cleanOrders } : {}),
+          ...(typeof src.ministryAuto === 'boolean' ? { ministryAuto: src.ministryAuto } : {}),
+          ...(trimmedLog.length > 0 ? { log: trimmedLog } : {}),
         };
         return { residents: cleanResidents };
       })(),

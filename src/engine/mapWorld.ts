@@ -81,6 +81,7 @@ import {
 import { applyYearlySettlementPass, getLoyaltyPct } from './residentMood';
 import { runMonthlyRefugeePolicyTick } from './residentMigration';
 import { applyMonthlySocialFundTick } from './refugeeCamp';
+import { runMinistryAutoRelocation } from './relocation';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -927,6 +928,13 @@ export function advanceCampaignMonth(
           ].slice(-newsCap),
         };
       }
+      const ministryMonthRes = runMinistryAutoRelocation(
+        nextPilotEcon,
+        econWorldDay,
+        { baseLife: resolvedLifeCfg },
+        { nodes: allNodes }
+      );
+      nextPilotEcon = ministryMonthRes.pilot;
       nextPilotEcon = applyMonthlyPopReportRollover(
         nextPilotEcon,
         resolvedLifeCfg,

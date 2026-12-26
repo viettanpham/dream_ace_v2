@@ -116,6 +116,7 @@ import {
 import { getEffectiveBattleCeiling } from '../engine/battleSize';
 import {
   getCommanderPickOptions,
+  getCommanderPosition,
   isCommanderFleet,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
@@ -3011,6 +3012,10 @@ export function MapView() {
                         selectedSector.id,
                         adminConfig
                       );
+                      const commanderPosId = getCommanderPosition(
+                        pilot,
+                        adminConfig
+                      );
                       const cmdrManualAvail =
                         cmdrPickOpts.posted + escortReadyTotal;
                       const cmdrAutoAvail = cmdrPickOpts.max;
@@ -3461,27 +3466,65 @@ export function MapView() {
                                   </button>
                                 </div>
                               </div>
-                              <p
+                              <div
                                 data-testid={`map-option-escort-live-${opt.kind}`}
-                                className="text-[11px] font-mono-nums text-slate-300 break-words"
+                                className="flex flex-col gap-0.5 text-[11px] font-mono-nums text-slate-300 break-words whitespace-normal min-w-0 max-w-full"
                               >
-                                {manualFreePlaces <= 0
-                                  ? supportsAuto && autoMissionRef
-                                    ? `${t('battle.cmdrOptionManualFull', {
-                                        n: manualCeiling,
-                                      })} · ${t('battle.cmdrOptionLineAuto', {
+                                <p
+                                  data-testid={`map-option-escort-live-manual-${opt.kind}`}
+                                  className="break-words whitespace-normal"
+                                >
+                                  {manualFreePlaces <= 0
+                                    ? t('battle.cmdrOptionManualFull', {
+                                        cmdr: cmdrSquadCount,
+                                        max: manualCeiling,
+                                      })
+                                    : t('battle.cmdrOptionLineManual', {
+                                        base: liveBaseJoined,
+                                        fleet: effectiveManualCount,
+                                        cmdr: cmdrSquadCount,
+                                      })}
+                                </p>
+                                {supportsAuto && autoMissionRef && (
+                                  <>
+                                    <p
+                                      data-testid={`map-option-escort-live-auto-${opt.kind}`}
+                                      className="break-words whitespace-normal"
+                                    >
+                                      {t('battle.cmdrOptionLineAuto', {
                                         base: autoBaseEst,
                                         fleet: effectiveAutoCount,
-                                      })}`
-                                    : t('battle.cmdrOptionManualFull', {
-                                        n: manualCeiling,
-                                      })
-                                  : t('battle.cmdrOptionLineManual', {
-                                      base: liveBaseJoined,
-                                      fleet: effectiveManualCount,
-                                      cmdr: cmdrSquadCount,
-                                    })}
-                              </p>
+                                      })}
+                                    </p>
+                                    {effectiveAutoCount === 0 && autoMax === 0 && (
+                                      <p
+                                        data-testid={`map-option-escort-auto-reason-${opt.kind}`}
+                                        className="text-[11px] text-amber-300/90 break-words whitespace-normal"
+                                      >
+                                        {Math.max(0, autoTotalEst - autoLeadGear) <= 0
+                                          ? t('battle.cmdrOptionAutoNoPlace')
+                                          : cmdrAutoAvail <= 0 &&
+                                            escortReadyTotal > 0 &&
+                                            commanderPosId &&
+                                            commanderPosId !== selectedSector.id &&
+                                            cmdrPickOpts.posted <= 0
+                                          ? t('battle.cmdrOptionAutoElsewhere', {
+                                              currentBase: getSectorName(
+                                                lang,
+                                                commanderPosId
+                                              ),
+                                              thisBase: getSectorName(
+                                                lang,
+                                                selectedSector.id
+                                              ),
+                                              n: escortReadyTotal,
+                                            })
+                                          : t('battle.cmdrOptionAutoNoReady')}
+                                      </p>
+                                    )}
+                                  </>
+                                )}
+                              </div>
                             </div>
                           )}
                           {!matchingAutoRun &&

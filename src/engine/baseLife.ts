@@ -73,6 +73,10 @@ import {
   maybeRequestCampRelief,
   runDailyCampStep,
 } from './refugeeCamp';
+import {
+  runDailyRelocationStep,
+  runMinistryAutoRelocation,
+} from './relocation';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import {
   completeFinishedBuildingsForLife,
@@ -894,6 +898,21 @@ export function sanitizeBaseLifeState(
       ? clamp(src.campSharePct, 0, 100)
       : undefined;
   const campShareManual = src.campShareManual === true ? true : undefined;
+  let busyFleets: BaseLifeState['busyFleets'] = undefined;
+  if (Array.isArray(src.busyFleets) && src.busyFleets.length > 0) {
+    const cleanedBusy: NonNullable<BaseLifeState['busyFleets']> = [];
+    for (const item of src.busyFleets) {
+      if (!item || typeof item !== 'object') continue;
+      const b = item as { orderId?: unknown; untilDay?: unknown };
+      if (typeof b.orderId !== 'string' || b.orderId.length === 0) continue;
+      if (typeof b.untilDay !== 'number' || !Number.isFinite(b.untilDay)) continue;
+      cleanedBusy.push({
+        orderId: b.orderId,
+        untilDay: Math.max(0, Math.floor(b.untilDay)),
+      });
+    }
+    if (cleanedBusy.length > 0) busyFleets = cleanedBusy;
+  }
 
   return {
     tier,
@@ -927,6 +946,7 @@ export function sanitizeBaseLifeState(
     ...(socialFundPoolYear !== undefined ? { socialFundPoolYear } : {}),
     ...(campSharePct !== undefined ? { campSharePct } : {}),
     ...(campShareManual !== undefined ? { campShareManual } : {}),
+    ...(busyFleets !== undefined ? { busyFleets } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
@@ -2992,12 +3012,50 @@ export function runLifeUpdate(
         { baseTypesCfg, nodes }
       );
     }
+    const relocDaily = runDailyRelocationStep(
+      pilotAfterBases,
+      safeDay,
+      Math.max(1, maxSteppedDays),
+      { ...(fullAdminConfig ?? {}), baseLife: cfg },
+      { nodes }
+    );
+    pilotAfterBases = relocDaily.pilot;
+    if (relocDaily.news.length > 0) {
+      emittedNews.push(...relocDaily.news);
+    }
+
+    const hadCampBefore = new Set<string>();
+    for (const node of nodes) {
+      if ((pilotAfterBases.baseStates?.[node.id]?.life?.camp?.pop ?? 0) > 0) {
+        hadCampBefore.add(node.id);
+      }
+    }
+
     pilotAfterBases = processResidentTransitArrivals(
       pilotAfterBases,
       safeDay,
       cfg,
       { baseTypesCfg, nodes }
     );
+
+    const newlyOpenedCampIds: string[] = [];
+    for (const node of nodes) {
+      if (
+        !hadCampBefore.has(node.id) &&
+        (pilotAfterBases.baseStates?.[node.id]?.life?.camp?.pop ?? 0) > 0
+      ) {
+        newlyOpenedCampIds.push(node.id);
+      }
+    }
+    if (newlyOpenedCampIds.length > 0) {
+      const ministryCampRes = runMinistryAutoRelocation(
+        pilotAfterBases,
+        safeDay,
+        { ...(fullAdminConfig ?? {}), baseLife: cfg },
+        { onlySectorIds: newlyOpenedCampIds, baseTypesCfg, nodes }
+      );
+      pilotAfterBases = ministryCampRes.pilot;
+    }
   }
 
   // P2-6a ITEM 3 & 4: Government auto-upgrade trai_tam_cu & monthly camp relief (both factions)

@@ -4515,6 +4515,10 @@ export const EN_TRANSLATIONS = {
     'Commander transferred {amount} CR from Social Fund to {sector} base fund.',
   'worldNews.residents_social_transfer_gov':
     '{sector} government drew {amount} CR from Social Fund to cover upkeep.',
+  'worldNews.residents_relocate_ministry':
+    'Ministry of Civil Affairs: relocate {from} → {to} ({fleets} fleets, {days} days)',
+  'worldNews.residents_relocate_ministry_via':
+    'Ministry of Civil Affairs: relocate {from} → {to} via {via} ({fleets} fleets, {days} days)',
   'worldNews.nm_share':
     'Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
   'worldNews.nm_share_hostile':
@@ -9094,9 +9098,12 @@ export const EN_TRANSLATIONS = {
   'battle.escortIncAria': 'Increase escort GEAR joining battle',
   'battle.escortLiveLine': 'Allies {total} = commander {own} + base {base} + escort {escort} · {stay} stay at base',
   'battle.cmdrOptionRowLabel': 'Commander fleet joining:',
-  'battle.cmdrOptionLineAuto': 'Base {base} · Fleet {fleet}',
-  'battle.cmdrOptionLineManual': 'Base {base} · Fleet {fleet} · Commander {cmdr}',
-  'battle.cmdrOptionManualFull': 'Commander squad already fills all {n} slots',
+  'battle.cmdrOptionLineAuto': 'Auto deploy: base {base} · fleet {fleet}',
+  'battle.cmdrOptionLineManual': 'Manual: base {base} · fleet {fleet} · commander {cmdr}',
+  'battle.cmdrOptionManualFull': 'Manual: commander squad has {cmdr} GEAR, battle only takes {max} slots so no fleet joins',
+  'battle.cmdrOptionAutoElsewhere': 'Commander is at {currentBase}. Fight 1 battle at {thisBase} to station here so escort fleets can join (ready escort: {n} GEAR)',
+  'battle.cmdrOptionAutoNoReady': 'No ready VSS Commander fleet',
+  'battle.cmdrOptionAutoNoPlace': 'Battle slots are full',
   'summary.cmdrContribution': 'including ~{amount} CR from VSS Commander fleets',
   'cmdr.taskForce.label': 'Task force',
   'cmdr.taskForce.status.gathering': 'Gathering',

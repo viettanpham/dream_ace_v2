@@ -20,6 +20,7 @@ import type {
   RefugeePolicyValue,
   ResidentTransitEntry,
   ResidentTransitKind,
+  ResidentsLogEntry,
   SectorDefinition,
   WorldNewsEntry,
 } from '../types/game';
@@ -97,7 +98,34 @@ export function ensurePilotResidents(
       : {}),
     ...(raw.refusedMonth ? { refusedMonth: { ...raw.refusedMonth } } : {}),
     ...(raw.leftMapMonth ? { leftMapMonth: { ...raw.leftMapMonth } } : {}),
+    ...(Array.isArray(raw.orders)
+      ? { orders: raw.orders.map((o) => ({ ...o, legs: [...(o.legs ?? [])] })) }
+      : {}),
+    ...(typeof raw.ministryAuto === 'boolean'
+      ? { ministryAuto: raw.ministryAuto }
+      : {}),
+    ...(Array.isArray(raw.log)
+      ? { log: raw.log.map((l) => ({ ...l })) }
+      : {}),
   };
+}
+
+function pushResidentLogLocal(
+  log: ResidentsLogEntry[],
+  entry: ResidentsLogEntry
+): ResidentsLogEntry[] {
+  const next = [
+    ...log,
+    {
+      day: Math.max(0, Math.floor(entry.day)),
+      faction: entry.faction,
+      kind: entry.kind,
+      sectorId: entry.sectorId,
+      ...(entry.otherId ? { otherId: entry.otherId } : {}),
+      n: Math.max(0, Math.floor(entry.n)),
+    },
+  ];
+  return next.length > 100 ? next.slice(next.length - 100) : next;
 }
 
 export function getFactionReputation(
@@ -227,6 +255,8 @@ export function mergeTransitEntry(
   const count = Math.max(0, Math.floor(entry.count));
   if (count <= 0 || !entry.to) return transit;
   const redirected = entry.redirected === true;
+  const relayFinalTo = entry.relayFinalTo || undefined;
+  const relayOrderId = entry.relayOrderId || undefined;
   const idx = transit.findIndex(
     (t) =>
       t.faction === entry.faction &&
@@ -234,7 +264,9 @@ export function mergeTransitEntry(
       t.to === entry.to &&
       t.arriveDay === entry.arriveDay &&
       t.kind === entry.kind &&
-      Boolean(t.redirected) === redirected
+      Boolean(t.redirected) === redirected &&
+      (t.relayFinalTo || undefined) === relayFinalTo &&
+      (t.relayOrderId || undefined) === relayOrderId
   );
   if (idx >= 0) {
     const next = transit.slice();
@@ -251,6 +283,13 @@ export function mergeTransitEntry(
       arriveDay: Math.max(0, Math.floor(entry.arriveDay)),
       kind: entry.kind,
       ...(redirected ? { redirected: true } : {}),
+      ...(relayFinalTo ? { relayFinalTo } : {}),
+      ...(typeof entry.relayNextDays === 'number' &&
+      Number.isFinite(entry.relayNextDays) &&
+      entry.relayNextDays > 0
+        ? { relayNextDays: Math.floor(entry.relayNextDays) }
+        : {}),
+      ...(relayOrderId ? { relayOrderId } : {}),
     },
   ];
 }
@@ -1075,6 +1114,9 @@ export function processResidentTransitArrivals(
     allied: residents.leftMapMonth?.allied ?? 0,
     hostile: residents.leftMapMonth?.hostile ?? 0,
   };
+  let nextLog: ResidentsLogEntry[] = Array.isArray(residents.log)
+    ? residents.log.slice()
+    : [];
 
   const getNode = (id: string) =>
     opts?.nodes?.find((n) => n.id === id) ?? getMapNodeById(id);
@@ -1324,6 +1366,28 @@ export function processResidentTransitArrivals(
       continue;
     }
 
+    // P2-6b ITEM 4: Smart relay arrival at intermediate logistics hub D -> forward to second leg D -> E
+    if (
+      entry.kind === 'relocate' &&
+      entry.relayFinalTo &&
+      entry.relayFinalTo !== entry.to
+    ) {
+      const finalSt = nextBaseStates[entry.relayFinalTo];
+      if (finalSt && finalSt.faction === entry.faction && finalSt.life) {
+        const leg2Days = Math.max(1, Math.floor(entry.relayNextDays ?? 1));
+        remainingTransit = mergeTransitEntry(remainingTransit, {
+          faction: entry.faction,
+          from: entry.to,
+          to: entry.relayFinalTo,
+          count: entry.count,
+          arriveDay: safeDay + leg2Days,
+          kind: 'relocate',
+          ...(entry.relayOrderId ? { relayOrderId: entry.relayOrderId } : {}),
+        });
+        continue;
+      }
+    }
+
     // Regular migrate / relocate arrival: housing is physical cap (overflow into already-deployed camp if room)
     const housingTake = Math.min(entry.count, freeHousing);
     const campTake = campCfg.enabled
@@ -1367,6 +1431,16 @@ export function processResidentTransitArrivals(
         ...destState,
         life: updatedLife,
       };
+      if (entry.kind === 'relocate') {
+        nextLog = pushResidentLogLocal(nextLog, {
+          day: safeDay,
+          faction: destFaction,
+          kind: 'relocate',
+          sectorId: entry.to,
+          otherId: entry.from || undefined,
+          n: housingTake + campTake,
+        });
+      }
     }
     const overflow = entry.count - housingTake - campTake;
     if (overflow > 0) {
@@ -1430,6 +1504,7 @@ export function processResidentTransitArrivals(
       ...(leftMapMonth.allied > 0 || leftMapMonth.hostile > 0
         ? { leftMapMonth }
         : {}),
+      ...(nextLog.length > 0 ? { log: nextLog } : {}),
     },
   };
 

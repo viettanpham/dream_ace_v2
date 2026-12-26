@@ -111,6 +111,14 @@ import {
   type TransferSocialFundResult,
 } from '../engine/refugeeCamp';
 import {
+  cancelRelocationOrder as applyCancelRelocationOrder,
+  createRelocationOrder as applyCreateRelocationOrder,
+  requestFleetLoan as applyRequestFleetLoan,
+  setMinistryAuto as applySetMinistryAuto,
+  type CreateRelocationOrderResult,
+  type FleetLoanResult,
+} from '../engine/relocation';
+import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
   computeRepairFee,
@@ -1330,6 +1338,19 @@ interface GameStoreState {
     sectorId: string,
     amount: number
   ) => TransferSocialFundResult;
+  createRelocationOrder: (
+    from: string,
+    to: string,
+    fleets?: number,
+    days?: number
+  ) => CreateRelocationOrderResult;
+  cancelRelocationOrder: (id: string) => void;
+  setMinistryAuto: (on: boolean) => void;
+  requestFleetLoan: (
+    originId: string,
+    needed: number,
+    orderId?: string
+  ) => FleetLoanResult;
   recallCmdrLoan: (
     fleetId: string,
     sectorId: string,
@@ -8120,6 +8141,77 @@ export const useGameStore = create<GameStoreState>()(
           rawCfg: state.adminConfig.baseLife,
         });
         if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      createRelocationOrder: (from, to, fleets, days) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const res = applyCreateRelocationOrder(
+          state.pilot,
+          from,
+          to,
+          currentDay,
+          state.adminConfig,
+          {
+            fleets,
+            days,
+            by: 'chi_huy',
+          }
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      cancelRelocationOrder: (id) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const nextPilot = applyCancelRelocationOrder(
+          state.pilot,
+          id,
+          currentDay
+        );
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+      },
+
+      setMinistryAuto: (on) => {
+        const state = get();
+        const nextPilot = applySetMinistryAuto(state.pilot, on);
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+      },
+
+      requestFleetLoan: (originId, needed, orderId) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const defaultDays =
+          state.adminConfig.baseLife?.relocation?.days ?? 10;
+        const res = applyRequestFleetLoan(
+          state.pilot,
+          originId,
+          needed,
+          orderId || `loan_${currentDay}_${originId}`,
+          currentDay,
+          defaultDays,
+          state.adminConfig
+        );
+        if (res.lentTotal > 0 && res.pilot !== state.pilot) {
           set({ pilot: res.pilot, hasSaveData: true });
         }
         return res;

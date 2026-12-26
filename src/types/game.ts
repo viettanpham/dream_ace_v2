@@ -530,6 +530,82 @@ export interface ResidentTransitEntry {
   kind: ResidentTransitKind;
   /** Internal marker: true after a refugee group has already been redirected once. */
   redirected?: boolean;
+  /** P2-6b: Final destination when waiting/transiting through a smart relay logistics hub. */
+  relayFinalTo?: string;
+  /** P2-6b: Days for the second relay leg D -> E. */
+  relayNextDays?: number;
+  /** P2-6b: Associated relocation order id for relay continuity. */
+  relayOrderId?: string;
+}
+
+export type RelocationOrderActor = 'chi_huy' | 'bo_an_dan';
+export type RelocationOrderStatus = 'active' | 'done' | 'cancelled';
+
+export interface RelocationOrderLeg {
+  from: string;
+  to: string;
+  kind: TravelLegKind;
+  days: number;
+  piratePenalty?: boolean;
+  dangerPenalty?: boolean;
+  /** Relay segment index (0 = direct or A->D, 1 = relay D->E). */
+  segmentIndex?: number;
+}
+
+export interface RelocationLentFleetRecord {
+  lenderId: string;
+  count: number;
+  arriveOriginDay: number;
+  returnHomeDay: number;
+}
+
+export interface RelocationOrder {
+  id: string;
+  faction: 'allied' | 'hostile';
+  from: string;
+  to: string;
+  /** Optional relay logistics base D for A -> D -> E smart relay. */
+  relayVia?: string;
+  legs: RelocationOrderLeg[];
+  /** Effective route days for first/direct segment (A->B or A->D). */
+  routeDays: number;
+  /** Effective route days for relay second segment (D->E) when relayVia is set. */
+  relaySecondLegDays?: number;
+  /** Origin + lent fleets committed to the first segment. */
+  fleets: number;
+  /** Fleets committed at relay base D for the second segment. */
+  relayFleets?: number;
+  /** Duration of the order in days (default 10). */
+  days: number;
+  /** Number of days already executed (0..days). */
+  daysDone?: number;
+  startDay: number;
+  endDay: number;
+  by: RelocationOrderActor;
+  status: RelocationOrderStatus;
+  /** Total movers dispatched so far. */
+  movedTotal?: number;
+  /** Fractional carry for daily movers. */
+  moverCarry?: number;
+  /** Lent fleet records supporting this order. */
+  lentFleets?: RelocationLentFleetRecord[];
+}
+
+export type ResidentsLogKind =
+  | 'settle'
+  | 'relocate'
+  | 'refugee'
+  | 'camp'
+  | 'policy'
+  | 'fleet';
+
+export interface ResidentsLogEntry {
+  day: number;
+  faction: 'allied' | 'hostile';
+  kind: ResidentsLogKind;
+  sectorId: string;
+  otherId?: string;
+  n: number;
 }
 
 export interface PilotResidentsState {
@@ -543,6 +619,12 @@ export interface PilotResidentsState {
   /** Monthly counters for refugees refused or leaving the map (for news summary). */
   refusedMonth?: { allied: number; hostile: number };
   leftMapMonth?: { allied: number; hostile: number };
+  /** P2-6b: Relocation orders (di dân) across both factions. */
+  orders?: RelocationOrder[];
+  /** P2-6b: Allied Bộ An dân auto toggle (optional; defaults to config.relocation.ministryAuto). */
+  ministryAuto?: boolean;
+  /** P2-6b: Last 100 resident & transport fleet log entries. */
+  log?: ResidentsLogEntry[];
 }
 
 export interface BaseLifeLastPopMonth extends BaseLifePopMonthCounters {
@@ -567,6 +649,11 @@ export interface BaseLifeLastNmMonth {
   spent: number;
   sold: number;
   month?: number;
+}
+
+export interface BaseBusyTransportFleet {
+  orderId: string;
+  untilDay: number;
 }
 
 export interface BaseLifeState {
@@ -618,6 +705,8 @@ export interface BaseLifeState {
   campSharePct?: number;
   /** P2-6a: True when chỉ huy manually set campSharePct. */
   campShareManual?: boolean;
+  /** P2-6b: Busy transport fleets assigned to relocation/lending/relay orders. */
+  busyFleets?: BaseBusyTransportFleet[];
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -5086,6 +5175,34 @@ export interface BaseLifeCampConfig {
   autoUpgradeInteriorPct: number;
 }
 
+export interface BaseLifeTransportConfig {
+  enabled: boolean;
+  crewPerFleet: number;
+  fleetsPerMk: number;
+  logisticsTypes: BaseType[];
+  capitalStartFleets: number;
+  capitalPerModuleLevel: number;
+  capitalPerMk: number;
+  hubPerBac: number;
+  logisticsCenterAtBac: number[];
+}
+
+export interface BaseLifeRelocationConfig {
+  enabled: boolean;
+  pctPerFleetPerDay: number;
+  days: number;
+  costPer100: number;
+  consentBase: number;
+  consentLowLoyalty: number;
+  consentHappyTarget: number;
+  consentPerHopMinus: number;
+  consentMin: number;
+  pirateLegDays: number;
+  pirateLegPctMinus: number;
+  dangerLegDays: number;
+  ministryAuto: boolean;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -5110,6 +5227,8 @@ export interface BaseLifeConfig {
   mood?: BaseLifeMoodConfig;
   migration2?: BaseLifeMigration2Config;
   camp?: BaseLifeCampConfig;
+  transport?: BaseLifeTransportConfig;
+  relocation?: BaseLifeRelocationConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

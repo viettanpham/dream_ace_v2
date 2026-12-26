@@ -32,6 +32,7 @@ import {
 import { getBaseModifiers } from './baseModifiers';
 import { getBaseMk, getBaseTypeRow } from './baseTypes';
 import { getBaseEffectivePopCap } from './capitalScale';
+import { computeTransportCrewsForBaseJobs } from './transportFleets';
 import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
@@ -439,7 +440,10 @@ export function computeBuildingJobAllocations(
         safeLife.support.damagedUntil.length
       : 0);
   const gearCrews = totalGears * Math.max(0, cfg.population?.crewPerGear ?? 0);
-  const transportCrews = Math.max(0, Math.floor(hooks?.transportCrews ?? 0));
+  const transportCrews =
+    hooks?.transportCrews !== undefined
+      ? Math.max(0, Math.floor(hooks.transportCrews))
+      : computeTransportCrewsForBaseJobs(safeLife, baseType, cfg);
   const workforce = Math.max(
     0,
     Math.floor((rawPop * jobsCfg.workforcePct) / 100) - gearCrews - transportCrews

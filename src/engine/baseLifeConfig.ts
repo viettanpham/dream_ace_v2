@@ -37,6 +37,7 @@ import type {
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
   BaseLifePopulationConfig,
+  BaseLifeRelocationConfig,
   BaseLifeSecurityBand,
   BaseLifeSecurityBandKey,
   BaseLifeSecurityConfig,
@@ -47,6 +48,7 @@ import type {
   BaseLifeTierConfig,
   BaseLifeTradeConfig,
   BaseLifeTraitsConfig,
+  BaseLifeTransportConfig,
   BaseType,
   BuildingJobGroup,
 } from '../types/game';
@@ -627,6 +629,32 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     autoUpgradeFrontlinePct: 50,
     autoUpgradeInteriorPct: 80,
   },
+  transport: {
+    enabled: true,
+    crewPerFleet: 500,
+    fleetsPerMk: 2,
+    logisticsTypes: ['logistics_hub', 'transit_station', 'gate_station'],
+    capitalStartFleets: 50,
+    capitalPerModuleLevel: 1,
+    capitalPerMk: 10,
+    hubPerBac: 1,
+    logisticsCenterAtBac: [3, 5],
+  },
+  relocation: {
+    enabled: true,
+    pctPerFleetPerDay: 3,
+    days: 10,
+    costPer100: 1,
+    consentBase: 30,
+    consentLowLoyalty: 40,
+    consentHappyTarget: 30,
+    consentPerHopMinus: 5,
+    consentMin: 5,
+    pirateLegDays: 1,
+    pirateLegPctMinus: 0.5,
+    dangerLegDays: 1,
+    ministryAuto: true,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -1056,6 +1084,8 @@ export function cloneBaseLifeConfig(
     mood: sanitizeBaseLifeMoodConfig(cfg.mood),
     migration2: sanitizeBaseLifeMigration2Config(cfg.migration2),
     camp: sanitizeBaseLifeCampConfig(cfg.camp),
+    transport: sanitizeBaseLifeTransportConfig(cfg.transport),
+    relocation: sanitizeBaseLifeRelocationConfig(cfg.relocation),
   };
 }
 
@@ -1715,6 +1745,8 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     mood: sanitizeBaseLifeMoodConfig(obj.mood),
     migration2: sanitizeBaseLifeMigration2Config(obj.migration2),
     camp: sanitizeBaseLifeCampConfig(obj.camp),
+    transport: sanitizeBaseLifeTransportConfig(obj.transport),
+    relocation: sanitizeBaseLifeRelocationConfig(obj.relocation),
   };
 }
 
@@ -2396,6 +2428,147 @@ export function sanitizeBaseLifeCampConfig(
     ),
   };
 }
+
+export const DEFAULT_BASE_LIFE_TRANSPORT_CONFIG: BaseLifeTransportConfig = {
+  enabled: true,
+  crewPerFleet: 500,
+  fleetsPerMk: 2,
+  logisticsTypes: ['logistics_hub', 'transit_station', 'gate_station'],
+  capitalStartFleets: 50,
+  capitalPerModuleLevel: 1,
+  capitalPerMk: 10,
+  hubPerBac: 1,
+  logisticsCenterAtBac: [3, 5],
+};
+
+export function sanitizeBaseLifeTransportConfig(
+  raw: unknown
+): BaseLifeTransportConfig {
+  const def = DEFAULT_BASE_LIFE_TRANSPORT_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeTransportConfig>)
+      : {};
+
+  let logisticsTypes: BaseType[] = [...def.logisticsTypes];
+  if (Array.isArray(src.logisticsTypes)) {
+    const valid = src.logisticsTypes.filter((t): t is BaseType =>
+      (ALL_BASE_TYPES as readonly string[]).includes(String(t))
+    );
+    logisticsTypes = Array.from(new Set(valid));
+  }
+
+  let logisticsCenterAtBac: number[] = [...def.logisticsCenterAtBac];
+  if (Array.isArray(src.logisticsCenterAtBac)) {
+    const cleaned = src.logisticsCenterAtBac
+      .map((v) => clampInt(v, 0, 1, 999_999_999))
+      .filter((v) => v >= 1);
+    logisticsCenterAtBac = Array.from(new Set(cleaned)).sort((a, b) => a - b);
+  }
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    crewPerFleet: clampInt(src.crewPerFleet, def.crewPerFleet, 0, 999_999_999),
+    fleetsPerMk: clampInt(src.fleetsPerMk, def.fleetsPerMk, 0, 999_999_999),
+    logisticsTypes,
+    capitalStartFleets: clampInt(
+      src.capitalStartFleets,
+      def.capitalStartFleets,
+      0,
+      999_999_999
+    ),
+    capitalPerModuleLevel: clampInt(
+      src.capitalPerModuleLevel,
+      def.capitalPerModuleLevel,
+      0,
+      999_999_999
+    ),
+    capitalPerMk: clampInt(src.capitalPerMk, def.capitalPerMk, 0, 999_999_999),
+    hubPerBac: clampInt(src.hubPerBac, def.hubPerBac, 0, 999_999_999),
+    logisticsCenterAtBac,
+  };
+}
+
+export const DEFAULT_BASE_LIFE_RELOCATION_CONFIG: BaseLifeRelocationConfig = {
+  enabled: true,
+  pctPerFleetPerDay: 3,
+  days: 10,
+  costPer100: 1,
+  consentBase: 30,
+  consentLowLoyalty: 40,
+  consentHappyTarget: 30,
+  consentPerHopMinus: 5,
+  consentMin: 5,
+  pirateLegDays: 1,
+  pirateLegPctMinus: 0.5,
+  dangerLegDays: 1,
+  ministryAuto: true,
+};
+
+export function sanitizeBaseLifeRelocationConfig(
+  raw: unknown
+): BaseLifeRelocationConfig {
+  const def = DEFAULT_BASE_LIFE_RELOCATION_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeRelocationConfig>)
+      : {};
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    pctPerFleetPerDay: clampFloat(
+      src.pctPerFleetPerDay,
+      def.pctPerFleetPerDay,
+      0,
+      100
+    ),
+    days: clampInt(src.days, def.days, 1, 999_999_999),
+    costPer100: clampFloat(src.costPer100, def.costPer100, 0, 999_999_999),
+    consentBase: clampFloat(src.consentBase, def.consentBase, 0, 100),
+    consentLowLoyalty: clampFloat(
+      src.consentLowLoyalty,
+      def.consentLowLoyalty,
+      0,
+      100
+    ),
+    consentHappyTarget: clampFloat(
+      src.consentHappyTarget,
+      def.consentHappyTarget,
+      0,
+      100
+    ),
+    consentPerHopMinus: clampFloat(
+      src.consentPerHopMinus,
+      def.consentPerHopMinus,
+      0,
+      100
+    ),
+    consentMin: clampFloat(src.consentMin, def.consentMin, 0, 100),
+    pirateLegDays: clampInt(
+      src.pirateLegDays,
+      def.pirateLegDays,
+      0,
+      999_999_999
+    ),
+    pirateLegPctMinus: clampFloat(
+      src.pirateLegPctMinus,
+      def.pirateLegPctMinus,
+      0,
+      100
+    ),
+    dangerLegDays: clampInt(
+      src.dangerLegDays,
+      def.dangerLegDays,
+      0,
+      999_999_999
+    ),
+    ministryAuto:
+      typeof src.ministryAuto === 'boolean'
+        ? src.ministryAuto
+        : def.ministryAuto,
+  };
+}
+
 
 
 

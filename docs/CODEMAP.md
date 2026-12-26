@@ -2326,3 +2326,24 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — P2-6a added `worldNews.residents_camp_closed`, `worldNews.residents_social_transfer_commander`, `worldNews.residents_social_transfer_gov`
 - docs/design/WORLD-LIFE.md — P2-6a appended `PHẦN 2 — P2-6a` refugee camp, feeding tiers, social fund, auto-upgrade, and relief summary
 - src/engine/__tests__/refugeeCampP26a.test.ts — P2-6a new 5-test suite covering overflow deploy + `camp.enabled` false parity, 50% occupancy penalties, 287 CR/day marginal feed split, 1.100 CR social fund inflow & pool drain, and frontline vs interior 55% auto-upgrade
+
+- src/components/MapView.tsx — P2-6b ITEM 0 split Commander fleet row into two separate lines (`map-option-escort-live-manual-*`, `map-option-escort-live-auto-*`) with explicit manual/auto 0-fleet reasons (`map-option-escort-auto-reason-*`) and 360px wrapping
+- src/components/__tests__/autoMissionCmdrP25.test.tsx — P2-6b ITEM 0 updated case-insensitive assertions for the updated `"Đánh tay: căn cứ ... · hạm ..."` wording
+- src/components/__tests__/cmdrRowP26b.test.tsx — P2-6b ITEM 0 new test verifying both lines and the commander-elsewhere reason with both base names
+- src/types/game.ts — P2-6b added `BaseLifeTransportConfig`, `BaseLifeRelocationConfig`, `BaseBusyTransportFleet`, `RelocationOrder*`, `ResidentsLog*`, and optional fields on `BaseLifeConfig`, `BaseLifeState`, `ResidentTransitEntry`, `PilotResidentsState`
+- src/engine/baseEffects.ts — P2-6b promoted `transportFleets` from `'later'` to `'active'`
+- src/engine/baseLifeConfig.ts — P2-6b added `DEFAULT_BASE_LIFE_TRANSPORT_CONFIG`, `sanitizeBaseLifeTransportConfig()`, `DEFAULT_BASE_LIFE_RELOCATION_CONFIG`, `sanitizeBaseLifeRelocationConfig()`
+- src/engine/transportFleets.ts — P2-6b new pure engine for per-base transport fleet capacity (normal, logistics x2, capital, Hub/logistics center), crewed active fleets (`Thiếu thủy thủ`), `busyFleets` reserve/release/prune, and workforce crew hook
+- src/engine/baseJobs.ts — P2-6b wired `computeTransportCrewsForBaseJobs()` default for `hooks.transportCrews` when base has explicit transport buildings
+- src/engine/relocation.ts — P2-6b new pure engine for relocation orders (`computeRoute` own bases, flight-leg pirate/danger penalties, camp-first daily movers + consent, cost, transit `'relocate'`), fleet lending (`requestFleetLoan`), smart relay `A -> D -> E` (`planRelocationRoute` + shared `planSupplyShipmentRoute`), Bộ An dân auto (`runMinistryAutoRelocation`), and `pilot.residents.log` (last 100)
+- src/engine/residentMigration.ts — P2-6b preserved `orders`/`ministryAuto`/`log` and relay transit fields (`relayFinalTo`/`relayNextDays`/`relayOrderId`), forwarded leg-2 relay arrivals, and logged `'relocate'` arrivals
+- src/engine/baseLife.ts — P2-6b sanitized `busyFleets` in `sanitizeBaseLifeState()` and wired `runDailyRelocationStep()` + camp-opening `runMinistryAutoRelocation()` into `runLifeUpdate()`
+- src/engine/mapWorld.ts — P2-6b invoked `runMinistryAutoRelocation()` on month tick in `advanceCampaignMonth()`
+- src/engine/migration.ts — P2-6b preserved and sanitized `residents.{orders,ministryAuto,log}` (cap 100) and relay transit fields (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — P2-6b added `createRelocationOrder`, `cancelRelocationOrder`, `setMinistryAuto`, `requestFleetLoan` actions
+- src/utils/worldNewsFormat.ts — P2-6b formatted `residents` `relocate_ministry` news lines (with optional `qua <D>`)
+- src/i18n/vi.ts — P2-6b updated `battle.cmdrOption*` and added `battle.cmdrOptionAuto*`, `worldNews.residents_relocate_ministry*`
+- src/i18n/en.ts — P2-6b updated `battle.cmdrOption*` and added `battle.cmdrOptionAuto*`, `worldNews.residents_relocate_ministry*`
+- docs/design/WORLD-LIFE.md — P2-6b appended `PHẦN 2 — P2-6b` transport fleets, relocation, lending, relay, Bộ An dân, and log summary
+- src/engine/__tests__/transportRelocationP26b.test.ts — P2-6b new 5-test suite covering fleet counts/no-crew, pirate flight-leg penalties, smart relay + supply planner, consent 76% + switch OFF + log cap 100, and nearest-idle fleet lending
+
