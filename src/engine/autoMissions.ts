@@ -51,12 +51,15 @@ import {
   sanitizeForceCommitConfig,
 } from './forceCommit';
 import {
+  appendFleetLog,
   findFleetById,
+  getFleetSectorDisplayName,
   isCommanderFleet,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   sanitizeFleetSupportConfig,
 } from './fleets';
+import { runCommanderSelfFightForDay } from './fleetSelfFight';
 import {
   applyAutoMissionFleetLosses,
   applyCommanderWalletRewardShare,
@@ -67,6 +70,7 @@ import {
   lendFleetsForAutoMission,
   pruneCompletedCommanderLoans,
   reserveCommanderPickForAutoMission,
+  reserveSingleCommanderFleetForAutoMission,
   returnAutoMissionFleetGear,
   splitAutoMissionLossesBySize,
 } from './fleetSupport';
@@ -383,6 +387,10 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
       obj.paidExp >= 0
         ? Math.round(obj.paidExp)
         : undefined;
+    const selfFleetId =
+      typeof obj.selfFleetId === 'string' && obj.selfFleetId.trim().length > 0
+        ? obj.selfFleetId.trim()
+        : undefined;
 
     out.push({
       id: obj.id,
@@ -400,6 +408,7 @@ export function sanitizeAutoRuns(raw: unknown): AutoMissionRun[] | undefined {
       ...(paidCr !== undefined ? { paidCr } : {}),
       ...(paidWp !== undefined ? { paidWp } : {}),
       ...(paidExp !== undefined ? { paidExp } : {}),
+      ...(selfFleetId !== undefined ? { selfFleetId } : {}),
       ourStart,
       enemyStart,
       enemyLevel: Math.max(1, Math.round(Number(obj.enemyLevel) || 1)),
@@ -843,6 +852,8 @@ export function startAutoMissionRun(
     worldDayFloat?: number;
     markLastAutoPatrol?: boolean;
     cmdrPick?: number;
+    /** CMDR-SELF-1: When set, take commander GEAR from THIS fleet only and mark the run with selfFleetId. */
+    selfFleetId?: string;
   }
 ): StartAutoRunResult {
   const autoCfg = sanitizeAutoMissionsConfig(adminConfig?.autoMissions);
@@ -897,12 +908,33 @@ export function startAutoMissionRun(
     currentDay,
     adminConfig
   );
+  const selfFleetId =
+    faction === 'allied' &&
+    typeof opts?.selfFleetId === 'string' &&
+    opts.selfFleetId.trim().length > 0
+      ? opts.selfFleetId.trim()
+      : undefined;
+  const selfFleet = selfFleetId
+    ? pilot.fleets?.ally.find(
+        (f) => f.id === selfFleetId && isCommanderFleet(f)
+      )
+    : undefined;
+  if (selfFleetId && (!selfFleet || Math.floor(selfFleet.pool.ready) <= 0)) {
+    return { ok: false, reason: 'no_ready_gear', pilot };
+  }
+
   const fullBaseCount = baseGroupsFull.reduce((acc, g) => acc + g.total, 0);
-  const availCmdrGear =
-    faction === 'allied'
-      ? Math.max(0, getCommanderPickOptions(pilot, sectorId, adminConfig).max)
+  const availCmdrGear = selfFleet
+    ? Math.max(0, Math.floor(selfFleet.pool.ready))
+    : faction === 'allied'
+      ? Math.max(
+          0,
+          getCommanderPickOptions(pilot, sectorId, adminConfig, {
+            includeSelfRuns: false,
+          }).max
+        )
       : 0;
-  const hasExplicitCmdrPick = opts?.cmdrPick !== undefined;
+  const hasExplicitCmdrPick = !selfFleet && opts?.cmdrPick !== undefined;
   const requestedCmdrPick =
     hasExplicitCmdrPick &&
     faction === 'allied' &&
@@ -911,15 +943,17 @@ export function startAutoMissionRun(
     opts.cmdrPick > 0
       ? Math.min(Math.floor(opts.cmdrPick), availCmdrGear)
       : 0;
-  const totalAvailNationalHelpers = getTotalAvailableHelperGear(
-    pilot,
-    sectorId,
-    faction,
-    ref.kind,
-    adminConfig,
-    undefined,
-    { sourceId: ref.sourceId ?? undefined, currentDay, skipCommanderLoans: true }
-  );
+  const totalAvailNationalHelpers = selfFleet
+    ? 0
+    : getTotalAvailableHelperGear(
+        pilot,
+        sectorId,
+        faction,
+        ref.kind,
+        adminConfig,
+        undefined,
+        { sourceId: ref.sourceId ?? undefined, currentDay, skipCommanderLoans: true }
+      );
   const effectiveAvailCmdr = hasExplicitCmdrPick
     ? requestedCmdrPick
     : availCmdrGear;
@@ -1067,18 +1101,33 @@ export function startAutoMissionRun(
       )
     : Math.min(availCmdrGear, Math.max(0, targetTotal - leadCount));
 
+  if (selfFleet && cmdrTarget <= 0) {
+    return { ok: false, reason: 'no_ready_gear', pilot };
+  }
+
   if (cmdrTarget > 0 && faction === 'allied') {
-    const pickRes = reserveCommanderPickForAutoMission(
-      workingPilot,
-      sectorId,
-      cmdrTarget,
-      ref.kind,
-      currentDay,
-      adminConfig
-    );
+    const pickRes = selfFleet
+      ? reserveSingleCommanderFleetForAutoMission(
+          workingPilot,
+          selfFleet.id,
+          sectorId,
+          cmdrTarget,
+          adminConfig
+        )
+      : reserveCommanderPickForAutoMission(
+          workingPilot,
+          sectorId,
+          cmdrTarget,
+          ref.kind,
+          currentDay,
+          adminConfig
+        );
     workingPilot = pickRes.pilot;
     fleetGroups = [...pickRes.fleetGroups];
     cmdrLent = pickRes.picked;
+    if (selfFleet && cmdrLent <= 0) {
+      return { ok: false, reason: 'no_ready_gear', pilot };
+    }
   }
 
   if (hasExplicitCmdrPick) {
@@ -1236,6 +1285,7 @@ export function startAutoMissionRun(
           ...(cmdrKills !== undefined ? { cmdrKills } : {}),
         }
       : {}),
+    ...(selfFleet ? { selfFleetId: selfFleet.id } : {}),
     ourStart,
     enemyStart,
     enemyLevel,
@@ -1716,6 +1766,7 @@ export function finalizeAutoMissionRun(
   let cmdrWalletCr = 0;
   let cmdrWalletWp = 0;
   let cmdrWalletExp = 0;
+  const crBeforeSelfWallet = Math.max(0, Math.round(nextPilot.credits ?? 0));
   const resolveCmdrFleetMeta = () => {
     const firstCmdrFg = (run.fleetGroups ?? []).find(
       (fg) =>
@@ -1885,6 +1936,7 @@ export function finalizeAutoMissionRun(
             fleetLabel: meta.fleetLabel,
             sectorId: run.sectorId,
             day: safeDay,
+            skipFleetLog: Boolean(run.selfFleetId),
           },
           adminConfig
         );
@@ -1943,6 +1995,7 @@ export function finalizeAutoMissionRun(
         fleetLabel: meta.fleetLabel,
         sectorId: run.sectorId,
         day: safeDay,
+        skipFleetLog: Boolean(run.selfFleetId),
       },
       adminConfig
     );
@@ -1973,9 +2026,77 @@ export function finalizeAutoMissionRun(
     adminConfig?.baseBuffs
   );
 
-  // 6. News line in base log (allied bases, or visible log entry)
+  // CMDR-SELF-1 ITEM 4: Record fleet.selfStats & one fleetLog line for self runs (no daily worldNews)
+  if (run.selfFleetId && run.faction === 'allied') {
+    const crAfterSelfWallet = Math.max(0, Math.round(nextPilot.credits ?? 0));
+    const selfFl = findFleetById(nextPilot, run.selfFleetId);
+    const fleetName = selfFl?.name ?? run.selfFleetId;
+    const baseVi = getFleetSectorDisplayName(run.sectorId, 'vi');
+    const baseEn = getFleetSectorDisplayName(run.sectorId, 'en');
+    const outcomeVi = run.won ? 'thắng' : 'thua';
+    const outcomeEn = run.won ? 'victory' : 'defeat';
+    const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+    const selfLogEntry = {
+      day: safeDay,
+      faction: 'ally' as const,
+      fleetId: run.selfFleetId,
+      kind: 'battle' as const,
+      params: {
+        selfFight: true,
+        fleetName,
+        sectorId: run.sectorId,
+        baseNameVi: baseVi,
+        baseNameEn: baseEn,
+        won: Boolean(run.won),
+        cmdrCr: cmdrWalletCr,
+        cmdrWp: cmdrWalletWp,
+        cmdrExp: cmdrWalletExp,
+        crBefore: crBeforeSelfWallet,
+        crAfter: crAfterSelfWallet,
+      },
+      textVi: `${fleetName} tự đánh tại ${baseVi}: ${outcomeVi}, +${cmdrWalletCr} CR, +${cmdrWalletWp} WP, +${cmdrWalletExp} EXP vào ví chỉ huy (CR ${crBeforeSelfWallet} → ${crAfterSelfWallet})`,
+      textEn: `${fleetName} self-fought at ${baseEn}: ${outcomeEn}, +${cmdrWalletCr} CR, +${cmdrWalletWp} WP, +${cmdrWalletExp} EXP to commander wallet (CR ${crBeforeSelfWallet} → ${crAfterSelfWallet})`,
+    };
+
+    const currentMonth = Math.max(1, Math.floor(nextPilot.campaignMonth || 1));
+    const nextAlly = nextPilot.fleets?.ally.map((f) => {
+      if (f.id !== run.selfFleetId) return f;
+      const prev = f.selfStats;
+      const nextStats =
+        prev && prev.month === currentMonth
+          ? {
+              month: currentMonth,
+              cr: prev.cr + cmdrWalletCr,
+              wp: prev.wp + cmdrWalletWp,
+              exp: prev.exp + cmdrWalletExp,
+              battles: prev.battles + 1,
+            }
+          : {
+              month: currentMonth,
+              cr: cmdrWalletCr,
+              wp: cmdrWalletWp,
+              exp: cmdrWalletExp,
+              battles: 1,
+            };
+      return { ...f, selfStats: nextStats };
+    });
+
+    nextPilot = {
+      ...nextPilot,
+      ...(nextAlly && nextPilot.fleets
+        ? { fleets: { ...nextPilot.fleets, ally: nextAlly } }
+        : {}),
+      fleetLog: appendFleetLog(
+        nextPilot.fleetLog,
+        [selfLogEntry],
+        fleetsCfg.fleetLogSize
+      ),
+    };
+  }
+
+  // 6. News line in base log (allied bases, or visible log entry; suppressed for self runs)
   const news: WorldNewsEntry[] = [];
-  if (run.faction === 'allied') {
+  if (run.faction === 'allied' && !run.selfFleetId) {
     news.push({
       day: safeDay,
       kind: 'mission',
@@ -2277,6 +2398,19 @@ export function tickAutoMissionsForDay(
         changed = true;
       }
     }
+  }
+
+  // 3.5. CMDR-SELF-1 ITEM 2: Idle commander fleets self-fight ("Tự đánh")
+  const selfRes = runCommanderSelfFightForDay(
+    workingPilot,
+    safeDay,
+    adminConfig,
+    rng,
+    worldDayFloat
+  );
+  if (selfRes.changed) {
+    workingPilot = selfRes.pilot;
+    changed = true;
   }
 
   // 4. Advance any active auto runs up to `worldDayFloat`

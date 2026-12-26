@@ -8060,6 +8060,10 @@ export const EN_TRANSLATIONS = {
   'map.autoRun.reason.invalid_mission': 'Valid mission not found',
   'fleetSupport.cmdrWalletLine':
     '{fleet}: +{cr} CR, +{wp} WP, +{exp} EXP to commander wallet',
+  'fleetSupport.selfFightLogWin':
+    '{fleet} self-fought at {base}: victory, +{cr} CR, +{wp} WP, +{exp} EXP to commander wallet (CR {before} → {after})',
+  'fleetSupport.selfFightLogLose':
+    '{fleet} self-fought at {base}: defeat, +{cr} CR, +{wp} WP, +{exp} EXP to commander wallet (CR {before} → {after})',
   'fleetSupport.cmdrShareNote':
     'of which via VSS Commander fleet ({cmdr}/{total} GEAR)',
   'map.forces.toggle': 'Forces',

@@ -30,6 +30,7 @@ import { calculateBattleRewards } from './combatRewards';
 import {
   appendFleetLog,
   DEFAULT_FLEET_MISSION_PCT,
+  getCapitalSectorIdForFaction,
   getCommanderPickOptions,
   getCommanderPosition,
   getEligibleFleetsForSector,
@@ -1071,6 +1072,8 @@ export interface CommanderWalletRewardInput {
   fleetLabel?: string;
   sectorId?: string;
   day: number;
+  /** CMDR-SELF-1: When true, caller writes its own combined self-fight fleet log line. */
+  skipFleetLog?: boolean;
 }
 
 export interface CommanderWalletRewardResult extends CommanderRewardShareAmounts {
@@ -1161,13 +1164,21 @@ export function applyCommanderWalletRewardShare(
     credits: (pilot.credits ?? 0) + share.cmdrCr,
     warPoints: (pilot.warPoints ?? 0) + share.cmdrWp,
     gears: nextGears,
-    fleetLog: appendFleetLog(pilot.fleetLog, [logEntry], fleetsCfg.fleetLogSize),
+    ...(input.skipFleetLog
+      ? {}
+      : {
+          fleetLog: appendFleetLog(
+            pilot.fleetLog,
+            [logEntry],
+            fleetsCfg.fleetLogSize
+          ),
+        }),
   };
 
   return {
     ...share,
     pilot: nextPilot,
-    logEntry,
+    ...(input.skipFleetLog ? {} : { logEntry }),
   };
 }
 
@@ -2036,7 +2047,9 @@ export function reserveCommanderPickForAutoMission(
   if (want <= 0 || !pilot.fleets) {
     return { pilot, fleetGroups: [], picked: 0 };
   }
-  const opts = getCommanderPickOptions(pilot, sectorId, adminConfig);
+  const opts = getCommanderPickOptions(pilot, sectorId, adminConfig, {
+    includeSelfRuns: false,
+  });
   let remaining = Math.min(want, opts.max);
   if (remaining <= 0) {
     return { pilot, fleetGroups: [], picked: 0 };
@@ -2122,6 +2135,64 @@ export function reserveCommanderPickForAutoMission(
     },
     fleetGroups,
     picked,
+  };
+}
+
+/**
+ * CMDR-SELF-1 ITEM 2: Reserves ready GEAR from ONE specific commander fleet (`fleetId`)
+ * standing at `sectorId` (escort at commander pos, capital/waiting at allied capital, or posted at_base).
+ */
+export function reserveSingleCommanderFleetForAutoMission(
+  pilot: PilotAccount,
+  fleetId: string,
+  sectorId: string,
+  pickCount: number,
+  adminConfig?: Partial<AdminConfig> | null
+): { pilot: PilotAccount; fleetGroups: AutoMissionFleetGroup[]; picked: number } {
+  const want = Math.max(0, Math.floor(pickCount));
+  if (want <= 0 || !pilot.fleets || !fleetId || !sectorId) {
+    return { pilot, fleetGroups: [], picked: 0 };
+  }
+  const fleet = pilot.fleets.ally.find(
+    (f) => f.id === fleetId && isCommanderFleet(f)
+  );
+  if (!fleet) return { pilot, fleetGroups: [], picked: 0 };
+
+  const alliedCapId = getCapitalSectorIdForFaction(pilot, 'ally');
+  const standsHere =
+    (fleet.status === 'at_base' && fleet.locationId === sectorId) ||
+    (fleet.status === 'escort' &&
+      getCommanderPosition(pilot, adminConfig) === sectorId) ||
+    (fleet.status === 'capital' &&
+      (fleet.locationId === sectorId || alliedCapId === sectorId));
+  if (!standsHere) return { pilot, fleetGroups: [], picked: 0 };
+
+  const ready = Math.max(0, Math.floor(fleet.pool.ready));
+  const take = Math.min(want, ready);
+  if (take <= 0) return { pilot, fleetGroups: [], picked: 0 };
+
+  const nextAlly = pilot.fleets.ally.map((f) =>
+    f.id === fleet.id
+      ? {
+          ...f,
+          pool: {
+            ...f.pool,
+            ready: Math.max(0, Math.floor(f.pool.ready) - take),
+          },
+        }
+      : f
+  );
+
+  return {
+    pilot: {
+      ...pilot,
+      fleets: {
+        ...pilot.fleets,
+        ally: nextAlly,
+      },
+    },
+    fleetGroups: [{ fleetId: fleet.id, count: take, kind: 'commander' }],
+    picked: take,
   };
 }
 

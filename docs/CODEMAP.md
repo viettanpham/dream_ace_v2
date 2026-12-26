@@ -2347,3 +2347,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - docs/design/WORLD-LIFE.md — P2-6b appended `PHẦN 2 — P2-6b` transport fleets, relocation, lending, relay, Bộ An dân, and log summary
 - src/engine/__tests__/transportRelocationP26b.test.ts — P2-6b new 5-test suite covering fleet counts/no-crew, pirate flight-leg penalties, smart relay + supply planner, consent 76% + switch OFF + log cap 100, and nearest-idle fleet lending
 
+- src/types/game.ts — CMDR-SELF-1 added `CommanderSelfFightConfig`, `FleetSelfFightMode`, `FleetSelfFightConfig`, `FleetSelfFightStats`, optional `AutoMissionRun.selfFleetId`, `CommanderFleetsConfig.selfFight`, and `Fleet.{selfFight,selfStats,lastSelfPatrolDay}`
+- src/engine/fleets.ts — CMDR-SELF-1 added `DEFAULT_COMMANDER_SELF_FIGHT_CONFIG`, `sanitizeCommanderSelfFightConfig()`, `sanitizeFleetSelfFightConfig()`, `sanitizeFleetSelfFightStats()`, `getFleetSelfRunReservedGear()`, and `includeSelfRuns` on `getCommanderPickOptions()`/`getEscortFleetsForBattle()`
+- src/engine/commanderFleets.ts — CMDR-SELF-1 re-exported self-fight config/state helpers & `getFleetSelfRunReservedGear`
+- src/engine/fleetSupport.ts — CMDR-SELF-1 added `skipFleetLog` on `applyCommanderWalletRewardShare()`, `includeSelfRuns: false` on `reserveCommanderPickForAutoMission()`, and `reserveSingleCommanderFleetForAutoMission()`
+- src/engine/fleetSelfFight.ts — CMDR-SELF-1 new pure engine for `setFleetSelfFight()` (mode `'here'|'base'|'commander'` dispatch), `runCommanderSelfFightForDay()` (idle allied base, `>= minReadyPct`, pirate -> mission (no `trinh_sat`) -> patrol, THIS fleet GEAR only), and `cancelSelfRunsForManualBattle()`
+- src/engine/autoMissions.ts — CMDR-SELF-1 sanitized `selfFleetId`, supported `opts.selfFleetId` single-fleet reservation in `startAutoMissionRun()`, wired `runCommanderSelfFightForDay()` into `tickAutoMissionsForDay()`, and recorded `fleet.selfStats` + `"<hạm> tự đánh tại <căn cứ>: ..."` fleetLog line (no daily worldNews) in `finalizeAutoMissionRun()`
+- src/engine/forceCommit.ts — CMDR-SELF-1 counted self-run reserved GEAR of escort & posted commander fleets as available in `planBattleForceCommit()`
+- src/store/useGameStore.ts — CMDR-SELF-1 added `setFleetSelfFight(fleetId, value)` action and called `cancelSelfRunsForManualBattle()` in `launchBattleForSector()` before `createInitialBattleState()`
+- src/i18n/vi.ts — CMDR-SELF-1 added `fleetSupport.selfFightLogWin` and `fleetSupport.selfFightLogLose`
+- src/i18n/en.ts — CMDR-SELF-1 added `fleetSupport.selfFightLogWin` and `fleetSupport.selfFightLogLose`
+- src/engine/__tests__/cmdrSelf1.test.ts — CMDR-SELF-1 new 6-test suite (old-save default + wallet credit delta + log + stats, off/switch-off, <30% ready gate, mode `'commander'` follow, single-fleet GEAR reserve/return, manual launch cancels self run & frees GEAR)
+
+

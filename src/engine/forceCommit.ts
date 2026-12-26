@@ -50,6 +50,7 @@ import {
   getCommanderPosition,
   getEligibleFleetsForSector,
   getEscortFleetsForBattle,
+  getFleetSelfRunReservedGear,
   isCommanderFleet,
   isFleetWaitingInGatheringTaskForce,
   resolveCommanderEscortSharePct,
@@ -2208,7 +2209,7 @@ export function planBattleForceCommit(params: {
   let excludeFleetIds: ReadonlySet<string> | undefined;
 
   if (hasCmdrPick) {
-    // CMDR-1e ITEM 7 + P2-5 ITEM 0: Posted commander fleets at sectorId + escort fleets traveling with chỉ huy.
+    // CMDR-1e ITEM 7 + P2-5 ITEM 0 + CMDR-SELF-1 ITEM 3: Posted commander fleets at sectorId + escort fleets (including self-run GEAR).
     const postedIds = new Set<string>();
     const fleetsCfg = sanitizeFleetsConfig(params.adminConfig?.fleets);
     const cmdrCfgPick = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
@@ -2219,9 +2220,12 @@ export function planBattleForceCommit(params: {
         if (isFleetWaitingInGatheringTaskForce(params.pilot, f)) continue;
         if (f.status === 'at_base' && f.locationId === params.sectorId) {
           postedIds.add(f.id);
-          const ready = Math.max(0, Math.floor(f.pool.ready));
+          const selfRes = getFleetSelfRunReservedGear(params.pilot, f.id);
+          const ready = Math.max(0, Math.floor(f.pool.ready)) + selfRes;
           if (ready > 0) {
-            escortFleets.push(f);
+            escortFleets.push(
+              selfRes > 0 ? { ...f, pool: { ...f.pool, ready } } : f
+            );
             pickPoolReady += ready;
           }
         }
@@ -2230,10 +2234,15 @@ export function planBattleForceCommit(params: {
         includeEscorts ||
         getCommanderPosition(params.pilot, params.adminConfig) === params.sectorId
       ) {
-        for (const ef of getEscortFleetsForBattle(params.pilot, fleetsCfg)) {
-          const ready = Math.max(0, Math.floor(ef.pool.ready));
+        for (const ef of getEscortFleetsForBattle(params.pilot, fleetsCfg, {
+          includeSelfRuns: true,
+        })) {
+          const selfRes = getFleetSelfRunReservedGear(params.pilot, ef.id);
+          const ready = Math.max(0, Math.floor(ef.pool.ready)) + selfRes;
           if (ef.status === 'escort' && ready > 0 && !postedIds.has(ef.id)) {
-            escortFleets.push(ef);
+            escortFleets.push(
+              selfRes > 0 ? { ...ef, pool: { ...ef.pool, ready } } : ef
+            );
             pickPoolReady += ready;
           }
         }
@@ -2246,12 +2255,17 @@ export function planBattleForceCommit(params: {
       pickPoolReady
     );
   } else {
-    escortFleets = includeEscorts
-      ? getEscortFleetsForBattle(params.pilot, params.adminConfig?.fleets)
+    const rawEscorts = includeEscorts
+      ? getEscortFleetsForBattle(params.pilot, params.adminConfig?.fleets, {
+          includeSelfRuns: true,
+        })
       : [];
-    for (const ef of escortFleets) {
-      escortReadyTotal += Math.max(0, Math.floor(ef.pool.ready));
-    }
+    escortFleets = rawEscorts.map((ef) => {
+      const selfRes = getFleetSelfRunReservedGear(params.pilot, ef.id);
+      const ready = Math.max(0, Math.floor(ef.pool.ready)) + selfRes;
+      escortReadyTotal += ready;
+      return selfRes > 0 ? { ...ef, pool: { ...ef.pool, ready } } : ef;
+    });
     const hasManualEscort =
       typeof params.escortCount === 'number' && Number.isFinite(params.escortCount);
     manualEscortRequested = hasManualEscort

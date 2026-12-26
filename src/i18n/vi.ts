@@ -8055,6 +8055,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.autoRun.reason.invalid_mission': 'Không tìm thấy nhiệm vụ hợp lệ',
   'fleetSupport.cmdrWalletLine':
     '{fleet}: +{cr} CR, +{wp} WP, +{exp} EXP vào ví chỉ huy',
+  'fleetSupport.selfFightLogWin':
+    '{fleet} tự đánh tại {base}: thắng, +{cr} CR, +{wp} WP, +{exp} EXP vào ví chỉ huy (CR {before} → {after})',
+  'fleetSupport.selfFightLogLose':
+    '{fleet} tự đánh tại {base}: thua, +{cr} CR, +{wp} WP, +{exp} EXP vào ví chỉ huy (CR {before} → {after})',
   'fleetSupport.cmdrShareNote':
     'trong đó nhờ hạm VSS Commander ({cmdr}/{total} GEAR)',
   'map.forces.toggle': 'Lực lượng',

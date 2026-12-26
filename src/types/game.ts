@@ -1127,6 +1127,8 @@ export interface AutoMissionRun {
   paidCr?: number;
   paidWp?: number;
   paidExp?: number;
+  /** CMDR-SELF-1: Commander fleet id when this run was started by a fleet fighting on its own ("Tự đánh"). */
+  selfFleetId?: string;
   ourStart: number;
   enemyStart: number;
   enemyLevel: number;
@@ -2394,6 +2396,29 @@ export interface CommanderFleetsConfig {
   orderPriority?: CommanderOrderPriorityConfig;
   /** CMDR-1e: Automatic open-road attack settings when a commander fleet is cut off. */
   openRoad?: CommanderOpenRoadConfig;
+  /** CMDR-SELF-1: Automatic self-fight settings for idle commander fleets at allied bases. */
+  selfFight?: CommanderSelfFightConfig;
+}
+
+export interface CommanderSelfFightConfig {
+  enabled: boolean;
+  minReadyPct: number;
+}
+
+export type FleetSelfFightMode = 'here' | 'base' | 'commander';
+
+export interface FleetSelfFightConfig {
+  off?: boolean;
+  mode: FleetSelfFightMode;
+  sectorId?: string;
+}
+
+export interface FleetSelfFightStats {
+  month: number;
+  cr: number;
+  wp: number;
+  exp: number;
+  battles: number;
 }
 
 export interface FleetsConfig {
@@ -2528,6 +2553,12 @@ export interface Fleet {
   detachedFrom?: FleetDetachedFrom;
   /** CMDR-1g: Optional id of the commander task force this fleet currently belongs to. */
   taskForceId?: string;
+  /** CMDR-SELF-1: Per-fleet self-fight setting (missing = ON, mode 'here'). */
+  selfFight?: FleetSelfFightConfig;
+  /** CMDR-SELF-1: Current world month self-fight earnings summary. */
+  selfStats?: FleetSelfFightStats;
+  /** CMDR-SELF-1: Last campaign day this fleet started a self-fight patrol. */
+  lastSelfPatrolDay?: number;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';

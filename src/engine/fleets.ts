@@ -18,6 +18,7 @@ import type {
   CommanderOrderPriorityConfig,
   CommanderPendingOrder,
   CommanderQueuedOrder,
+  CommanderSelfFightConfig,
   CommanderUpkeepRecord,
   Fleet,
   FleetCommandState,
@@ -32,6 +33,9 @@ import type {
   FleetRank,
   FleetRanksConfig,
   FleetRole,
+  FleetSelfFightConfig,
+  FleetSelfFightMode,
+  FleetSelfFightStats,
   FleetSpeedMultConfig,
   FleetStatus,
   FleetSupportConfig,
@@ -230,6 +234,12 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   helpRetryDays: 30,
   orderPriority: { ...DEFAULT_COMMANDER_ORDER_PRIORITY },
   openRoad: { ...DEFAULT_COMMANDER_OPEN_ROAD_CONFIG },
+  selfFight: { enabled: true, minReadyPct: 30 },
+};
+
+export const DEFAULT_COMMANDER_SELF_FIGHT_CONFIG: CommanderSelfFightConfig = {
+  enabled: true,
+  minReadyPct: 30,
 };
 
 export const DEFAULT_FLEET_SUPPORT_CONFIG: FleetSupportConfig = {
@@ -276,6 +286,7 @@ export const DEFAULT_FLEETS_CONFIG: FleetsConfig = {
     escortSharePct: { ...DEFAULT_COMMANDER_ESCORT_SHARE },
     orderPriority: { ...DEFAULT_COMMANDER_ORDER_PRIORITY },
     openRoad: { ...DEFAULT_COMMANDER_OPEN_ROAD_CONFIG },
+    selfFight: { ...DEFAULT_COMMANDER_SELF_FIGHT_CONFIG },
   },
   speedMult: { ...DEFAULT_FLEET_SPEED_MULT },
   support: { ...DEFAULT_FLEET_SUPPORT_CONFIG },
@@ -573,6 +584,29 @@ export function sanitizeCommanderOpenRoadConfig(
   };
 }
 
+export function cloneCommanderSelfFightConfig(
+  cfg?: Partial<CommanderSelfFightConfig> | null
+): CommanderSelfFightConfig {
+  const def = DEFAULT_COMMANDER_SELF_FIGHT_CONFIG;
+  return {
+    enabled: cfg?.enabled ?? def.enabled,
+    minReadyPct: cfg?.minReadyPct ?? def.minReadyPct,
+  };
+}
+
+export function sanitizeCommanderSelfFightConfig(
+  raw?: Partial<CommanderSelfFightConfig> | null
+): CommanderSelfFightConfig {
+  const def = DEFAULT_COMMANDER_SELF_FIGHT_CONFIG;
+  if (!raw || typeof raw !== 'object') {
+    return cloneCommanderSelfFightConfig(def);
+  }
+  return {
+    enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : def.enabled,
+    minReadyPct: clampPct(raw.minReadyPct, def.minReadyPct),
+  };
+}
+
 export function cloneCommanderFleetsConfig(
   cfg: CommanderFleetsConfig = DEFAULT_COMMANDER_FLEETS_CONFIG
 ): CommanderFleetsConfig {
@@ -618,6 +652,7 @@ export function cloneCommanderFleetsConfig(
       cfg.helpRetryDays ?? DEFAULT_COMMANDER_FLEETS_CONFIG.helpRetryDays ?? 30,
     orderPriority: cloneCommanderOrderPriorityConfig(cfg.orderPriority),
     openRoad: cloneCommanderOpenRoadConfig(cfg.openRoad),
+    selfFight: cloneCommanderSelfFightConfig(cfg.selfFight),
   };
 }
 
@@ -1089,7 +1124,32 @@ export function sanitizeCommanderFleetsConfig(
     ),
     orderPriority: sanitizeCommanderOrderPriorityConfig(raw.orderPriority),
     openRoad: sanitizeCommanderOpenRoadConfig(raw.openRoad),
+    selfFight: sanitizeCommanderSelfFightConfig(raw.selfFight),
   };
+}
+
+/**
+ * CMDR-SELF-1 ITEM 3: Returns ready GEAR of `fleetId` currently locked inside
+ * unfinished self-fight auto runs (`run.selfFleetId === fleetId`).
+ */
+export function getFleetSelfRunReservedGear(
+  pilot: PilotAccount,
+  fleetId: string
+): number {
+  const runs = pilot.autoRuns;
+  if (!Array.isArray(runs) || runs.length === 0 || !fleetId) return 0;
+  let total = 0;
+  for (const run of runs) {
+    if (run.selfFleetId !== fleetId) continue;
+    if (run.faction !== 'allied') continue;
+    if (run.round >= run.rounds) continue;
+    for (const fg of run.fleetGroups ?? []) {
+      if (fg.fleetId === fleetId) {
+        total += Math.max(0, Math.floor(fg.count));
+      }
+    }
+  }
+  return total;
 }
 
 /**
@@ -1098,18 +1158,20 @@ export function sanitizeCommanderFleetsConfig(
  */
 export function getEscortFleetsForBattle(
   pilot: PilotAccount,
-  rawFleetsCfg?: Partial<FleetsConfig> | null
+  rawFleetsCfg?: Partial<FleetsConfig> | null,
+  opts?: { includeSelfRuns?: boolean }
 ): Fleet[] {
   const fleetsCfg = sanitizeFleetsConfig(rawFleetsCfg);
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
   if (!fleetsCfg.switchOn || !cmdrCfg.switchOn) return [];
   const allyList = pilot.fleets?.ally ?? [];
-  const eligible = allyList.filter(
-    (f) =>
-      isCommanderFleet(f) &&
-      f.status === 'escort' &&
-      Math.max(0, Math.floor(f.pool.ready)) > 0
-  );
+  const includeSelf = opts?.includeSelfRuns === true;
+  const eligible = allyList.filter((f) => {
+    if (!isCommanderFleet(f) || f.status !== 'escort') return false;
+    const ready = Math.max(0, Math.floor(f.pool.ready));
+    if (ready > 0) return true;
+    return includeSelf && getFleetSelfRunReservedGear(pilot, f.id) > 0;
+  });
   if (eligible.length <= 1) return eligible;
   const order = Array.isArray(pilot.cmdrEscortOrder) ? pilot.cmdrEscortOrder : [];
   if (order.length === 0) return eligible;
@@ -2101,6 +2163,18 @@ function sanitizeSingleFleet(
     isCmdr && typeof obj.taskForceId === 'string' && obj.taskForceId.trim().length > 0
       ? obj.taskForceId.trim()
       : undefined;
+  const selfFight = isCmdr
+    ? sanitizeFleetSelfFightConfig(obj.selfFight)
+    : undefined;
+  const selfStats = isCmdr
+    ? sanitizeFleetSelfFightStats(obj.selfStats)
+    : undefined;
+  const lastSelfPatrolDay =
+    isCmdr &&
+    typeof obj.lastSelfPatrolDay === 'number' &&
+    Number.isFinite(obj.lastSelfPatrolDay)
+      ? Math.max(0, Math.floor(obj.lastSelfPatrolDay))
+      : undefined;
 
   const builtFleet: Fleet = {
     id,
@@ -2138,10 +2212,70 @@ function sanitizeSingleFleet(
     ...(command !== undefined ? { command } : {}),
     ...(detachedFrom !== undefined ? { detachedFrom } : {}),
     ...(taskForceId !== undefined ? { taskForceId } : {}),
+    ...(selfFight !== undefined ? { selfFight } : {}),
+    ...(selfStats !== undefined ? { selfStats } : {}),
+    ...(lastSelfPatrolDay !== undefined ? { lastSelfPatrolDay } : {}),
   };
   return builtFleet.command
     ? reconcileFleetCommandSeats(builtFleet, cfg.ranks)
     : builtFleet;
+}
+
+const VALID_SELF_FIGHT_MODES: ReadonlySet<FleetSelfFightMode> = new Set([
+  'here',
+  'base',
+  'commander',
+]);
+
+export function sanitizeFleetSelfFightConfig(
+  raw: unknown
+): FleetSelfFightConfig | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const mode: FleetSelfFightMode =
+    typeof obj.mode === 'string' &&
+    VALID_SELF_FIGHT_MODES.has(obj.mode as FleetSelfFightMode)
+      ? (obj.mode as FleetSelfFightMode)
+      : 'here';
+  const off = obj.off === true ? true : undefined;
+  const sectorId =
+    typeof obj.sectorId === 'string' && obj.sectorId.trim().length > 0
+      ? obj.sectorId.trim()
+      : undefined;
+  return {
+    ...(off ? { off: true } : {}),
+    mode,
+    ...(sectorId !== undefined ? { sectorId } : {}),
+  };
+}
+
+export function sanitizeFleetSelfFightStats(
+  raw: unknown
+): FleetSelfFightStats | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const month =
+    typeof obj.month === 'number' && Number.isFinite(obj.month)
+      ? Math.max(1, Math.floor(obj.month))
+      : null;
+  if (month === null) return undefined;
+  const cr =
+    typeof obj.cr === 'number' && Number.isFinite(obj.cr)
+      ? Math.max(0, Math.round(obj.cr))
+      : 0;
+  const wp =
+    typeof obj.wp === 'number' && Number.isFinite(obj.wp)
+      ? Math.max(0, Math.round(obj.wp))
+      : 0;
+  const exp =
+    typeof obj.exp === 'number' && Number.isFinite(obj.exp)
+      ? Math.max(0, Math.round(obj.exp))
+      : 0;
+  const battles =
+    typeof obj.battles === 'number' && Number.isFinite(obj.battles)
+      ? Math.max(0, Math.floor(obj.battles))
+      : 0;
+  return { month, cr, wp, exp, battles };
 }
 
 const VALID_FLEET_RANKS: ReadonlySet<FleetRank> = new Set([
@@ -2571,28 +2705,36 @@ export interface CommanderPickOptions {
 export function getCommanderPickOptions(
   pilot: PilotAccount,
   sectorId: string,
-  adminConfig?: Partial<AdminConfig> | null
+  adminConfig?: Partial<AdminConfig> | null,
+  opts?: { includeSelfRuns?: boolean }
 ): CommanderPickOptions {
   if (!pilot.fleets || !sectorId) return { max: 0, posted: 0, escort: 0 };
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
   if (!fleetsCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
   if (!cmdrCfg.switchOn) return { max: 0, posted: 0, escort: 0 };
+  const includeSelf = opts?.includeSelfRuns !== false;
 
   let posted = 0;
   for (const f of pilot.fleets.ally) {
     if (!isCommanderFleet(f)) continue;
     if (isFleetWaitingInGatheringTaskForce(pilot, f)) continue;
     if (f.status === 'at_base' && f.locationId === sectorId) {
-      posted += Math.max(0, Math.floor(f.pool.ready));
+      posted +=
+        Math.max(0, Math.floor(f.pool.ready)) +
+        (includeSelf ? getFleetSelfRunReservedGear(pilot, f.id) : 0);
     }
   }
 
   let escort = 0;
   if (getCommanderPosition(pilot, adminConfig) === sectorId) {
-    for (const f of getEscortFleetsForBattle(pilot, fleetsCfg)) {
+    for (const f of getEscortFleetsForBattle(pilot, fleetsCfg, {
+      includeSelfRuns: includeSelf,
+    })) {
       if (f.status === 'escort') {
-        escort += Math.max(0, Math.floor(f.pool.ready));
+        escort +=
+          Math.max(0, Math.floor(f.pool.ready)) +
+          (includeSelf ? getFleetSelfRunReservedGear(pilot, f.id) : 0);
       }
     }
   }

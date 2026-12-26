@@ -163,6 +163,10 @@ import {
   type StartAutoRunResult,
 } from '../engine/autoMissions';
 import {
+  cancelSelfRunsForManualBattle,
+  setFleetSelfFight as applySetFleetSelfFight,
+} from '../engine/fleetSelfFight';
+import {
   buyBaseSupply as applyBuyBaseSupply,
   hireBaseSupport,
   recruitBaseGarrison,
@@ -677,6 +681,7 @@ import type {
   WorldOpKind,
   SabotageSubKind,
   WpMarketOffer,
+  FleetSelfFightConfig,
 } from '../types/game';
 import {
   sanitizeCardPopupEndScalePct,
@@ -1356,6 +1361,7 @@ interface GameStoreState {
     sectorId: string,
     purpose?: CommanderLoanPurpose
   ) => CommanderLoanActionResult;
+  setFleetSelfFight: (fleetId: string, value: FleetSelfFightConfig) => void;
   setAutoOrder: (
     sectorId: string,
     kind: 'patrol' | 'pirate',
@@ -2896,8 +2902,16 @@ function launchBattleForSector(
       : state.autoRepeatSession?.active
         ? state.autoRepeatSession.cmdrPick
         : undefined;
-  const battleState = createInitialBattleState(
+  // CMDR-SELF-1 ITEM 3: Commander first — cancel self runs of escort/posted fleets before building the battle
+  const selfCancelRes = cancelSelfRunsForManualBattle(
     state.pilot,
+    targetSectorId
+  );
+  const pilotForBattle = selfCancelRes.pilot;
+  const stateForBattle =
+    pilotForBattle !== state.pilot ? { ...state, pilot: pilotForBattle } : state;
+  const battleState = createInitialBattleState(
+    pilotForBattle,
     targetSectorId,
     Math.random,
     effectiveSizeOverride,
@@ -2927,7 +2941,7 @@ function launchBattleForSector(
         : u
     );
     const outcomePatch = finalizeBattleOutcome(
-      state,
+      stateForBattle,
       battleState,
       defeatedEnemies,
       true,
@@ -2969,7 +2983,7 @@ function launchBattleForSector(
       }
     : battleState;
 
-  let pilotWithReservations = state.pilot;
+  let pilotWithReservations = pilotForBattle;
   if (initialBattle.forceRef && initialBattle.lifeInfo?.forceRows) {
     const allRows = [
       ...initialBattle.lifeInfo.forceRows.ally,
@@ -8234,6 +8248,24 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: res.pilot, hasSaveData: true });
         }
         return res;
+      },
+
+      setFleetSelfFight: (fleetId, value) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const nextPilot = applySetFleetSelfFight(
+          state.pilot,
+          fleetId,
+          value,
+          currentDay,
+          state.adminConfig
+        );
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
       },
 
       setAutoOrder: (sectorId, kind, on, months) => {
