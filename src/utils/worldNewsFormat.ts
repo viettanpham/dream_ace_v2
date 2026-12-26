@@ -1,5 +1,6 @@
 import { getActiveMap } from '../data/maps';
 import { LEGACY_SECURITY_BAND_LABELS } from '../engine/baseLifeConfig';
+import { formatDotNumber } from '../engine/baseProduction';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
 import { getNationBuffBaseLabel } from '../engine/nationBuffs';
 import { getAlliedNationName } from '../engine/nationPolicies';
@@ -338,6 +339,41 @@ export function formatWorldNewsParts(
                 supply,
               })
             : t('worldNews.nm_share', { bases, nm, supply });
+      } else if (params.type === 'gear_production') {
+        const made = Number(params.made ?? 0);
+        const toGarrison = Number(params.toGarrison ?? 0);
+        const sent = Number(params.sent ?? 0);
+        const sold = Number(params.sold ?? 0);
+        const soldCrNum = Number(params.soldCr ?? 0);
+        const parts: string[] = [];
+        if (toGarrison > 0) {
+          parts.push(
+            t('worldNews.gear_production_part_garrison', {
+              count: toGarrison,
+            })
+          );
+        }
+        if (sent > 0) {
+          parts.push(
+            t('worldNews.gear_production_part_sent', {
+              count: sent,
+            })
+          );
+        }
+        if (sold > 0) {
+          const soldCrText =
+            lang === 'en'
+              ? Math.max(0, Math.round(soldCrNum)).toLocaleString('en-US')
+              : formatDotNumber(soldCrNum);
+          parts.push(
+            t('worldNews.gear_production_part_sold', {
+              count: sold,
+              cr: soldCrText,
+            })
+          );
+        }
+        const detail = parts.length > 0 ? ` (${parts.join(', ')})` : '';
+        body = t('worldNews.gear_production', { made, detail });
       } else {
         body = t('map.life.intelFallback', { sector, kind: entry.kind });
       }

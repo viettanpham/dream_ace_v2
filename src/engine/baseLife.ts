@@ -13,6 +13,7 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeGovState,
   BaseLifeHistory,
+  BaseLifeLastGearMonth,
   BaseLifeLastJobsGroupEntry,
   BaseLifeLastJobsMonth,
   BaseLifeLastNmMonth,
@@ -588,6 +589,25 @@ export function sanitizeBaseLifeState(
           : {}),
       }
     : undefined;
+  const rawLastGear =
+    src.lastGearMonth && typeof src.lastGearMonth === 'object'
+      ? (src.lastGearMonth as Partial<BaseLifeLastGearMonth>)
+      : undefined;
+  const nonNegGearStat = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0
+      ? Math.min(999_999_999, Math.round(v))
+      : 0;
+  const lastGearMonth: BaseLifeLastGearMonth | undefined = rawLastGear
+    ? {
+        made: nonNegGearStat(rawLastGear.made),
+        toGarrison: nonNegGearStat(rawLastGear.toGarrison),
+        sent: nonNegGearStat(rawLastGear.sent),
+        sold: nonNegGearStat(rawLastGear.sold),
+        spentCr: nonNegGearStat(rawLastGear.spentCr),
+        spentNm: nonNegGearStat(rawLastGear.spentNm),
+        subsidy: nonNegGearStat(rawLastGear.subsidy),
+      }
+    : undefined;
   const rawBm =
     src.battleMonth && typeof src.battleMonth === 'object'
       ? src.battleMonth
@@ -929,6 +949,7 @@ export function sanitizeBaseLifeState(
     ...(fundWp !== undefined ? { fundWp } : {}),
     ...(nmStock !== undefined ? { nmStock } : {}),
     ...(lastNmMonth !== undefined ? { lastNmMonth } : {}),
+    ...(lastGearMonth !== undefined ? { lastGearMonth } : {}),
     ...(tax !== undefined ? { tax } : {}),
     ...(taxAuto !== undefined ? { taxAuto } : {}),
     ...(welfareLevelPct !== undefined ? { welfareLevelPct } : {}),

@@ -74,6 +74,7 @@ import {
 } from './enemyFaction';
 import { computeMonthlyTradeRoutes } from './tradeRoutes';
 import { applyMonthlyNanoMaterial } from './nanoMaterial';
+import { applyMonthlyBaseProduction } from './baseProduction';
 import {
   applyMonthlyBaseJobsTick,
   applyMonthlyNationInterest,
@@ -841,6 +842,28 @@ export function advanceCampaignMonth(
         worldNews: [
           ...(nextPilotEcon.worldNews ?? []),
           ...nmMonthRes.worldNews,
+        ].slice(-newsCap),
+      };
+    }
+    const prodMonthRes = applyMonthlyBaseProduction(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+        ...(baseTypesCfg ? { baseTypes: baseTypesCfg } : {}),
+      },
+      allNodes
+    );
+    nextPilotEcon = prodMonthRes.pilot;
+    if (prodMonthRes.worldNews.length > 0) {
+      const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+      nextPilotEcon = {
+        ...nextPilotEcon,
+        worldNews: [
+          ...(nextPilotEcon.worldNews ?? []),
+          ...prodMonthRes.worldNews,
         ].slice(-newsCap),
       };
     }

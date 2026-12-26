@@ -18,6 +18,7 @@ import type {
   NationEnemyEconomyConfig,
   NationEnemyEconomyReservePct,
   NationEnemyWeightsConfig,
+  NationGearSubsidyConfig,
   NationInboxActionKey,
   NationInboxConfig,
   NationInboxKind,
@@ -527,6 +528,11 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     baseSeedCrByTier: [...DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier],
     centralBudget: { ...DEFAULT_NATION_INIT_CONFIG.centralBudget },
   },
+  gearSubsidy: {
+    enabled: true,
+    pct: 30,
+    budgetPerMonth: 0,
+  },
 };
 
 function cloneEffects(list: readonly NationPolicyEffect[]): NationPolicyEffect[] {
@@ -668,6 +674,7 @@ export function cloneNationConfig(
     intelBaseBuffRowsAdded: cfg.intelBaseBuffRowsAdded,
     intelMerchant: cloneIntelMerchantConfig(cfg.intelMerchant),
     init: cloneNationInitConfig(cfg.init),
+    gearSubsidy: sanitizeNationGearSubsidyConfig(cfg.gearSubsidy),
   };
 }
 
@@ -1551,5 +1558,33 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     intelBaseBuffRowsAdded: true,
     intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
     init: sanitizeNationInitConfig(obj.init),
+    gearSubsidy: sanitizeNationGearSubsidyConfig(obj.gearSubsidy),
   };
 }
+
+export const DEFAULT_NATION_GEAR_SUBSIDY_CONFIG: NationGearSubsidyConfig = {
+  enabled: true,
+  pct: 30,
+  budgetPerMonth: 0,
+};
+
+export function sanitizeNationGearSubsidyConfig(
+  raw?: unknown
+): NationGearSubsidyConfig {
+  const def = DEFAULT_NATION_GEAR_SUBSIDY_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<NationGearSubsidyConfig>)
+      : {};
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    pct: clampFloat(src.pct, def.pct, 0, 100),
+    budgetPerMonth: clampInt(
+      src.budgetPerMonth,
+      def.budgetPerMonth,
+      0,
+      999_999_999
+    ),
+  };
+}
+

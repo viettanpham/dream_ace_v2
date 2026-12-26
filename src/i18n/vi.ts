@@ -4526,6 +4526,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
   'worldNews.nm_share_hostile':
     '[{nation}] Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
+  'worldNews.gear_production': 'Sản xuất GEAR: +{made}{detail}',
+  'worldNews.gear_production_part_garrison': '{count} vào đồn trú',
+  'worldNews.gear_production_part_sent': '{count} chuyển tiếp',
+  'worldNews.gear_production_part_sold': '{count} bán +{cr} CR',
   'worldNews.building_done':
     'Hoàn thành {building} cấp {level} ở {sector}.',
   'worldNews.building_auto_expansion':
@@ -5781,6 +5785,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fund.kind.purchase_tax': 'Thuế mua sắm',
   'command.fund.kind.interest': 'Lãi quỹ quốc gia',
   'command.fund.kind.welfare': 'An sinh xã hội',
+  'command.fund.kind.gear_subsidy': 'Trợ giá sản xuất GEAR',
   'baseScreen.jobs.stoppedShortage': 'Thiếu nhân lực',
   'baseScreen.jobs.heavyTaxWarn': 'Thuế rất nặng',
   'baseScreen.jobs.group.mining': 'Khai khoáng',

@@ -37,7 +37,9 @@ import type {
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
   BaseLifePopulationConfig,
+  BaseLifeProductionConfig,
   BaseLifeRelocationConfig,
+  BaseProductionSurplusMode,
   BaseLifeSecurityBand,
   BaseLifeSecurityBandKey,
   BaseLifeSecurityConfig,
@@ -655,6 +657,17 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     dangerLegDays: 1,
     ministryAuto: true,
   },
+  production: {
+    enabled: true,
+    crPerLevel: 1000,
+    crPerHp: 2,
+    crPerShield: 1,
+    crPerAvg: 2,
+    nmPctOfCr: 10,
+    nmMin: 100,
+    saleMultPct: 150,
+    surplusMode: 'sell',
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -1086,6 +1099,7 @@ export function cloneBaseLifeConfig(
     camp: sanitizeBaseLifeCampConfig(cfg.camp),
     transport: sanitizeBaseLifeTransportConfig(cfg.transport),
     relocation: sanitizeBaseLifeRelocationConfig(cfg.relocation),
+    production: sanitizeBaseLifeProductionConfig(cfg.production),
   };
 }
 
@@ -1747,6 +1761,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     camp: sanitizeBaseLifeCampConfig(obj.camp),
     transport: sanitizeBaseLifeTransportConfig(obj.transport),
     relocation: sanitizeBaseLifeRelocationConfig(obj.relocation),
+    production: sanitizeBaseLifeProductionConfig(obj.production),
   };
 }
 
@@ -2568,6 +2583,43 @@ export function sanitizeBaseLifeRelocationConfig(
         : def.ministryAuto,
   };
 }
+
+export const DEFAULT_BASE_LIFE_PRODUCTION_CONFIG: BaseLifeProductionConfig = {
+  enabled: true,
+  crPerLevel: 1000,
+  crPerHp: 2,
+  crPerShield: 1,
+  crPerAvg: 2,
+  nmPctOfCr: 10,
+  nmMin: 100,
+  saleMultPct: 150,
+  surplusMode: 'sell',
+};
+
+export function sanitizeBaseLifeProductionConfig(
+  raw: unknown
+): BaseLifeProductionConfig {
+  const def = DEFAULT_BASE_LIFE_PRODUCTION_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeProductionConfig>)
+      : {};
+  const surplusMode: BaseProductionSurplusMode =
+    src.surplusMode === 'send' ? 'send' : 'sell';
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    crPerLevel: clampInt(src.crPerLevel, def.crPerLevel, 0, 999_999_999),
+    crPerHp: clampFloat(src.crPerHp, def.crPerHp, 0, 999_999_999),
+    crPerShield: clampFloat(src.crPerShield, def.crPerShield, 0, 999_999_999),
+    crPerAvg: clampFloat(src.crPerAvg, def.crPerAvg, 0, 999_999_999),
+    nmPctOfCr: clampFloat(src.nmPctOfCr, def.nmPctOfCr, 0, 100),
+    nmMin: clampInt(src.nmMin, def.nmMin, 0, 999_999_999),
+    saleMultPct: clampFloat(src.saleMultPct, def.saleMultPct, 0, 999),
+    surplusMode,
+  };
+}
+
 
 
 

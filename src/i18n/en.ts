@@ -4523,6 +4523,10 @@ export const EN_TRANSLATIONS = {
     'Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
   'worldNews.nm_share_hostile':
     '[{nation}] Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
+  'worldNews.gear_production': 'GEAR produced: +{made}{detail}',
+  'worldNews.gear_production_part_garrison': '{count} to garrison',
+  'worldNews.gear_production_part_sent': '{count} sent',
+  'worldNews.gear_production_part_sold': '{count} sold +{cr} CR',
   'worldNews.building_done':
     'Completed {building} level {level} at {sector}.',
   'worldNews.building_auto_expansion':
@@ -5781,6 +5785,7 @@ export const EN_TRANSLATIONS = {
   'command.fund.kind.purchase_tax': 'Purchase tax',
   'command.fund.kind.interest': 'Nation fund interest',
   'command.fund.kind.welfare': 'Social welfare',
+  'command.fund.kind.gear_subsidy': 'GEAR production subsidy',
   'baseScreen.jobs.stoppedShortage': 'Understaffed',
   'baseScreen.jobs.heavyTaxWarn': 'Very heavy tax',
   'baseScreen.jobs.group.mining': 'Mining',

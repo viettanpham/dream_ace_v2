@@ -671,6 +671,8 @@ export interface BaseLifeState {
   fundWp?: number;
   nmStock?: number;
   lastNmMonth?: BaseLifeLastNmMonth;
+  /** P2-7a: Last monthly GEAR production summary for UI. */
+  lastGearMonth?: BaseLifeLastGearMonth;
   /** P2-3: Manual per-group tax rate overrides (0..100). */
   tax?: Partial<Record<BuildingJobGroup, number>>;
   /** P2-3: Government auto per-group tax rates (autoTaxMin..autoTaxMax). */
@@ -734,6 +736,17 @@ export interface BaseLifeState {
   gov?: BaseLifeGovState;
   /** CV-MID-a: Dynamically adjusted home reserve percentage for chi viện (optional, computed daily). */
   chiVienKeepPct?: number;
+}
+
+/** P2-7a: Per-base monthly GEAR production summary (optional). */
+export interface BaseLifeLastGearMonth {
+  made: number;
+  toGarrison: number;
+  sent: number;
+  sold: number;
+  spentCr: number;
+  spentNm: number;
+  subsidy: number;
 }
 
 export type BaseGovPolicyId =
@@ -3090,7 +3103,8 @@ export type NationLedgerKind =
   | 'market_fee'
   | 'purchase_tax'
   | 'interest'
-  | 'welfare';
+  | 'welfare'
+  | 'gear_subsidy';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -5260,6 +5274,28 @@ export interface BaseLifeConfig {
   camp?: BaseLifeCampConfig;
   transport?: BaseLifeTransportConfig;
   relocation?: BaseLifeRelocationConfig;
+  production?: BaseLifeProductionConfig;
+}
+
+export type BaseProductionSurplusMode = 'sell' | 'send';
+
+export interface BaseLifeProductionConfig {
+  enabled: boolean;
+  crPerLevel: number;
+  crPerHp: number;
+  crPerShield: number;
+  crPerAvg: number;
+  nmPctOfCr: number;
+  nmMin: number;
+  saleMultPct: number;
+  surplusMode: BaseProductionSurplusMode;
+}
+
+export interface NationGearSubsidyConfig {
+  enabled: boolean;
+  pct: number;
+  /** 0 = no monthly cap. */
+  budgetPerMonth: number;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';
@@ -5542,6 +5578,7 @@ export interface NationConfig {
   intelBaseBuffRowsAdded?: boolean;
   intelMerchant?: NationIntelMerchantConfig;
   init?: NationInitConfig;
+  gearSubsidy?: NationGearSubsidyConfig;
 }
 
 export interface ReinforcementsRange {

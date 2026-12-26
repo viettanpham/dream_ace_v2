@@ -98,6 +98,7 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'purchase_tax',
   'interest',
   'welfare',
+  'gear_subsidy',
 ]);
 
 function clamp(n: number, min: number, max: number): number {
