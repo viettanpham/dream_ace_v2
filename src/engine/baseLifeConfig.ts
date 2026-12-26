@@ -19,6 +19,8 @@ import type {
   BaseLifeBuildingsCrewsConfig,
   BaseLifeBuildingsRulesConfig,
   BaseLifeBuildingTypeRule,
+  BaseLifeCampConfig,
+  BaseLifeCampFeedTier,
   BaseLifeCapitalScaleConfig,
   BaseLifeChiVienConfig,
   BaseLifeClashesConfig,
@@ -603,6 +605,28 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     policyLoyaltyPoints: 5,
     policyLoyaltyMonths: 12,
   },
+  camp: {
+    enabled: true,
+    feedTiers: [
+      { upToPct: 10, peoplePerCr: 100 },
+      { upToPct: 30, peoplePerCr: 200 },
+      { upToPct: 50, peoplePerCr: 300 },
+      { upToPct: 80, peoplePerCr: 500 },
+      { upToPct: 100, peoplePerCr: 1000 },
+    ],
+    socialFund: {
+      enabled: true,
+      nameVi: 'Quỹ xã hội hóa',
+      monthlyPoolPct: 3,
+      bizDonationPct: 2,
+      campShareDefaultPct: 70,
+    },
+    happinessPer10Pct: -1,
+    supplyDecayPer10Pct: 5,
+    deathRatePer10Pct: 1,
+    autoUpgradeFrontlinePct: 50,
+    autoUpgradeInteriorPct: 80,
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -1031,6 +1055,7 @@ export function cloneBaseLifeConfig(
     jobs: sanitizeBaseLifeJobsConfig(cfg.jobs),
     mood: sanitizeBaseLifeMoodConfig(cfg.mood),
     migration2: sanitizeBaseLifeMigration2Config(cfg.migration2),
+    camp: sanitizeBaseLifeCampConfig(cfg.camp),
   };
 }
 
@@ -1689,6 +1714,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     jobs: sanitizeBaseLifeJobsConfig(obj.jobs),
     mood: sanitizeBaseLifeMoodConfig(obj.mood),
     migration2: sanitizeBaseLifeMigration2Config(obj.migration2),
+    camp: sanitizeBaseLifeCampConfig(obj.camp),
   };
 }
 
@@ -2256,6 +2282,121 @@ export function sanitizeBaseLifeMigration2Config(
     ),
   };
 }
+
+export const DEFAULT_BASE_LIFE_CAMP_CONFIG: BaseLifeCampConfig = {
+  enabled: true,
+  feedTiers: [
+    { upToPct: 10, peoplePerCr: 100 },
+    { upToPct: 30, peoplePerCr: 200 },
+    { upToPct: 50, peoplePerCr: 300 },
+    { upToPct: 80, peoplePerCr: 500 },
+    { upToPct: 100, peoplePerCr: 1000 },
+  ],
+  socialFund: {
+    enabled: true,
+    nameVi: 'Quỹ xã hội hóa',
+    monthlyPoolPct: 3,
+    bizDonationPct: 2,
+    campShareDefaultPct: 70,
+  },
+  happinessPer10Pct: -1,
+  supplyDecayPer10Pct: 5,
+  deathRatePer10Pct: 1,
+  autoUpgradeFrontlinePct: 50,
+  autoUpgradeInteriorPct: 80,
+};
+
+export function sanitizeBaseLifeCampConfig(
+  raw: unknown
+): BaseLifeCampConfig {
+  const def = DEFAULT_BASE_LIFE_CAMP_CONFIG;
+  const src =
+    raw && typeof raw === 'object' ? (raw as Partial<BaseLifeCampConfig>) : {};
+
+  let feedTiers: BaseLifeCampFeedTier[] = def.feedTiers.map((t) => ({ ...t }));
+  if (Array.isArray(src.feedTiers) && src.feedTiers.length > 0) {
+    const cleaned: BaseLifeCampFeedTier[] = [];
+    for (const item of src.feedTiers) {
+      if (!item || typeof item !== 'object') continue;
+      const t = item as Partial<BaseLifeCampFeedTier>;
+      const upToPct = clampFloat(t.upToPct, 0, 0, 100);
+      const peoplePerCr = clampInt(t.peoplePerCr, 100, 1, 999_999_999);
+      if (upToPct > 0) {
+        cleaned.push({ upToPct, peoplePerCr });
+      }
+    }
+    if (cleaned.length > 0) {
+      cleaned.sort((a, b) => a.upToPct - b.upToPct);
+      feedTiers = cleaned;
+    }
+  }
+
+  const sfRaw =
+    src.socialFund && typeof src.socialFund === 'object'
+      ? (src.socialFund as Partial<BaseLifeCampConfig['socialFund']>)
+      : {};
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    feedTiers,
+    socialFund: {
+      enabled:
+        typeof sfRaw.enabled === 'boolean'
+          ? sfRaw.enabled
+          : def.socialFund.enabled,
+      nameVi: cleanString(sfRaw.nameVi, def.socialFund.nameVi),
+      monthlyPoolPct: clampFloat(
+        sfRaw.monthlyPoolPct,
+        def.socialFund.monthlyPoolPct,
+        0,
+        100
+      ),
+      bizDonationPct: clampFloat(
+        sfRaw.bizDonationPct,
+        def.socialFund.bizDonationPct,
+        0,
+        100
+      ),
+      campShareDefaultPct: clampFloat(
+        sfRaw.campShareDefaultPct,
+        def.socialFund.campShareDefaultPct,
+        0,
+        100
+      ),
+    },
+    happinessPer10Pct: clampFloat(
+      src.happinessPer10Pct,
+      def.happinessPer10Pct,
+      -100,
+      100
+    ),
+    supplyDecayPer10Pct: clampFloat(
+      src.supplyDecayPer10Pct,
+      def.supplyDecayPer10Pct,
+      0,
+      100
+    ),
+    deathRatePer10Pct: clampFloat(
+      src.deathRatePer10Pct,
+      def.deathRatePer10Pct,
+      0,
+      100
+    ),
+    autoUpgradeFrontlinePct: clampFloat(
+      src.autoUpgradeFrontlinePct,
+      def.autoUpgradeFrontlinePct,
+      0,
+      100
+    ),
+    autoUpgradeInteriorPct: clampFloat(
+      src.autoUpgradeInteriorPct,
+      def.autoUpgradeInteriorPct,
+      0,
+      100
+    ),
+  };
+}
+
 
 
 

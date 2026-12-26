@@ -124,7 +124,7 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'civilLevelOffset', labelVi: 'Lệch cấp phi công dân sự', labelEn: 'Civil pilot level offset', unit: '', status: 'later' },
   { key: 'civilPromoteChancePct', labelVi: 'Tỉ lệ thăng cấp phi công dân sự', labelEn: 'Civil pilot promote chance', unit: '%', status: 'later' },
   { key: 'transportFleets', labelVi: 'Đoàn vận tải', labelEn: 'Transport fleets', unit: '', status: 'later' },
-  { key: 'campCapacityPct', labelVi: 'Sức chứa trại tạm cư', labelEn: 'Temporary camp capacity', unit: '%', status: 'later' },
+  { key: 'campCapacityPct', labelVi: 'Sức chứa trại tạm cư', labelEn: 'Temporary camp capacity', unit: '%', status: 'active' },
 ];
 
 const EFFECT_KEY_MAP = new Map<string, EffectKeyMeta>(

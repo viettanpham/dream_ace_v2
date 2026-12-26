@@ -29,6 +29,7 @@ import {
 } from './baseJobs';
 import {
   DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeMigration2Config,
   sanitizeBaseLifeMoodConfig,
@@ -39,6 +40,12 @@ import {
 } from './baseModifiers';
 import { getBaseEffectivePopCap } from './capitalScale';
 import { getHopsMapFrom, getSectorFaction, neighbours } from './frontline';
+import {
+  deployRefugeeCampOnOverflow,
+  getBaseCampCapacity,
+  getCampBuildingLevel,
+  maybeRequestCampRelief,
+} from './refugeeCamp';
 import { applyPopulationDeltasToSettled } from './residentMood';
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -249,10 +256,22 @@ export function mergeTransitEntry(
 }
 
 /**
- * Hook for P2-6a refugee camp capacity (0 until P2-6a adds camp state).
+ * P2-6a: Free camp capacity for a base (0 when camp.enabled is false).
+ * When `allowAutoDeployLv1` is true and trai_tam_cu is not yet built, returns Lv1 camp capacity.
  */
-export function getBaseFreeCampRoom(_life: BaseLifeState | null | undefined): number {
-  return 0;
+export function getBaseFreeCampRoom(
+  life: BaseLifeState | null | undefined,
+  maxPop = 0,
+  rawCfg?: Partial<BaseLifeConfig> | null,
+  allowAutoDeployLv1 = false
+): number {
+  const campCfg = sanitizeBaseLifeCampConfig(rawCfg?.camp);
+  if (!campCfg.enabled || !life || maxPop <= 0) return 0;
+  const lv = getCampBuildingLevel(life);
+  if (lv <= 0 && !allowAutoDeployLv1) return 0;
+  const cap = getBaseCampCapacity(life, maxPop, rawCfg, lv > 0 ? lv : 1);
+  const curCampPop = Math.max(0, Math.floor(life.camp?.pop ?? 0));
+  return Math.max(0, cap - curCampPop);
 }
 
 function computeBaseMaxPopAndMods(
@@ -556,7 +575,9 @@ export function pickRefugeeRedirectBase(
         cfg,
         opts?.baseTypesCfg
       );
-      const freeRoom = Math.max(0, maxPop - st.life.pop) + getBaseFreeCampRoom(st.life);
+      const freeRoom =
+        Math.max(0, maxPop - st.life.pop) +
+        getBaseFreeCampRoom(st.life, maxPop, cfg, true);
       if (policy !== 'nhan_dao' && freeRoom <= 0) continue;
       const band = getSecurityBandInfoForScore(
         getOwnerDangerScore(st.life, refugeeFaction),
@@ -1044,6 +1065,8 @@ export function processResidentTransitArrivals(
   if (due.length === 0) return pilot;
 
   const nextBaseStates: Record<string, BaseRuntimeState> = { ...pilot.baseStates };
+  const unpaidDeployBySector: Record<string, { unpaid: number; maxPop: number }> = {};
+  const campCfg = sanitizeBaseLifeCampConfig(cfg.camp);
   const refusedMonth = {
     allied: residents.refusedMonth?.allied ?? 0,
     hostile: residents.refusedMonth?.hostile ?? 0,
@@ -1071,7 +1094,18 @@ export function processResidentTransitArrivals(
       opts?.baseTypesCfg
     );
     const freeHousing = Math.max(0, destInfo.maxPop - destState.life.pop);
-    const freeCamp = getBaseFreeCampRoom(destState.life);
+    const freeCampExisting = getBaseFreeCampRoom(
+      destState.life,
+      destInfo.maxPop,
+      cfg,
+      false
+    );
+    const freeCampForRefugees = getBaseFreeCampRoom(
+      destState.life,
+      destInfo.maxPop,
+      cfg,
+      true
+    );
 
     // Neutral bases only hold people up to their housing cap
     if (destState.faction === 'neutral') {
@@ -1103,33 +1137,99 @@ export function processResidentTransitArrivals(
         destState.life.refugeePolicy?.value ?? 'can_bang';
 
       if (policy === 'nhan_dao') {
-        nextBaseStates[entry.to] = {
-          ...destState,
-          life: addPopArrivalToBase(
-            destState.life,
+        const housingTake = Math.min(entry.count, freeHousing);
+        const campOverflow = Math.max(0, entry.count - housingTake);
+        let updatedLife = destState.life;
+        if (campOverflow > 0 && campCfg.enabled) {
+          if (housingTake > 0) {
+            updatedLife = addPopArrivalToBase(
+              updatedLife,
+              destFaction,
+              destInfo.maxPop,
+              housingTake,
+              'refugee',
+              cfg
+            );
+          }
+          const dep = deployRefugeeCampOnOverflow(
+            updatedLife,
+            campOverflow,
+            safeDay,
+            cfg
+          );
+          const pm = dep.life.popMonth ?? { born: 0, died: 0, arrived: 0, left: 0 };
+          updatedLife = {
+            ...dep.life,
+            popMonth: {
+              ...pm,
+              arrived: pm.arrived + campOverflow,
+              refugeesIn: (pm.refugeesIn ?? 0) + campOverflow,
+            },
+          };
+          if (dep.unpaidCost > 0) {
+            const prevUnpaid = unpaidDeployBySector[entry.to]?.unpaid ?? 0;
+            unpaidDeployBySector[entry.to] = {
+              unpaid: prevUnpaid + dep.unpaidCost,
+              maxPop: destInfo.maxPop,
+            };
+          }
+        } else {
+          updatedLife = addPopArrivalToBase(
+            updatedLife,
             destFaction,
             destInfo.maxPop,
             entry.count,
             'refugee',
             cfg,
             { allowOverflowForNhanDao: true }
-          ),
+          );
+        }
+        nextBaseStates[entry.to] = {
+          ...destState,
+          life: updatedLife,
         };
       } else if (policy === 'can_bang') {
-        const room = freeHousing + freeCamp;
-        const take = Math.min(entry.count, room);
+        const housingTake = Math.min(entry.count, freeHousing);
+        const afterHousing = entry.count - housingTake;
+        const campTake = campCfg.enabled
+          ? Math.min(afterHousing, freeCampForRefugees)
+          : 0;
         let updatedLife = destState.life;
-        if (take > 0) {
+        if (housingTake > 0) {
           updatedLife = addPopArrivalToBase(
             updatedLife,
             destFaction,
             destInfo.maxPop,
-            take,
+            housingTake,
             'refugee',
             cfg
           );
         }
-        const rem = entry.count - take;
+        if (campTake > 0) {
+          const dep = deployRefugeeCampOnOverflow(
+            updatedLife,
+            campTake,
+            safeDay,
+            cfg
+          );
+          const pm = dep.life.popMonth ?? { born: 0, died: 0, arrived: 0, left: 0 };
+          updatedLife = {
+            ...dep.life,
+            popMonth: {
+              ...pm,
+              arrived: pm.arrived + campTake,
+              refugeesIn: (pm.refugeesIn ?? 0) + campTake,
+            },
+          };
+          if (dep.unpaidCost > 0) {
+            const prevUnpaid = unpaidDeployBySector[entry.to]?.unpaid ?? 0;
+            unpaidDeployBySector[entry.to] = {
+              unpaid: prevUnpaid + dep.unpaidCost,
+              maxPop: destInfo.maxPop,
+            };
+          }
+        }
+        const rem = entry.count - housingTake - campTake;
         if (rem > 0) {
           const pm = updatedLife.popMonth ?? { born: 0, died: 0, arrived: 0, left: 0 };
           updatedLife = {
@@ -1224,23 +1324,51 @@ export function processResidentTransitArrivals(
       continue;
     }
 
-    // Regular migrate / relocate arrival: housing is physical cap
-    const room = freeHousing + freeCamp;
-    const take = Math.min(entry.count, room);
-    if (take > 0) {
-      nextBaseStates[entry.to] = {
-        ...destState,
-        life: addPopArrivalToBase(
-          destState.life,
-          destFaction,
-          destInfo.maxPop,
-          take,
-          entry.kind,
-          cfg
-        ),
+    // Regular migrate / relocate arrival: housing is physical cap (overflow into already-deployed camp if room)
+    const housingTake = Math.min(entry.count, freeHousing);
+    const campTake = campCfg.enabled
+      ? Math.min(entry.count - housingTake, freeCampExisting)
+      : 0;
+    let updatedLife = destState.life;
+    if (housingTake > 0) {
+      updatedLife = addPopArrivalToBase(
+        updatedLife,
+        destFaction,
+        destInfo.maxPop,
+        housingTake,
+        entry.kind,
+        cfg
+      );
+    }
+    if (campTake > 0) {
+      const prevCamp = updatedLife.camp;
+      const pm = updatedLife.popMonth ?? { born: 0, died: 0, arrived: 0, left: 0 };
+      updatedLife = {
+        ...updatedLife,
+        camp: {
+          pop: Math.max(0, Math.floor(prevCamp?.pop ?? 0)) + campTake,
+          openedDay: prevCamp ? prevCamp.openedDay : safeDay,
+          ...(prevCamp?.deathCarry !== undefined
+            ? { deathCarry: prevCamp.deathCarry }
+            : {}),
+          ...(prevCamp?.lastReliefMonth !== undefined
+            ? { lastReliefMonth: prevCamp.lastReliefMonth }
+            : {}),
+        },
+        popMonth: {
+          ...pm,
+          arrived: pm.arrived + campTake,
+          movedIn: (pm.movedIn ?? 0) + campTake,
+        },
       };
     }
-    const overflow = entry.count - take;
+    if (housingTake > 0 || campTake > 0) {
+      nextBaseStates[entry.to] = {
+        ...destState,
+        life: updatedLife,
+      };
+    }
+    const overflow = entry.count - housingTake - campTake;
     if (overflow > 0) {
       if (!entry.redirected) {
         // First overflow: retry next day at same base
@@ -1290,7 +1418,7 @@ export function processResidentTransitArrivals(
     }
   }
 
-  return {
+  let outPilot: PilotAccount = {
     ...pilot,
     baseStates: nextBaseStates,
     residents: {
@@ -1304,6 +1432,17 @@ export function processResidentTransitArrivals(
         : {}),
     },
   };
+
+  for (const [sectorId, info] of Object.entries(unpaidDeployBySector)) {
+    if (info.unpaid > 0) {
+      outPilot = maybeRequestCampRelief(outPilot, sectorId, safeDay, cfg, {
+        maxPop: info.maxPop,
+        extraUnpaidCost: info.unpaid,
+      }).pilot;
+    }
+  }
+
+  return outPilot;
 }
 
 /**

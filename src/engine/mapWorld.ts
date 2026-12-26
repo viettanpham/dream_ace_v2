@@ -78,8 +78,9 @@ import {
   applyMonthlyBaseJobsTick,
   applyMonthlyNationInterest,
 } from './baseJobs';
-import { applyYearlySettlementPass } from './residentMood';
+import { applyYearlySettlementPass, getLoyaltyPct } from './residentMood';
 import { runMonthlyRefugeePolicyTick } from './residentMigration';
+import { applyMonthlySocialFundTick } from './refugeeCamp';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -853,6 +854,22 @@ export function advanceCampaignMonth(
       allNodes
     );
     nextPilotEcon = jobsTickRes.pilot;
+    const socialStartYear =
+      typeof worldTimeCfg?.startYear === 'number' &&
+      Number.isFinite(worldTimeCfg.startYear)
+        ? Math.floor(worldTimeCfg.startYear)
+        : 2150;
+    const socialWorldYear =
+      socialStartYear + Math.floor(Math.max(0, nextMonth - 1) / 12);
+    nextPilotEcon = applyMonthlySocialFundTick(
+      nextPilotEcon,
+      socialWorldYear,
+      resolvedLifeCfg,
+      {
+        nodes: allNodes,
+        getLoyaltyPctForBase: (l, bt) => getLoyaltyPct(l, bt, resolvedLifeCfg),
+      }
+    );
     const interestRes = applyMonthlyNationInterest(
       nextPilotEcon,
       econWorldDay,

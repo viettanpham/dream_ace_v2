@@ -4512,6 +4512,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     ' · tị nạn +{refugeesIn} · chuyển đi {movedOut}',
   'worldNews.residents_refugees_lost':
     'Tị nạn tháng qua: bị từ chối {refused} · rời khỏi bản đồ {leftMap}',
+  'worldNews.residents_camp_closed':
+    'Trại tạm cư {sector} đã đóng sau khi toàn bộ cư dân được bố trí nhà ở.',
+  'worldNews.residents_social_transfer_commander':
+    'Chỉ huy chuyển {amount} CR từ Quỹ xã hội hóa sang quỹ căn cứ {sector}.',
+  'worldNews.residents_social_transfer_gov':
+    'Chính quyền {sector} trích {amount} CR từ Quỹ xã hội hóa bù chi phí duy trì.',
   'worldNews.nm_share':
     'Kho chia sẻ: {bases} căn cứ nhận {nm} NM, {supply} tiếp tế',
   'worldNews.nm_share_hostile':

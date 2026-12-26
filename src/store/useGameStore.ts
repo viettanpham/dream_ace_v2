@@ -106,6 +106,11 @@ import {
   setRefugeePolicyAuto as applySetRefugeePolicyAuto,
 } from '../engine/residentMigration';
 import {
+  setCampShare as applySetCampShare,
+  transferSocialToBaseFund as applyTransferSocialToBaseFund,
+  type TransferSocialFundResult,
+} from '../engine/refugeeCamp';
+import {
   applyVoucherRefund,
   computeDefeatExpPenalty,
   computeRepairFee,
@@ -1320,6 +1325,11 @@ interface GameStoreState {
     value: 'nhan_dao' | 'can_bang' | 'dong_cua'
   ) => void;
   setRefugeePolicyAuto: (sectorId: string) => void;
+  setCampShare: (sectorId: string, pct: number) => void;
+  transferSocialToBaseFund: (
+    sectorId: string,
+    amount: number
+  ) => TransferSocialFundResult;
   recallCmdrLoan: (
     fleetId: string,
     sectorId: string,
@@ -8093,6 +8103,26 @@ export const useGameStore = create<GameStoreState>()(
         if (nextPilot !== state.pilot) {
           set({ pilot: nextPilot, hasSaveData: true });
         }
+      },
+
+      setCampShare: (sectorId, pct) => {
+        const state = get();
+        const nextPilot = applySetCampShare(state.pilot, sectorId, pct);
+        if (nextPilot !== state.pilot) {
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+      },
+
+      transferSocialToBaseFund: (sectorId, amount) => {
+        const state = get();
+        const res = applyTransferSocialToBaseFund(state.pilot, sectorId, amount, {
+          actor: 'commander',
+          rawCfg: state.adminConfig.baseLife,
+        });
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
       },
 
       recallCmdrLoan: (fleetId, sectorId, purpose) => {

@@ -606,6 +606,18 @@ export interface BaseLifeState {
   settledV1Applied?: boolean;
   /** P2-5: Optional per-base refugee policy state. */
   refugeePolicy?: BaseRefugeePolicyState;
+  /** P2-6a: Active refugee camp population and metadata (optional). */
+  camp?: BaseRefugeeCampState;
+  /** P2-6a: Separate base social fund (CR, >= 0, optional). */
+  socialFund?: number;
+  /** P2-6a: Remaining yearly resident donation pool (CR, >= 0, optional). */
+  socialFundPool?: number;
+  /** P2-6a: World year index when socialFundPool was last initialized/reset (optional). */
+  socialFundPoolYear?: number;
+  /** P2-6a: Share of daily camp feeding cost paid from socialFund (0..100, default 70). */
+  campSharePct?: number;
+  /** P2-6a: True when chỉ huy manually set campSharePct. */
+  campShareManual?: boolean;
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -5043,6 +5055,37 @@ export interface BaseLifeMigration2Config {
   policyLoyaltyMonths: number;
 }
 
+export interface BaseRefugeeCampState {
+  pop: number;
+  openedDay: number;
+  deathCarry?: number;
+  lastReliefMonth?: number;
+}
+
+export interface BaseLifeCampFeedTier {
+  upToPct: number;
+  peoplePerCr: number;
+}
+
+export interface BaseLifeSocialFundConfig {
+  enabled: boolean;
+  nameVi: string;
+  monthlyPoolPct: number;
+  bizDonationPct: number;
+  campShareDefaultPct: number;
+}
+
+export interface BaseLifeCampConfig {
+  enabled: boolean;
+  feedTiers: BaseLifeCampFeedTier[];
+  socialFund: BaseLifeSocialFundConfig;
+  happinessPer10Pct: number;
+  supplyDecayPer10Pct: number;
+  deathRatePer10Pct: number;
+  autoUpgradeFrontlinePct: number;
+  autoUpgradeInteriorPct: number;
+}
+
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
   updateEveryDays: 1 | 3;
@@ -5066,6 +5109,7 @@ export interface BaseLifeConfig {
   jobs?: BaseLifeJobsConfig;
   mood?: BaseLifeMoodConfig;
   migration2?: BaseLifeMigration2Config;
+  camp?: BaseLifeCampConfig;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';

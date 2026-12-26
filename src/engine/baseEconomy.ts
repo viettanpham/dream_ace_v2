@@ -28,6 +28,7 @@ import {
   getBaseJobsView,
 } from './baseJobs';
 import {
+  sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeJobsConfig,
   sanitizeCapitalScaleConfig,
@@ -1101,6 +1102,34 @@ export function applyMonthlyBaseEconomy(
       }
     }
 
+    const campCfgForSocial = sanitizeBaseLifeCampConfig(cfg.camp);
+    const availSocial =
+      campCfgForSocial.enabled && campCfgForSocial.socialFund.enabled
+        ? Math.max(0, Math.round(curLife.socialFund ?? 0))
+        : 0;
+    if (deficit > 0 && availSocial > 0) {
+      const takeSocial = Math.min(availSocial, deficit);
+      if (takeSocial > 0) {
+        availableFund += takeSocial;
+        ensureHist(sector.id).crIn += takeSocial;
+        curLife = {
+          ...curLife,
+          fund: availableFund,
+          socialFund: Math.max(0, availSocial - takeSocial),
+        };
+        news.push({
+          day: safeDay,
+          kind: 'residents',
+          sectorId: sector.id,
+          params: {
+            type: 'social_transfer',
+            amount: takeSocial,
+            actor: 'government',
+          },
+        });
+      }
+    }
+
     if (availableFund >= upkeep) {
       upkeepPaid += upkeep;
       ensureHist(sector.id).crOut += upkeep;
@@ -2045,8 +2074,25 @@ export function applyMonthlyEnemyEconomy(
     const cur = nextBaseStates[sector.id];
     if (!cur || cur.faction !== 'hostile' || !cur.life) continue;
 
-    const curLife = cur.life;
+    let curLife = cur.life;
     const upkeep = computeBaseMonthlyUpkeep(curLife, cfg);
+    const campCfgEnemy = sanitizeBaseLifeCampConfig(cfg.camp);
+    if (
+      curLife.fund < upkeep &&
+      campCfgEnemy.enabled &&
+      campCfgEnemy.socialFund.enabled &&
+      (curLife.socialFund ?? 0) > 0
+    ) {
+      const availSocial = Math.max(0, Math.round(curLife.socialFund ?? 0));
+      const takeSocial = Math.min(availSocial, Math.max(0, upkeep - curLife.fund));
+      if (takeSocial > 0) {
+        curLife = {
+          ...curLife,
+          fund: curLife.fund + takeSocial,
+          socialFund: Math.max(0, availSocial - takeSocial),
+        };
+      }
+    }
     let leftoverFund = curLife.fund - upkeep;
     let paidForBase = 0;
 

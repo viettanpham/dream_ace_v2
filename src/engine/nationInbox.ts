@@ -836,10 +836,13 @@ function applySubsidyInboxHandler(
             paidFromNation * (getSupportFrontFundPct(pilot, 'allied') / 100)
           )
         : 0;
+    const isCampRelief = item.payload?.campRelief === true;
     const totalAvailable =
       Math.max(0, Math.round(life.fund)) + paid + frontBonus;
-    const stillShort = totalAvailable < deficit;
-    const nextFund = Math.max(0, totalAvailable - deficit);
+    const stillShort = isCampRelief ? false : totalAvailable < deficit;
+    const nextFund = isCampRelief
+      ? totalAvailable
+      : Math.max(0, totalAvailable - deficit);
 
     let nextGarrison = life.garrison;
     const emittedNews: WorldNewsEntry[] = [];

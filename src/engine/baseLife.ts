@@ -44,6 +44,7 @@ import {
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
   NANO_MAX_STORAGE,
+  sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeJobsConfig,
   sanitizeBaseLifeMigration2Config,
   sanitizeBaseLifeMoodConfig,
@@ -66,6 +67,12 @@ import {
   processResidentTransitArrivals,
   routeBaseLeaversForDay,
 } from './residentMigration';
+import {
+  getCampEffectsForBase,
+  maybeQueueCampAutoUpgrade,
+  maybeRequestCampRelief,
+  runDailyCampStep,
+} from './refugeeCamp';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
 import {
   completeFinishedBuildingsForLife,
@@ -837,6 +844,56 @@ export function sanitizeBaseLifeState(
         : {}),
     };
   }
+  let camp: BaseLifeState['camp'] = undefined;
+  if (src.camp && typeof src.camp === 'object') {
+    const rawCamp = src.camp as Partial<NonNullable<BaseLifeState['camp']>>;
+    const campPop =
+      typeof rawCamp.pop === 'number' && Number.isFinite(rawCamp.pop)
+        ? Math.max(0, Math.floor(rawCamp.pop))
+        : 0;
+    if (campPop > 0) {
+      const openedDay =
+        typeof rawCamp.openedDay === 'number' && Number.isFinite(rawCamp.openedDay)
+          ? Math.max(0, Math.floor(rawCamp.openedDay))
+          : 0;
+      const deathCarry =
+        typeof rawCamp.deathCarry === 'number' &&
+        Number.isFinite(rawCamp.deathCarry) &&
+        rawCamp.deathCarry > 0
+          ? rawCamp.deathCarry
+          : undefined;
+      const lastReliefMonth =
+        typeof rawCamp.lastReliefMonth === 'number' &&
+        Number.isFinite(rawCamp.lastReliefMonth) &&
+        rawCamp.lastReliefMonth >= 0
+          ? Math.floor(rawCamp.lastReliefMonth)
+          : undefined;
+      camp = {
+        pop: campPop,
+        openedDay,
+        ...(deathCarry !== undefined ? { deathCarry } : {}),
+        ...(lastReliefMonth !== undefined ? { lastReliefMonth } : {}),
+      };
+    }
+  }
+  const socialFund =
+    typeof src.socialFund === 'number' && Number.isFinite(src.socialFund)
+      ? Math.max(0, Math.round(src.socialFund))
+      : undefined;
+  const socialFundPool =
+    typeof src.socialFundPool === 'number' && Number.isFinite(src.socialFundPool)
+      ? Math.max(0, Math.round(src.socialFundPool))
+      : undefined;
+  const socialFundPoolYear =
+    typeof src.socialFundPoolYear === 'number' &&
+    Number.isFinite(src.socialFundPoolYear)
+      ? Math.floor(src.socialFundPoolYear)
+      : undefined;
+  const campSharePct =
+    typeof src.campSharePct === 'number' && Number.isFinite(src.campSharePct)
+      ? clamp(src.campSharePct, 0, 100)
+      : undefined;
+  const campShareManual = src.campShareManual === true ? true : undefined;
 
   return {
     tier,
@@ -864,6 +921,12 @@ export function sanitizeBaseLifeState(
     ...(unrest !== undefined ? { unrest } : {}),
     ...(settledV1Applied !== undefined ? { settledV1Applied } : {}),
     ...(refugeePolicy !== undefined ? { refugeePolicy } : {}),
+    ...(camp !== undefined ? { camp } : {}),
+    ...(socialFund !== undefined ? { socialFund } : {}),
+    ...(socialFundPool !== undefined ? { socialFundPool } : {}),
+    ...(socialFundPoolYear !== undefined ? { socialFundPoolYear } : {}),
+    ...(campSharePct !== undefined ? { campSharePct } : {}),
+    ...(campShareManual !== undefined ? { campShareManual } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
@@ -2064,6 +2127,8 @@ export function computeSupplyStep(params: {
   cfg: BaseLifeConfig;
   supplyDecayPct: number;
   supplyCapPlus?: number;
+  /** P2-6a: Multiplier on daily supply decay from active refugee camp occupancy (default 1). */
+  supplyDecayMult?: number;
 }): number {
   const {
     supply,
@@ -2072,25 +2137,30 @@ export function computeSupplyStep(params: {
     cfg,
     supplyDecayPct,
     supplyCapPlus = 0,
+    supplyDecayMult = 1,
   } = params;
   const supplyCap = Math.max(0, 100 + supplyCapPlus);
   const safeDays = Math.max(0, days);
   const passiveLevel = clamp(cfg.supply.passiveLevel ?? 40, 0, 100);
   const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 2);
+  const decayMult =
+    typeof supplyDecayMult === 'number' && Number.isFinite(supplyDecayMult)
+      ? Math.max(0, supplyDecayMult)
+      : 1;
 
   if (underAttack) {
-    const supplyDecay = applyReductionFloor(
-      cfg.supply.decayUnderAttackPerDay * safeDays,
-      supplyDecayPct
-    );
+    const supplyDecay =
+      applyReductionFloor(
+        cfg.supply.decayUnderAttackPerDay * safeDays,
+        supplyDecayPct
+      ) * decayMult;
     return round2(clamp(supply - supplyDecay, 0, supplyCap));
   }
 
   if (supply > passiveLevel) {
-    const supplyDecay = applyReductionFloor(
-      cfg.supply.decayPerDay * safeDays,
-      supplyDecayPct
-    );
+    const supplyDecay =
+      applyReductionFloor(cfg.supply.decayPerDay * safeDays, supplyDecayPct) *
+      decayMult;
     return round2(
       clamp(Math.max(passiveLevel, supply - supplyDecay), 0, supplyCap)
     );
@@ -2586,6 +2656,33 @@ export function runLifeUpdate(
       }
     }
 
+    const campCfg = sanitizeBaseLifeCampConfig(cfg.camp);
+    const campEffects =
+      campCfg.enabled && (faction === 'allied' || faction === 'hostile')
+        ? getCampEffectsForBase(lifeWithDoneBuilds, maxPop, cfg)
+        : null;
+    const dailyCampRes =
+      campEffects?.active
+        ? runDailyCampStep({
+            life: lifeWithDoneBuilds,
+            sectorId: node.id,
+            maxPop,
+            popAfterStep: nextPop,
+            days,
+            day: safeDay,
+            deathPctMod: mods.extra.deathPct ?? 0,
+            cfg,
+          })
+        : null;
+    if (dailyCampRes) {
+      if (dailyCampRes.movedToHousing > 0) {
+        nextPop = Math.min(maxPop, nextPop + dailyCampRes.movedToHousing);
+      }
+      if (dailyCampRes.news.length > 0) {
+        emittedNews.push(...dailyCampRes.news);
+      }
+    }
+
     const settledAfter = trackMoodForBase
       ? applyPopulationDeltasToSettled(
           lifeWithDoneBuilds,
@@ -2593,14 +2690,14 @@ export function runLifeUpdate(
             nextPop,
             births: popStep.births,
             deaths: popStep.deaths,
-            arrived: popStep.arrived,
+            arrived: popStep.arrived + (dailyCampRes?.movedToHousing ?? 0),
             left: effLeftAfterRoute,
           },
           cfg
         )
       : null;
 
-    // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption)
+    // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption; P2-6a camp occupancy scales decay)
     const admBaseMods = getBaseAdmiralMods(
       initialized,
       node.id,
@@ -2613,6 +2710,7 @@ export function runLifeUpdate(
       cfg,
       supplyDecayPct: mods.supplyDecayPct + admBaseMods.supplyUsePct,
       supplyCapPlus: mods.extra.supplyCapPlus ?? 0,
+      supplyDecayMult: campEffects?.supplyDecayMult ?? 1,
     });
 
     // 3. Garrison, support, local & patrol repairs + daily growth + auto-refill
@@ -2633,7 +2731,7 @@ export function runLifeUpdate(
     };
     const nextPopMonth: BaseLifePopMonthCounters = {
       born: prevPopMonth.born + popStep.births,
-      died: prevPopMonth.died + popStep.deaths,
+      died: prevPopMonth.died + popStep.deaths + (dailyCampRes?.campDeaths ?? 0),
       arrived: prevPopMonth.arrived + popStep.arrived,
       left: prevPopMonth.left + effLeftAfterRoute,
       ...(m2Cfg.enabled ||
@@ -2655,8 +2753,9 @@ export function runLifeUpdate(
       lifeWithDoneBuilds.spareDamagedUntil,
       safeDay
     );
+    const lifeWithCamp = dailyCampRes ? dailyCampRes.life : lifeWithDoneBuilds;
     const baseAfterRepairs: BaseLifeState = {
-      ...lifeWithDoneBuilds,
+      ...lifeWithCamp,
       pop: nextPop,
       popCarry: popStep.popCarry,
       popMonth: nextPopMonth,
@@ -2899,6 +2998,39 @@ export function runLifeUpdate(
       cfg,
       { baseTypesCfg, nodes }
     );
+  }
+
+  // P2-6a ITEM 3 & 4: Government auto-upgrade trai_tam_cu & monthly camp relief (both factions)
+  if (sanitizeBaseLifeCampConfig(cfg.camp).enabled) {
+    for (const node of nodes) {
+      const st = pilotAfterBases.baseStates?.[node.id];
+      if (
+        !st ||
+        (st.faction !== 'allied' && st.faction !== 'hostile') ||
+        st.status !== 'operational' ||
+        !st.life?.camp ||
+        st.life.camp.pop <= 0
+      ) {
+        continue;
+      }
+      pilotAfterBases = maybeQueueCampAutoUpgrade(
+        pilotAfterBases,
+        node.id,
+        safeDay,
+        cfg,
+        { nationBuffsCfg: fullAdminConfig?.nationBuffs }
+      ).pilot;
+      pilotAfterBases = maybeRequestCampRelief(
+        pilotAfterBases,
+        node.id,
+        safeDay,
+        cfg,
+        {
+          nationCfg: fullAdminConfig?.nation,
+          worldTimeCfg: fullAdminConfig?.worldTime,
+        }
+      ).pilot;
+    }
   }
 
   const fleetTickRes = tickFleetsForDayWithEvents(

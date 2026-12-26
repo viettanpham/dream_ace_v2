@@ -18,6 +18,7 @@ import type {
 import {
   ALL_JOB_GROUPS,
   DEFAULT_BASE_LIFE_CONFIG,
+  sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeJobsConfig,
   sanitizeBaseLifeMoodConfig,
@@ -27,8 +28,10 @@ import {
   computeWelfareEffect,
 } from './baseJobs';
 import { getBaseModifiers } from './baseModifiers';
+import { getBaseEffectivePopCap } from './capitalScale';
 import { sanitizeNationConfig } from './nationConfig';
 import { getPolicyEffectSum } from './nationPolicies';
+import { getBaseTotalPopWithCamp, getCampEffectsForBase } from './refugeeCamp';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -100,6 +103,7 @@ export type ResidentMoodLifeInput = Pick<
   | 'cohorts'
   | 'unrest'
   | 'settledV1Applied'
+  | 'camp'
 >;
 
 export interface HappinessParts {
@@ -418,13 +422,37 @@ export function getHappinessView(
   const unrestShare = pop > 0 ? clamp(settledInit.unrest / pop, 0, 1) : 0;
   const unrestTerm = -unrestShare * mood.unrestWeight;
 
-  // P2-6a camp hook (0 now)
-  const campTerm = -Math.max(
-    0,
-    typeof hooks?.campTerm === 'number' && Number.isFinite(hooks.campTerm)
-      ? hooks.campTerm
-      : 0
-  );
+  // P2-6a campTerm: occupancy10 * happinessPer10Pct (unless caller passed explicit hooks.campTerm)
+  let campTerm = 0;
+  if (typeof hooks?.campTerm === 'number' && Number.isFinite(hooks.campTerm)) {
+    campTerm = hooks.campTerm > 0 ? -hooks.campTerm : hooks.campTerm;
+  } else if (
+    sanitizeBaseLifeCampConfig(cfg.camp).enabled &&
+    safeLife.camp &&
+    safeLife.camp.pop > 0
+  ) {
+    const campMaxPop =
+      typeof alloc.maxPop === 'number' && alloc.maxPop > 0
+        ? alloc.maxPop
+        : getBaseEffectivePopCap(
+            {
+              tier: safeLife.tier,
+              buildings: safeLife.buildings ?? [],
+              ...(safeLife.mkFloor !== undefined ? { mkFloor: safeLife.mkFloor } : {}),
+              ...(safeLife.capitalScaled !== undefined
+                ? { capitalScaled: safeLife.capitalScaled }
+                : {}),
+            },
+            baseType,
+            cfg,
+            mods.popCapMultPct
+          );
+    campTerm = getCampEffectsForBase(
+      { buildings: safeLife.buildings ?? [], camp: safeLife.camp },
+      campMaxPop,
+      cfg
+    ).happinessTerm;
+  }
 
   const rawTarget =
     base +
@@ -517,7 +545,10 @@ export function getNationHappiness(
     ) {
       continue;
     }
-    const pop = Math.max(0, Math.floor(st.life.pop ?? 0));
+    const campEnabled = sanitizeBaseLifeCampConfig(cfg.camp).enabled;
+    const pop = campEnabled
+      ? getBaseTotalPopWithCamp(st.life)
+      : Math.max(0, Math.floor(st.life.pop ?? 0));
     if (pop <= 0) continue;
     const h = clamp(
       typeof st.life.happiness === 'number' && Number.isFinite(st.life.happiness)

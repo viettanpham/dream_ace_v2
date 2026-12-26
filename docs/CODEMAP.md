@@ -2310,3 +2310,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - docs/design/WORLD-LIFE.md — P2-5 appended `PHẦN 2 — P2-5` rules & defaults summary
 - src/engine/__tests__/residentMigrationP25.test.ts — P2-5 new 5-test suite covering 20% unemployment pull + OFF parity, unemployed migration + capital preference, war leaver 90/10 split to neutral, `dong_cua`/`nhan_dao` refusal & ±1 reputation/loyalty, and Hub `transportSpeedPct` transit days + `cohorts[0]` arrival
 
+- src/types/game.ts — P2-6a added `BaseRefugeeCampState`, `BaseLifeCampFeedTier`, `BaseLifeSocialFundConfig`, `BaseLifeCampConfig`, optional `BaseLifeConfig.camp`, and optional `BaseLifeState.{camp,socialFund,socialFundPool,socialFundPoolYear,campSharePct,campShareManual}`
+- src/engine/baseLifeConfig.ts — P2-6a added `DEFAULT_BASE_LIFE_CAMP_CONFIG` and `sanitizeBaseLifeCampConfig()` wired into `DEFAULT_BASE_LIFE_CONFIG`/`cloneBaseLifeConfig`/`sanitizeBaseLifeConfig`
+- src/engine/baseEffects.ts — P2-6a promoted `campCapacityPct` from `'later'` to `'active'`
+- src/engine/refugeeCamp.ts — P2-6a new pure engine for `trai_tam_cu` capacity/deploy/daily feed split/occupancy10/housing drain/close, `Quỹ xã hội hóa` yearly pool & monthly inflow (`getDonationEventMult`), `setCampShare`/`transferSocialToBaseFund`, frontline/interior auto-upgrade, and monthly relief via subsidy path
+- src/engine/residentMigration.ts — P2-6a wired real `getBaseFreeCampRoom()` capacity and auto-deployed `trai_tam_cu` Lv1 on refugee overflow (`nhan_dao`/`can_bang`) + unpaid deploy cost relief routing in `processResidentTransitArrivals()`
+- src/engine/residentMood.ts — P2-6a applied `getCampEffectsForBase().happinessTerm` in `getHappinessView()` (`campTerm`) and included camp pop in `getNationHappiness()` when `camp.enabled`
+- src/engine/baseLife.ts — P2-6a sanitized new camp/socialFund fields in `sanitizeBaseLifeState()` (used by `migration.ts`), added `supplyDecayMult` to `computeSupplyStep()`, and wired daily camp step + post-arrival auto-upgrade/relief into `runLifeUpdate()`
+- src/engine/nationInbox.ts — P2-6a handled `payload.campRelief === true` in `applySubsidyInboxHandler()` so camp relief credits `life.fund` without upkeep deficit or desertion
+- src/engine/baseEconomy.ts — P2-6a added government automatic draw from `life.socialFund` when `life.fund < upkeep` (with `social_transfer` log) in `applyMonthlyBaseEconomy()` and `applyMonthlyEnemyEconomy()`
+- src/engine/mapWorld.ts — P2-6a invoked `applyMonthlySocialFundTick()` inside `advanceCampaignMonth()`
+- src/store/useGameStore.ts — P2-6a added `setCampShare(sectorId, pct)` and `transferSocialToBaseFund(sectorId, amount)` store actions
+- src/utils/worldNewsFormat.ts — P2-6a formatted `residents` `camp_closed` and `social_transfer` (commander/government) news entries
+- src/i18n/vi.ts — P2-6a added `worldNews.residents_camp_closed`, `worldNews.residents_social_transfer_commander`, `worldNews.residents_social_transfer_gov`
+- src/i18n/en.ts — P2-6a added `worldNews.residents_camp_closed`, `worldNews.residents_social_transfer_commander`, `worldNews.residents_social_transfer_gov`
+- docs/design/WORLD-LIFE.md — P2-6a appended `PHẦN 2 — P2-6a` refugee camp, feeding tiers, social fund, auto-upgrade, and relief summary
+- src/engine/__tests__/refugeeCampP26a.test.ts — P2-6a new 5-test suite covering overflow deploy + `camp.enabled` false parity, 50% occupancy penalties, 287 CR/day marginal feed split, 1.100 CR social fund inflow & pool drain, and frontline vs interior 55% auto-upgrade

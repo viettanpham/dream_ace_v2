@@ -780,6 +780,21 @@ export function formatWorldNewsParts(
           Math.floor(Number(params.leftMap ?? 0))
         ).toLocaleString(locale);
         body = t('worldNews.residents_refugees_lost', { refused, leftMap });
+      } else if (resType === 'camp_closed') {
+        body = t('worldNews.residents_camp_closed', { sector });
+      } else if (resType === 'social_transfer') {
+        const amount = Math.max(
+          0,
+          Math.floor(Number(params.amount ?? 0))
+        ).toLocaleString(locale);
+        const actor = String(params.actor ?? 'commander');
+        body =
+          actor === 'government'
+            ? t('worldNews.residents_social_transfer_gov', { sector, amount })
+            : t('worldNews.residents_social_transfer_commander', {
+                sector,
+                amount,
+              });
       } else {
         const count = Math.max(
           0,

@@ -4509,6 +4509,12 @@ export const EN_TRANSLATIONS = {
     ' · refugees +{refugeesIn} · moved out {movedOut}',
   'worldNews.residents_refugees_lost':
     'Refugees last month: refused {refused} · left the map {leftMap}',
+  'worldNews.residents_camp_closed':
+    'Temporary camp at {sector} closed after all residents moved into housing.',
+  'worldNews.residents_social_transfer_commander':
+    'Commander transferred {amount} CR from Social Fund to {sector} base fund.',
+  'worldNews.residents_social_transfer_gov':
+    '{sector} government drew {amount} CR from Social Fund to cover upkeep.',
   'worldNews.nm_share':
     'Warehouse sharing: {bases} bases received {nm} NM, {supply} supply',
   'worldNews.nm_share_hostile':
