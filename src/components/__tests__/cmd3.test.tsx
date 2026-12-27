@@ -211,7 +211,7 @@ describe('CMD-3 — Bộ chỉ huy tab Chính sách', () => {
     )!;
     expect(card0Manual.textContent).toContain('An sinh cư dân');
     expect(card0Manual.textContent).toContain('Chỉ huy chọn');
-    expect(card0Manual.textContent).toContain('Chưa hoạt động');
+    expect(card0Manual.textContent).not.toContain('Chưa hoạt động');
     expect(
       container!.querySelector('[data-testid="policy-return-auto-domestic-0"]')
     ).not.toBeNull();

@@ -109,6 +109,7 @@ export type AdminGroupId =
   | 'baselife-garrison'
   | 'baselife-economy'
   | 'baselife-buildings'
+  | 'baselife-residents'
   | 'nation-switches'
   | 'nation-managers'
   | 'nation-inbox'
@@ -355,6 +356,10 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'baselife-buildings': {
     color: getAdminGroupColor('baselife-buildings'),
     icon: Boxes,
+  },
+  'baselife-residents': {
+    color: getAdminGroupColor('baselife-residents'),
+    icon: Users,
   },
   'nation-switches': {
     color: getAdminGroupColor('nation-switches'),
@@ -1000,6 +1005,64 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'baselife',
     titleKey: 'admin.baselifeSection.traits.title',
     descKey: 'admin.baselifeSection.traits.desc',
+  },
+
+  // baselife / baselife-residents (P2-11b)
+  'baselife-nano': {
+    icon: Boxes,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.nano.title',
+    descKey: 'admin.baselifeSection.nano.desc',
+  },
+  'baselife-jobs': {
+    icon: Coins,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.jobs.title',
+    descKey: 'admin.baselifeSection.jobs.desc',
+  },
+  'baselife-mood': {
+    icon: Gauge,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.mood.title',
+    descKey: 'admin.baselifeSection.mood.desc',
+  },
+  'baselife-migration': {
+    icon: Users,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.migration.title',
+    descKey: 'admin.baselifeSection.migration.desc',
+  },
+  'baselife-camp': {
+    icon: ShieldHalf,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.camp.title',
+    descKey: 'admin.baselifeSection.camp.desc',
+  },
+  'baselife-relocation': {
+    icon: Map,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.relocation.title',
+    descKey: 'admin.baselifeSection.relocation.desc',
+  },
+  'baselife-gov-aid': {
+    icon: Landmark,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.govAid.title',
+    descKey: 'admin.baselifeSection.govAid.desc',
+  },
+  'baselife-production': {
+    icon: Cpu,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.production.title',
+    descKey: 'admin.baselifeSection.production.desc',
   },
 
   // nation / nation-switches

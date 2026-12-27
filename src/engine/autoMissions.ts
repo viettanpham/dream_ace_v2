@@ -86,6 +86,7 @@ import {
   applyReductionFloor,
   getNationBuffsRepairTimePct,
 } from './nationBuffs';
+import { sanitizeNationConfig } from './nationConfig';
 import { applyEnemyCountBonus } from './threat';
 
 export const AUTO_MISSIONS_MAX = 999_999_999;
@@ -1911,6 +1912,29 @@ export function finalizeAutoMissionRun(
           }
 
           baseCr = Math.max(0, paidBaseCr - deductBaseCr);
+        } else {
+          // P2-11b ITEM 0b: Switches battleFund/economy only control base/nation fund split.
+          // Still pay the commander wallet share of CR/WP using the same shareByKind formula.
+          const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+          const share =
+            nationCfg.battleFund.shareByKind[fundKind] ??
+            nationCfg.battleFund.shareByKind.assault;
+          const unitRng = (fn: () => number) => {
+            const v = fn();
+            if (!Number.isFinite(v) || v <= 0) return 0;
+            if (v >= 1) return 1;
+            return v;
+          };
+          const crPct =
+            share.crMin === share.crMax
+              ? share.crMin
+              : share.crMin + unitRng(rng) * (share.crMax - share.crMin);
+          const wpPct =
+            share.wpMin === share.wpMax
+              ? share.wpMin
+              : share.wpMin + unitRng(rng) * (share.wpMax - share.wpMin);
+          totalBookedCr = Math.round(valueCr * (crPct / 100));
+          totalBookedWp = Math.round(valueWp * (wpPct / 100));
         }
 
         const winBattleRew = computeAutoBattleBaseRewards({

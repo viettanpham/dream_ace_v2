@@ -71,6 +71,16 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  BaseLifeCampAdminBlock,
+  BaseLifeGovAidAdminBlock,
+  BaseLifeJobsAdminBlock,
+  BaseLifeMigrationAdminBlock,
+  BaseLifeMoodAdminBlock,
+  BaseLifeNanoAdminBlock,
+  BaseLifeProductionAdminBlock,
+  BaseLifeRelocationAdminBlock,
+} from './admin/ResidentsAdminBlocks';
+import {
   NationBaseAidBlock,
   NationBattleFundBlock,
   NationCouncilBlock,
@@ -6360,6 +6370,72 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.traits.desc')}
                 >
                   <BaseLifeTraitsBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-residents">
+                <AdminSection
+                  id="baselife-nano"
+                  title={t('admin.baselifeSection.nano.title')}
+                  description={t('admin.baselifeSection.nano.desc')}
+                >
+                  <BaseLifeNanoAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-jobs"
+                  title={t('admin.baselifeSection.jobs.title')}
+                  description={t('admin.baselifeSection.jobs.desc')}
+                >
+                  <BaseLifeJobsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-mood"
+                  title={t('admin.baselifeSection.mood.title')}
+                  description={t('admin.baselifeSection.mood.desc')}
+                >
+                  <BaseLifeMoodAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-migration"
+                  title={t('admin.baselifeSection.migration.title')}
+                  description={t('admin.baselifeSection.migration.desc')}
+                >
+                  <BaseLifeMigrationAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-camp"
+                  title={t('admin.baselifeSection.camp.title')}
+                  description={t('admin.baselifeSection.camp.desc')}
+                >
+                  <BaseLifeCampAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-relocation"
+                  title={t('admin.baselifeSection.relocation.title')}
+                  description={t('admin.baselifeSection.relocation.desc')}
+                >
+                  <BaseLifeRelocationAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-gov-aid"
+                  title={t('admin.baselifeSection.govAid.title')}
+                  description={t('admin.baselifeSection.govAid.desc')}
+                >
+                  <BaseLifeGovAidAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-production"
+                  title={t('admin.baselifeSection.production.title')}
+                  description={t('admin.baselifeSection.production.desc')}
+                >
+                  <BaseLifeProductionAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>

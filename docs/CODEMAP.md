@@ -2408,3 +2408,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
 - src/i18n/en.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
 - src/components/__tests__/p2_10.test.tsx — P2-10 new 4-test suite (header + 1 row per base, dialog consent estimate + input forwarding, cancel order, residents log filter chips)
+- src/engine/autoMissions.ts — P2-11b ITEM 0b paid commander wallet CR/WP/EXP share on WON auto missions even when battleFund/economy switches are off (no double pay when on)
+- src/engine/__tests__/p2_11b_pay.test.ts — P2-11b ITEM 0b 2 tests covering switches off payout and switches on parity/no double pay
+- src/components/__tests__/cmd1b.test.tsx — P2-11b ITEM 0a updated stale happinessPlus assertion (active since P2-4)
+- src/components/__tests__/cmd3.test.tsx — P2-11b ITEM 0a updated stale happinessPlus assertion (active since P2-4)
+- src/components/admin/ResidentsAdminBlocks.tsx — P2-11b added 8 Admin blocks (nano, jobs/tax/welfare, mood, migration2, camp/socialFund+feed tiers table, relocation/transport, govAid/4 priorities, production/gearSubsidy)
+- src/components/AdminPanel.tsx — P2-11b mounted group baselife-residents with 8 collapsed AdminSections in baselife tab
+- src/components/admin/adminSectionMeta.ts — P2-11b registered baselife-residents group and 8 P2-11b section meta entries for search
+- src/data/adminTheme.json — P2-11b added color for group baselife-residents
+- src/i18n/vi.ts — P2-11b added admin.group.baselife-residents, 8 admin.baselifeSection.*, and admin.p211b.* strings
+- src/i18n/en.ts — P2-11b added matching EN strings for P2-11b Admin blocks
+- src/components/__tests__/p2_11b.test.tsx — P2-11b 4 tests (switches default ON, live example & save, camp feed tier add/remove, search "Trại tạm cư")

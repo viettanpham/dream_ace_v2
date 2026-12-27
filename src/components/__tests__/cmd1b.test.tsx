@@ -289,9 +289,9 @@ describe('CMD-1b — Bộ chỉ huy tab Nhân sự + Base overview manager line'
     expect(effectLis[0].getAttribute('data-effect-active')).toBe('true');
     expect(effectLis[0].textContent).not.toContain('Chưa hoạt động');
 
-    expect(effectLis[1].getAttribute('data-effect-active')).toBe('false');
+    expect(effectLis[1].getAttribute('data-effect-active')).toBe('true');
     expect(effectLis[1].textContent).toContain('Độ hài lòng +10 điểm');
-    expect(effectLis[1].textContent).toContain('Chưa hoạt động');
+    expect(effectLis[1].textContent).not.toContain('Chưa hoạt động');
   });
 
   it('3) hire/assign buttons call store actions with right args and display reasons when disabled or failed', () => {
