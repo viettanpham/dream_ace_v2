@@ -2485,3 +2485,19 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/cmdr1d.test.ts` — FLEET-LOG-2 ITEM 0b updated stale P2-5 fill-order expectations in test (c) (`fl_cmdr_posted` borrowed before `fl_nat_help`, national helpers lent before base top-up).
 - `src/components/__tests__/fleetLog2.test.tsx` — FLEET-LOG-2 4 jsdom tests (collapse/expand + 50-row paging + totals + THẮNG/THUA, filters narrow rows & totals, deterministic fleet colour across remounts, fleet detail 5 rows + `"Xem tất cả"` filtered jump).
 
+- `src/utils/gearStatBreakdown.ts` — UI-PACK-1 computes honest source breakdown lines (base, level, points, items, modules, passives, buffs, crit 150% base + bonus) for GEAR stats from real engine formulas only.
+- `src/components/gear/GearStatDetailSheet.tsx` — UI-PACK-1 bottom-docked `BottomSheet` (`dock="bottom"`) displaying stat name, icon, description, current value, source lines, and how to raise it.
+- `src/components/gear/GearStatsBox.tsx` — UI-PACK-1 made all 6 summary and 13 expanded stats tappable buttons (`min-h-[44px]` on phone) opening `GearStatDetailSheet`.
+- `src/components/GearView.tsx` — UI-PACK-1 passed real `breakdownInput` (gear, inventory, warehouse, adminConfig, activeBuffs) to `GearStatsBox`.
+- `src/utils/battleUnitRank.ts` — UI-PACK-1 shared Material Symbols rank icon/colour helper (`commander`, `taskForceLeader`, `captain`, `viceCaptain`, `officer`, `pilot`) and smooth HP border colour interpolation (100% green -> 55% yellow -> 25% orange -> 8% red).
+- `src/components/BattleUnitFrame.tsx` — UI-PACK-1 side tint + `Phe ta`/`Địch` text, smooth HP border colour, green `arrow_upward` / red `arrow_downward` buff/debuff marks, active-turn 4 corner brackets + `scale-[1.04]` without layout jump, rank icon left of truncated name.
+- `src/components/BattleUnitCard.tsx` — UI-PACK-1 added rank icon left of name and rank colour without rank words.
+- `src/components/RadarBlip.tsx` — UI-PACK-1 added rank icon inside dot, hid names until hovered/selected (`icon + name` tag), and wired `onLongPressStart`/`onLongPressCancel`.
+- `src/components/BattleRadarView.tsx` — UI-PACK-1 added rank icon left of name on medium markers and wired hover + long-press props to `RadarBlip`.
+- `src/components/UnitDetailSheet.tsx` — UI-PACK-1 added one rank line (icon + rank label) to the unit detail box.
+- `src/components/BattleSidebarUnitPanel.tsx` — UI-PACK-1 added rank icon + rank colour/title to the sidebar unit detail header.
+- `src/i18n/vi.ts` — UI-PACK-1 added `gear.statSheet.*`, `unitFrame.side*`/`buffAria`/`debuffAria`, and `unitRank.*` Vietnamese strings.
+- `src/i18n/en.ts` — UI-PACK-1 added `gear.statSheet.*`, `unitFrame.side*`/`buffAria`/`debuffAria`, and `unitRank.*` English strings.
+- `src/components/__tests__/uiPack1.test.tsx` — UI-PACK-1 6 jsdom tests (stat dialog + crit 150%, buff/debuff arrows & side word, active-turn brackets, rank icons/colours, long name truncation keeping icon, large battle hiding names until selected).
+- `src/components/__tests__/radarLargeF2b2c.test.tsx` — UI-PACK-1 updated player name tag expectation (hidden until hovered/selected in large battles).
+- `src/components/__tests__/radarMediumF2b2b.test.tsx` — UI-PACK-1 excluded `radar-unit-rank-icon-` when selecting marker `<g>` elements.

@@ -1454,6 +1454,13 @@ export function GearView() {
         stats={currentStats}
         derived={currentDerived}
         detectStealth={Boolean(currentEquipTraits.detectStealth)}
+        breakdownInput={{
+          gear: activeGear,
+          inventory: pilot.inventory,
+          warehouse: pilot.warehouse,
+          adminConfig,
+          activeBuffs: pilot.activeBuffs,
+        }}
       />
 
       {/* Full-width stack: Paper Doll (left slots | ship | right slots) -> Supplies + Module Slots -> Cargo */}

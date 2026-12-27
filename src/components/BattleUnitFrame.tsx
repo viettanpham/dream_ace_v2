@@ -28,6 +28,12 @@ import {
   getGuardianModeGlowStyle,
 } from '../utils/guardianDisplay';
 import { usePrefersReducedMotion } from '../utils/battleDisplay';
+import {
+  getBattleUnitRankMeta,
+  getSmoothHpBorderColor,
+  resolveBattleUnitRank,
+  type BattleUnitRank,
+} from '../utils/battleUnitRank';
 import { resolveReducedMotion, useFxSettings } from '../utils/battleVfx';
 import {
   getCardPopupColorClass,
@@ -87,6 +93,7 @@ export interface BattleUnitFrameProps {
   fxFontScalePct?: number;
   onSelectUnit?: (unitId: string) => void;
   onInspectUnit?: (unitId: string) => void;
+  rank?: BattleUnitRank;
 }
 
 export function countUnitBuffDebuff(
@@ -291,6 +298,7 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
   fxFontScalePct,
   onSelectUnit,
   onInspectUnit,
+  rank,
 }: BattleUnitFrameProps) {
   const { lang, t } = useI18n();
   const [fxSettings] = useFxSettings();
@@ -468,11 +476,28 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       ? 'var(--team-boss, #f59e0b)'
       : 'var(--team-enemy, #f87171)';
 
-  const borderClass = isActiveTurn
-    ? 'border-orange-400 bg-[#151E2E]'
-    : isTargeted || isSelected
-    ? 'border-white bg-[#101928]'
-    : 'border-slate-700/80 bg-[#0C121D]/95 hover:bg-[#111927]';
+  const hpBorderColor = alive
+    ? getSmoothHpBorderColor(hpPctOfMax)
+    : undefined;
+  const sideLabel =
+    side === 'ally' ? t('unitFrame.sideAlly') : t('unitFrame.sideEnemy');
+  const resolvedRank = rank ?? resolveBattleUnitRank({ isPlayer });
+  const rankMeta = getBattleUnitRankMeta(resolvedRank);
+
+  const sideTintClass =
+    side === 'ally'
+      ? isActiveTurn
+        ? 'bg-[#102b28]'
+        : 'bg-[#0b1f1e]/95 hover:bg-[#0f2928]'
+      : isActiveTurn
+      ? 'bg-[#31131b]'
+      : 'bg-[#241016]/95 hover:bg-[#2d131b]';
+
+  const borderClass = `${sideTintClass} ${
+    isTargeted || isSelected
+      ? 'ring-1 ring-white/90'
+      : ''
+  } ${!alive ? 'border-slate-700/80' : ''}`;
 
   const barAriaLabel = t('unitFrame.barAria', {
     hp: Math.round(safeHp),
@@ -673,12 +698,14 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
         lang
       )
     : [];
-  const frameStyle: CSSProperties | undefined = isGuardian
-    ? {
-        gridRow: 'span 2',
-        ...(guardianGlowStyle ?? {}),
-      }
-    : undefined;
+  const frameStyle: CSSProperties | undefined =
+    isGuardian || hpBorderColor
+      ? {
+          ...(isGuardian ? { gridRow: 'span 2' } : {}),
+          ...(guardianGlowStyle ?? {}),
+          ...(hpBorderColor ? { borderColor: hpBorderColor } : {}),
+        }
+      : undefined;
 
   return (
     <div
@@ -711,6 +738,9 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
       onPointerUp={cancelLongPress}
       onPointerCancel={cancelLongPress}
       onPointerLeave={cancelLongPress}
+      data-side={side}
+      data-rank={resolvedRank}
+      data-hp-border-color={hpBorderColor ?? 'dead'}
       title={name}
       style={frameStyle}
       className={`relative w-full min-w-0 ${
@@ -721,10 +751,26 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
             ? 'overflow-visible z-30'
             : 'overflow-visible'
           : 'overflow-hidden'
-      } rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-colors ${borderClass} ${
+      } rounded-md border px-1.5 py-1 flex flex-col justify-between gap-0.5 select-none transition-[transform,colors] duration-150 ${
+        isActiveTurn ? 'scale-[1.04] z-10 origin-center' : 'scale-100'
+      } ${borderClass} ${
         isClickable ? 'cursor-pointer' : ''
       } ${!alive ? 'opacity-40' : isStealthed ? 'border-dashed opacity-75' : frontBlocked ? 'opacity-65' : ''}`}
     >
+      {/* Active-turn 4 corner brackets (overlay only, zero layout jump) */}
+      {isActiveTurn && alive && (
+        <span
+          data-testid={`unit-frame-active-brackets-${unitId}`}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20"
+        >
+          <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-white rounded-tl-[2px]" />
+          <span className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-white rounded-tr-[2px]" />
+          <span className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-white rounded-bl-[2px]" />
+          <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-white rounded-br-[2px]" />
+        </span>
+      )}
+
       {/* Ring flash overlay (700 ms, zero layout impact) */}
       {fxMode !== 'off' && newestRingItem && (
         <span
@@ -852,13 +898,33 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
             {renderPopupParts(newestGainItem, 10, true)}
           </span>
         )}
+        {rankMeta.icon && (
+          <span
+            data-testid={`unit-frame-rank-icon-${unitId}`}
+            data-rank-icon={rankMeta.icon}
+            className="material-symbols-outlined shrink-0 text-[13px] leading-none select-none"
+            style={{ color: alive ? rankMeta.color : '#64748b' }}
+            aria-hidden="true"
+          >
+            {rankMeta.icon}
+          </span>
+        )}
         <span
           data-testid={`unit-frame-name-${unitId}`}
+          style={{ color: alive ? rankMeta.color : undefined }}
           className={`min-w-0 flex-1 text-[11px] font-semibold leading-tight whitespace-nowrap truncate ${
-            !alive ? 'line-through text-slate-400' : 'text-slate-100'
+            !alive ? 'line-through text-slate-400' : ''
           }`}
         >
           {name}
+        </span>
+        <span
+          data-testid={`unit-frame-side-${unitId}`}
+          className={`shrink-0 text-[9px] font-semibold leading-none tracking-tight ${
+            side === 'ally' ? 'text-emerald-200/90' : 'text-rose-200/90'
+          }`}
+        >
+          {sideLabel}
         </span>
         {fxMode === 'badges' && newestLossItem && (
           <span
@@ -935,17 +1001,33 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
           {buffCount > 0 && (
             <span
               data-testid={`unit-frame-buff-${unitId}`}
-              className="shrink-0 font-mono-nums text-[10px] leading-none font-semibold text-emerald-400"
+              data-arrow="up"
+              aria-label={t('unitFrame.buffAria', { count: buffCount })}
+              className="shrink-0 inline-flex items-center font-mono-nums text-[10px] leading-none font-semibold text-emerald-400"
             >
-              ▲{buffCount}
+              <span
+                className="material-symbols-outlined text-[11px] leading-none select-none"
+                aria-hidden="true"
+              >
+                arrow_upward
+              </span>
+              {buffCount}
             </span>
           )}
           {debuffCount > 0 && (
             <span
               data-testid={`unit-frame-debuff-${unitId}`}
-              className="shrink-0 font-mono-nums text-[10px] leading-none font-semibold text-red-400"
+              data-arrow="down"
+              aria-label={t('unitFrame.debuffAria', { count: debuffCount })}
+              className="shrink-0 inline-flex items-center font-mono-nums text-[10px] leading-none font-semibold text-red-400"
             >
-              ▼{debuffCount}
+              <span
+                className="material-symbols-outlined text-[11px] leading-none select-none"
+                aria-hidden="true"
+              >
+                arrow_downward
+              </span>
+              {debuffCount}
             </span>
           )}
         </div>

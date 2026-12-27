@@ -118,6 +118,10 @@ import {
   getGuardianOverlordModeName,
 } from '../utils/guardianDisplay';
 import {
+  getBattleUnitRankMeta,
+  resolveBattleUnitRank,
+} from '../utils/battleUnitRank';
+import {
   BattleUnitFrame,
   countUnitBuffDebuff,
 } from './BattleUnitFrame';
@@ -1797,28 +1801,50 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
                   )}
                 </>
               ) : (
-                <>
-                  <title>{unit.name}</title>
-                  <rect
-                    x={-barW / 2 - 4}
-                    y="0"
-                    width={barW + 8}
-                    height="12"
-                    rx="3"
-                    fill="rgba(5, 10, 18, 0.9)"
-                  />
-                  <text
-                    data-testid="radar-unit-name"
-                    x="0"
-                    y="8.8"
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight="700"
-                    fill={isActive ? '#fef08a' : '#f1f5f9'}
-                  >
-                    {shortName}
-                  </text>
-                </>
+                (() => {
+                  const rMeta = getBattleUnitRankMeta(resolveBattleUnitRank(unit));
+                  const iconPad = rMeta.icon ? 10 : 0;
+                  const plateW = barW + 8 + iconPad;
+                  return (
+                    <>
+                      <title>{unit.name}</title>
+                      <rect
+                        x={-plateW / 2}
+                        y="0"
+                        width={plateW}
+                        height="12"
+                        rx="3"
+                        fill="rgba(5, 10, 18, 0.9)"
+                      />
+                      {rMeta.icon && (
+                        <text
+                          data-testid={`radar-unit-rank-icon-${unit.id}`}
+                          data-rank-icon={rMeta.icon}
+                          x={-plateW / 2 + 6.5}
+                          y="6"
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className="material-symbols-outlined select-none"
+                          fontSize="8.5"
+                          fill={rMeta.color}
+                        >
+                          {rMeta.icon}
+                        </text>
+                      )}
+                      <text
+                        data-testid="radar-unit-name"
+                        x={iconPad / 2}
+                        y="8.8"
+                        textAnchor="middle"
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fill={rMeta.color}
+                      >
+                        {shortName}
+                      </text>
+                    </>
+                  );
+                })()
               ))}
 
             {/* Up to 3 icon-only 20px mini chips (+N when more); suppressed in crowded >=4-unit lanes and medium class */}
@@ -3861,6 +3887,7 @@ export function BattleRadarView({
                 isActor={isActive}
                 isSelected={isSelectedUnit}
                 isTargeted={isTargeted}
+                isHovered={hoveredTargetId === unit.id}
                 hasBuff={blipHasBuff}
                 hasDebuff={blipHasDebuff}
                 reducedMotion={vfxConfig.reducedMotion || animationsSkipped}
@@ -3868,6 +3895,8 @@ export function BattleRadarView({
                 nameTagWidth={ringMeta.barW}
                 onHover={setHoveredTargetId}
                 onTap={handleTokenTap}
+                onLongPressStart={handleLongPressStart}
+                onLongPressCancel={handleLongPressCancel}
               />
             );
           }

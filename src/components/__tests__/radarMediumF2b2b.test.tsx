@@ -315,7 +315,10 @@ describe('TASK F2b-2b — Radar MEDIUM class (9-20 per side): compact ring token
 
     const markers = Array.from(
       container!.querySelectorAll('[data-testid^="radar-unit-"]')
-    ).filter((el) => el.getAttribute('data-testid') !== 'radar-unit-name');
+    ).filter((el) => {
+      const tid = el.getAttribute('data-testid') ?? '';
+      return tid !== 'radar-unit-name' && !tid.startsWith('radar-unit-rank-icon-');
+    });
 
     const withNameIds: string[] = [];
     for (const marker of markers) {

@@ -19,6 +19,10 @@ import {
   SP_COLOR_TOKENS,
   usePrefersReducedMotion,
 } from '../utils/battleDisplay';
+import {
+  getBattleUnitRankMeta,
+  resolveBattleUnitRank,
+} from '../utils/battleUnitRank';
 import { resolveReducedMotion, useFxSettings } from '../utils/battleVfx';
 import {
   advanceCardPopupQueue,
@@ -1016,15 +1020,33 @@ export const BattleUnitCard = memo(function BattleUnitCard({
                   style={{ color: 'var(--team-boss)' }}
                 />
               )}
-              <span
-                title={unit.name}
-                style={{
-                  color: isActiveTurn ? 'var(--turn-active-text)' : teamVars.accent,
-                }}
-                className="text-[13px] font-bold leading-tight whitespace-nowrap truncate"
-              >
-                {shortName}
-              </span>
+              {(() => {
+                const rankMeta = getBattleUnitRankMeta(resolveBattleUnitRank(unit));
+                return (
+                  <>
+                    {rankMeta.icon && (
+                      <span
+                        data-testid={`unit-card-rank-icon-${unit.id}`}
+                        data-rank-icon={rankMeta.icon}
+                        className="material-symbols-outlined shrink-0 text-[13px] leading-none select-none"
+                        style={{ color: unit.alive ? rankMeta.color : '#64748b' }}
+                        aria-hidden="true"
+                      >
+                        {rankMeta.icon}
+                      </span>
+                    )}
+                    <span
+                      title={unit.name}
+                      style={{
+                        color: unit.alive ? rankMeta.color : '#94a3b8',
+                      }}
+                      className="text-[13px] font-bold leading-tight whitespace-nowrap truncate"
+                    >
+                      {shortName}
+                    </span>
+                  </>
+                );
+              })()}
               {isTargeted && (
                 <Crosshair
                   className={`w-3.5 h-3.5 shrink-0 ${
