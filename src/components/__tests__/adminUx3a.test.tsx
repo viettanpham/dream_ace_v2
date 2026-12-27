@@ -63,11 +63,13 @@ describe('TASK ADMIN-UX-3a — Display tab, Tools group, and AdminGroup', () => 
 
     expect(sectionIds).toEqual([
       'frame-fx',
+      'battle-status-strip',
       'card-popup',
       'card-frames',
       'status-defaults',
       'log-rounds',
       'notice-banner',
+      'player-extra-info',
     ]);
   });
 

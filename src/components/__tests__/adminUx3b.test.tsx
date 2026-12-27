@@ -75,7 +75,7 @@ describe('TASK ADMIN-UX-3b — Battle, Shop, Skills, Campaign AdminGroup headers
           .querySelector<HTMLElement>(`[data-testid="admin-group-count-${gid}"]`)
           ?.textContent?.trim() ?? ''
     );
-    expect(counts[0]).toContain('5 mục');
+    expect(counts[0]).toContain('6 mục');
     expect(counts[1]).toContain('3 mục');
     expect(counts[2]).toContain('4 mục');
     expect(counts[3]).toContain('3 mục');
@@ -99,10 +99,10 @@ describe('TASK ADMIN-UX-3b — Battle, Shop, Skills, Campaign AdminGroup headers
       Extract<AdminThemeTabId, 'battle' | 'shop' | 'skills' | 'campaign'>,
       number
     > = {
-      battle: 15,
+      battle: 16,
       shop: 12,
       skills: 6,
-      campaign: 9,
+      campaign: 16,
     };
 
     for (const tabId of ['battle', 'shop', 'skills', 'campaign'] as const) {

@@ -81,6 +81,10 @@ import {
   BaseLifeRelocationAdminBlock,
 } from './admin/ResidentsAdminBlocks';
 import {
+  BuildingCatalogAdminBlock,
+  BuildingRulesAdminBlock,
+} from './admin/BuildingCatalogAdminBlock';
+import {
   NationBaseAidBlock,
   NationBattleFundBlock,
   NationCouncilBlock,
@@ -6362,6 +6366,22 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.buildings.desc')}
                 >
                   <BaseLifeBuildingsBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-building-catalog"
+                  title={t('admin.baselifeSection.buildingCatalog.title')}
+                  description={t('admin.baselifeSection.buildingCatalog.desc')}
+                >
+                  <BuildingCatalogAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-building-rules"
+                  title={t('admin.baselifeSection.buildingRules.title')}
+                  description={t('admin.baselifeSection.buildingRules.desc')}
+                >
+                  <BuildingRulesAdminBlock onFlash={flash} />
                 </AdminSection>
 
                 <AdminSection

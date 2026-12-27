@@ -894,6 +894,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.campaignSection.baseBuffs.title',
     descKey: 'admin.campaignSection.baseBuffs.desc',
   },
+  'campaign-nation-buffs': {
+    icon: Sparkles,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.nationBuffs.title',
+    descKey: 'admin.campaignSection.nationBuffs.desc',
+  },
   'campaign-base-types': {
     icon: Layers,
     group: 'world-bases',
@@ -990,6 +997,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.baselifeSection.economy.title',
     descKey: 'admin.baselifeSection.economy.desc',
   },
+  'baselife-trade': {
+    icon: Map,
+    group: 'baselife-economy',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.trade.title',
+    descKey: 'admin.baselifeSection.trade.desc',
+  },
 
   // baselife / baselife-buildings
   'baselife-buildings': {
@@ -998,6 +1012,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'baselife',
     titleKey: 'admin.baselifeSection.buildings.title',
     descKey: 'admin.baselifeSection.buildings.desc',
+  },
+  'baselife-building-catalog': {
+    icon: Boxes,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.buildingCatalog.title',
+    descKey: 'admin.baselifeSection.buildingCatalog.desc',
+  },
+  'baselife-building-rules': {
+    icon: Sliders,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.buildingRules.title',
+    descKey: 'admin.baselifeSection.buildingRules.desc',
   },
   'baselife-traits': {
     icon: Compass,
@@ -1201,6 +1229,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.init.title',
     descKey: 'admin.nationSection.init.desc',
+  },
+  'nation-fleet-hire': {
+    icon: ShieldPlus,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.fleetHire.sectionTitle',
+    descKey: 'admin.fleetHire.sectionDesc',
+  },
+  'nation-cmdr-fleets': {
+    icon: Flag,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.cmdrFleets.sectionTitle',
+    descKey: 'admin.cmdrFleets.sectionDesc',
   },
 
   // formation / formation

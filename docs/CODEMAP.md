@@ -2419,3 +2419,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — P2-11b added admin.group.baselife-residents, 8 admin.baselifeSection.*, and admin.p211b.* strings
 - src/i18n/en.ts — P2-11b added matching EN strings for P2-11b Admin blocks
 - src/components/__tests__/p2_11b.test.tsx — P2-11b 4 tests (switches default ON, live example & save, camp feed tier add/remove, search "Trại tạm cư")
+
+- `src/components/admin/BuildingCatalogAdminBlock.tsx` — P2-11a Admin building catalog table/cards + inline editor (5 bậc names, costs, formulas, live Lv 7 examples, add/delete/restore) and unexposed building rules (`bacTimeMult`, `byType.buildTimePct`, `autoBuildSkipInactive`).
+- `src/components/AdminPanel.tsx` — P2-11a mounted `baselife-building-catalog` and `baselife-building-rules` under group `baselife-buildings`.
+- `src/components/admin/adminSectionMeta.ts` — P2-11a added 4 missing meta entries (`campaign-nation-buffs`, `baselife-trade`, `nation-fleet-hire`, `nation-cmdr-fleets`) and registered `baselife-building-catalog` and `baselife-building-rules`.
+- `src/i18n/vi.ts` — P2-11a added `admin.baselifeSection.buildingCatalog/buildingRules` and `admin.p211a.*` strings (vi).
+- `src/i18n/en.ts` — P2-11a added `admin.baselifeSection.buildingCatalog/buildingRules` and `admin.p211a.*` strings (en).
+- `src/components/__tests__/adminUx3a.test.tsx` — P2-11a updated stale `display` tab expected section list (`battle-status-strip`, `player-extra-info`).
+- `src/components/__tests__/adminUx3b.test.tsx` — P2-11a updated stale `battle-rules` count (`5`→`6`), `battle` total (`15`→`16`), and `campaign` total (`10`→`16`).
+- `src/components/__tests__/p2_11a.test.tsx` — P2-11a added 3 jsdom tests for edit effect + live example + save, add/delete custom row, and restore default.
