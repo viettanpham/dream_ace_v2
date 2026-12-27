@@ -11,6 +11,7 @@ import type {
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  FleetBattleType,
   FleetFaction,
   NationBuffsConfig,
   NationConfig,
@@ -107,6 +108,8 @@ export interface AutoClashCommanderRewardInput {
   enemyCount: number;
   enemyLevel: number;
   enemyDestroyed: number;
+  battleType?: FleetBattleType;
+  skipFleetLog?: boolean;
 }
 
 export interface AutoClashCommanderRewardResult {
@@ -1038,6 +1041,7 @@ export function resolveClashesForDay(
           enemyCount: raidEnemyTotalCount,
           enemyLevel: raidEnemyGearLevel,
           enemyDestroyed: raidEnemyRemoved,
+          battleType: 'defend',
         },
         adminConfig
       );
@@ -1548,6 +1552,7 @@ export function resolveClashesForDay(
             enemyCount: skirmishEnemyTotalCount,
             enemyLevel: skirmishEnemyGearLevel,
             enemyDestroyed: skirmishEnemyRemoved,
+            battleType: 'defend',
           },
           adminConfig
         );

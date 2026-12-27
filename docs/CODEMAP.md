@@ -2467,5 +2467,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — CMDR-AUTO-3 updated `mode.smart` to "Tự động thông minh" and added dispatch/inbox/fleet-detail task force strings (vi).
 - `src/i18n/en.ts` — CMDR-AUTO-3 updated mission labels and added dispatch/inbox/fleet-detail task force strings (en).
 - `src/components/__tests__/cmdrAuto3.test.tsx` — CMDR-AUTO-3 5 jsdom tests (empty border list dispatch, selected border bases passed, quick-pick days, inbox card auto team/edit/recall/no-free-fleet, smart default + task force detail).
-
-
+- `src/types/game.ts` — FLEET-LOG-1 added `FleetBattleType`, `FleetBattleRecord`, and optional `FleetLogEntry.battle` (save v16 compatible).
+- `src/engine/fleets.ts` — FLEET-LOG-1 added 500-battle retention separate from `fleetLogSize` (`trimFleetLog`, `FLEET_BATTLE_LOG_MAX_SIZE`, `sanitizePilotFleetLog`), `resolveFleetTaskForceMeta`, `splitCommanderRewardsByWeight`, `battleMeta` support in `settlePostBattleFleetLosses`, and `queryFleetBattleLog(pilot, filters)`.
+- `src/engine/commanderFleets.ts` — FLEET-LOG-1 re-exported `queryFleetBattleLog`, `FLEET_BATTLE_LOG_MAX_SIZE`, `isFleetBattleOutcomeEntry`, and battle log query types.
+- `src/engine/baseClashes.ts` — FLEET-LOG-1 added optional `battleType`/`skipFleetLog` on `AutoClashCommanderRewardInput` and passed `battleType: 'defend'` for raids and skirmishes.
+- `src/engine/fleetSupport.ts` — FLEET-LOG-1 tagged auxiliary support/loss logs with `logPhase` and updated `payAutoClashCommanderReward` to emit per-fleet structured battle entries without skipping 0-reward fights or double counting.
+- `src/engine/autoMissions.ts` — FLEET-LOG-1 attached structured `battle` records to self-fight logs and emitted per-fleet structured battle entries for non-self auto missions with split rewards and no skipped losses.
+- `src/engine/fleetCommand.ts` — FLEET-LOG-1 prevented duplicate battle logs in `executeCommanderAdjacentAttack` and emitted per-fleet structured battle entries (`open_road`/`attack`) with split rewards and stamped task force name.
+- `src/store/useGameStore.ts` — FLEET-LOG-1 passed manual battle metadata (`won`, `battleType`, `cr`, `wp`, `exp`) into `settlePostBattleFleetLosses` in `finalizeBattleOutcome`.
+- `src/engine/__tests__/cmdr1d2.test.ts` — FLEET-LOG-1 ITEM 0b updated 3 stale P2-5 base-borrowing test expectations without changing engine logic.
+- `src/engine/__tests__/fleetLog1.test.ts` — FLEET-LOG-1 5 unit tests (win/loss & exact split rewards, task force name kept after recall, 500 battles survive 250 movement lines, filters/order/totals, legacy save-16 entry compatibility).

@@ -2302,6 +2302,29 @@ export interface BaseGearTransfer {
   orderedBy: TravelOrderSource;
 }
 
+export type FleetBattleType =
+  | 'defend'
+  | 'attack'
+  | 'patrol'
+  | 'pirate'
+  | 'escort'
+  | 'open_road'
+  | 'other';
+
+export interface FleetBattleRecord {
+  day: number;
+  fleetId: string;
+  fleetName: string;
+  taskForceId?: string;
+  taskForceName?: string;
+  baseId: string;
+  battleType: FleetBattleType;
+  won: boolean;
+  cr: number;
+  wp: number;
+  exp: number;
+}
+
 export interface FleetLogEntry {
   day: number;
   faction: FleetFaction;
@@ -2310,6 +2333,8 @@ export interface FleetLogEntry {
   params: Record<string, string | number | boolean>;
   textVi?: string;
   textEn?: string;
+  /** FLEET-LOG-1: Optional structured battle outcome fields for Commander fleet fights. */
+  battle?: FleetBattleRecord;
 }
 
 export interface FleetFlagshipConfig {

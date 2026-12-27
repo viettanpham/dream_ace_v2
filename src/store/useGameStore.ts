@@ -699,6 +699,7 @@ import type {
   WorldOpKind,
   SabotageSubKind,
   WpMarketOffer,
+  FleetBattleType,
   FleetSelfFightConfig,
 } from '../types/game';
 import {
@@ -2049,6 +2050,21 @@ function finalizeBattleOutcome(
     0,
     Math.floor(battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay ?? 0)
   );
+  const manualBattleType: FleetBattleType = (() => {
+    if (isPirateEventBattle) return 'pirate';
+    if (battleKind === 'defend') return 'defend';
+    if (battleKind === 'assault') return 'attack';
+    if (battleKind === 'patrol') return 'patrol';
+    if (battleKind === 'mission' && battle.sourceId) {
+      const mKind = state.pilot.baseStates?.[
+        battle.sectorId
+      ]?.life?.missions?.find((m) => m.id === battle.sourceId)?.kind;
+      if (mKind === 'tuan_tra') return 'patrol';
+      if (mKind === 'ho_tong') return 'escort';
+      if (mKind === 'truy_quet') return 'pirate';
+    }
+    return 'other';
+  })();
   const pilotAfterFleetSettlement =
     battleFleetIds.length > 0
       ? settlePostBattleFleetLosses(
@@ -2057,7 +2073,15 @@ function finalizeBattleOutcome(
           battleSettlementDay,
           state.adminConfig,
           battleFleetIds,
-          battle.sectorId
+          battle.sectorId,
+          {
+            won,
+            battleType: manualBattleType,
+            cr: Math.max(0, Math.round(effectiveCreditsGained)),
+            wp: Math.max(0, Math.round(effectiveWpGained)),
+            exp: Math.max(0, Math.round(effectiveExpGained)),
+            isManual: true,
+          }
         ).pilot
       : pilotAfterLifeBattle;
   const pilotAfterAdmiralOutcome = recordBattleOutcomeForAdmirals(

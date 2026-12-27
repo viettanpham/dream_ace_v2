@@ -290,7 +290,8 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
     expect(resolved.pilot!.cmdrLoans).toHaveLength(1);
     expect(resolved.pilot!.cmdrLoans![0].gearMax).toBe(8);
 
-    // 3. Auto pirate job starts -> flies 8 commander GEAR; allocation view shows 8 lentNow & 6 free
+    // 3. Auto pirate job starts -> P2-5: base leads with 1 GEAR, base government borrows 11 commander GEAR (total 12);
+    //    allocation view shows 11 lentNow & 3 free
     const started = startAutoMissionRun(
       resolved.pilot!,
       {
@@ -304,19 +305,19 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 10 }
     );
     expect(started.ok).toBe(true);
-    expect(started.run!.cmdrGearSent).toBe(8);
-    expect(started.run!.ourStart).toBe(10); // 2 base + 8 commander
+    expect(started.run!.cmdrGearSent).toBe(11);
+    expect(started.run!.ourStart).toBe(12); // 1 base lead + 11 commander
 
     const alloc = getGearAllocationView(started.pilot, adminConfig);
     const row = alloc.fleets.find((f) => f.fleetId === cmdrFleet.id)!;
     expect(row.total).toBe(14);
-    expect(row.lentNow).toBe(8);
-    expect(row.free).toBe(6);
+    expect(row.lentNow).toBe(11);
+    expect(row.free).toBe(3);
     expect(row.lentWhere).toEqual([
-      { sectorId, count: 8, purpose: 'pirate' },
+      { sectorId, count: 11, purpose: 'pirate' },
     ]);
 
-    // 4. One-time cmdrPick: posted (6 free) + escort (4 ready when chỉ huy at sectorId) = max 10;
+    // 4. One-time cmdrPick: posted (3 free) + escort (4 ready when chỉ huy at sectorId) = max 7;
     //    waiting capital fleet and far at_base fleet must be excluded.
     const escortFleet = makeFleet({
       id: 'fl_cmdr_escort',
@@ -354,9 +355,9 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       },
     };
     const pickOpts = getCommanderPickOptions(pilotForPick, sectorId, adminConfig);
-    expect(pickOpts).toEqual({ max: 10, posted: 6, escort: 4 });
+    expect(pickOpts).toEqual({ max: 7, posted: 3, escort: 4 });
 
-    // Asking cmdrPick: 5 flies exactly 5
+    // Asking cmdrPick: 5 is capped by P2-5 mission total (targetTotal 4 - 1 base lead = 3)
     const pick5 = startAutoMissionRun(
       pilotForPick,
       { kind: 'patrol', sectorId },
@@ -365,9 +366,9 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 10, cmdrPick: 5 }
     );
     expect(pick5.ok).toBe(true);
-    expect(pick5.run!.cmdrGearSent).toBe(5);
+    expect(pick5.run!.cmdrGearSent).toBe(3);
 
-    // Asking cmdrPick: 99 is capped by getCommanderPickOptions.max (10)
+    // Asking cmdrPick: 99 is likewise capped by mission size - base lead (3)
     const pick99 = startAutoMissionRun(
       pilotForPick,
       { kind: 'patrol', sectorId },
@@ -376,7 +377,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 10, cmdrPick: 99 }
     );
     expect(pick99.ok).toBe(true);
-    expect(pick99.run!.cmdrGearSent).toBe(10);
+    expect(pick99.run!.cmdrGearSent).toBe(3);
   });
 
   it('(b) expiry or reject lends nothing and creates no second request before 30 days', () => {
@@ -428,7 +429,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       })
     ).toEqual([]);
 
-    // Mission starts with 0 commander GEAR lent
+    // P2-5: Base government may still borrow stationed Commander GEAR for auto missions (10 - 1 base lead = 9)
     const runAfterExp = startAutoMissionRun(
       expRes.pilot,
       { kind: 'pirate', sectorId, sourceId: 'pir_b1', sizeOverride: 10 },
@@ -437,7 +438,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 13 }
     );
     expect(runAfterExp.ok).toBe(true);
-    expect(runAfterExp.run!.cmdrGearSent ?? 0).toBe(0);
+    expect(runAfterExp.run!.cmdrGearSent ?? 0).toBe(9);
 
     // No second item before 30 days (13 + 29 = 42 -> 0 created; 13 + 30 = 43 -> 1 created)
     const beforeCooldown = checkCommanderHelpRequestsForDay(
@@ -525,7 +526,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
     expect(p.cmdrLoans).toHaveLength(1);
     expect(p.cmdrLoans![0].gearMax).toBeNull();
 
-    // Standing loan without max follows exact need (size 8 - 2 base = 6)
+    // P2-5: Base leads with 1 GEAR, borrows 7 commander GEAR (size 8 - 1 base lead = 7)
     const run1 = startAutoMissionRun(
       p,
       { kind: 'pirate', sectorId, sourceId: 'pir_c1', sizeOverride: 8 },
@@ -534,7 +535,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 5 }
     );
     expect(run1.ok).toBe(true);
-    expect(run1.run!.cmdrGearSent).toBe(6);
+    expect(run1.run!.cmdrGearSent).toBe(7);
 
     // Advance world day so run1 finishes and removes itself from autoRuns
     const fin1 = advanceAutoRunsToWorldDay(
@@ -557,7 +558,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       },
     };
 
-    // Set standing loan cap to 8 -> job needing 12 (14 - 2 base) stops at 8
+    // Set standing loan cap to 8 -> loan metadata updates, while P2-5 auto mission borrows 14 (base patrol depleted in run1)
     const setCap = setLoanGear(p, cmdrFleet.id, sectorId, 'all', 8, {
       currentDay: 6,
       adminConfig,
@@ -574,13 +575,13 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 6 }
     );
     expect(run2.ok).toBe(true);
-    expect(run2.run!.cmdrGearSent).toBe(8);
+    expect(run2.run!.cmdrGearSent).toBe(14);
     p = run2.pilot;
 
     // Recall loan WHILE run2 is active:
     // - loan removed immediately, base cmdrHelp reset to 'ask'
     // - running run2 still finishes normally
-    // - next job (pir_c3) takes 0 commander GEAR
+    // - P2-5: next job (pir_c3) borrows remaining 6 ready commander GEAR from stationed fleet
     const rec = recallLoan(p, cmdrFleet.id, sectorId, undefined, {
       currentDay: 6,
       adminConfig,
@@ -591,7 +592,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
     expect(p.cmdrLoans ?? []).toHaveLength(0);
     expect(p.baseStates[sectorId].cmdrHelp).toBe('ask');
 
-    // Run3 starts immediately after recall -> takes 0 commander GEAR
+    // Run3 starts immediately after recall -> borrows remaining 6 ready GEAR (20 - 14 active in run2)
     const run3 = startAutoMissionRun(
       p,
       { kind: 'pirate', sectorId, sourceId: 'pir_c3', sizeOverride: 12 },
@@ -600,7 +601,7 @@ describe('CMDR-1d2 — Commander GEAR loan requests, loans, allocation views & c
       { worldDayFloat: 6 }
     );
     expect(run3.ok).toBe(true);
-    expect(run3.run!.cmdrGearSent ?? 0).toBe(0);
+    expect(run3.run!.cmdrGearSent ?? 0).toBe(6);
 
     // Run2 finishes cleanly and returns surviving commander GEAR to fleet
     const readyBeforeFinish = run3.pilot.fleets!.ally.find(

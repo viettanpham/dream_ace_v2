@@ -4,6 +4,7 @@ import type {
   BaseFaction,
   BaseRuntimeState,
   Fleet,
+  FleetBattleType,
   FleetFaction,
   FleetLogEntry,
   FleetLogKind,
@@ -58,12 +59,14 @@ import {
   leaveEscort,
   orderMove,
   recallFleet,
+  resolveFleetTaskForceMeta,
   sanitizeCommanderFleetsConfig,
   sanitizeCommanderOpenRoadConfig,
   sanitizeFleetHireConfig,
   sanitizeFleetSupportConfig,
   sanitizeFleetsConfig,
   setRole,
+  splitCommanderRewardsByWeight,
   syncCapitalFleetPoolForCapGrowth,
 } from './fleets';
 import {
@@ -1543,7 +1546,10 @@ export function executeCommanderAdjacentAttack(
     }
   }
 
-  // Pay commander GEAR auto-fight reward
+  const attackBattleType: FleetBattleType =
+    mode === 'openRoad' ? 'open_road' : 'attack';
+
+  // Pay commander GEAR auto-fight reward (skipFleetLog: true so structured battle entries below do not double count)
   const rewardRes = payAutoClashCommanderReward(
     curPilot,
     {
@@ -1555,6 +1561,8 @@ export function executeCommanderAdjacentAttack(
       enemyCount: Math.max(1, defenderCount),
       enemyLevel: attackerLv,
       enemyDestroyed: won ? Math.max(1, defenderCount) : enemyFleetRemoved,
+      battleType: attackBattleType,
+      skipFleetLog: true,
     },
     effectiveAdminCfg
   );
@@ -1565,37 +1573,76 @@ export function executeCommanderAdjacentAttack(
     paidExp: rewardRes.paidExp,
   };
 
+  const sentByFleetId = new Map<string, number>();
+  for (const e of allyPlan.entries) {
+    if (e.kind !== 'commander') continue;
+    sentByFleetId.set(
+      e.fleetId,
+      (sentByFleetId.get(e.fleetId) ?? 0) + Math.max(1, Math.floor(e.sent))
+    );
+  }
+  const attackerSplits = splitCommanderRewardsByWeight(
+    readyCmdrAttackers.map((fl) => ({
+      fleetId: fl.id,
+      fleetName: fl.name,
+      weight: Math.max(1, sentByFleetId.get(fl.id) ?? 1),
+    })),
+    {
+      cr: rewardRes.paidCr,
+      wp: rewardRes.paidWp,
+      exp: rewardRes.paidExp,
+    }
+  );
+
   const smartTagVi = reasonVi || `đánh căn cứ địch kề bên ${targetVi}`;
   const smartTagEn = reasonEn || `attacking adjacent enemy base ${targetEn}`;
 
   if (!won) {
-    const loseLog: FleetLogEntry = {
-      day: safeDay,
-      faction: 'ally',
-      fleetId: readyCmdrAttackers[0].id,
-      kind: 'battle',
-      params: {
-        ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
-        outcome: 'lose',
-        fleetName: attackerFleetLabel,
-        sectorId: targetId,
-        lostGear: totalAllyLostGear,
-        ...paidParams,
-      },
-      textVi:
-        mode === 'smart'
-          ? `${attackerFleetLabel} ${smartTagVi}: thua, mất ${totalAllyLostGear} GEAR (đang sửa)`
-          : `${attackerFleetLabel} đánh ${targetVi} mở đường: thua, mất ${totalAllyLostGear} GEAR (đang sửa)`,
-      textEn:
-        mode === 'smart'
-          ? `${attackerFleetLabel} (${smartTagEn}): defeat, lost ${totalAllyLostGear} GEAR (repairing)`
-          : `${attackerFleetLabel} attacked ${targetEn} to open the road: defeat, lost ${totalAllyLostGear} GEAR (repairing)`,
-    };
+    const loseLogs: FleetLogEntry[] = attackerSplits.map((item) => {
+      const tfMeta = resolveFleetTaskForceMeta(curPilot, item.fleetId);
+      return {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: item.fleetId,
+        kind: 'battle',
+        params: {
+          ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
+          outcome: 'lose',
+          fleetName: item.fleetName,
+          sectorId: targetId,
+          lostGear: totalAllyLostGear,
+          paidCr: item.cr,
+          paidWp: item.wp,
+          paidExp: item.exp,
+          ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
+        },
+        textVi:
+          mode === 'smart'
+            ? `${attackerFleetLabel} ${smartTagVi}: thua, mất ${totalAllyLostGear} GEAR (đang sửa)`
+            : `${attackerFleetLabel} đánh ${targetVi} mở đường: thua, mất ${totalAllyLostGear} GEAR (đang sửa)`,
+        textEn:
+          mode === 'smart'
+            ? `${attackerFleetLabel} (${smartTagEn}): defeat, lost ${totalAllyLostGear} GEAR (repairing)`
+            : `${attackerFleetLabel} attacked ${targetEn} to open the road: defeat, lost ${totalAllyLostGear} GEAR (repairing)`,
+        battle: {
+          day: safeDay,
+          fleetId: item.fleetId,
+          fleetName: item.fleetName,
+          ...tfMeta,
+          baseId: targetId,
+          battleType: attackBattleType,
+          won: false,
+          cr: item.cr,
+          wp: item.wp,
+          exp: item.exp,
+        },
+      };
+    });
     curPilot = {
       ...curPilot,
       fleetLog: appendFleetLog(
         curPilot.fleetLog,
-        [loseLog],
+        loseLogs,
         fleetsCfg.fleetLogSize
       ),
     };
@@ -1745,37 +1792,55 @@ export function executeCommanderAdjacentAttack(
     const goalEn = resumedGoalId
       ? getFleetSectorDisplayName(resumedGoalId, 'en')
       : '';
-    const capLog: FleetLogEntry = {
-      day: safeDay,
-      faction: 'ally',
-      fleetId: readyCmdrAttackers[0].id,
-      kind: 'battle',
-      params: {
-        ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
-        outcome: 'capture',
-        fleetName: attackerFleetLabel,
-        sectorId: targetId,
-        ...(resumedGoalId ? { goalId: resumedGoalId } : {}),
-        ...paidParams,
-      },
-      textVi:
-        mode === 'smart'
-          ? `${attackerFleetLabel} ${smartTagVi}: đã chiếm ${targetVi}`
-          : resumedGoalId
-            ? `Đã chiếm ${targetVi}, đường tới ${goalVi} đã thông`
-            : `${attackerFleetLabel} đã chiếm ${targetVi} mở đường`,
-      textEn:
-        mode === 'smart'
-          ? `${attackerFleetLabel} (${smartTagEn}): captured ${targetEn}`
-          : resumedGoalId
-            ? `Captured ${targetEn}, road to ${goalEn} is open`
-            : `${attackerFleetLabel} captured ${targetEn} to open the road`,
-    };
+    const capLogs: FleetLogEntry[] = attackerSplits.map((item) => {
+      const tfMeta = resolveFleetTaskForceMeta(curPilot, item.fleetId);
+      return {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: item.fleetId,
+        kind: 'battle',
+        params: {
+          ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
+          outcome: 'capture',
+          fleetName: item.fleetName,
+          sectorId: targetId,
+          ...(resumedGoalId ? { goalId: resumedGoalId } : {}),
+          paidCr: item.cr,
+          paidWp: item.wp,
+          paidExp: item.exp,
+          ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
+        },
+        textVi:
+          mode === 'smart'
+            ? `${attackerFleetLabel} ${smartTagVi}: đã chiếm ${targetVi}`
+            : resumedGoalId
+              ? `Đã chiếm ${targetVi}, đường tới ${goalVi} đã thông`
+              : `${attackerFleetLabel} đã chiếm ${targetVi} mở đường`,
+        textEn:
+          mode === 'smart'
+            ? `${attackerFleetLabel} (${smartTagEn}): captured ${targetEn}`
+            : resumedGoalId
+              ? `Captured ${targetEn}, road to ${goalEn} is open`
+              : `${attackerFleetLabel} captured ${targetEn} to open the road`,
+        battle: {
+          day: safeDay,
+          fleetId: item.fleetId,
+          fleetName: item.fleetName,
+          ...tfMeta,
+          baseId: targetId,
+          battleType: attackBattleType,
+          won: true,
+          cr: item.cr,
+          wp: item.wp,
+          exp: item.exp,
+        },
+      };
+    });
     curPilot = {
       ...curPilot,
       fleetLog: appendFleetLog(
         curPilot.fleetLog,
-        [capLog],
+        capLogs,
         fleetsCfg.fleetLogSize
       ),
     };
@@ -1805,35 +1870,53 @@ export function executeCommanderAdjacentAttack(
         : shieldLost > 0
           ? `shield −${shieldLost}`
           : `HP −${hpLost}`;
-    const winLog: FleetLogEntry = {
-      day: safeDay,
-      faction: 'ally',
-      fleetId: readyCmdrAttackers[0].id,
-      kind: 'battle',
-      params: {
-        ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
-        outcome: 'win',
-        fleetName: attackerFleetLabel,
-        sectorId: targetId,
-        shieldLost,
-        hpLost,
-        isCapital: isEnemyCapital,
-        ...paidParams,
-      },
-      textVi:
-        mode === 'smart'
-          ? `${attackerFleetLabel} ${smartTagVi}: thắng, ${dmgTextVi}`
-          : `${attackerFleetLabel} đánh ${targetVi} mở đường: thắng, ${dmgTextVi}`,
-      textEn:
-        mode === 'smart'
-          ? `${attackerFleetLabel} (${smartTagEn}): victory, ${dmgTextEn}`
-          : `${attackerFleetLabel} attacked ${targetEn} to open the road: victory, ${dmgTextEn}`,
-    };
+    const winLogs: FleetLogEntry[] = attackerSplits.map((item) => {
+      const tfMeta = resolveFleetTaskForceMeta(curPilot, item.fleetId);
+      return {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: item.fleetId,
+        kind: 'battle',
+        params: {
+          ...(mode === 'openRoad' ? { openRoad: true } : { smartAuto: true }),
+          outcome: 'win',
+          fleetName: item.fleetName,
+          sectorId: targetId,
+          shieldLost,
+          hpLost,
+          isCapital: isEnemyCapital,
+          paidCr: item.cr,
+          paidWp: item.wp,
+          paidExp: item.exp,
+          ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
+        },
+        textVi:
+          mode === 'smart'
+            ? `${attackerFleetLabel} ${smartTagVi}: thắng, ${dmgTextVi}`
+            : `${attackerFleetLabel} đánh ${targetVi} mở đường: thắng, ${dmgTextVi}`,
+        textEn:
+          mode === 'smart'
+            ? `${attackerFleetLabel} (${smartTagEn}): victory, ${dmgTextEn}`
+            : `${attackerFleetLabel} attacked ${targetEn} to open the road: victory, ${dmgTextEn}`,
+        battle: {
+          day: safeDay,
+          fleetId: item.fleetId,
+          fleetName: item.fleetName,
+          ...tfMeta,
+          baseId: targetId,
+          battleType: attackBattleType,
+          won: true,
+          cr: item.cr,
+          wp: item.wp,
+          exp: item.exp,
+        },
+      };
+    });
     curPilot = {
       ...curPilot,
       fleetLog: appendFleetLog(
         curPilot.fleetLog,
-        [winLog],
+        winLogs,
         fleetsCfg.fleetLogSize
       ),
     };

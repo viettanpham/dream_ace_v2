@@ -20,6 +20,8 @@ import type {
   BaseMission,
   BaseMissionKind,
   BaseRuntimeState,
+  FleetBattleType,
+  FleetLogEntry,
   ForceCommitColumnId,
   ForceCommitGroupId,
   PilotAccount,
@@ -55,9 +57,11 @@ import {
   findFleetById,
   getFleetSectorDisplayName,
   isCommanderFleet,
+  resolveFleetTaskForceMeta,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   sanitizeFleetSupportConfig,
+  splitCommanderRewardsByWeight,
 } from './fleets';
 import { runCommanderSelfFightForDay } from './fleetSelfFight';
 import {
@@ -1960,7 +1964,7 @@ export function finalizeAutoMissionRun(
             fleetLabel: meta.fleetLabel,
             sectorId: run.sectorId,
             day: safeDay,
-            skipFleetLog: Boolean(run.selfFleetId),
+            skipFleetLog: true,
           },
           adminConfig
         );
@@ -2019,7 +2023,7 @@ export function finalizeAutoMissionRun(
         fleetLabel: meta.fleetLabel,
         sectorId: run.sectorId,
         day: safeDay,
-        skipFleetLog: Boolean(run.selfFleetId),
+        skipFleetLog: true,
       },
       adminConfig
     );
@@ -2050,21 +2054,31 @@ export function finalizeAutoMissionRun(
     adminConfig?.baseBuffs
   );
 
-  // CMDR-SELF-1 ITEM 4: Record fleet.selfStats & one fleetLog line for self runs (no daily worldNews)
+  const autoBattleType: FleetBattleType =
+    run.kind === 'pirate' || run.missionKind === 'truy_quet'
+      ? 'pirate'
+      : run.kind === 'patrol' || run.missionKind === 'tuan_tra'
+        ? 'patrol'
+        : run.missionKind === 'ho_tong'
+          ? 'escort'
+          : 'other';
+
+  // CMDR-SELF-1 ITEM 4 + FLEET-LOG-1: Record fleet.selfStats & structured battle log for self runs
   if (run.selfFleetId && run.faction === 'allied') {
     const crAfterSelfWallet = Math.max(0, Math.round(nextPilot.credits ?? 0));
     const selfFl = findFleetById(nextPilot, run.selfFleetId);
     const fleetName = selfFl?.name ?? run.selfFleetId;
+    const tfMeta = resolveFleetTaskForceMeta(nextPilot, run.selfFleetId);
     const baseVi = getFleetSectorDisplayName(run.sectorId, 'vi');
     const baseEn = getFleetSectorDisplayName(run.sectorId, 'en');
     const outcomeVi = run.won ? 'thắng' : 'thua';
     const outcomeEn = run.won ? 'victory' : 'defeat';
     const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
-    const selfLogEntry = {
+    const selfLogEntry: FleetLogEntry = {
       day: safeDay,
-      faction: 'ally' as const,
+      faction: 'ally',
       fleetId: run.selfFleetId,
-      kind: 'battle' as const,
+      kind: 'battle',
       params: {
         selfFight: true,
         fleetName,
@@ -2077,9 +2091,22 @@ export function finalizeAutoMissionRun(
         cmdrExp: cmdrWalletExp,
         crBefore: crBeforeSelfWallet,
         crAfter: crAfterSelfWallet,
+        ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
       },
       textVi: `${fleetName} tự đánh tại ${baseVi}: ${outcomeVi}, +${cmdrWalletCr} CR, +${cmdrWalletWp} WP, +${cmdrWalletExp} EXP vào ví chỉ huy (CR ${crBeforeSelfWallet} → ${crAfterSelfWallet})`,
       textEn: `${fleetName} self-fought at ${baseEn}: ${outcomeEn}, +${cmdrWalletCr} CR, +${cmdrWalletWp} WP, +${cmdrWalletExp} EXP to commander wallet (CR ${crBeforeSelfWallet} → ${crAfterSelfWallet})`,
+      battle: {
+        day: safeDay,
+        fleetId: run.selfFleetId,
+        fleetName,
+        ...tfMeta,
+        baseId: run.sectorId,
+        battleType: autoBattleType,
+        won: Boolean(run.won),
+        cr: cmdrWalletCr,
+        wp: cmdrWalletWp,
+        exp: cmdrWalletExp,
+      },
     };
 
     const currentMonth = Math.max(1, Math.floor(nextPilot.campaignMonth || 1));
@@ -2116,6 +2143,96 @@ export function finalizeAutoMissionRun(
         fleetsCfg.fleetLogSize
       ),
     };
+  } else if (run.faction === 'allied') {
+    // FLEET-LOG-1: Structured battle entry for every Commander fleet participating in an auto mission (win or loss, even if reward == 0)
+    const cmdrGrouped = new Map<
+      string,
+      { fleetId: string; fleetName: string; weight: number }
+    >();
+    for (const fg of run.fleetGroups ?? []) {
+      const fl = findFleetById(nextPilot, fg.fleetId);
+      const isCmdr = fg.kind === 'commander' || isCommanderFleet(fl);
+      if (!isCmdr) continue;
+      const count = Math.max(0, Math.floor(fg.count));
+      if (count <= 0) continue;
+      const prev = cmdrGrouped.get(fg.fleetId);
+      if (prev) {
+        prev.weight += count;
+      } else {
+        cmdrGrouped.set(fg.fleetId, {
+          fleetId: fg.fleetId,
+          fleetName: fl?.name ?? fg.fleetId,
+          weight: count,
+        });
+      }
+    }
+    if (cmdrGrouped.size === 0 && resolvedCmdrGearSent > 0) {
+      const meta = resolveCmdrFleetMeta();
+      const fid = meta.fleetId ?? 'cmdr_reward';
+      cmdrGrouped.set(fid, {
+        fleetId: fid,
+        fleetName: meta.fleetLabel,
+        weight: Math.max(1, resolvedCmdrGearSent),
+      });
+    }
+    if (cmdrGrouped.size > 0) {
+      const splits = splitCommanderRewardsByWeight(
+        Array.from(cmdrGrouped.values()),
+        {
+          cr: cmdrWalletCr,
+          wp: cmdrWalletWp,
+          exp: cmdrWalletExp,
+        }
+      );
+      const baseVi = getFleetSectorDisplayName(run.sectorId, 'vi');
+      const baseEn = getFleetSectorDisplayName(run.sectorId, 'en');
+      const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+      const battleLogs: FleetLogEntry[] = splits.map((item) => {
+        const tfMeta = resolveFleetTaskForceMeta(nextPilot, item.fleetId);
+        return {
+          day: safeDay,
+          faction: 'ally',
+          fleetId: item.fleetId,
+          kind: 'battle',
+          params: {
+            fleetLabel: item.fleetName,
+            fleetName: item.fleetName,
+            sectorId: run.sectorId,
+            baseNameVi: baseVi,
+            baseNameEn: baseEn,
+            won: Boolean(run.won),
+            cmdrCr: item.cr,
+            cmdrWp: item.wp,
+            cmdrExp: item.exp,
+            cmdrGearSent: item.weight,
+            totalGearSent: resolvedTotalGearSent,
+            ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
+          },
+          textVi: `${item.fleetName}: +${item.cr} CR, +${item.wp} WP, +${item.exp} EXP vào ví chỉ huy`,
+          textEn: `${item.fleetName}: +${item.cr} CR, +${item.wp} WP, +${item.exp} EXP to commander wallet`,
+          battle: {
+            day: safeDay,
+            fleetId: item.fleetId,
+            fleetName: item.fleetName,
+            ...tfMeta,
+            baseId: run.sectorId,
+            battleType: autoBattleType,
+            won: Boolean(run.won),
+            cr: item.cr,
+            wp: item.wp,
+            exp: item.exp,
+          },
+        };
+      });
+      nextPilot = {
+        ...nextPilot,
+        fleetLog: appendFleetLog(
+          nextPilot.fleetLog,
+          battleLogs,
+          fleetsCfg.fleetLogSize
+        ),
+      };
+    }
   }
 
   // 6. News line in base log (allied bases, or visible log entry; suppressed for self runs)

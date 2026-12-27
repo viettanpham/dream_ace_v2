@@ -47,10 +47,13 @@ import {
   isStandingCommanderLoan,
   orderMove,
   repairOrphanAutoHelpBases,
+  resolveFleetTaskForceMeta,
   sanitizeCommanderBaseHelpMode,
   sanitizeCommanderFleetsConfig,
+  sanitizeFleetBattleType,
   sanitizeFleetsConfig,
   sanitizeFleetSupportConfig,
+  splitCommanderRewardsByWeight,
   type CommanderPickOptions,
 } from './fleets';
 export { getCommanderPickOptions, type CommanderPickOptions };
@@ -322,6 +325,7 @@ export function applyAutoClashFleetLosses(
         fleetId: fleet.id,
         kind: 'battle',
         params: {
+          logPhase: 'losses',
           fleetName: fleet.name,
           sectorId,
           baseNameVi: baseVi,
@@ -694,6 +698,7 @@ export function lendFleetsForAutoMission(
       fleetId: fleet.id,
       kind: 'battle',
       params: {
+        logPhase: 'support',
         fleetName: fleet.name,
         sectorId,
         baseNameVi: baseVi,
@@ -749,6 +754,7 @@ export function lendFleetsForAutoMission(
         fleetId: fleet.id,
         kind: 'battle',
         params: {
+          logPhase: 'support',
           fleetName: fleet.name,
           sectorId,
           baseNameVi: baseVi,
@@ -985,6 +991,7 @@ export function applyAutoMissionFleetLosses(
           fleetId: fleet.id,
           kind: 'battle',
           params: {
+            logPhase: 'losses',
             fleetName: fleet.name,
             sectorId,
             baseNameVi: baseVi,
@@ -1311,12 +1318,92 @@ export function payAutoClashCommanderReward(
       fleetLabel,
       sectorId: input.sectorId,
       day: input.day,
+      skipFleetLog: true,
     },
     adminConfig
   );
 
+  let finalPilot = walletRes.pilot;
+  if (!input.skipFleetLog) {
+    const safeDay = Math.max(0, Math.floor(input.day));
+    const battleType = sanitizeFleetBattleType(input.battleType ?? 'defend');
+    const grouped = new Map<
+      string,
+      { fleetId: string; fleetName: string; weight: number }
+    >();
+    for (const e of cmdrEntries) {
+      const prev = grouped.get(e.fleetId);
+      if (prev) {
+        prev.weight += Math.max(1, Math.floor(e.sent));
+      } else {
+        grouped.set(e.fleetId, {
+          fleetId: e.fleetId,
+          fleetName: e.fleetName || e.fleetId,
+          weight: Math.max(1, Math.floor(e.sent)),
+        });
+      }
+    }
+    const participants =
+      grouped.size > 0
+        ? Array.from(grouped.values())
+        : [{ fleetId, fleetName: fleetLabel, weight: Math.max(1, cmdrGearSent) }];
+    const splits = splitCommanderRewardsByWeight(participants, {
+      cr: walletRes.cmdrCr,
+      wp: walletRes.cmdrWp,
+      exp: walletRes.cmdrExp,
+    });
+    const baseVi = getFleetSectorDisplayName(input.sectorId, 'vi');
+    const baseEn = getFleetSectorDisplayName(input.sectorId, 'en');
+    const battleLogs: FleetLogEntry[] = splits.map((item) => {
+      const tfMeta = resolveFleetTaskForceMeta(finalPilot, item.fleetId);
+      return {
+        day: safeDay,
+        faction: 'ally',
+        fleetId: item.fleetId,
+        kind: 'battle',
+        params: {
+          fleetLabel: item.fleetName,
+          fleetName: item.fleetName,
+          sectorId: input.sectorId,
+          baseNameVi: baseVi,
+          baseNameEn: baseEn,
+          won: Boolean(input.won),
+          cmdrCr: item.cr,
+          cmdrWp: item.wp,
+          cmdrExp: item.exp,
+          cmdrGearSent: item.weight,
+          totalGearSent,
+          ...(tfMeta.taskForceName ? { taskForceName: tfMeta.taskForceName } : {}),
+        },
+        textVi: `${item.fleetName}: +${item.cr} CR, +${item.wp} WP, +${item.exp} EXP vào ví chỉ huy`,
+        textEn: `${item.fleetName}: +${item.cr} CR, +${item.wp} WP, +${item.exp} EXP to commander wallet`,
+        battle: {
+          day: safeDay,
+          fleetId: item.fleetId,
+          fleetName: item.fleetName,
+          ...tfMeta,
+          baseId: input.sectorId,
+          battleType,
+          won: Boolean(input.won),
+          cr: item.cr,
+          wp: item.wp,
+          exp: item.exp,
+        },
+      };
+    });
+    const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+    finalPilot = {
+      ...finalPilot,
+      fleetLog: appendFleetLog(
+        finalPilot.fleetLog,
+        battleLogs,
+        fleetsCfg.fleetLogSize
+      ),
+    };
+  }
+
   return {
-    pilot: walletRes.pilot,
+    pilot: finalPilot,
     paidCr: walletRes.cmdrCr,
     paidWp: walletRes.cmdrWp,
     paidExp: walletRes.cmdrExp,
@@ -2106,6 +2193,7 @@ export function reserveCommanderPickForAutoMission(
       fleetId: fleet.id,
       kind: 'battle',
       params: {
+        logPhase: 'support',
         fleetName: fleet.name,
         sectorId,
         purpose,

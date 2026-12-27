@@ -21,6 +21,8 @@ import type {
   CommanderSelfFightConfig,
   CommanderUpkeepRecord,
   Fleet,
+  FleetBattleRecord,
+  FleetBattleType,
   FleetCommandState,
   FleetDetachedFrom,
   FleetFaction,
@@ -1536,16 +1538,209 @@ export function getFleetSectorDisplayName(
   return node.name;
 }
 
+export const FLEET_BATTLE_LOG_MAX_SIZE = 500;
+
+export const VALID_FLEET_BATTLE_TYPES: ReadonlySet<FleetBattleType> = new Set([
+  'defend',
+  'attack',
+  'patrol',
+  'pirate',
+  'escort',
+  'open_road',
+  'other',
+]);
+
+export function sanitizeFleetBattleType(raw: unknown): FleetBattleType {
+  return typeof raw === 'string' &&
+    VALID_FLEET_BATTLE_TYPES.has(raw as FleetBattleType)
+    ? (raw as FleetBattleType)
+    : 'other';
+}
+
+export function isFleetBattleOutcomeEntry(
+  entry: FleetLogEntry | null | undefined
+): boolean {
+  if (!entry || entry.kind !== 'battle') return false;
+  if (entry.battle) return true;
+  if (entry.faction !== 'ally') return false;
+  const phase = entry.params?.logPhase;
+  if (phase === 'support' || phase === 'losses') return false;
+  return true;
+}
+
+export function trimFleetLog(
+  entries: readonly FleetLogEntry[],
+  otherMaxSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize,
+  battleMaxSize: number = FLEET_BATTLE_LOG_MAX_SIZE
+): FleetLogEntry[] {
+  const safeOtherCap = Math.max(0, Math.floor(otherMaxSize));
+  const safeBattleCap = Math.max(0, Math.floor(battleMaxSize));
+  const battleIndices: number[] = [];
+  const otherIndices: number[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    if (isFleetBattleOutcomeEntry(entries[i])) {
+      battleIndices.push(i);
+    } else {
+      otherIndices.push(i);
+    }
+  }
+  const keep = new Set<number>();
+  if (safeBattleCap > 0) {
+    const start = Math.max(0, battleIndices.length - safeBattleCap);
+    for (let i = start; i < battleIndices.length; i++) {
+      keep.add(battleIndices[i]);
+    }
+  }
+  if (safeOtherCap > 0) {
+    const start = Math.max(0, otherIndices.length - safeOtherCap);
+    for (let i = start; i < otherIndices.length; i++) {
+      keep.add(otherIndices[i]);
+    }
+  }
+  if (keep.size === entries.length) return [...entries];
+  if (keep.size === 0) return [];
+  const kept: FleetLogEntry[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    if (keep.has(i)) kept.push(entries[i]);
+  }
+  return kept;
+}
+
+export function resolveFleetTaskForceMeta(
+  pilot: PilotAccount | null | undefined,
+  fleetId: string
+): { taskForceId?: string; taskForceName?: string } {
+  if (!pilot || !fleetId) return {};
+  const list = pilot.taskForces ?? [];
+  if (list.length === 0) return {};
+  const direct = list.find((tf) => tf.memberFleetIds.includes(fleetId));
+  if (direct && direct.name.trim().length > 0) {
+    return { taskForceId: direct.id, taskForceName: direct.name.trim() };
+  }
+  const fleet = pilot.fleets?.ally.find((f) => f.id === fleetId);
+  const parentId = fleet?.detachedFrom?.fleetId;
+  if (parentId) {
+    const viaParent = list.find((tf) => tf.memberFleetIds.includes(parentId));
+    if (viaParent && viaParent.name.trim().length > 0) {
+      return { taskForceId: viaParent.id, taskForceName: viaParent.name.trim() };
+    }
+  }
+  return {};
+}
+
+function distributeIntegerByWeights(
+  total: number,
+  weights: readonly number[]
+): number[] {
+  const n = weights.length;
+  if (n === 0) return [];
+  const safeTotal = Math.max(0, Math.round(Number.isFinite(total) ? total : 0));
+  if (n === 1) return [safeTotal];
+  if (safeTotal === 0) return new Array(n).fill(0);
+
+  const safeWeights = weights.map((w) =>
+    Number.isFinite(w) && w > 0 ? w : 1
+  );
+  const weightSum = safeWeights.reduce((acc, w) => acc + w, 0);
+  const exact = safeWeights.map((w) => (safeTotal * w) / weightSum);
+  const floors = exact.map((v) => Math.floor(v));
+  let remainder = safeTotal - floors.reduce((acc, v) => acc + v, 0);
+
+  if (remainder > 0) {
+    const order = exact
+      .map((v, idx) => ({ idx, frac: v - floors[idx] }))
+      .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+    for (let i = 0; i < remainder && i < order.length; i++) {
+      floors[order[i].idx] += 1;
+    }
+  }
+  return floors;
+}
+
+export function splitCommanderRewardsByWeight<
+  T extends { fleetId: string; weight: number },
+>(
+  items: readonly T[],
+  totals: { cr: number; wp: number; exp: number }
+): Array<T & { cr: number; wp: number; exp: number }> {
+  if (items.length === 0) return [];
+  const weights = items.map((it) => Math.max(1, it.weight));
+  const crs = distributeIntegerByWeights(totals.cr, weights);
+  const wps = distributeIntegerByWeights(totals.wp, weights);
+  const exps = distributeIntegerByWeights(totals.exp, weights);
+  return items.map((it, idx) => ({
+    ...it,
+    cr: crs[idx] ?? 0,
+    wp: wps[idx] ?? 0,
+    exp: exps[idx] ?? 0,
+  }));
+}
+
+function sanitizeFleetBattleRecord(
+  raw: unknown,
+  fallbackDay: number,
+  fallbackFleetId: string
+): FleetBattleRecord | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const fleetId =
+    typeof obj.fleetId === 'string' && obj.fleetId.trim().length > 0
+      ? obj.fleetId.trim()
+      : fallbackFleetId;
+  if (!fleetId) return undefined;
+  const fleetName =
+    typeof obj.fleetName === 'string' && obj.fleetName.trim().length > 0
+      ? obj.fleetName.trim()
+      : fleetId;
+  const day =
+    typeof obj.day === 'number' && Number.isFinite(obj.day)
+      ? Math.max(0, Math.floor(obj.day))
+      : fallbackDay;
+  const baseId = typeof obj.baseId === 'string' ? obj.baseId.trim() : '';
+  const battleType = sanitizeFleetBattleType(obj.battleType);
+  const won = Boolean(obj.won);
+  const cr =
+    typeof obj.cr === 'number' && Number.isFinite(obj.cr)
+      ? Math.max(0, Math.round(obj.cr))
+      : 0;
+  const wp =
+    typeof obj.wp === 'number' && Number.isFinite(obj.wp)
+      ? Math.max(0, Math.round(obj.wp))
+      : 0;
+  const exp =
+    typeof obj.exp === 'number' && Number.isFinite(obj.exp)
+      ? Math.max(0, Math.round(obj.exp))
+      : 0;
+  const taskForceId =
+    typeof obj.taskForceId === 'string' && obj.taskForceId.trim().length > 0
+      ? obj.taskForceId.trim()
+      : undefined;
+  const taskForceName =
+    typeof obj.taskForceName === 'string' && obj.taskForceName.trim().length > 0
+      ? obj.taskForceName.trim()
+      : undefined;
+  return {
+    day,
+    fleetId,
+    fleetName,
+    ...(taskForceId ? { taskForceId } : {}),
+    ...(taskForceName ? { taskForceName } : {}),
+    baseId,
+    battleType,
+    won,
+    cr,
+    wp,
+    exp,
+  };
+}
+
 export function appendFleetLog(
   existing: readonly FleetLogEntry[] | undefined,
   additions: readonly FleetLogEntry[],
   maxSize: number = DEFAULT_FLEETS_CONFIG.fleetLogSize
 ): FleetLogEntry[] {
-  const safeCap = Math.max(0, Math.floor(maxSize));
   const combined = [...(existing ?? []), ...additions];
-  if (safeCap === 0) return [];
-  if (combined.length <= safeCap) return combined;
-  return combined.slice(combined.length - safeCap);
+  return trimFleetLog(combined, maxSize, FLEET_BATTLE_LOG_MAX_SIZE);
 }
 
 export function sanitizePilotFleetLog(
@@ -1582,6 +1777,7 @@ export function sanitizePilotFleetLog(
         }
       }
     }
+    const battle = sanitizeFleetBattleRecord(obj.battle, day, fleetId);
     clean.push({
       day,
       faction,
@@ -1594,11 +1790,10 @@ export function sanitizePilotFleetLog(
       ...(typeof obj.textEn === 'string' && obj.textEn.length > 0
         ? { textEn: obj.textEn }
         : {}),
+      ...(battle ? { battle } : {}),
     });
   }
-  const safeCap = Math.max(0, Math.floor(maxSize));
-  if (safeCap === 0) return [];
-  return clean.length > safeCap ? clean.slice(clean.length - safeCap) : clean;
+  return trimFleetLog(clean, maxSize, FLEET_BATTLE_LOG_MAX_SIZE);
 }
 
 export function getFlagshipConfig(
@@ -5540,13 +5735,23 @@ export interface FleetBattleLossSummary {
  * Settles fleet status (`in_battle` -> restored `'capital'`/`'at_base'`) and records
  * destroyed fleet GEAR into each fleet's own BR-11 pool (carrier `repairSpeedPct` shortens repair).
  */
+export interface ManualBattleFleetLogMeta {
+  won: boolean;
+  battleType: FleetBattleType;
+  cr: number;
+  wp: number;
+  exp: number;
+  isManual?: boolean;
+}
+
 export function settlePostBattleFleetLosses(
   pilot: PilotAccount,
   units: readonly CombatUnit[],
   currentDay: number,
   adminConfig?: Partial<AdminConfig> | null,
   fleetIdsInBattle?: readonly string[],
-  battleSectorId?: string | null
+  battleSectorId?: string | null,
+  battleMeta?: ManualBattleFleetLogMeta | null
 ): FleetBattleLossSummary {
   if (!pilot.fleets) {
     return { pilot, damagedByFleetId: {} };
@@ -5560,10 +5765,15 @@ export function settlePostBattleFleetLosses(
       : '';
 
   const deadByFleet = new Map<string, number>();
+  const unitCountByFleet = new Map<string, number>();
   const touchedFleetIds = new Set<string>(fleetIdsInBattle ?? []);
   for (const u of units) {
     if (u.forceGroup !== 'fleet' || !u.fleetId) continue;
     touchedFleetIds.add(u.fleetId);
+    unitCountByFleet.set(
+      u.fleetId,
+      (unitCountByFleet.get(u.fleetId) ?? 0) + 1
+    );
     if (!u.alive) {
       deadByFleet.set(u.fleetId, (deadByFleet.get(u.fleetId) ?? 0) + 1);
     }
@@ -5571,6 +5781,33 @@ export function settlePostBattleFleetLosses(
 
   if (touchedFleetIds.size === 0) {
     return { pilot, damagedByFleetId: {} };
+  }
+
+  // Split commander manual-battle rewards proportionally across participating Commander fleets (no double counting).
+  const cmdrRewardByFleetId = new Map<
+    string,
+    { cr: number; wp: number; exp: number }
+  >();
+  if (battleMeta) {
+    const participatingCmdr = pilot.fleets.ally.filter(
+      (f) =>
+        isCommanderFleet(f) &&
+        (touchedFleetIds.has(f.id) || f.status === 'in_battle')
+    );
+    const splits = splitCommanderRewardsByWeight(
+      participatingCmdr.map((f) => ({
+        fleetId: f.id,
+        weight: Math.max(1, unitCountByFleet.get(f.id) ?? 1),
+      })),
+      {
+        cr: Math.max(0, Math.round(battleMeta.cr)),
+        wp: Math.max(0, Math.round(battleMeta.wp)),
+        exp: Math.max(0, Math.round(battleMeta.exp)),
+      }
+    );
+    for (const s of splits) {
+      cmdrRewardByFleetId.set(s.fleetId, { cr: s.cr, wp: s.wp, exp: s.exp });
+    }
   }
 
   const damagedByFleetId: Record<string, number> = {};
@@ -5635,6 +5872,29 @@ export function settlePostBattleFleetLosses(
       const logSectorId = cleanBattleSectorId || fleet.locationId;
       const baseVi = getFleetSectorDisplayName(logSectorId, 'vi');
       const baseEn = getFleetSectorDisplayName(logSectorId, 'en');
+      const cmdrShare =
+        faction === 'ally' && isCommanderFleet(fleet) && battleMeta
+          ? cmdrRewardByFleetId.get(fleet.id)
+          : undefined;
+      const tfMeta = cmdrShare
+        ? resolveFleetTaskForceMeta(pilot, fleet.id)
+        : {};
+      const structuredBattle: FleetBattleRecord | undefined =
+        cmdrShare && battleMeta
+          ? {
+              day: safeDay,
+              fleetId: fleet.id,
+              fleetName: fleet.name,
+              ...tfMeta,
+              baseId: logSectorId,
+              battleType: sanitizeFleetBattleType(battleMeta.battleType),
+              won: Boolean(battleMeta.won),
+              cr: cmdrShare.cr,
+              wp: cmdrShare.wp,
+              exp: cmdrShare.exp,
+            }
+          : undefined;
+
       battleLogs.push({
         day: safeDay,
         faction,
@@ -5646,9 +5906,18 @@ export function settlePostBattleFleetLosses(
           baseNameVi: baseVi,
           baseNameEn: baseEn,
           losses,
+          ...(structuredBattle
+            ? {
+                won: structuredBattle.won,
+                cmdrCr: structuredBattle.cr,
+                cmdrWp: structuredBattle.wp,
+                cmdrExp: structuredBattle.exp,
+              }
+            : { logPhase: 'losses' }),
         },
         textVi: `${fleet.name} tham chiến tại ${baseVi} (tổn thất ${losses} GEAR)`,
         textEn: `${fleet.name} fought at ${baseEn} (${losses} GEAR damaged)`,
+        ...(structuredBattle ? { battle: structuredBattle } : {}),
       });
 
       changed = true;
@@ -6030,4 +6299,209 @@ export function hireNationalGear(
     unitPrice,
   };
 }
+
+// ---------------------------------------------------------------------------
+// FLEET-LOG-1 ITEM 3 — Commander fleet battle log selector
+// ---------------------------------------------------------------------------
+
+export interface FleetBattleLogFilters {
+  fleetId?: string;
+  fleet?: string;
+  taskForceId?: string;
+  taskForceName?: string;
+  taskForce?: string;
+  baseId?: string;
+  base?: string;
+  battleType?: FleetBattleType;
+  won?: boolean;
+  outcome?: 'win' | 'loss';
+}
+
+export interface FleetBattleLogRow {
+  day: number;
+  fleetId: string;
+  fleetName: string;
+  taskForceId?: string;
+  taskForceName?: string;
+  baseId: string;
+  battleType: FleetBattleType;
+  won: boolean | null;
+  cr: number;
+  wp: number;
+  exp: number;
+  legacy: boolean;
+  entry: FleetLogEntry;
+}
+
+export interface FleetBattleLogTotals {
+  cr: number;
+  wp: number;
+  exp: number;
+}
+
+export interface FleetBattleLogQueryResult {
+  rows: FleetBattleLogRow[];
+  totals: FleetBattleLogTotals;
+}
+
+function readSafeNonNegInt(val: unknown): number {
+  return typeof val === 'number' && Number.isFinite(val)
+    ? Math.max(0, Math.round(val))
+    : 0;
+}
+
+function inferLegacyWon(
+  params: Record<string, string | number | boolean> | undefined
+): boolean | null {
+  if (!params) return null;
+  if (typeof params.won === 'boolean') return params.won;
+  if (params.outcome === 'win' || params.outcome === 'capture') return true;
+  if (params.outcome === 'lose') return false;
+  return null;
+}
+
+function inferLegacyBattleType(
+  params: Record<string, string | number | boolean> | undefined
+): FleetBattleType {
+  if (!params) return 'other';
+  if (params.openRoad === true) return 'open_road';
+  if (params.smartAuto === true) return 'attack';
+  if (params.fightKind === 'raid' || params.fightKind === 'skirmish') {
+    return 'defend';
+  }
+  return 'other';
+}
+
+export function queryFleetBattleLog(
+  pilot: PilotAccount | null | undefined,
+  filters?: FleetBattleLogFilters | null
+): FleetBattleLogQueryResult {
+  if (!pilot || !Array.isArray(pilot.fleetLog) || pilot.fleetLog.length === 0) {
+    return { rows: [], totals: { cr: 0, wp: 0, exp: 0 } };
+  }
+
+  const fleetById = new Map<string, Fleet>();
+  for (const f of pilot.fleets?.ally ?? []) {
+    fleetById.set(f.id, f);
+  }
+  for (const f of pilot.fleets?.enemy ?? []) {
+    fleetById.set(f.id, f);
+  }
+
+  const fleetFilter = (filters?.fleetId ?? filters?.fleet)?.trim() || '';
+  const tfIdFilter = filters?.taskForceId?.trim() || '';
+  const tfNameFilter =
+    (filters?.taskForceName ?? filters?.taskForce)?.trim().toLowerCase() || '';
+  const baseFilter = (filters?.baseId ?? filters?.base)?.trim() || '';
+  const typeFilter = filters?.battleType;
+  const wonFilter: boolean | undefined =
+    typeof filters?.won === 'boolean'
+      ? filters.won
+      : filters?.outcome === 'win'
+        ? true
+        : filters?.outcome === 'loss'
+          ? false
+          : undefined;
+
+  const indexed: Array<{ idx: number; row: FleetBattleLogRow }> = [];
+
+  for (let i = 0; i < pilot.fleetLog.length; i++) {
+    const entry = pilot.fleetLog[i];
+    if (!entry || entry.kind !== 'battle') continue;
+    if (entry.faction !== 'ally') continue;
+
+    let row: FleetBattleLogRow;
+    if (entry.battle) {
+      const b = entry.battle;
+      row = {
+        day: Math.max(0, Math.floor(Number.isFinite(b.day) ? b.day : entry.day || 0)),
+        fleetId: b.fleetId || entry.fleetId,
+        fleetName:
+          b.fleetName || fleetById.get(b.fleetId || entry.fleetId)?.name || b.fleetId || entry.fleetId,
+        ...(b.taskForceId ? { taskForceId: b.taskForceId } : {}),
+        ...(b.taskForceName ? { taskForceName: b.taskForceName } : {}),
+        baseId: b.baseId || '',
+        battleType: sanitizeFleetBattleType(b.battleType),
+        won: Boolean(b.won),
+        cr: readSafeNonNegInt(b.cr),
+        wp: readSafeNonNegInt(b.wp),
+        exp: readSafeNonNegInt(b.exp),
+        legacy: false,
+        entry,
+      };
+    } else {
+      const p = entry.params ?? {};
+      if (p.logPhase === 'support' || p.logPhase === 'losses') continue;
+      const knownFleet = fleetById.get(entry.fleetId);
+      if (knownFleet && !isCommanderFleet(knownFleet)) continue;
+      const fleetName =
+        (typeof p.fleetName === 'string' && p.fleetName.trim()) ||
+        (typeof p.fleetLabel === 'string' && p.fleetLabel.trim()) ||
+        knownFleet?.name ||
+        entry.fleetId;
+      const baseId = typeof p.sectorId === 'string' ? p.sectorId.trim() : '';
+      const taskForceName =
+        typeof p.taskForceName === 'string' && p.taskForceName.trim()
+          ? p.taskForceName.trim()
+          : undefined;
+      const taskForceId =
+        typeof p.taskForceId === 'string' && p.taskForceId.trim()
+          ? p.taskForceId.trim()
+          : undefined;
+      row = {
+        day: Math.max(0, Math.floor(Number.isFinite(entry.day) ? entry.day : 0)),
+        fleetId: entry.fleetId,
+        fleetName,
+        ...(taskForceId ? { taskForceId } : {}),
+        ...(taskForceName ? { taskForceName } : {}),
+        baseId,
+        battleType: inferLegacyBattleType(p),
+        won: inferLegacyWon(p),
+        cr: readSafeNonNegInt(p.cmdrCr ?? p.paidCr),
+        wp: readSafeNonNegInt(p.cmdrWp ?? p.paidWp),
+        exp: readSafeNonNegInt(p.cmdrExp ?? p.paidExp),
+        legacy: true,
+        entry,
+      };
+    }
+
+    if (fleetFilter && row.fleetId !== fleetFilter) continue;
+    if (tfIdFilter && row.taskForceId !== tfIdFilter) continue;
+    if (tfNameFilter) {
+      const matchName =
+        (row.taskForceName ?? '').trim().toLowerCase() === tfNameFilter;
+      const matchId =
+        (row.taskForceId ?? '').trim().toLowerCase() === tfNameFilter;
+      if (!matchName && !matchId) continue;
+    }
+    if (baseFilter && row.baseId !== baseFilter) continue;
+    if (typeFilter && row.battleType !== typeFilter) continue;
+    if (wonFilter !== undefined && row.won !== wonFilter) continue;
+
+    indexed.push({ idx: i, row });
+  }
+
+  indexed.sort((a, b) => b.row.day - a.row.day || b.idx - a.idx);
+
+  let totalCr = 0;
+  let totalWp = 0;
+  let totalExp = 0;
+  const rows: FleetBattleLogRow[] = [];
+  for (const item of indexed) {
+    rows.push(item.row);
+    totalCr += item.row.cr;
+    totalWp += item.row.wp;
+    totalExp += item.row.exp;
+  }
+
+  return {
+    rows,
+    totals: {
+      cr: totalCr,
+      wp: totalWp,
+      exp: totalExp,
+    },
+  };
+}
+
 
