@@ -2442,3 +2442,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
 - `src/i18n/en.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
 - `src/engine/__tests__/p2_12.test.ts` — P2-12 5 tests (second campaign raises less, cooldown + hostile gov-only, low willingness 0 CR, threat +0.3 for `quoc_phong`, gov auto on besieged poor base).
+- `src/types/game.ts` — CMDR-AUTO-1 added `'smart'` to `FleetSelfFightMode`, `FleetSmartReasonKey`, `FleetSmartAutoState`, and optional `Fleet.smartAuto`.
+- `src/engine/fleets.ts` — CMDR-AUTO-1 added `'smart'` to `VALID_SELF_FIGHT_MODES` (default `'smart'`) and `sanitizeFleetSmartAutoState` on commander fleets.
+- `src/engine/fleetSelfFight.ts` — CMDR-AUTO-1 defaulted missing `selfFight` to `{ mode: 'smart' }`, accepted `'smart'` in `setFleetSelfFight`, and exposed `mode`, `target`, `reason`, `reasonEn`, `reasonKey` on `getFleetSelfFightView`.
+- `src/engine/commanderSmartAuto.ts` — CMDR-AUTO-1 smart-auto engine (`isCommanderFleetMovableBySmartAuto`, `buildSmartAutoTargets`, `findNearestSafeAlliedBase`, `runCommanderSmartAutoPass`) with 5-tier target priorities, spread/anti-bounce rules, safe-base resting/return, and captured-route log notices.
+- `src/engine/fleetCommand.ts` — CMDR-AUTO-1 extracted shared `executeCommanderAdjacentAttack` (reusing open-road `minReadyPct`/`minWinPct` gates), exported `runCommanderSmartAutoForDay`, and wired it into `runDailyFleetCommandPassWithEvents`.
+- `src/i18n/vi.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (en).
+- `src/engine/__tests__/cmdrAuto1.test.ts` — CMDR-AUTO-1 6 tests (default smart, saved base + immovable guards, 3-target spread + no bounce, attacked 2nd fleet + hold, raid-blocked route > quiet frontier + captured log, open-road win gate).

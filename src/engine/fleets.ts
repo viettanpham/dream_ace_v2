@@ -36,6 +36,8 @@ import type {
   FleetSelfFightConfig,
   FleetSelfFightMode,
   FleetSelfFightStats,
+  FleetSmartAutoState,
+  FleetSmartReasonKey,
   FleetSpeedMultConfig,
   FleetStatus,
   FleetSupportConfig,
@@ -2166,6 +2168,9 @@ function sanitizeSingleFleet(
   const selfFight = isCmdr
     ? sanitizeFleetSelfFightConfig(obj.selfFight)
     : undefined;
+  const smartAuto = isCmdr
+    ? sanitizeFleetSmartAutoState(obj.smartAuto)
+    : undefined;
   const selfStats = isCmdr
     ? sanitizeFleetSelfFightStats(obj.selfStats)
     : undefined;
@@ -2213,6 +2218,7 @@ function sanitizeSingleFleet(
     ...(detachedFrom !== undefined ? { detachedFrom } : {}),
     ...(taskForceId !== undefined ? { taskForceId } : {}),
     ...(selfFight !== undefined ? { selfFight } : {}),
+    ...(smartAuto !== undefined ? { smartAuto } : {}),
     ...(selfStats !== undefined ? { selfStats } : {}),
     ...(lastSelfPatrolDay !== undefined ? { lastSelfPatrolDay } : {}),
   };
@@ -2222,10 +2228,83 @@ function sanitizeSingleFleet(
 }
 
 const VALID_SELF_FIGHT_MODES: ReadonlySet<FleetSelfFightMode> = new Set([
+  'smart',
   'here',
   'base',
   'commander',
 ]);
+
+const VALID_SMART_REASON_KEYS: ReadonlySet<FleetSmartReasonKey> = new Set([
+  'under_attack',
+  'cmdr_help',
+  'route_raid',
+  'frontier_pressure',
+  'route_reduced',
+  'frontier_quiet',
+  'rest_safe',
+  'return_after_rest',
+  'attack_adjacent',
+  'hold_under_attack',
+]);
+
+export function sanitizeFleetSmartAutoState(
+  raw: unknown
+): FleetSmartAutoState | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const targetSectorId =
+    typeof obj.targetSectorId === 'string' && obj.targetSectorId.trim().length > 0
+      ? obj.targetSectorId.trim()
+      : undefined;
+  const reasonKey =
+    typeof obj.reasonKey === 'string' &&
+    VALID_SMART_REASON_KEYS.has(obj.reasonKey as FleetSmartReasonKey)
+      ? (obj.reasonKey as FleetSmartReasonKey)
+      : undefined;
+  const reasonVi =
+    typeof obj.reasonVi === 'string' && obj.reasonVi.trim().length > 0
+      ? obj.reasonVi.trim()
+      : undefined;
+  const reasonEn =
+    typeof obj.reasonEn === 'string' && obj.reasonEn.trim().length > 0
+      ? obj.reasonEn.trim()
+      : undefined;
+  const priority =
+    typeof obj.priority === 'number' && Number.isFinite(obj.priority)
+      ? Math.max(1, Math.min(10, Math.floor(obj.priority)))
+      : undefined;
+  const resting = obj.resting === true ? true : undefined;
+  const returnSectorId =
+    typeof obj.returnSectorId === 'string' && obj.returnSectorId.trim().length > 0
+      ? obj.returnSectorId.trim()
+      : undefined;
+  const updatedDay =
+    typeof obj.updatedDay === 'number' && Number.isFinite(obj.updatedDay)
+      ? Math.max(0, Math.floor(obj.updatedDay))
+      : undefined;
+  if (
+    targetSectorId === undefined &&
+    reasonKey === undefined &&
+    reasonVi === undefined &&
+    reasonEn === undefined &&
+    priority === undefined &&
+    resting === undefined &&
+    returnSectorId === undefined &&
+    updatedDay === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    ...(targetSectorId !== undefined ? { targetSectorId } : {}),
+    ...(reasonKey !== undefined ? { reasonKey } : {}),
+    ...(reasonVi !== undefined ? { reasonVi } : {}),
+    ...(reasonEn !== undefined ? { reasonEn } : {}),
+    ...(priority !== undefined ? { priority } : {}),
+    ...(resting !== undefined ? { resting } : {}),
+    ...(returnSectorId !== undefined ? { returnSectorId } : {}),
+    ...(updatedDay !== undefined ? { updatedDay } : {}),
+  };
+}
 
 export function sanitizeFleetSelfFightConfig(
   raw: unknown
@@ -2236,10 +2315,12 @@ export function sanitizeFleetSelfFightConfig(
     typeof obj.mode === 'string' &&
     VALID_SELF_FIGHT_MODES.has(obj.mode as FleetSelfFightMode)
       ? (obj.mode as FleetSelfFightMode)
-      : 'here';
+      : 'smart';
   const off = obj.off === true ? true : undefined;
   const sectorId =
-    typeof obj.sectorId === 'string' && obj.sectorId.trim().length > 0
+    mode === 'base' &&
+    typeof obj.sectorId === 'string' &&
+    obj.sectorId.trim().length > 0
       ? obj.sectorId.trim()
       : undefined;
   return {

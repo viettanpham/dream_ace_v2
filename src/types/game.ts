@@ -2438,12 +2438,35 @@ export interface CommanderSelfFightConfig {
   minReadyPct: number;
 }
 
-export type FleetSelfFightMode = 'here' | 'base' | 'commander';
+export type FleetSelfFightMode = 'smart' | 'here' | 'base' | 'commander';
 
 export interface FleetSelfFightConfig {
   off?: boolean;
   mode: FleetSelfFightMode;
   sectorId?: string;
+}
+
+export type FleetSmartReasonKey =
+  | 'under_attack'
+  | 'cmdr_help'
+  | 'route_raid'
+  | 'frontier_pressure'
+  | 'route_reduced'
+  | 'frontier_quiet'
+  | 'rest_safe'
+  | 'return_after_rest'
+  | 'attack_adjacent'
+  | 'hold_under_attack';
+
+export interface FleetSmartAutoState {
+  targetSectorId?: string;
+  reasonKey?: FleetSmartReasonKey;
+  reasonVi?: string;
+  reasonEn?: string;
+  priority?: number;
+  resting?: boolean;
+  returnSectorId?: string;
+  updatedDay?: number;
 }
 
 export interface FleetSelfFightStats {
@@ -2586,8 +2609,10 @@ export interface Fleet {
   detachedFrom?: FleetDetachedFrom;
   /** CMDR-1g: Optional id of the commander task force this fleet currently belongs to. */
   taskForceId?: string;
-  /** CMDR-SELF-1: Per-fleet self-fight setting (missing = ON, mode 'here'). */
+  /** CMDR-SELF-1 / CMDR-AUTO-1: Per-fleet self-fight setting (missing = ON, mode 'smart'). */
   selfFight?: FleetSelfFightConfig;
+  /** CMDR-AUTO-1: Optional smart-auto tracking state (target, reason, rest/return). */
+  smartAuto?: FleetSmartAutoState;
   /** CMDR-SELF-1: Current world month self-fight earnings summary. */
   selfStats?: FleetSelfFightStats;
   /** CMDR-SELF-1: Last campaign day this fleet started a self-fight patrol. */

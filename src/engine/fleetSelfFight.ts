@@ -4,7 +4,9 @@ import type {
   BaseMissionKind,
   Fleet,
   FleetSelfFightConfig,
+  FleetSelfFightMode,
   FleetSelfFightStats,
+  FleetSmartReasonKey,
   PilotAccount,
 } from '../types/game';
 import {
@@ -34,9 +36,9 @@ import { getSectorFaction } from './frontline';
 
 export function getEffectiveFleetSelfFight(fleet: Fleet): FleetSelfFightConfig {
   if (!fleet.selfFight) {
-    return { mode: 'here' };
+    return { mode: 'smart' };
   }
-  return sanitizeFleetSelfFightConfig(fleet.selfFight) ?? { mode: 'here' };
+  return sanitizeFleetSelfFightConfig(fleet.selfFight) ?? { mode: 'smart' };
 }
 
 export type FleetSelfFightRestReason =
@@ -59,6 +61,11 @@ export interface FleetSelfFightCurrentRunView {
 
 export interface FleetSelfFightView {
   config: FleetSelfFightConfig;
+  mode: FleetSelfFightMode;
+  target: string | null;
+  reason: string | null;
+  reasonEn: string | null;
+  reasonKey: FleetSmartReasonKey | null;
   currentRun: FleetSelfFightCurrentRunView | null;
   restReason: FleetSelfFightRestReason | null;
   readyPct: number;
@@ -190,8 +197,34 @@ export function getFleetSelfFightView(
 
   const profit = monthStats.cr - upkeep;
 
+  const mode = config.mode;
+  let target: string | null = null;
+  if (mode === 'smart') {
+    target =
+      fleet.smartAuto?.targetSectorId ??
+      (fleet.status === 'moving' ? fleet.targetId ?? null : standingSectorId);
+  } else if (mode === 'base') {
+    target = config.sectorId ?? null;
+  } else if (mode === 'commander') {
+    target = getCommanderPosition(pilot, adminConfig) || null;
+  } else {
+    target = standingSectorId;
+  }
+
+  const reason =
+    mode === 'smart' ? fleet.smartAuto?.reasonVi ?? null : null;
+  const reasonEn =
+    mode === 'smart' ? fleet.smartAuto?.reasonEn ?? null : null;
+  const reasonKey =
+    mode === 'smart' ? fleet.smartAuto?.reasonKey ?? null : null;
+
   return {
     config,
+    mode,
+    target,
+    reason,
+    reasonEn,
+    reasonKey,
     currentRun,
     restReason,
     readyPct,
@@ -269,9 +302,15 @@ export function setFleetSelfFight(
   );
   if (!existing) return pilot;
 
-  const clean = sanitizeFleetSelfFightConfig(value) ?? { mode: 'here' };
+  const clean = sanitizeFleetSelfFightConfig(value) ?? { mode: 'smart' };
   const nextAlly = pilot.fleets.ally.map((f) =>
-    f.id === fleetId ? { ...f, selfFight: clean } : f
+    f.id === fleetId
+      ? {
+          ...f,
+          selfFight: clean,
+          ...(clean.mode !== 'smart' || clean.off ? { smartAuto: undefined } : {}),
+        }
+      : f
   );
   let nextPilot: PilotAccount = {
     ...pilot,
