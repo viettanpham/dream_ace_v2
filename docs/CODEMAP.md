@@ -2380,3 +2380,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
 - src/i18n/en.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
 - src/engine/__tests__/baseAidPriorityP27b.test.ts — P2-7b new 5-test suite (camp 105% -> `khan_cap`, `thap` basic Lv3 gate, priority-order budget exhaustion & wait, 95% housing -> `cao`, `priority.enabled: false` legacy parity)
+
+- src/components/base/MarketExchangeDialog.tsx — P2-9 new market exchange dialog for base NM/CR/WP using `exchangeAtMarket(..., 'chi_huy')` for live preview & confirm via `exchangeBaseMarket`
+- src/components/base/BaseResidentsJobsBlock.tsx — P2-9 split Jobs & Tax table (desktop) / cards (mobile 360px), tax slider 0-100 + `Tự động` reset + `"Thuế rất nặng"` warning + `"Thiếu nhân lực"` stopped buildings
+- src/components/base/BaseResidentsEconomyBlocks.tsx — P2-9 split Refugee policy select + conditional camp line, Social fund balance/transfer block, and Nano stock + `[Đổi ở Chợ]` block
+- src/components/base/BaseResidentsSection.tsx — P2-9 new collapsible "Cư dân" section (`computeResidentsSummary()`, 9 sub-blocks, welfare 0-300%, transport, mood reasons, loyalty, read-only enemy intel mode)
+- src/components/base/BaseScreen.tsx — P2-9 added `'residents'` section (`BaseSection id="residents"`) and summary wired to `computeResidentsSummary()`
+- src/store/useGameStore.ts — P2-9 added thin actions `setBaseTax`, `setBaseTaxAuto`, `setBaseWelfare`, `setBaseWelfareAuto`, and `exchangeBaseMarket` (`'chi_huy'`)
+- src/i18n/vi.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
+- src/i18n/en.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
+- src/components/__tests__/baseResidentsP29.test.tsx — P2-9 new 5-test suite (summary text, tax slider + auto + heavy warn, refugee select + camp visibility, market preview === engine result, enemy read-only zero controls)

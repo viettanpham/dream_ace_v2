@@ -56,6 +56,10 @@ import {
   resolveBaseManagersView,
 } from './BaseOverviewTab';
 import {
+  BaseResidentsSection,
+  computeResidentsSummary,
+} from './BaseResidentsSection';
+import {
   BaseSection,
   type BaseSectionPrefs,
   readBaseSectionPrefs,
@@ -72,6 +76,7 @@ export type BaseScreenSectionId =
   | 'buffs'
   | 'fund'
   | 'overview_info'
+  | 'residents'
   | 'forces'
   | 'buildings'
   | 'actions'
@@ -450,6 +455,17 @@ export function BaseScreen() {
     newsCount: Math.min(5, baseNewsCount),
   });
 
+  // Residents summary
+  const residentsSummary = computeResidentsSummary(
+    sector,
+    baseState,
+    life,
+    adminConfig,
+    Math.floor(rawWorldDay),
+    lang,
+    t
+  );
+
   // Forces pool summary
   const forcesPool = computeForcesPoolSummary(
     sector,
@@ -471,6 +487,7 @@ export function BaseScreen() {
     'buffs',
     'fund',
     'overview_info',
+    'residents',
     'forces',
     'buildings',
     'actions',
@@ -881,6 +898,24 @@ export function BaseScreen() {
             tone={1}
           >
             <BaseLocationAndStatusContent
+              sector={sector}
+              baseState={baseState}
+              life={life}
+              pilot={pilot}
+              adminConfig={adminConfig}
+            />
+          </BaseSection>
+
+          {/* 6b. Cư dân */}
+          <BaseSection
+            id="residents"
+            title={t('baseScreen.v2.section.residents')}
+            summary={residentsSummary}
+            isOpen={isSectionOpen('residents')}
+            onToggle={() => handleToggleSection('residents')}
+            tone={2}
+          >
+            <BaseResidentsSection
               sector={sector}
               baseState={baseState}
               life={life}

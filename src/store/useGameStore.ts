@@ -100,7 +100,21 @@ import {
   applyEnemyBattleFund,
   applyExchangeNationWp,
 } from '../engine/battleFund';
-import { applyPurchaseTax } from '../engine/baseJobs';
+import {
+  applyPurchaseTax,
+  setBaseTax as applySetBaseTax,
+  setBaseTaxAuto as applySetBaseTaxAuto,
+  setBaseWelfare as applySetBaseWelfare,
+  setBaseWelfareAuto as applySetBaseWelfareAuto,
+  type SetBaseTaxAutoResult,
+  type SetBaseTaxResult,
+  type SetBaseWelfareResult,
+} from '../engine/baseJobs';
+import {
+  exchangeAtMarket as applyExchangeAtMarket,
+  type MarketAsset,
+  type MarketExchangeResult,
+} from '../engine/nanoMaterial';
 import {
   setRefugeePolicy as applySetRefugeePolicy,
   setRefugeePolicyAuto as applySetRefugeePolicyAuto,
@@ -187,7 +201,7 @@ import {
   scoutMissionAtBase,
   type ScoutMissionResult,
 } from '../engine/baseMissions';
-import type { BaseGovManualPolicyId } from '../types/game';
+import type { BaseGovManualPolicyId, BuildingJobGroup } from '../types/game';
 import { computeManualOverrideUntilDay } from '../engine/baseGovernment';
 import {
   sanitizeAutoBuildPolicyConfig,
@@ -1333,6 +1347,23 @@ interface GameStoreState {
     missionRef: AutoMissionRef,
     opts?: { cmdrPick?: number }
   ) => StartAutoRunResult;
+  setBaseTax: (
+    sectorId: string,
+    group: BuildingJobGroup,
+    rate: number
+  ) => SetBaseTaxResult;
+  setBaseTaxAuto: (
+    sectorId: string,
+    group: BuildingJobGroup
+  ) => SetBaseTaxAutoResult;
+  setBaseWelfare: (sectorId: string, pct: number) => SetBaseWelfareResult;
+  setBaseWelfareAuto: (sectorId: string) => SetBaseWelfareResult;
+  exchangeBaseMarket: (
+    sectorId: string,
+    from: MarketAsset,
+    to: MarketAsset,
+    amount: number
+  ) => MarketExchangeResult;
   setRefugeePolicy: (
     sectorId: string,
     value: 'nhan_dao' | 'can_bang' | 'dong_cua'
@@ -8108,6 +8139,94 @@ export const useGameStore = create<GameStoreState>()(
           opts?.cmdrPick !== undefined
             ? { cmdrPick: opts.cmdrPick }
             : undefined
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      setBaseTax: (sectorId, group, rate) => {
+        const state = get();
+        const res = applySetBaseTax(
+          state.pilot,
+          sectorId,
+          group,
+          rate,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      setBaseTaxAuto: (sectorId, group) => {
+        const state = get();
+        const res = applySetBaseTaxAuto(
+          state.pilot,
+          sectorId,
+          group,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      setBaseWelfare: (sectorId, pct) => {
+        const state = get();
+        const res = applySetBaseWelfare(
+          state.pilot,
+          sectorId,
+          pct,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      setBaseWelfareAuto: (sectorId) => {
+        const state = get();
+        const res = applySetBaseWelfareAuto(
+          state.pilot,
+          sectorId,
+          state.adminConfig.baseLife
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      exchangeBaseMarket: (sectorId, from, to, amount) => {
+        const state = get();
+        const worldDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const daysPerMonth = Math.max(
+          1,
+          Math.floor(state.adminConfig.worldTime?.daysPerMonth ?? 30)
+        );
+        const month = Math.floor(worldDay / daysPerMonth) + 1;
+        const node = getMapNodeById(sectorId);
+        const res = applyExchangeAtMarket(
+          state.pilot,
+          sectorId,
+          from,
+          to,
+          amount,
+          'chi_huy',
+          state.adminConfig,
+          {
+            worldDay,
+            month,
+            baseType: node?.baseType,
+          }
         );
         if (res.ok && res.pilot !== state.pilot) {
           set({ pilot: res.pilot, hasSaveData: true });
