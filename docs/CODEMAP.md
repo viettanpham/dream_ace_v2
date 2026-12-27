@@ -2402,3 +2402,9 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/engine/__tests__/autoBuild1a.test.ts — P2-8 ITEM 0 fixed stale test 4 (include lent `fleetGroups` in ceiling check and verify base repair fee against base damaged pools)
 - src/components/__tests__/baseScreenV2Br23.test.tsx — P2-8 ITEM 0 fixed stale tests (a) (`forces_old` -> `forces`) and (d) (expand `base-buildings-toggle-all`)
 - src/components/__tests__/baseUi1.test.tsx — P2-8 ITEM 0 fixed stale tests (1), (2) (open `overview_info`), and (6) (mark `legendSeen: true` before checking briefing modal close)
+- src/components/command/RelocationOrderDialog.tsx — P2-10 new dialog for creating allied relocation orders (from, to, fleets, days, live route preview via `planRelocationRoute`, live consent via `computeRelocationConsentPct`, submits via `createRelocationOrder`)
+- src/components/command/CommandResidentsTab.tsx — P2-10 new collapsible "Dân cư" section inside CommandView Bases tab (nation KPI header + happiness bar + "Bộ An dân tự quyết" switch, PC table / phone cards, moving rows with relay/lent fleets, orders with `[Hủy]`, view-only "Xin hỗ trợ xây dựng" via `classifyBaseAidRequests`, filtered `pilot.residents.log`)
+- src/components/command/CommandView.tsx — P2-10 added collapsible `'residents'` block inside existing `'bases'` group (`sections: ['bases', 'residents', 'staff']`), NOT a new tab
+- src/i18n/vi.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
+- src/i18n/en.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
+- src/components/__tests__/p2_10.test.tsx — P2-10 new 4-test suite (header + 1 row per base, dialog consent estimate + input forwarding, cancel order, residents log filter chips)

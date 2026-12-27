@@ -20,6 +20,7 @@ import { CommandIntelTab } from './CommandIntelTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
 import { CommandPolicyTab } from './CommandPolicyTab';
+import { CommandResidentsTab } from './CommandResidentsTab';
 import { CommandStaffTab } from './CommandStaffTab';
 
 export type CommandTabId =
@@ -29,6 +30,7 @@ export type CommandTabId =
   | 'inbox'
   | 'policy'
   | 'bases'
+  | 'residents'
   | 'fleet'
   | 'staff'
   | 'intel'
@@ -86,6 +88,7 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     },
   },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
+  { id: 'residents', labelKey: 'command.tab.residents', hasContent: true },
   {
     id: 'fleet',
     labelKey: 'command.tab.fleet',
@@ -135,7 +138,7 @@ export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
   {
     id: 'bases',
     labelKey: 'command.group.bases',
-    sections: ['bases', 'staff'],
+    sections: ['bases', 'residents', 'staff'],
   },
   {
     id: 'military',
@@ -309,6 +312,8 @@ export function CommandView() {
         return <CommandPolicyTab />;
       case 'bases':
         return <CommandBasesTab />;
+      case 'residents':
+        return <CommandResidentsTab />;
       case 'fleet':
         return <CommandFleetTab />;
       case 'staff':
