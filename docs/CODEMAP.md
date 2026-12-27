@@ -2459,4 +2459,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (vi).
 - `src/i18n/en.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (en).
 - `src/engine/__tests__/cmdrAuto2.test.ts` — CMDR-AUTO-2 6 tests (empty list auto targets, strict list + lost base log, 5 fleets / 3 bases spread to attacked, days end + battle deferral + rest/return, border help call auto team + no duplicate, no free fleet creates none).
+- `src/store/useGameStore.ts` — CMDR-AUTO-3 added transient `pendingTaskForceDraft`, `openTaskForceDispatch`, and `clearPendingTaskForceDraft` to jump to Fleets with dispatch pre-filled.
+- `src/components/command/CommandCmdrDispatch.tsx` — CMDR-AUTO-3 added `TaskForceDispatchDraft`, mission picker (`border` / `trade` / classic), optional multi-select bases/routes with "Để trống: hạm tự đi", quick-pick days (30/90/180/unlimited), `replaceTaskForceId` support, and mission/assignedBy/days/place lines on active task forces.
+- `src/components/command/CmdrHelpInboxCard.tsx` — CMDR-AUTO-3 displayed auto team details (fleets & GEAR, leader, mission, Căn cứ chỉ định, duration) with [Sửa] and [Gọi về], plus plain-text no-free-fleet notice.
+- `src/components/command/CommandCmdrFleetDetail.tsx` — CMDR-AUTO-3 added `'smart'` ("Tự động thông minh", default) in self-fight selector with smart reason text, and current task force section (mission, current place, list, days left, Người giao, [Điều chuyển], [Gọi về]).
+- `src/components/command/CommandCmdrTab.tsx` — CMDR-AUTO-3 consumed `pendingTaskForceDraft` and wired `onOpenDispatch` into `CommandCmdrDispatch` and `CommandCmdrFleetDetail`.
+- `src/i18n/vi.ts` — CMDR-AUTO-3 updated `mode.smart` to "Tự động thông minh" and added dispatch/inbox/fleet-detail task force strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-3 updated mission labels and added dispatch/inbox/fleet-detail task force strings (en).
+- `src/components/__tests__/cmdrAuto3.test.tsx` — CMDR-AUTO-3 5 jsdom tests (empty border list dispatch, selected border bases passed, quick-pick days, inbox card auto team/edit/recall/no-free-fleet, smart default + task force detail).
+
 

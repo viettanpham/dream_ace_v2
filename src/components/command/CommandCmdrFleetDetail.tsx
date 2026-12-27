@@ -32,6 +32,7 @@ import {
 } from '../../engine/fleets';
 import { getFleetSelfFightView } from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
+import { getTaskForcesView, recallTaskForce } from '../../engine/taskForces';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -46,6 +47,7 @@ import type {
 } from '../../types/game';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import { formatCmdrError } from './CommandCmdrDialogs';
+import type { TaskForceDispatchDraft } from './CommandCmdrDispatch';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
 import {
   CommandCmdrOfficerDialog,
@@ -71,6 +73,7 @@ export interface CommandCmdrFleetDetailProps {
   renderDispatchOptionLabel: (b: DispatchBaseOption) => string;
   onBack: () => void;
   onOpenBuyGear: (fleetId: string) => void;
+  onOpenDispatch?: (draft: TaskForceDispatchDraft) => void;
 }
 
 
@@ -124,9 +127,11 @@ export function CommandCmdrFleetDetail({
   renderDispatchOptionLabel,
   onBack,
   onOpenBuyGear,
+  onOpenDispatch,
 }: CommandCmdrFleetDetailProps) {
   const { lang, t } = useI18n();
   const setFleetSelfFight = useGameStore((s) => s.setFleetSelfFight);
+  const openTaskForceDispatch = useGameStore((s) => s.openTaskForceDispatch);
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<'none' | 'leave' | 'dispatch'>('none');
@@ -141,7 +146,22 @@ export function CommandCmdrFleetDetail({
     [pilot, fleet, adminConfig]
   );
 
-  const selfFightModes: FleetSelfFightMode[] = ['here', 'base', 'commander'];
+  const taskForceView = useMemo(() => {
+    const views = getTaskForcesView(pilot, adminConfig);
+    return views.find((v) => v.members.some((m) => m.fleetId === fleet.id)) ?? null;
+  }, [pilot, adminConfig, fleet.id]);
+
+  const taskForceMember = useMemo(
+    () => taskForceView?.members.find((m) => m.fleetId === fleet.id) ?? null,
+    [taskForceView, fleet.id]
+  );
+
+  const selfFightModes: FleetSelfFightMode[] = [
+    'smart',
+    'here',
+    'base',
+    'commander',
+  ];
   const effectiveSelfBaseId = useMemo(() => {
     const saved = selfFightView.config.sectorId;
     if (saved && sortedDispatchBases.some((b) => b.id === saved)) return saved;
@@ -214,6 +234,15 @@ export function CommandCmdrFleetDetail({
         min: selfFightView.minReadyPct,
         ready: selfFightView.readyPct,
       });
+    }
+    if (
+      selfFightView.mode === 'smart' &&
+      !selfFightView.config.off &&
+      (selfFightView.reason || selfFightView.reasonEn)
+    ) {
+      return lang === 'vi'
+        ? (selfFightView.reason ?? selfFightView.reasonEn!)
+        : (selfFightView.reasonEn ?? selfFightView.reason!);
     }
     return t(`command.cmdr.selfFight.reason.${reason}` as TranslationKey);
   })();
@@ -698,6 +727,168 @@ export function CommandCmdrFleetDetail({
           )}
         </ul>
       </section>
+
+      {/* CMDR-AUTO-3 ITEM 3 — Current Task Force / mission details */}
+      {taskForceView && (
+        <section
+          data-testid="cmdr-detail-task-force-section"
+          className="rounded-lg border border-sky-500/40 bg-slate-900/75 p-3.5 space-y-2 text-xs min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-sky-200 break-words min-w-0">
+              {t('command.cmdr.taskForce.detailTitle')}: {taskForceView.name}
+            </h3>
+            <span
+              data-testid="cmdr-detail-tf-assigned-by"
+              className="inline-flex items-center px-2 py-0.5 rounded border border-slate-700 bg-slate-950/70 text-[11px] font-semibold text-slate-200 shrink-0"
+            >
+              {t('command.cmdr.taskForce.assignedByLabel', {
+                who: t(
+                  `command.cmdr.taskForce.assignedBy.${taskForceView.assignedBy}` as TranslationKey
+                ),
+              })}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200 min-w-0">
+            <span data-testid="cmdr-detail-tf-mission">
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.missionLabel')}:{' '}
+              </span>
+              <span className="font-semibold text-sky-100">
+                {taskForceView.mission
+                  ? t(
+                      `command.cmdr.taskForce.mission.${taskForceView.mission}` as TranslationKey
+                    )
+                  : t(`command.fleet.role.${taskForceView.role}` as TranslationKey)}
+              </span>
+            </span>
+            <span data-testid="cmdr-detail-tf-days" className="font-mono-nums">
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.durationLabel')}:{' '}
+              </span>
+              <span className="font-semibold">
+                {taskForceView.days === null
+                  ? t('command.cmdr.taskForce.daysUnlimited')
+                  : t('command.cmdr.taskForce.daysLeft', {
+                      days: taskForceView.daysLeft ?? taskForceView.days,
+                    })}
+              </span>
+            </span>
+          </div>
+
+          {taskForceMember?.currentSectorId && (
+            <div
+              data-testid="cmdr-detail-tf-place"
+              className="flex flex-wrap items-center gap-1.5 min-w-0"
+            >
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.currentPlaceLabel')}:
+              </span>
+              <BaseLinkChip sectorId={taskForceMember.currentSectorId} />
+              {taskForceMember.targetSectorId && (
+                <>
+                  <span aria-hidden="true" className="text-slate-500">
+                    →
+                  </span>
+                  <BaseLinkChip sectorId={taskForceMember.targetSectorId} />
+                </>
+              )}
+            </div>
+          )}
+
+          <div
+            data-testid="cmdr-detail-tf-list"
+            className="flex flex-wrap items-center gap-1.5 min-w-0"
+          >
+            <span className="text-slate-400">
+              {taskForceView.mission === 'trade'
+                ? `${t('command.cmdr.taskForce.assignedRoutesLabel')}:`
+                : `${t('command.cmdr.taskForce.assignedBasesLabel')}:`}
+            </span>
+            {taskForceView.mission === 'border' ? (
+              taskForceView.assignedBases.length > 0 ? (
+                taskForceView.assignedBases.map((bid) => (
+                  <BaseLinkChip key={bid} sectorId={bid} />
+                ))
+              ) : (
+                <span className="text-slate-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              )
+            ) : taskForceView.mission === 'trade' ? (
+              taskForceView.assignedRoutes.length > 0 ? (
+                taskForceView.assignedRoutes.map((r) => (
+                  <span
+                    key={`${r.a}|${r.b}`}
+                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950/70 text-slate-200 text-[11px]"
+                  >
+                    {safeGetSectorDisplayName(lang, r.a)} –{' '}
+                    {safeGetSectorDisplayName(lang, r.b)}
+                  </span>
+                ))
+              ) : (
+                <span className="text-slate-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              )
+            ) : taskForceView.targetSectorId ? (
+              <BaseLinkChip sectorId={taskForceView.targetSectorId} />
+            ) : (
+              <span className="text-slate-300">—</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
+            <button
+              type="button"
+              data-testid="cmdr-detail-tf-reassign-btn"
+              onClick={() => {
+                const draft: TaskForceDispatchDraft = {
+                  mission: taskForceView.mission,
+                  targetSectorId: taskForceView.targetSectorId || undefined,
+                  assignedBases: taskForceView.assignedBases,
+                  assignedRoutes: taskForceView.assignedRoutes,
+                  members: taskForceView.members.map((m) => ({
+                    fleetId: m.fleetId,
+                    gear: m.readyGear > 0 ? m.readyGear : m.totalGear,
+                  })),
+                  leaderId: taskForceView.leaderId,
+                  days: taskForceView.days,
+                  name: taskForceView.name,
+                  role: taskForceView.role,
+                  replaceTaskForceId: taskForceView.id,
+                };
+                if (onOpenDispatch) {
+                  onOpenDispatch(draft);
+                } else {
+                  openTaskForceDispatch(draft);
+                }
+              }}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer"
+            >
+              {t('command.cmdr.taskForce.reassignBtn')}
+            </button>
+            <button
+              type="button"
+              data-testid="cmdr-detail-tf-recall-btn"
+              onClick={() => {
+                setActionError(null);
+                const res = recallTaskForce(pilot, taskForceView.id, {
+                  currentDay: worldDay,
+                  adminConfig,
+                });
+                if (res.ok) {
+                  commitFleetPilotUpdate(res.pilot);
+                }
+              }}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer"
+            >
+              {t('command.cmdr.taskForce.recallBtn')}
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* CMDR-SELF-2 ITEM 1 — Self-fight ("Tự đánh") block */}
       <section

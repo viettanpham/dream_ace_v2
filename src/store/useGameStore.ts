@@ -906,6 +906,19 @@ interface GameStoreState {
   mapFocusRequest: { sectorId: string; nonce: number } | null;
   libraryTarget: { group: RosterGroup | 'pilot'; id: string; nonce: number } | null;
   commandTabRequest: { tab: string; fleetId?: string; nonce: number } | null;
+  pendingTaskForceDraft: {
+    mission?: 'border' | 'trade' | null;
+    targetSectorId?: string;
+    assignedBases?: string[];
+    assignedRoutes?: Array<{ a: string; b: string }>;
+    members?: Array<{ fleetId: string; gear: number; whenBusy?: 'after' | 'now' }>;
+    leaderId?: string | null;
+    days?: number | null;
+    name?: string;
+    role?: 'reserve' | 'patrol' | 'defend' | 'assault' | 'pirate';
+    replaceTaskForceId?: string;
+    nonce: number;
+  } | null;
   systemToastQueue: SystemToastBanner[];
   consumeSystemToasts: () => void;
 
@@ -920,6 +933,19 @@ interface GameStoreState {
   clearLibraryTarget: () => void;
   openCommandSubTab: (tab: string, fleetId?: string) => void;
   clearCommandTabRequest: () => void;
+  openTaskForceDispatch: (draft: {
+    mission?: 'border' | 'trade' | null;
+    targetSectorId?: string;
+    assignedBases?: string[];
+    assignedRoutes?: Array<{ a: string; b: string }>;
+    members?: Array<{ fleetId: string; gear: number; whenBusy?: 'after' | 'now' }>;
+    leaderId?: string | null;
+    days?: number | null;
+    name?: string;
+    role?: 'reserve' | 'patrol' | 'defend' | 'assault' | 'pirate';
+    replaceTaskForceId?: string;
+  }) => void;
+  clearPendingTaskForceDraft: () => void;
   openBaseScreen: (sectorId: string | null) => void;
   setShopSubTab: (subTab: ShopSubTab) => void;
   openWarPointShop: () => void;
@@ -3316,6 +3342,7 @@ export const useGameStore = create<GameStoreState>()(
       mapFocusRequest: null,
       libraryTarget: null,
       commandTabRequest: null,
+      pendingTaskForceDraft: null,
       autoRepeatLimit: 20,
       autoRepeatDefeatRule: initialDeviceLoopPrefs.defeatRule,
       autoRepeatDefeatStreakLimit: initialDeviceLoopPrefs.defeatStreakLimit,
@@ -3426,6 +3453,22 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       clearCommandTabRequest: () => set({ commandTabRequest: null }),
+
+      openTaskForceDispatch: (draft) => {
+        const state = get();
+        set({
+          screen: 'HANGAR',
+          activeTab: 'fleets',
+          libraryWideView: false,
+          openBaseScreenId: null,
+          pendingTaskForceDraft: {
+            ...draft,
+            nonce: (state.pendingTaskForceDraft?.nonce ?? 0) + 1,
+          },
+        });
+      },
+
+      clearPendingTaskForceDraft: () => set({ pendingTaskForceDraft: null }),
 
       openBaseScreen: (openBaseScreenId) => {
         set({ openBaseScreenId });
