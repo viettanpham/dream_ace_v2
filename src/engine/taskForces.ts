@@ -6,10 +6,15 @@ import type {
   FleetLogEntry,
   FleetRank,
   FleetRole,
+  FleetStatus,
   PilotAccount,
   TaskForce,
+  TaskForceAssignedBy,
+  TaskForceMission,
   TaskForceOriginRecord,
   TaskForcePendingMember,
+  TaskForceRouteRef,
+  TaskForceStatus,
 } from '../types/game';
 import {
   resolveAdmiralById,
@@ -60,12 +65,22 @@ export interface TaskForceMemberInput {
 
 export interface CreateTaskForceInput {
   members: TaskForceMemberInput[];
-  targetSectorId: string;
-  role: FleetRole;
+  /** Optional when `mission` ('border' | 'trade') is set. */
+  targetSectorId?: string;
+  /** Defaults to `'defend'` when omitted on a mission task force. */
+  role?: FleetRole;
   days: number | null;
   name?: string;
   leaderId?: string | null;
   engageEarly?: boolean;
+  /** CMDR-AUTO-2: Optional mission ('border' | 'trade'). */
+  mission?: TaskForceMission;
+  /** CMDR-AUTO-2: Optional base list for 'border' mission. */
+  assignedBases?: string[];
+  /** CMDR-AUTO-2: Optional route list for 'trade' mission. */
+  assignedRoutes?: TaskForceRouteRef[];
+  /** CMDR-AUTO-2: Who created the team ('commander' | 'auto'). */
+  assignedBy?: TaskForceAssignedBy;
 }
 
 export type TaskForceRefusalReason =
@@ -151,6 +166,135 @@ export interface BaseDispatchStatus {
   deadlineDays: number | null;
   shieldPct: number;
   hpPct: number;
+}
+
+export interface TaskForceMemberView {
+  fleetId: string;
+  name: string;
+  currentSectorId: string;
+  targetSectorId: string | null;
+  status: FleetStatus;
+  readyGear: number;
+  totalGear: number;
+}
+
+export interface TaskForceView {
+  id: string;
+  name: string;
+  status: TaskForceStatus;
+  role: FleetRole;
+  targetSectorId: string;
+  mission: TaskForceMission | null;
+  /** Flat list of assigned places: base IDs for 'border', 'from->to' for 'trade', or [targetSectorId] for classic. */
+  list: string[];
+  assignedBases: string[];
+  assignedRoutes: TaskForceRouteRef[];
+  assignedBy: TaskForceAssignedBy;
+  days: number | null;
+  daysLeft: number | null;
+  leaderId: string | null;
+  leaderName: string | null;
+  totalGear: number;
+  members: TaskForceMemberView[];
+}
+
+function normalizeTaskForceMissionInput(input: CreateTaskForceInput): {
+  mission: TaskForceMission | undefined;
+  assignedBases: string[] | undefined;
+  assignedRoutes: TaskForceRouteRef[] | undefined;
+  assignedBy: TaskForceAssignedBy | undefined;
+  role: FleetRole;
+  cleanTarget: string;
+} {
+  const mission: TaskForceMission | undefined =
+    input.mission === 'border' || input.mission === 'trade'
+      ? input.mission
+      : undefined;
+  const role: FleetRole = input.role ?? 'defend';
+  const assignedBy: TaskForceAssignedBy | undefined =
+    input.assignedBy === 'auto' || input.assignedBy === 'commander'
+      ? input.assignedBy
+      : mission
+        ? 'commander'
+        : undefined;
+
+  let assignedBases: string[] | undefined;
+  if (mission === 'border' && Array.isArray(input.assignedBases)) {
+    const seen = new Set<string>();
+    const clean: string[] = [];
+    for (const b of input.assignedBases) {
+      if (typeof b !== 'string') continue;
+      const trimmed = b.trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      clean.push(trimmed);
+    }
+    if (clean.length > 0) assignedBases = clean;
+  }
+
+  let assignedRoutes: TaskForceRouteRef[] | undefined;
+  if (mission === 'trade' && Array.isArray(input.assignedRoutes)) {
+    const seen = new Set<string>();
+    const clean: TaskForceRouteRef[] = [];
+    for (const r of input.assignedRoutes) {
+      if (!r || typeof r !== 'object') continue;
+      const a = typeof r.a === 'string' ? r.a.trim() : '';
+      const b = typeof r.b === 'string' ? r.b.trim() : '';
+      if (!a || !b || a === b) continue;
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      clean.push({ a, b });
+    }
+    if (clean.length > 0) assignedRoutes = clean;
+  }
+
+  let cleanTarget =
+    typeof input.targetSectorId === 'string' ? input.targetSectorId.trim() : '';
+  if (!cleanTarget && mission === 'border' && assignedBases?.length === 1) {
+    cleanTarget = assignedBases[0];
+  }
+
+  return {
+    mission,
+    assignedBases,
+    assignedRoutes,
+    assignedBy,
+    role,
+    cleanTarget,
+  };
+}
+
+function getMissionLabel(mission: TaskForceMission, lang: 'vi' | 'en'): string {
+  if (mission === 'border') {
+    return lang === 'vi' ? 'giữ biên giới' : 'border defense';
+  }
+  return lang === 'vi' ? 'bảo vệ tuyến thương mại' : 'trade route guard';
+}
+
+function formatMissionListSummary(
+  mission: TaskForceMission,
+  assignedBases: readonly string[] | undefined,
+  assignedRoutes: readonly TaskForceRouteRef[] | undefined,
+  lang: 'vi' | 'en'
+): string {
+  if (mission === 'border') {
+    if (!assignedBases || assignedBases.length === 0) {
+      return lang === 'vi' ? 'toàn biên giới' : 'all borders';
+    }
+    return assignedBases
+      .map((id) => getFleetSectorDisplayName(id, lang))
+      .join(', ');
+  }
+  if (!assignedRoutes || assignedRoutes.length === 0) {
+    return lang === 'vi' ? 'mọi tuyến thương mại' : 'all trade routes';
+  }
+  return assignedRoutes
+    .map(
+      (r) =>
+        `${getFleetSectorDisplayName(r.a, lang)} - ${getFleetSectorDisplayName(r.b, lang)}`
+    )
+    .join(', ');
 }
 
 // ---------------------------------------------------------------------------
@@ -503,8 +647,8 @@ function validateTaskForceMembers(
     ...(adminConfig ?? {}),
     fleets: fleetsCfg,
   };
-  const cleanTarget =
-    typeof input.targetSectorId === 'string' ? input.targetSectorId.trim() : '';
+  const norm = normalizeTaskForceMissionInput(input);
+  const { mission, assignedBases, assignedRoutes, role: effectiveRole, cleanTarget } = norm;
 
   const sourceNames: string[] = [];
   let totalGear = 0;
@@ -514,8 +658,13 @@ function validateTaskForceMembers(
     if (fl) sourceNames.push(fl.name);
     totalGear += Math.max(0, Math.floor(m.gear || 0));
   }
+  const nameAnchor =
+    cleanTarget ||
+    assignedBases?.[0] ||
+    assignedRoutes?.[0]?.a ||
+    (mission === 'border' ? 'Bien' : mission === 'trade' ? 'Thuong' : 'base');
   const defaultName = formatDefaultTaskForceName(
-    cleanTarget || 'base',
+    nameAnchor,
     sourceNames,
     totalGear
   );
@@ -540,7 +689,7 @@ function validateTaskForceMembers(
       defaultName,
     };
   }
-  if (!cleanTarget) {
+  if (!mission && !cleanTarget) {
     return {
       ok: false,
       firstReason: 'invalid_target',
@@ -661,17 +810,20 @@ function validateTaskForceMembers(
       busyState.busy && m.whenBusy === 'after'
         ? busyState.afterSectorId
         : getEffectiveStartSector(pilot, allyFleet, effectiveAdmin);
-    const isOtherBase = cleanTarget !== startSectorId;
+    const hasSingleTarget = cleanTarget.length > 0;
+    const isOtherBase = hasSingleTarget && cleanTarget !== startSectorId;
 
-    // Ownership check
-    const targetFaction = getSectorFaction(pilot, cleanTarget);
-    if (!wholeFleet && targetFaction !== 'allied') {
-      failMember(fleetId, 'target_not_owned', false);
-      continue;
-    }
-    if (wholeFleet && isOtherBase && input.role !== 'assault' && targetFaction !== 'allied') {
-      failMember(fleetId, 'target_not_owned', true);
-      continue;
+    // Ownership check (only when a single target sector is specified)
+    if (hasSingleTarget) {
+      const targetFaction = getSectorFaction(pilot, cleanTarget);
+      if (!wholeFleet && targetFaction !== 'allied') {
+        failMember(fleetId, 'target_not_owned', false);
+        continue;
+      }
+      if (wholeFleet && isOtherBase && effectiveRole !== 'assault' && targetFaction !== 'allied') {
+        failMember(fleetId, 'target_not_owned', true);
+        continue;
+      }
     }
 
     // Route & arrival days check
@@ -814,8 +966,15 @@ export function createTaskForce(
     ...(opts?.adminConfig ?? {}),
     fleets: fleetsCfg,
   };
-  const cleanTarget =
-    typeof input.targetSectorId === 'string' ? input.targetSectorId.trim() : '';
+  const norm = normalizeTaskForceMissionInput(input);
+  const {
+    mission,
+    assignedBases,
+    assignedRoutes,
+    assignedBy,
+    role: effectiveRole,
+    cleanTarget,
+  } = norm;
 
   const check = validateTaskForceMembers(pilot, input, safeDay, effectiveAdmin);
   if (!check.ok) {
@@ -909,12 +1068,58 @@ export function createTaskForce(
         role: readyFleet.role,
       };
 
-      if (readyFleet.status === 'escort') {
+      if (!cleanTarget && mission) {
+        // Multi-target / open-list mission TF: leave escort if needed, otherwise stay at station
+        // so the daily mission runner can spread members across mission targets.
+        if (readyFleet.status === 'escort') {
+          const stationTarget =
+            originSectorId && getSectorFaction(workingPilot, originSectorId) === 'allied'
+              ? originSectorId
+              : capitalId;
+          const leaveRes = leaveEscort(
+            workingPilot,
+            readyFleet.id,
+            stationTarget,
+            effectiveRole,
+            safeDay,
+            effectiveAdmin,
+            { bypassPriorityCheck: true }
+          );
+          if (!leaveRes.ok) {
+            return {
+              ok: false,
+              reason: 'dispatch_failed',
+              fleetId: readyFleet.id,
+              pilot,
+            };
+          }
+          workingPilot = leaveRes.pilot;
+        } else {
+          workingPilot = {
+            ...workingPilot,
+            fleets: workingPilot.fleets
+              ? {
+                  ...workingPilot.fleets,
+                  ally: workingPilot.fleets.ally.map((f) => {
+                    if (f.id !== readyFleet.id) return f;
+                    const { orderedBy: _ob, smartAuto: _sa, ...restF } = f;
+                    return {
+                      ...restF,
+                      role: effectiveRole,
+                      status:
+                        f.locationId === capitalId ? 'capital' : 'at_base',
+                    };
+                  }),
+                }
+              : workingPilot.fleets,
+          };
+        }
+      } else if (readyFleet.status === 'escort') {
         const leaveRes = leaveEscort(
           workingPilot,
           readyFleet.id,
           cleanTarget,
-          input.role,
+          effectiveRole,
           safeDay,
           effectiveAdmin,
           { bypassPriorityCheck: true }
@@ -933,7 +1138,7 @@ export function createTaskForce(
           workingPilot,
           readyFleet.id,
           cleanTarget,
-          input.role,
+          effectiveRole,
           safeDay,
           fleetsCfg,
           {
@@ -961,7 +1166,7 @@ export function createTaskForce(
                   f.id === readyFleet.id
                     ? {
                         ...f,
-                        role: input.role,
+                        role: effectiveRole,
                         status: cleanTarget === capitalId ? 'capital' : 'at_base',
                       }
                     : f
@@ -986,12 +1191,13 @@ export function createTaskForce(
       memberFleetIds.push(readyFleet.id);
     } else {
       // Partial member -> createDetachment (pass days = null so task force owns lifecycle)
+      const detTarget = cleanTarget || plan.startSectorId;
       const detRes = createDetachment(
         workingPilot,
         readyFleet.id,
         plan.count,
-        cleanTarget,
-        input.role,
+        detTarget,
+        effectiveRole,
         null,
         plan.pickedLeader?.admiralId ?? null,
         undefined,
@@ -1034,15 +1240,17 @@ export function createTaskForce(
   const allArrived =
     pendingMembers.length === 0 &&
     memberFleetIds.length > 0 &&
-    memberFleetIds.every((id) =>
-      isMemberArrivedAtTarget(workingPilot, id, cleanTarget)
-    );
+    (!cleanTarget && mission
+      ? true
+      : memberFleetIds.every((id) =>
+          isMemberArrivedAtTarget(workingPilot, id, cleanTarget)
+        ));
 
   const taskForce: TaskForce = {
     id: tfId,
     name: tfName,
     targetSectorId: cleanTarget,
-    role: input.role,
+    role: effectiveRole,
     days: tfDays,
     leaderId: resolvedLeaderId,
     memberFleetIds,
@@ -1052,11 +1260,30 @@ export function createTaskForce(
     ...(allArrived ? { activeDay: safeDay } : {}),
     ...(Object.keys(originByFleetId).length > 0 ? { originByFleetId } : {}),
     ...(pendingMembers.length > 0 ? { pendingMembers } : {}),
+    ...(mission ? { mission } : {}),
+    ...(assignedBases && assignedBases.length > 0 ? { assignedBases } : {}),
+    ...(assignedRoutes && assignedRoutes.length > 0 ? { assignedRoutes } : {}),
+    ...(assignedBy ? { assignedBy } : {}),
   };
 
-  const targetVi = getFleetSectorDisplayName(cleanTarget, 'vi');
-  const targetEn = getFleetSectorDisplayName(cleanTarget, 'en');
   const totalGearSum = check.plans.reduce((s, p) => s + p.count, 0);
+  let logTextVi: string;
+  let logTextEn: string;
+  if (mission) {
+    const actorVi = assignedBy === 'auto' ? 'Tự động' : 'Chỉ huy';
+    const actorEn = assignedBy === 'auto' ? 'Auto' : 'Commander';
+    const mVi = getMissionLabel(mission, 'vi');
+    const mEn = getMissionLabel(mission, 'en');
+    const listVi = formatMissionListSummary(mission, assignedBases, assignedRoutes, 'vi');
+    const listEn = formatMissionListSummary(mission, assignedBases, assignedRoutes, 'en');
+    logTextVi = `${actorVi} giao đội ${tfName} (${totalGearSum} GEAR) nhiệm vụ ${mVi}: ${listVi}`;
+    logTextEn = `${actorEn} assigned team ${tfName} (${totalGearSum} GEAR) to ${mEn}: ${listEn}`;
+  } else {
+    const targetVi = getFleetSectorDisplayName(cleanTarget, 'vi');
+    const targetEn = getFleetSectorDisplayName(cleanTarget, 'en');
+    logTextVi = `Chỉ huy lập đội tác chiến ${tfName} (${totalGearSum} GEAR) hướng tới ${targetVi}`;
+    logTextEn = `Commander formed task force ${tfName} (${totalGearSum} GEAR) toward ${targetEn}`;
+  }
   const logEntry: FleetLogEntry = {
     day: safeDay,
     faction: 'ally',
@@ -1067,9 +1294,11 @@ export function createTaskForce(
       taskForceName: tfName,
       targetSectorId: cleanTarget,
       gear: totalGearSum,
+      ...(mission ? { mission } : {}),
+      ...(assignedBy ? { assignedBy } : {}),
     },
-    textVi: `Chỉ huy lập đội tác chiến ${tfName} (${totalGearSum} GEAR) hướng tới ${targetVi}`,
-    textEn: `Commander formed task force ${tfName} (${totalGearSum} GEAR) toward ${targetEn}`,
+    textVi: logTextVi,
+    textEn: logTextEn,
   };
 
   workingPilot = {
@@ -1168,6 +1397,9 @@ export function recallTaskForce(
     };
   }
 
+  const isMissionTf = tf.mission === 'border' || tf.mission === 'trade';
+  const waitPriority = fleetsCfg.commander?.orderPriority?.wait ?? 4;
+
   for (const fid of tf.memberFleetIds) {
     const fleet = workingPilot.fleets?.ally.find((f) => f.id === fid);
     if (!fleet) continue;
@@ -1178,7 +1410,42 @@ export function recallTaskForce(
       continue;
     }
 
-    // Whole fleet: return to original station
+    if (isMissionTf) {
+      // CMDR-AUTO-2 ITEM 3: Mission TF members return to smart auto when days run out or recalled.
+      if (fleet.status === 'moving' || fleet.status === 'joining') {
+        workingPilot = clearFleetCurrentJobForNow(workingPilot, fleet.id);
+      }
+      const refreshed = workingPilot.fleets?.ally.find((f) => f.id === fid);
+      if (!refreshed || refreshed.status === 'in_battle') continue;
+      workingPilot = {
+        ...workingPilot,
+        fleets: workingPilot.fleets
+          ? {
+              ...workingPilot.fleets,
+              ally: workingPilot.fleets.ally.map((f) => {
+                if (f.id !== refreshed.id) return f;
+                const { orderedBy: _ob, smartAuto: _sa, ...restF } = f;
+                return {
+                  ...restF,
+                  status: f.locationId === capitalId ? 'capital' : 'at_base',
+                  role: 'reserve',
+                  selfFight: {
+                    mode: 'smart',
+                  },
+                  currentOrder: {
+                    kind: 'wait',
+                    priority: waitPriority,
+                    day: safeDay,
+                  },
+                };
+              }),
+            }
+          : workingPilot.fleets,
+      };
+      continue;
+    }
+
+    // Whole fleet (classic task force): return to original station
     const origin = tf.originByFleetId?.[fleet.id];
     const originSector =
       origin?.sectorId && getSectorFaction(workingPilot, origin.sectorId) === 'allied'
@@ -1245,8 +1512,21 @@ export function recallTaskForce(
     }
   }
 
-  const targetVi = getFleetSectorDisplayName(tf.targetSectorId, 'vi');
-  const targetEn = getFleetSectorDisplayName(tf.targetSectorId, 'en');
+  let releaseTextVi: string;
+  let releaseTextEn: string;
+  if (isMissionTf && tf.mission) {
+    const mVi = getMissionLabel(tf.mission, 'vi');
+    const mEn = getMissionLabel(tf.mission, 'en');
+    const reasonVi = opts?.reason === 'expired' ? 'Hết thời hạn' : 'Kết thúc';
+    const reasonEn = opts?.reason === 'expired' ? 'Time ended for' : 'Released';
+    releaseTextVi = `${reasonVi} đội ${tf.name} (${mVi}); các hạm đội quay lại tự động thông minh`;
+    releaseTextEn = `${reasonEn} team ${tf.name} (${mEn}); fleets returned to smart auto`;
+  } else {
+    const targetVi = getFleetSectorDisplayName(tf.targetSectorId, 'vi');
+    const targetEn = getFleetSectorDisplayName(tf.targetSectorId, 'en');
+    releaseTextVi = `Giải thể đội tác chiến ${tf.name} tại ${targetVi}; các hạm đội quay về vị trí cũ`;
+    releaseTextEn = `Disbanded task force ${tf.name} at ${targetEn}; fleets returning to stations`;
+  }
   const logEntry: FleetLogEntry = {
     day: safeDay,
     faction: 'ally',
@@ -1257,9 +1537,10 @@ export function recallTaskForce(
       taskForceName: tf.name,
       targetSectorId: tf.targetSectorId,
       reason: opts?.reason ?? 'recall',
+      ...(tf.mission ? { mission: tf.mission } : {}),
     },
-    textVi: `Giải thể đội tác chiến ${tf.name} tại ${targetVi}; các hạm đội quay về vị trí cũ`,
-    textEn: `Disbanded task force ${tf.name} at ${targetEn}; fleets returning to stations`,
+    textVi: releaseTextVi,
+    textEn: releaseTextEn,
   };
   workingPilot = {
     ...workingPilot,
@@ -1370,7 +1651,26 @@ export function tickTaskForcesForDay(
           status: originStatus,
           role: src.role,
         };
-        if (src.status === 'escort') {
+        if (!tf.targetSectorId && tf.mission) {
+          if (src.status === 'escort') {
+            const stationTarget =
+              nextOrigins[src.id].sectorId &&
+              getSectorFaction(curPilot, nextOrigins[src.id].sectorId) === 'allied'
+                ? nextOrigins[src.id].sectorId
+                : capitalId;
+            const leaveRes = leaveEscort(
+              curPilot,
+              src.id,
+              stationTarget,
+              tf.role,
+              safeDay,
+              effectiveAdmin,
+              { bypassPriorityCheck: true }
+            );
+            if (!leaveRes.ok) continue;
+            curPilot = leaveRes.pilot;
+          }
+        } else if (src.status === 'escort') {
           const leaveRes = leaveEscort(
             curPilot,
             src.id,
@@ -1424,7 +1724,7 @@ export function tickTaskForcesForDay(
           curPilot,
           src.id,
           count,
-          tf.targetSectorId,
+          tf.targetSectorId || src.locationId,
           tf.role,
           null,
           leaderId,
@@ -1506,9 +1806,10 @@ export function tickTaskForcesForDay(
       nextStatus === 'gathering' &&
       stillPending.length === 0 &&
       nextMemberIds.length > 0 &&
-      nextMemberIds.every((fid) =>
-        isMemberArrivedAtTarget(curPilot, fid, tf.targetSectorId)
-      )
+      ((!tf.targetSectorId && tf.mission) ||
+        nextMemberIds.every((fid) =>
+          isMemberArrivedAtTarget(curPilot, fid, tf.targetSectorId)
+        ))
     ) {
       nextStatus = 'active';
       nextActiveDay = safeDay;
@@ -1536,17 +1837,27 @@ export function tickTaskForcesForDay(
       ),
     };
 
-    // 6) Duration expiry
+    // 6) Duration expiry (ITEM 3: finish battle first if any member is in battle)
     if (
       updatedTf.days !== null &&
       updatedTf.status === 'active' &&
       safeDay >= (updatedTf.activeDay ?? updatedTf.createdDay) + updatedTf.days
     ) {
-      curPilot = recallTaskForce(curPilot, updatedTf.id, {
-        currentDay: safeDay,
-        adminConfig: effectiveAdmin,
-        reason: 'expired',
-      }).pilot;
+      const anyInBattle = updatedTf.memberFleetIds.some((fid) => {
+        const f = curPilot.fleets?.ally.find((fl) => fl.id === fid);
+        if (!f) return false;
+        if (f.status === 'in_battle') return true;
+        return (curPilot.autoRuns ?? []).some(
+          (r) => r.selfFleetId === f.id && r.round < r.rounds
+        );
+      });
+      if (!anyInBattle) {
+        curPilot = recallTaskForce(curPilot, updatedTf.id, {
+          currentDay: safeDay,
+          adminConfig: effectiveAdmin,
+          reason: 'expired',
+        }).pilot;
+      }
     }
   }
 
@@ -1758,6 +2069,114 @@ export function getBaseDispatchStatus(
     shieldPct,
     hpPct,
   };
+}
+
+/**
+ * CMDR-AUTO-2 ITEM 4: Returns true when any active or gathering task force is already
+ * assigned to `sectorId` (either as `targetSectorId` or inside `assignedBases`).
+ */
+export function hasTaskForceAssignedToSector(
+  pilot: PilotAccount,
+  sectorId: string
+): boolean {
+  const clean = typeof sectorId === 'string' ? sectorId.trim() : '';
+  if (!clean) return false;
+  for (const tf of pilot.taskForces ?? []) {
+    if (tf.targetSectorId === clean) return true;
+    if (tf.assignedBases?.includes(clean)) return true;
+  }
+  return false;
+}
+
+/**
+ * CMDR-AUTO-2 ITEM 5: Read-only UI view of a single task force including mission,
+ * assignment list, per-member current place, days left, and assignedBy.
+ */
+export function getTaskForceView(
+  pilot: PilotAccount,
+  taskForceId: string,
+  adminConfig?: Partial<AdminConfig> | null
+): TaskForceView | null {
+  const tf = (pilot.taskForces ?? []).find((g) => g.id === taskForceId);
+  if (!tf) return null;
+  const safeDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const admCfg = sanitizeAdmiralsConfig(adminConfig?.admirals);
+  const leaderName = tf.leaderId
+    ? (resolveAdmiralById(pilot, tf.leaderId, admCfg)?.name ?? null)
+    : null;
+
+  const members: TaskForceMemberView[] = [];
+  let totalGear = 0;
+  for (const fid of tf.memberFleetIds) {
+    const f = pilot.fleets?.ally.find((fl) => fl.id === fid);
+    if (!f) continue;
+    const readyGear = Math.max(0, Math.floor(f.pool.ready));
+    const fleetTotal =
+      readyGear +
+      (f.pool.damagedUntil?.length ?? 0) +
+      (f.pool.restUntil?.length ?? 0);
+    totalGear += fleetTotal;
+    members.push({
+      fleetId: f.id,
+      name: f.name,
+      currentSectorId: f.locationId,
+      targetSectorId: f.status === 'moving' ? (f.targetId ?? null) : null,
+      status: f.status,
+      readyGear,
+      totalGear: fleetTotal,
+    });
+  }
+
+  const assignedBases = tf.assignedBases ? [...tf.assignedBases] : [];
+  const assignedRoutes = tf.assignedRoutes
+    ? tf.assignedRoutes.map((r) => ({ a: r.a, b: r.b }))
+    : [];
+  const list: string[] =
+    tf.mission === 'border'
+      ? [...assignedBases]
+      : tf.mission === 'trade'
+        ? assignedRoutes.map((r) => `${r.a}->${r.b}`)
+        : tf.targetSectorId
+          ? [tf.targetSectorId]
+          : [];
+  const daysLeft: number | null =
+    tf.days === null
+      ? null
+      : Math.max(0, (tf.activeDay ?? tf.createdDay) + tf.days - safeDay);
+
+  return {
+    id: tf.id,
+    name: tf.name,
+    status: tf.status,
+    role: tf.role,
+    targetSectorId: tf.targetSectorId,
+    mission: tf.mission ?? null,
+    list,
+    assignedBases,
+    assignedRoutes,
+    assignedBy: tf.assignedBy ?? 'commander',
+    days: tf.days,
+    daysLeft,
+    leaderId: tf.leaderId,
+    leaderName,
+    totalGear,
+    members,
+  };
+}
+
+/**
+ * CMDR-AUTO-2 ITEM 5: Read-only UI list of all active/gathering task forces.
+ */
+export function getTaskForcesView(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig> | null
+): TaskForceView[] {
+  const out: TaskForceView[] = [];
+  for (const tf of pilot.taskForces ?? []) {
+    const v = getTaskForceView(pilot, tf.id, adminConfig);
+    if (v) out.push(v);
+  }
+  return out;
 }
 
 // Register task-force daily tick into fleets.ts without circular imports

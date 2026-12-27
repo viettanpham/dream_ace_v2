@@ -2450,3 +2450,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (vi).
 - `src/i18n/en.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (en).
 - `src/engine/__tests__/cmdrAuto1.test.ts` — CMDR-AUTO-1 6 tests (default smart, saved base + immovable guards, 3-target spread + no bounce, attacked 2nd fleet + hold, raid-blocked route > quiet frontier + captured log, open-road win gate).
+- `src/types/game.ts` — CMDR-AUTO-2 added `TaskForceMission` (`'border'|'trade'`), `TaskForceAssignedBy` (`'commander'|'auto'`), `TaskForceRouteRef` (`{a,b}`), and optional `mission`, `assignedBases`, `assignedRoutes`, `assignedBy`, `lostListedLogged`, `memberRestReturnByFleetId` on `TaskForce`.
+- `src/engine/fleets.ts` — CMDR-AUTO-2 updated `sanitizeTaskForces` to allow empty `targetSectorId` for mission task forces and sanitize optional CMDR-AUTO-2 fields (save version stays 16).
+- `src/engine/taskForces.ts` — CMDR-AUTO-2 extended `createTaskForce`/`recallTaskForce`/`tickTaskForcesForDay` for mission/list TFs (immediate dispatch, battle-deferred expiry, return to smart auto) and added `hasTaskForceAssignedToSector`, `getTaskForceView`, `getTaskForcesView`.
+- `src/engine/commanderSmartAuto.ts` — CMDR-AUTO-2 added `runMissionTaskForcesForDay` (empty list = mission smart-auto targets; filled list = strict restriction; spread 1-per-place, double up only on attacked/too-strong, split gate, rest & return, lost-base log-only).
+- `src/engine/fleetCommand.ts` — CMDR-AUTO-2 wired and re-exported `runMissionTaskForcesForDay` in `runCommanderSmartAutoForDay`.
+- `src/engine/fleetSupport.ts` — CMDR-AUTO-2 extended `checkCommanderHelpRequestsForDay` to auto-build one `'border'` TF (`assignedBases: [base]`, `days: null`, `assignedBy: 'auto'`) from free smart-auto fleets on border help calls and attach team data or `noFreeFleet` flag on `cmdr_help` inbox items.
+- `src/i18n/vi.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (en).
+- `src/engine/__tests__/cmdrAuto2.test.ts` — CMDR-AUTO-2 6 tests (empty list auto targets, strict list + lost base log, 5 fleets / 3 bases spread to attacked, days end + battle deferral + rest/return, border help call auto team + no duplicate, no free fleet creates none).
+

@@ -2169,6 +2169,15 @@ export interface PilotAccount {
 
 export type TaskForceStatus = 'gathering' | 'active';
 
+export type TaskForceMission = 'border' | 'trade';
+
+export type TaskForceAssignedBy = 'commander' | 'auto';
+
+export interface TaskForceRouteRef {
+  a: string;
+  b: string;
+}
+
 export interface TaskForceOriginRecord {
   sectorId: string;
   status: 'capital' | 'at_base' | 'escort';
@@ -2189,6 +2198,7 @@ export interface TaskForcePendingMember {
 export interface TaskForce {
   id: string;
   name: string;
+  /** Optional single target base (may be empty string for mission task forces with no single target). */
   targetSectorId: string;
   role: FleetRole;
   days: number | null;
@@ -2203,6 +2213,18 @@ export interface TaskForce {
   originByFleetId?: Record<string, TaskForceOriginRecord>;
   /** Members queued via `whenBusy: 'after'` until their current job finishes. */
   pendingMembers?: TaskForcePendingMember[];
+  /** CMDR-AUTO-2: Optional standing mission ('border' | 'trade'). */
+  mission?: TaskForceMission;
+  /** CMDR-AUTO-2: Optional assigned allied base IDs for 'border' mission. */
+  assignedBases?: string[];
+  /** CMDR-AUTO-2: Optional assigned trade routes for 'trade' mission. */
+  assignedRoutes?: TaskForceRouteRef[];
+  /** CMDR-AUTO-2: Who created/assigned this task force ('commander' | 'auto'). */
+  assignedBy?: TaskForceAssignedBy;
+  /** CMDR-AUTO-2: Lost listed bases/routes already logged so we don't spam daily. */
+  lostListedLogged?: string[];
+  /** CMDR-AUTO-2: Remembered return sector when a mission member rests at a safe base. */
+  memberRestReturnByFleetId?: Record<string, string>;
 }
 
 export type CommanderLoanPurpose =

@@ -49,8 +49,11 @@ import type {
   PilotFleetsState,
   RegularForceKind,
   TaskForce,
+  TaskForceAssignedBy,
+  TaskForceMission,
   TaskForceOriginRecord,
   TaskForcePendingMember,
+  TaskForceRouteRef,
   TaskForceStatus,
   TravelLeg,
   TravelOrderSource,
@@ -798,9 +801,85 @@ export function sanitizeTaskForces(
     if (!item || typeof item !== 'object') continue;
     const obj = item as Record<string, unknown>;
     const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+    const mission: TaskForceMission | undefined =
+      obj.mission === 'border' || obj.mission === 'trade'
+        ? obj.mission
+        : undefined;
     const targetSectorId =
       typeof obj.targetSectorId === 'string' ? obj.targetSectorId.trim() : '';
-    if (!id || seenIds.has(id) || !targetSectorId) continue;
+    if (!id || seenIds.has(id)) continue;
+    if (!mission && !targetSectorId) continue;
+
+    const assignedBy: TaskForceAssignedBy | undefined =
+      obj.assignedBy === 'auto' || obj.assignedBy === 'commander'
+        ? obj.assignedBy
+        : undefined;
+
+    let assignedBases: string[] | undefined;
+    if (Array.isArray(obj.assignedBases)) {
+      const seenB = new Set<string>();
+      const cleanB: string[] = [];
+      for (const b of obj.assignedBases) {
+        if (typeof b !== 'string') continue;
+        const clean = b.trim();
+        if (!clean || seenB.has(clean)) continue;
+        seenB.add(clean);
+        cleanB.push(clean);
+      }
+      if (cleanB.length > 0) assignedBases = cleanB;
+    }
+
+    let assignedRoutes: TaskForceRouteRef[] | undefined;
+    if (Array.isArray(obj.assignedRoutes)) {
+      const seenR = new Set<string>();
+      const cleanR: TaskForceRouteRef[] = [];
+      for (const r of obj.assignedRoutes) {
+        if (!r || typeof r !== 'object') continue;
+        const rec = r as Record<string, unknown>;
+        const a = typeof rec.a === 'string' ? rec.a.trim() : '';
+        const b = typeof rec.b === 'string' ? rec.b.trim() : '';
+        if (!a || !b || a === b) continue;
+        const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        if (seenR.has(key)) continue;
+        seenR.add(key);
+        cleanR.push({ a, b });
+      }
+      if (cleanR.length > 0) assignedRoutes = cleanR;
+    }
+
+    let lostListedLogged: string[] | undefined;
+    if (Array.isArray(obj.lostListedLogged)) {
+      const seenL = new Set<string>();
+      const cleanL: string[] = [];
+      for (const l of obj.lostListedLogged) {
+        if (typeof l !== 'string') continue;
+        const clean = l.trim();
+        if (!clean || seenL.has(clean)) continue;
+        seenL.add(clean);
+        cleanL.push(clean);
+      }
+      if (cleanL.length > 0) lostListedLogged = cleanL;
+    }
+
+    let memberRestReturnByFleetId: Record<string, string> | undefined;
+    if (
+      obj.memberRestReturnByFleetId &&
+      typeof obj.memberRestReturnByFleetId === 'object'
+    ) {
+      const cleanRest: Record<string, string> = {};
+      for (const [fid, sid] of Object.entries(
+        obj.memberRestReturnByFleetId as Record<string, unknown>
+      )) {
+        if (typeof sid !== 'string') continue;
+        const cleanSid = sid.trim();
+        if (!fid || !cleanSid) continue;
+        if (validFleetIds && !validFleetIds.has(fid)) continue;
+        cleanRest[fid] = cleanSid;
+      }
+      if (Object.keys(cleanRest).length > 0) {
+        memberRestReturnByFleetId = cleanRest;
+      }
+    }
 
     const rawName = typeof obj.name === 'string' ? obj.name.trim() : '';
     const name = rawName.length > 0 ? rawName.slice(0, 48) : id;
@@ -920,6 +999,14 @@ export function sanitizeTaskForces(
       ...(activeDay !== undefined ? { activeDay } : {}),
       ...(originByFleetId !== undefined ? { originByFleetId } : {}),
       ...(pendingMembers !== undefined ? { pendingMembers } : {}),
+      ...(mission !== undefined ? { mission } : {}),
+      ...(assignedBases !== undefined ? { assignedBases } : {}),
+      ...(assignedRoutes !== undefined ? { assignedRoutes } : {}),
+      ...(assignedBy !== undefined ? { assignedBy } : {}),
+      ...(lostListedLogged !== undefined ? { lostListedLogged } : {}),
+      ...(memberRestReturnByFleetId !== undefined
+        ? { memberRestReturnByFleetId }
+        : {}),
     });
   }
 

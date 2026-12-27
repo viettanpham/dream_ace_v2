@@ -31,11 +31,13 @@ import {
 import { getBaseTypeRow } from './baseTypes';
 import {
   runCommanderSmartAutoPass,
+  runMissionTaskForcesForDay,
   type CommanderSmartAutoOptions,
   type CommanderSmartAutoResult,
   type SmartAdjacentAttackInput,
   type SmartAdjacentAttackOutput,
 } from './commanderSmartAuto';
+export { runMissionTaskForcesForDay };
 import { getEnemyIntelLevel } from './enemyFaction';
 import {
   appendFleetLog,
@@ -1864,16 +1866,22 @@ export function runCommanderSmartAutoForDay(
   adminConfig?: Partial<AdminConfig> | null,
   opts?: Omit<CommanderSmartAutoOptions, 'executeAdjacentAttack'>
 ): CommanderSmartAutoResult {
-  const res = runCommanderSmartAutoPass(pilot, currentDay, adminConfig, {
-    ...opts,
-    executeAdjacentAttack: (
-      atkInput: SmartAdjacentAttackInput
-    ): SmartAdjacentAttackOutput =>
-      executeCommanderAdjacentAttack({
-        ...atkInput,
-        mode: 'smart',
-      }),
-  });
+  const missionRes = runMissionTaskForcesForDay(pilot, currentDay, adminConfig);
+  const res = runCommanderSmartAutoPass(
+    missionRes.pilot,
+    currentDay,
+    adminConfig,
+    {
+      ...opts,
+      executeAdjacentAttack: (
+        atkInput: SmartAdjacentAttackInput
+      ): SmartAdjacentAttackOutput =>
+        executeCommanderAdjacentAttack({
+          ...atkInput,
+          mode: 'smart',
+        }),
+    }
+  );
   let nextPilot = res.pilot;
   if (!opts?.skipWorldNewsAppend && res.news.length > 0) {
     const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
@@ -1889,7 +1897,7 @@ export function runCommanderSmartAutoForDay(
   }
   return {
     pilot: nextPilot,
-    changed: res.changed,
+    changed: missionRes.changed || res.changed,
     news: res.news,
   };
 }

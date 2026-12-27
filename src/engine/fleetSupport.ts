@@ -17,7 +17,11 @@ import type {
   GearUnit,
   PilotAccount,
 } from '../types/game';
-import { getFleetRecoveryAdmiralMods } from './admirals';
+import {
+  getFleetRecoveryAdmiralMods,
+  resolveAdmiralById,
+  sanitizeAdmiralsConfig,
+} from './admirals';
 import type {
   AutoClashCommanderRewardInput,
   AutoClashCommanderRewardResult,
@@ -29,6 +33,7 @@ import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { calculateBattleRewards } from './combatRewards';
 import {
   appendFleetLog,
+  computeFleetTravelHops,
   DEFAULT_FLEET_MISSION_PCT,
   getCapitalSectorIdForFaction,
   getCommanderPickOptions,
@@ -53,7 +58,7 @@ import {
   getEffectiveForceCommitPct,
   sanitizeForceCommitConfig,
 } from './forceCommit';
-import { getSectorFaction } from './frontline';
+import { getSectorFaction, neighbours } from './frontline';
 import {
   computeEffectiveGearRepairDays,
   computeEffectivePilotRestDays,
@@ -67,6 +72,10 @@ import {
   type InboxKindApplyContext,
   type InboxKindApplyResult,
 } from './nationInbox';
+import {
+  createTaskForce,
+  hasTaskForceAssignedToSector,
+} from './taskForces';
 import { computeRoute } from './travel';
 
 // ---------------------------------------------------------------------------
@@ -2398,8 +2407,8 @@ export function checkCommanderHelpRequestsForDay(
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
   if (!cmdrCfg.switchOn) return { pilot: workingPilot, createdIds: [] };
 
-  const hasAnyCmdrFleet = workingPilot.fleets.ally.some(
-    (f) => isCommanderFleet(f) && Math.max(0, Math.floor(f.pool.ready)) > 0
+  const hasAnyCmdrFleet = workingPilot.fleets.ally.some((f) =>
+    isCommanderFleet(f)
   );
   if (!hasAnyCmdrFleet) return { pilot: workingPilot, createdIds: [] };
 
@@ -2591,12 +2600,30 @@ export function checkCommanderHelpRequestsForDay(
       standingMax?: number;
     } | null = null;
 
+    const isBorderBase = neighbours(sectorId).some(
+      (nb) => getSectorFaction(workingPilot, nb) === 'hostile'
+    );
+
+    let borderHelpFallback: {
+      purpose: 'defend' | 'mission' | 'pirate';
+      missionRef: string;
+      need: number;
+      baseGear: number;
+      enemyCount: number;
+      deadlineDay: number;
+      jobStartDay: number;
+    } | null = null;
+
     // 1) Announced enemy raid ('defend')
-    if (
+    const effectiveRaidDeadline =
       bs.underAttack &&
       typeof bs.raidDeadlineDay === 'number' &&
       bs.raidDeadlineDay > safeDay
-    ) {
+        ? bs.raidDeadlineDay
+        : bs.underAttack && bs.raidDeadlineDay === undefined && isBorderBase
+          ? safeDay + helpDeadlineDays
+          : null;
+    if (effectiveRaidDeadline !== null) {
       const baseGear = estimateBaseCommittedGearForCheck(
         workingPilot,
         sectorId,
@@ -2639,7 +2666,7 @@ export function checkCommanderHelpRequestsForDay(
       const enemyCount = Math.max(1, enemyBaseGear + enemyFleetGear);
       const covered = baseGear + nationalGear + existingPlan.cmdrGearSent;
       const need = Math.max(0, enemyCount - covered);
-      const raidRef = `raid:${sectorId}:${bs.raidDeadlineDay}`;
+      const raidRef = `raid:${sectorId}:${effectiveRaidDeadline}`;
       if (need > 0) {
         if (isAutoMode) {
           const committedByFleet = new Map<string, number>();
@@ -2658,7 +2685,7 @@ export function checkCommanderHelpRequestsForDay(
             need,
             committedByFleet,
             inboxItems,
-            bs.raidDeadlineDay
+            effectiveRaidDeadline
           );
           if (extra) {
             request = {
@@ -2668,8 +2695,8 @@ export function checkCommanderHelpRequestsForDay(
               gear: extra.gear,
               baseGear,
               enemyCount,
-              deadlineDay: bs.raidDeadlineDay,
-              jobStartDay: bs.raidDeadlineDay,
+              deadlineDay: effectiveRaidDeadline,
+              jobStartDay: effectiveRaidDeadline,
               extra: true,
               used: extra.used,
               max: extra.max,
@@ -2684,7 +2711,7 @@ export function checkCommanderHelpRequestsForDay(
             workingPilot,
             sectorId,
             safeDay,
-            bs.raidDeadlineDay,
+            effectiveRaidDeadline,
             adminConfig
           );
           if (helper) {
@@ -2698,10 +2725,21 @@ export function checkCommanderHelpRequestsForDay(
                 gear,
                 baseGear,
                 enemyCount,
-                deadlineDay: bs.raidDeadlineDay,
-                jobStartDay: bs.raidDeadlineDay,
+                deadlineDay: effectiveRaidDeadline,
+                jobStartDay: effectiveRaidDeadline,
               };
             }
+          }
+          if (!request && isBorderBase) {
+            borderHelpFallback = {
+              purpose: 'defend',
+              missionRef: raidRef,
+              need,
+              baseGear,
+              enemyCount,
+              deadlineDay: effectiveRaidDeadline,
+              jobStartDay: effectiveRaidDeadline,
+            };
           }
         }
       }
@@ -2778,7 +2816,20 @@ export function checkCommanderHelpRequestsForDay(
           break;
         }
         const helper = pickLocalCommanderHelper(workingPilot, sectorId, adminConfig);
-        if (!helper) continue;
+        if (!helper) {
+          if (isBorderBase && !borderHelpFallback) {
+            borderHelpFallback = {
+              purpose: 'mission',
+              missionRef: m.id,
+              need,
+              baseGear,
+              enemyCount,
+              deadlineDay,
+              jobStartDay: m.expiresDay,
+            };
+          }
+          continue;
+        }
         const ready = Math.max(0, Math.floor(helper.pool.ready));
         const gear = Math.min(need, ready);
         if (gear <= 0) continue;
@@ -2874,7 +2925,20 @@ export function checkCommanderHelpRequestsForDay(
           break;
         }
         const helper = pickLocalCommanderHelper(workingPilot, sectorId, adminConfig);
-        if (!helper) continue;
+        if (!helper) {
+          if (isBorderBase && !borderHelpFallback) {
+            borderHelpFallback = {
+              purpose: 'pirate',
+              missionRef: inc.id,
+              need,
+              baseGear,
+              enemyCount,
+              deadlineDay,
+              jobStartDay: approxExpiryDay,
+            };
+          }
+          continue;
+        }
         const ready = Math.max(0, Math.floor(helper.pool.ready));
         const gear = Math.min(need, ready);
         if (gear <= 0) continue;
@@ -2892,24 +2956,210 @@ export function checkCommanderHelpRequestsForDay(
       }
     }
 
-    if (!request) continue;
+    if (!request && !borderHelpFallback) continue;
+
+    // CMDR-AUTO-2 ITEM 4: When a border base asks for help and no task force is assigned
+    // to that base yet, build an auto 'border' task force from free smart-auto fleets
+    // (list: [sectorId], no time limit, dispatch at once). Never build two auto teams for one base.
+    interface AutoHelpTaskForceInfo {
+      taskForceId: string;
+      name: string;
+      mission: 'border';
+      assignedBy: 'auto';
+      list: string[];
+      leaderId: string | null;
+      leaderName: string | null;
+      fleets: Array<{ fleetId: string; name: string; gear: number }>;
+      totalGear: number;
+    }
+
+    let autoTaskForce: AutoHelpTaskForceInfo | null = null;
+    let autoTaskForceStatus: 'created' | 'no_free_fleet' | 'already_assigned' | undefined;
+    let noFreeFleet = false;
+
+    if (isBorderBase) {
+      if (hasTaskForceAssignedToSector(workingPilot, sectorId)) {
+        autoTaskForceStatus = 'already_assigned';
+      } else {
+        const neededGear = request ? request.gear : borderHelpFallback!.need;
+        const freeSmartCandidates: Array<{
+          fleet: Fleet;
+          ready: number;
+          hops: number;
+        }> = [];
+        for (const f of workingPilot.fleets?.ally ?? []) {
+          if (!isCommanderFleet(f)) continue;
+          const sfOff = f.selfFight?.off === true;
+          const sfMode = f.selfFight?.mode ?? 'smart';
+          if (sfOff || sfMode !== 'smart') continue;
+          if (f.taskForceId) continue;
+          if (isFleetWaitingInGatheringTaskForce(workingPilot, f)) continue;
+          if (f.status !== 'at_base' && f.status !== 'capital') continue;
+          if (f.detachedFrom || f.pendingOrder || f.blockedBy) continue;
+          if (f.orderedBy === 'commander') continue;
+          if (f.currentOrder && f.currentOrder.kind !== 'wait') continue;
+          const hasRunningSelf = (workingPilot.autoRuns ?? []).some(
+            (r) => r.selfFleetId === f.id && r.round < r.rounds
+          );
+          if (hasRunningSelf) continue;
+          const ready = Math.max(0, Math.floor(f.pool.ready));
+          if (ready <= 0) continue;
+          // Do not pull a fleet off another base that is currently under attack
+          if (
+            f.locationId !== sectorId &&
+            workingPilot.baseStates?.[f.locationId]?.underAttack === true
+          ) {
+            continue;
+          }
+          const hops =
+            f.locationId === sectorId
+              ? 0
+              : computeFleetTravelHops(workingPilot, 'ally', f.locationId, sectorId);
+          if (hops === null) continue;
+          freeSmartCandidates.push({ fleet: f, ready, hops });
+        }
+
+        freeSmartCandidates.sort((a, b) => {
+          if (a.hops !== b.hops) return a.hops - b.hops;
+          if (a.ready !== b.ready) return b.ready - a.ready;
+          return a.fleet.id.localeCompare(b.fleet.id);
+        });
+
+        if (freeSmartCandidates.length > 0) {
+          const picked: Array<{ fleet: Fleet; ready: number }> = [];
+          let sumGear = 0;
+          for (const c of freeSmartCandidates) {
+            picked.push({ fleet: c.fleet, ready: c.ready });
+            sumGear += c.ready;
+            if (sumGear >= neededGear) break;
+          }
+          const tfRes = createTaskForce(
+            workingPilot,
+            {
+              members: picked.map((p) => ({
+                fleetId: p.fleet.id,
+                gear: p.ready,
+                whenBusy: 'now',
+              })),
+              targetSectorId: sectorId,
+              role: 'defend',
+              days: null,
+              mission: 'border',
+              assignedBases: [sectorId],
+              assignedBy: 'auto',
+            },
+            { currentDay: safeDay, adminConfig }
+          );
+          if (tfRes.ok && tfRes.taskForce) {
+            workingPilot = tfRes.pilot;
+            const admCfg = sanitizeAdmiralsConfig(adminConfig?.admirals);
+            const leaderName = tfRes.taskForce.leaderId
+              ? (resolveAdmiralById(
+                  workingPilot,
+                  tfRes.taskForce.leaderId,
+                  admCfg
+                )?.name ?? null)
+              : null;
+            autoTaskForce = {
+              taskForceId: tfRes.taskForce.id,
+              name: tfRes.taskForce.name,
+              mission: 'border',
+              assignedBy: 'auto',
+              list: [sectorId],
+              leaderId: tfRes.taskForce.leaderId,
+              leaderName,
+              fleets: picked.map((p) => ({
+                fleetId: p.fleet.id,
+                name: p.fleet.name,
+                gear: p.ready,
+              })),
+              totalGear: sumGear,
+            };
+            autoTaskForceStatus = 'created';
+          } else {
+            autoTaskForceStatus = 'no_free_fleet';
+            noFreeFleet = true;
+          }
+        } else {
+          autoTaskForceStatus = 'no_free_fleet';
+          noFreeFleet = true;
+        }
+      }
+    }
+
+    // If there was no standard loan request and a task force is already assigned, do not spam a fallback item
+    if (!request && autoTaskForceStatus === 'already_assigned') {
+      continue;
+    }
+
+    const effPurpose = request ? request.purpose : borderHelpFallback!.purpose;
+    const effMissionRef = request ? request.missionRef : borderHelpFallback!.missionRef;
+    const effBaseGear = request ? request.baseGear : borderHelpFallback!.baseGear;
+    const effEnemyCount = request ? request.enemyCount : borderHelpFallback!.enemyCount;
+    const effDeadlineDay = request ? request.deadlineDay : borderHelpFallback!.deadlineDay;
+    const effJobStartDay = request ? request.jobStartDay : borderHelpFallback!.jobStartDay;
+    const effGear = request
+      ? request.gear
+      : autoTaskForce
+        ? autoTaskForce.totalGear
+        : borderHelpFallback!.need;
+    const effFleetId = request
+      ? request.helper.id
+      : autoTaskForce?.fleets[0]?.fleetId ?? '';
+    const effFleetName = request
+      ? request.helper.name
+      : autoTaskForce?.fleets[0]?.name ?? '';
 
     const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
     const baseEn = getFleetSectorDisplayName(sectorId, 'en');
-    const purposeVi = formatLoanPurposeLabel(request.purpose, 'vi');
-    const purposeEn = formatLoanPurposeLabel(request.purpose, 'en');
-    const titleVi = request.extra
-      ? `${baseVi} xin chỉ huy mượn thêm ${request.gear} GEAR (${purposeVi}, đã dùng ${request.used}/${request.max}, thiếu ${request.missing})`
-      : `${baseVi} xin chỉ huy mượn ${request.gear} GEAR (${purposeVi})`;
-    const titleEn = request.extra
-      ? `${baseEn} asks commander for ${request.gear} extra GEAR (${purposeEn}, used ${request.used}/${request.max}, short ${request.missing})`
-      : `${baseEn} asks commander for ${request.gear} GEAR (${purposeEn})`;
-    const textVi = request.extra
-      ? `Hạn mức cho mượn tại ${baseVi} đã dùng hết (${request.used}/${request.max} GEAR) và phe ta còn thiếu ${request.missing} GEAR cho ${purposeVi}. Xin chỉ huy cho mượn thêm ${request.gear} GEAR từ ${request.helper.name}.`
-      : `${baseVi} thiếu quân cho ${purposeVi} (phe ta tại căn cứ ${request.baseGear}, địch ~${request.enemyCount}). Đề nghị mượn ${request.gear} GEAR từ ${request.helper.name}.`;
-    const textEn = request.extra
-      ? `Standing loan limit at ${baseEn} is fully used (${request.used}/${request.max} GEAR) and allied forces are still short ${request.missing} GEAR for ${purposeEn}. Requesting ${request.gear} extra GEAR from ${request.helper.name}.`
-      : `${baseEn} is short on GEAR for ${purposeEn} (base ${request.baseGear}, enemy ~${request.enemyCount}). Requesting ${request.gear} GEAR from ${request.helper.name}.`;
+    const purposeVi = formatLoanPurposeLabel(effPurpose, 'vi');
+    const purposeEn = formatLoanPurposeLabel(effPurpose, 'en');
+
+    let titleVi: string;
+    let titleEn: string;
+    let textVi: string;
+    let textEn: string;
+
+    if (request) {
+      titleVi = request.extra
+        ? `${baseVi} xin chỉ huy mượn thêm ${request.gear} GEAR (${purposeVi}, đã dùng ${request.used}/${request.max}, thiếu ${request.missing})`
+        : `${baseVi} xin chỉ huy mượn ${request.gear} GEAR (${purposeVi})`;
+      titleEn = request.extra
+        ? `${baseEn} asks commander for ${request.gear} extra GEAR (${purposeEn}, used ${request.used}/${request.max}, short ${request.missing})`
+        : `${baseEn} asks commander for ${request.gear} GEAR (${purposeEn})`;
+      textVi = request.extra
+        ? `Hạn mức cho mượn tại ${baseVi} đã dùng hết (${request.used}/${request.max} GEAR) và phe ta còn thiếu ${request.missing} GEAR cho ${purposeVi}. Xin chỉ huy cho mượn thêm ${request.gear} GEAR từ ${request.helper.name}.`
+        : `${baseVi} thiếu quân cho ${purposeVi} (phe ta tại căn cứ ${request.baseGear}, địch ~${request.enemyCount}). Đề nghị mượn ${request.gear} GEAR từ ${request.helper.name}.`;
+      textEn = request.extra
+        ? `Standing loan limit at ${baseEn} is fully used (${request.used}/${request.max} GEAR) and allied forces are still short ${request.missing} GEAR for ${purposeEn}. Requesting ${request.gear} extra GEAR from ${request.helper.name}.`
+        : `${baseEn} is short on GEAR for ${purposeEn} (base ${request.baseGear}, enemy ~${request.enemyCount}). Requesting ${request.gear} GEAR from ${request.helper.name}.`;
+    } else if (autoTaskForce) {
+      titleVi = `${baseVi} gọi cứu viện biên giới — đã tự động điều đội ${autoTaskForce.name} (${autoTaskForce.totalGear} GEAR)`;
+      titleEn = `${baseEn} border help call — auto-dispatched team ${autoTaskForce.name} (${autoTaskForce.totalGear} GEAR)`;
+      const fleetNames = autoTaskForce.fleets.map((f) => f.name).join(', ');
+      const leaderVi = autoTaskForce.leaderName
+        ? `, chỉ huy đội: ${autoTaskForce.leaderName}`
+        : '';
+      const leaderEn = autoTaskForce.leaderName
+        ? `, leader: ${autoTaskForce.leaderName}`
+        : '';
+      textVi = `${baseVi} thiếu quân cho ${purposeVi} (phe ta tại căn cứ ${effBaseGear}, địch ~${effEnemyCount}). Hệ thống đã tự động lập đội ${autoTaskForce.name} gồm ${fleetNames} (${autoTaskForce.totalGear} GEAR${leaderVi}) tiến tới giữ ${baseVi}.`;
+      textEn = `${baseEn} needs help for ${purposeEn} (base ${effBaseGear}, enemy ~${effEnemyCount}). Auto-formed team ${autoTaskForce.name} with ${fleetNames} (${autoTaskForce.totalGear} GEAR${leaderEn}) and dispatched to guard ${baseEn}.`;
+    } else {
+      titleVi = `${baseVi} gọi cứu viện biên giới — không có hạm đội rảnh`;
+      titleEn = `${baseEn} border help call — no free fleet available`;
+      textVi = `${baseVi} thiếu ${effGear} GEAR cho ${purposeVi} (phe ta tại căn cứ ${effBaseGear}, địch ~${effEnemyCount}), nhưng hiện không có hạm đội tự động rảnh để lập đội chi viện.`;
+      textEn = `${baseEn} is short ${effGear} GEAR for ${purposeEn} (base ${effBaseGear}, enemy ~${effEnemyCount}), and there is no free smart-auto fleet available to form a relief team.`;
+    }
+
+    if (request && autoTaskForce) {
+      const fleetNames = autoTaskForce.fleets.map((f) => f.name).join(', ');
+      textVi += ` Đã tự động lập đội ${autoTaskForce.name} (${fleetNames}, ${autoTaskForce.totalGear} GEAR) tiến tới chi viện.`;
+      textEn += ` Auto-formed team ${autoTaskForce.name} (${fleetNames}, ${autoTaskForce.totalGear} GEAR) and dispatched to reinforce.`;
+    } else if (request && noFreeFleet) {
+      textVi += ' Không có hạm đội tự động rảnh để lập đội chi viện.';
+      textEn += ' No free smart-auto fleet is available to form an auto relief team.';
+    }
 
     const created = createInboxItem(
       workingPilot,
@@ -2917,23 +3167,23 @@ export function checkCommanderHelpRequestsForDay(
         kind: 'cmdr_help',
         action: 'cmdr_help',
         sectorId,
-        amount: request.gear,
+        amount: effGear,
         createdDay: safeDay,
-        deadlineDay: request.deadlineDay,
+        deadlineDay: effDeadlineDay,
         councilPick: 'reject',
         risk: 'danger',
         payload: {
           sectorId,
-          purpose: request.purpose,
-          missionRef: request.missionRef,
-          fleetId: request.helper.id,
-          fleetName: request.helper.name,
-          gear: request.gear,
-          baseGear: request.baseGear,
-          enemyCount: request.enemyCount,
-          jobStartDay: request.jobStartDay,
+          purpose: effPurpose,
+          missionRef: effMissionRef,
+          fleetId: effFleetId,
+          fleetName: effFleetName,
+          gear: effGear,
+          baseGear: effBaseGear,
+          enemyCount: effEnemyCount,
+          jobStartDay: effJobStartDay,
           retryDays: helpRetryDays,
-          ...(request.extra
+          ...(request?.extra
             ? {
                 extra: true,
                 used: request.used,
@@ -2942,6 +3192,13 @@ export function checkCommanderHelpRequestsForDay(
                 standingFleetId: request.standingFleetId,
                 standingPurpose: request.standingPurpose,
                 standingMax: request.standingMax,
+              }
+            : {}),
+          ...(isBorderBase
+            ? {
+                autoTaskForce,
+                autoTaskForceStatus,
+                noFreeFleet,
               }
             : {}),
           titleVi,

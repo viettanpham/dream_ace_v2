@@ -7,6 +7,8 @@ import type {
   FleetSmartAutoState,
   FleetSmartReasonKey,
   PilotAccount,
+  TaskForce,
+  TaskForceMission,
   TradeRouteSnapshotEntry,
   WorldNewsEntry,
 } from '../types/game';
@@ -1444,5 +1446,977 @@ export function runCommanderSmartAutoPass(
     pilot: curPilot,
     changed,
     news: emittedNews,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// CMDR-AUTO-2 ITEMS 2 & 3 — Mission Task Forces ('border' | 'trade')
+// ---------------------------------------------------------------------------
+
+function isAlliedBorderSector(pilot: PilotAccount, sectorId: string): boolean {
+  if (!sectorId || getSectorFaction(pilot, sectorId) !== 'allied') return false;
+  return neighbours(sectorId).some(
+    (nb) => getSectorFaction(pilot, nb) === 'hostile'
+  );
+}
+
+function canonicalRouteKey(a: string, b: string): string {
+  return a < b ? `${a}::${b}` : `${b}::${a}`;
+}
+
+function estimateTargetThreatPower(
+  pilot: PilotAccount,
+  sectorId: string,
+  safeDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): number {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
+  const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+
+  let maxThreat = 0;
+
+  const dispatch = getBaseDispatchStatus(pilot, sectorId, adminConfig);
+  if (dispatch.enemyGear !== null && dispatch.enemyGear > 0) {
+    maxThreat = Math.max(
+      maxThreat,
+      dispatch.enemyGear * supportCfg.commanderPowerPerGear
+    );
+  }
+  if (dispatch.requestedGear !== null && dispatch.requestedGear > 0) {
+    maxThreat = Math.max(
+      maxThreat,
+      dispatch.requestedGear * supportCfg.commanderPowerPerGear
+    );
+  }
+
+  const hostileNeighbors = neighbours(sectorId).filter(
+    (nb) => getSectorFaction(pilot, nb) === 'hostile'
+  );
+  for (const enemyId of hostileNeighbors) {
+    const node = getMapNodeById(enemyId);
+    if (!node) continue;
+    const enemyBase = pilot.baseStates?.[enemyId];
+    const enemyAutoPower = enemyBase?.life
+      ? computeSideAutoPower(
+          node.baseType,
+          enemyBase.life,
+          'hostile',
+          baseLifeCfg,
+          safeDay,
+          adminConfig?.baseTypes,
+          node.baseTypeVariant
+        )
+      : 25;
+    const enemyFleetPlan = planAutoClashFleetSupport(
+      pilot,
+      'enemy',
+      enemyId,
+      'defend',
+      adminConfig
+    );
+    maxThreat = Math.max(maxThreat, enemyAutoPower + enemyFleetPlan.totalPower);
+  }
+
+  return maxThreat;
+}
+
+function pickTradeAlliedNode(
+  pilot: PilotAccount,
+  a: string,
+  b: string,
+  matchedRoute: TradeRouteSnapshotEntry | undefined,
+  capitalId: string | null
+): string | null {
+  if (matchedRoute) {
+    if (matchedRoute.status === 'blocked' && matchedRoute.reason === 'raid') {
+      return pickAffectedAlliedNodeOnRoute(pilot, matchedRoute, 'raid', capitalId);
+    }
+    if (matchedRoute.status === 'reduced') {
+      return pickAffectedAlliedNodeOnRoute(
+        pilot,
+        matchedRoute,
+        'reduced',
+        capitalId
+      );
+    }
+    const rawNodes =
+      Array.isArray(matchedRoute.path) && matchedRoute.path.length > 0
+        ? matchedRoute.path
+        : [matchedRoute.a, matchedRoute.b];
+    const allied = rawNodes.filter((id) => getSectorFaction(pilot, id) === 'allied');
+    if (allied.length > 0) {
+      allied.sort((x, y) => {
+        const xCap = x === capitalId ? 1 : 0;
+        const yCap = y === capitalId ? 1 : 0;
+        if (xCap !== yCap) return xCap - yCap;
+        const xScore = getBaseDangerScore(pilot, x);
+        const yScore = getBaseDangerScore(pilot, y);
+        if (xScore !== yScore) return yScore - xScore;
+        return x.localeCompare(y);
+      });
+      return allied[0] ?? null;
+    }
+  }
+  const endpoints = [a, b].filter((id) => getSectorFaction(pilot, id) === 'allied');
+  if (endpoints.length === 0) return null;
+  endpoints.sort((x, y) => {
+    const xCap = x === capitalId ? 1 : 0;
+    const yCap = y === capitalId ? 1 : 0;
+    if (xCap !== yCap) return xCap - yCap;
+    const xScore = getBaseDangerScore(pilot, x);
+    const yScore = getBaseDangerScore(pilot, y);
+    if (xScore !== yScore) return yScore - xScore;
+    return x.localeCompare(y);
+  });
+  return endpoints[0] ?? null;
+}
+
+interface MissionTarget extends SmartAutoTarget {
+  threatPower: number;
+}
+
+function buildMissionTargetsForTaskForce(
+  pilot: PilotAccount,
+  tf: TaskForce,
+  basePlan: SmartAutoTargetPlan,
+  safeDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): {
+  targets: MissionTarget[];
+  lostLogs: Array<{ key: string; textVi: string; textEn: string }>;
+  isListRestricted: boolean;
+} {
+  const mission: TaskForceMission = tf.mission === 'trade' ? 'trade' : 'border';
+  const capitalId = getCapitalSectorIdForFaction(pilot, 'ally');
+  const baseBySector = new Map<string, SmartAutoTarget>();
+  for (const t of basePlan.targets) {
+    baseBySector.set(t.sectorId, t);
+  }
+  const refSingleFleetReady = Math.max(
+    1,
+    ...tf.memberFleetIds.map((fid) => {
+      const f = pilot.fleets?.ally.find((fl) => fl.id === fid);
+      return f ? Math.max(0, Math.floor(f.pool.ready)) : 0;
+    })
+  );
+
+  const bySector = new Map<string, MissionTarget>();
+  const lostLogs: Array<{ key: string; textVi: string; textEn: string }> = [];
+  const alreadyLoggedLost = new Set(tf.lostListedLogged ?? []);
+
+  const upsert = (cand: MissionTarget) => {
+    const prev = bySector.get(cand.sectorId);
+    if (!prev) {
+      bySector.set(cand.sectorId, cand);
+      return;
+    }
+    const mergedAttacked = prev.isAttacked || cand.isAttacked;
+    const mergedTooStrong = prev.enemyTooStrong || cand.enemyTooStrong;
+    const mergedThreat = Math.max(prev.threatPower, cand.threatPower);
+    if (
+      cand.priority < prev.priority ||
+      (cand.priority === prev.priority && cand.urgency > prev.urgency)
+    ) {
+      bySector.set(cand.sectorId, {
+        ...cand,
+        isAttacked: mergedAttacked,
+        enemyTooStrong: mergedTooStrong,
+        threatPower: mergedThreat,
+      });
+    } else {
+      bySector.set(cand.sectorId, {
+        ...prev,
+        isAttacked: mergedAttacked,
+        enemyTooStrong: mergedTooStrong,
+        threatPower: mergedThreat,
+      });
+    }
+  };
+
+  if (mission === 'border') {
+    const hasList = Array.isArray(tf.assignedBases) && tf.assignedBases.length > 0;
+    if (hasList) {
+      for (const baseId of tf.assignedBases!) {
+        if (getSectorFaction(pilot, baseId) !== 'allied') {
+          if (!alreadyLoggedLost.has(baseId)) {
+            alreadyLoggedLost.add(baseId);
+            const nameVi = getFleetSectorDisplayName(baseId, 'vi');
+            const nameEn = getFleetSectorDisplayName(baseId, 'en');
+            lostLogs.push({
+              key: baseId,
+              textVi: `Đội ${tf.name}: căn cứ ${nameVi} trong danh sách giữ biên giới đã bị mất, phe ta không tự động đánh chiếm lại`,
+              textEn: `Team ${tf.name}: listed border base ${nameEn} was lost; will not retake automatically`,
+            });
+          }
+          continue;
+        }
+        const existing = baseBySector.get(baseId);
+        const dispatch = getBaseDispatchStatus(pilot, baseId, adminConfig);
+        const threatPower = estimateTargetThreatPower(
+          pilot,
+          baseId,
+          safeDay,
+          adminConfig
+        );
+        const enemyTooStrong =
+          (existing?.enemyTooStrong ?? false) ||
+          isTargetEnemyTooStrongForOneFleet(
+            pilot,
+            baseId,
+            refSingleFleetReady,
+            dispatch.enemyGear,
+            dispatch.requestedGear,
+            safeDay,
+            adminConfig
+          );
+        if (existing) {
+          upsert({
+            ...existing,
+            enemyTooStrong,
+            threatPower,
+          });
+        } else {
+          const nameVi = getFleetSectorDisplayName(baseId, 'vi');
+          const nameEn = getFleetSectorDisplayName(baseId, 'en');
+          const attacked = isAlliedSectorUnderAttackOrBesieged(
+            pilot,
+            baseId,
+            adminConfig
+          );
+          upsert({
+            sectorId: baseId,
+            priority: attacked ? 1 : 5,
+            reasonKey: attacked ? 'under_attack' : 'frontier_quiet',
+            reasonVi: attacked
+              ? `Đội ${tf.name}: cứu viện căn cứ ${nameVi} đang bị địch tấn công`
+              : `Đội ${tf.name}: trấn giữ căn cứ biên giới ${nameVi}`,
+            reasonEn: attacked
+              ? `Team ${tf.name}: defending ${nameEn} under enemy attack`
+              : `Team ${tf.name}: guarding listed border base ${nameEn}`,
+            isAttacked: attacked,
+            enemyTooStrong,
+            urgency: (attacked ? 1000 : 0) + getBaseDangerScore(pilot, baseId),
+            role: 'defend',
+            threatPower,
+          });
+        }
+      }
+    } else {
+      // Empty list -> smart auto target rules for 'border' mission
+      for (const t of basePlan.targets) {
+        const isBorderReason =
+          t.reasonKey === 'frontier_pressure' ||
+          t.reasonKey === 'frontier_quiet' ||
+          ((t.reasonKey === 'under_attack' || t.reasonKey === 'cmdr_help') &&
+            isAlliedBorderSector(pilot, t.sectorId));
+        if (!isBorderReason) continue;
+        const dispatch = getBaseDispatchStatus(pilot, t.sectorId, adminConfig);
+        const threatPower = estimateTargetThreatPower(
+          pilot,
+          t.sectorId,
+          safeDay,
+          adminConfig
+        );
+        const enemyTooStrong =
+          t.enemyTooStrong ||
+          isTargetEnemyTooStrongForOneFleet(
+            pilot,
+            t.sectorId,
+            refSingleFleetReady,
+            dispatch.enemyGear,
+            dispatch.requestedGear,
+            safeDay,
+            adminConfig
+          );
+        upsert({
+          ...t,
+          enemyTooStrong,
+          threatPower,
+        });
+      }
+    }
+
+    const targets = Array.from(bySector.values()).sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (a.isAttacked !== b.isAttacked) return a.isAttacked ? -1 : 1;
+      if (a.urgency !== b.urgency) return b.urgency - a.urgency;
+      return a.sectorId.localeCompare(b.sectorId);
+    });
+    return { targets, lostLogs, isListRestricted: hasList };
+  }
+
+  // mission === 'trade'
+  const routes = pilot.tradeRoutes?.routes ?? [];
+  const findMatchingRoute = (
+    from: string,
+    to: string
+  ): TradeRouteSnapshotEntry | undefined =>
+    routes.find(
+      (r) =>
+        r &&
+        (r.faction ?? 'allied') === 'allied' &&
+        ((r.a === from && r.b === to) || (r.a === to && r.b === from))
+    );
+
+  const hasList = Array.isArray(tf.assignedRoutes) && tf.assignedRoutes.length > 0;
+  const routeEntries: Array<{
+    from: string;
+    to: string;
+    matched?: TradeRouteSnapshotEntry;
+  }> = hasList
+    ? tf.assignedRoutes!.map((ref) => ({
+        from: ref.a,
+        to: ref.b,
+        matched: findMatchingRoute(ref.a, ref.b),
+      }))
+    : routes
+        .filter((r) => r && (r.faction ?? 'allied') === 'allied')
+        .map((r) => ({ from: r.a, to: r.b, matched: r }));
+
+  for (const entry of routeEntries) {
+    const rKey = canonicalRouteKey(entry.from, entry.to);
+    const endpointsAllied =
+      getSectorFaction(pilot, entry.from) === 'allied' &&
+      getSectorFaction(pilot, entry.to) === 'allied';
+    const isCaptured =
+      !endpointsAllied ||
+      (entry.matched?.status === 'blocked' &&
+        entry.matched?.reason === 'captured');
+
+    if (isCaptured) {
+      if (!alreadyLoggedLost.has(rKey)) {
+        alreadyLoggedLost.add(rKey);
+        const aVi = getFleetSectorDisplayName(entry.from, 'vi');
+        const bVi = getFleetSectorDisplayName(entry.to, 'vi');
+        const aEn = getFleetSectorDisplayName(entry.from, 'en');
+        const bEn = getFleetSectorDisplayName(entry.to, 'en');
+        lostLogs.push({
+          key: rKey,
+          textVi: `Đội ${tf.name}: tuyến thương mại ${aVi} – ${bVi} bị mất do căn cứ phe ta bị chiếm, không tự động đánh chiếm lại`,
+          textEn: `Team ${tf.name}: trade route ${aEn} – ${bEn} was lost because a base was captured; will not retake automatically`,
+        });
+      }
+      continue;
+    }
+
+    const sectorId = pickTradeAlliedNode(
+      pilot,
+      entry.from,
+      entry.to,
+      entry.matched,
+      capitalId
+    );
+    if (!sectorId) continue;
+
+    const baseVi = getFleetSectorDisplayName(sectorId, 'vi');
+    const baseEn = getFleetSectorDisplayName(sectorId, 'en');
+    const isRaid =
+      entry.matched?.status === 'blocked' && entry.matched?.reason === 'raid';
+    const isReduced = entry.matched?.status === 'reduced';
+    const isAttacked =
+      isRaid ||
+      isAlliedSectorUnderAttackOrBesieged(pilot, sectorId, adminConfig);
+    const dispatch = getBaseDispatchStatus(pilot, sectorId, adminConfig);
+    const threatPower = estimateTargetThreatPower(
+      pilot,
+      sectorId,
+      safeDay,
+      adminConfig
+    );
+    const enemyTooStrong = isTargetEnemyTooStrongForOneFleet(
+      pilot,
+      sectorId,
+      refSingleFleetReady,
+      dispatch.enemyGear,
+      dispatch.requestedGear,
+      safeDay,
+      adminConfig
+    );
+
+    const priority: 2 | 4 | 5 = isRaid ? 2 : isReduced ? 4 : 5;
+    const reasonKey: FleetSmartReasonKey = isRaid
+      ? 'route_raid'
+      : 'route_reduced';
+    const reasonVi = isRaid
+      ? `Đội ${tf.name}: bảo vệ tuyến thương mại bị tập kích tại ${baseVi}`
+      : isReduced
+        ? `Đội ${tf.name}: giữ an ninh tuyến thương mại suy giảm tại ${baseVi}`
+        : `Đội ${tf.name}: tuần tra bảo vệ tuyến thương mại tại ${baseVi}`;
+    const reasonEn = isRaid
+      ? `Team ${tf.name}: protecting raided trade route at ${baseEn}`
+      : isReduced
+        ? `Team ${tf.name}: securing reduced trade route at ${baseEn}`
+        : `Team ${tf.name}: patrolling trade route at ${baseEn}`;
+
+    upsert({
+      sectorId,
+      priority,
+      reasonKey,
+      reasonVi,
+      reasonEn,
+      isAttacked,
+      enemyTooStrong,
+      urgency:
+        (isRaid ? 200 : isReduced ? 60 : 10) + getBaseDangerScore(pilot, sectorId),
+      role: isRaid ? 'defend' : 'patrol',
+      threatPower,
+    });
+  }
+
+  const targets = Array.from(bySector.values()).sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    if (a.isAttacked !== b.isAttacked) return a.isAttacked ? -1 : 1;
+    if (a.urgency !== b.urgency) return b.urgency - a.urgency;
+    return a.sectorId.localeCompare(b.sectorId);
+  });
+  return { targets, lostLogs, isListRestricted: hasList };
+}
+
+function updateTaskForceMeta(
+  pilot: PilotAccount,
+  tfId: string,
+  updater: (tf: TaskForce) => TaskForce
+): PilotAccount {
+  if (!Array.isArray(pilot.taskForces)) return pilot;
+  let touched = false;
+  const nextTfs = pilot.taskForces.map((tf) => {
+    if (tf.id !== tfId) return tf;
+    const next = updater(tf);
+    if (next !== tf) touched = true;
+    return next;
+  });
+  return touched ? { ...pilot, taskForces: nextTfs } : pilot;
+}
+
+/**
+ * CMDR-AUTO-2 ITEMS 2 & 3: Daily execution pass for mission task forces (`mission: 'border' | 'trade'`).
+ * - Empty list uses smart-auto targets for that mission; filled list stays strictly within the list.
+ * - Spreads 1 fleet per place first; doubles up ONLY when a place is attacked or too strong for one.
+ * - Splits ONLY when each part is strong enough (`minWinPct`); otherwise keeps fleets together at the most urgent place.
+ * - Below `minReadyPct`: rests at nearest safe base and returns when recovered.
+ * - Lost listed base/route: logs once, never retakes automatically.
+ */
+export function runMissionTaskForcesForDay(
+  pilot: PilotAccount,
+  currentDay: number,
+  adminConfig?: Partial<AdminConfig> | null
+): CommanderSmartAutoResult {
+  const missionTfs = (pilot.taskForces ?? []).filter(
+    (tf) =>
+      tf.status === 'active' &&
+      (tf.mission === 'border' || tf.mission === 'trade') &&
+      tf.memberFleetIds.length > 0
+  );
+  if (missionTfs.length === 0 || !pilot.fleets?.ally) {
+    return { pilot, changed: false, news: [] };
+  }
+
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
+  if (!fleetsCfg.switchOn || !cmdrCfg.switchOn) {
+    return { pilot, changed: false, news: [] };
+  }
+  const selfCfg = sanitizeCommanderSelfFightConfig(cmdrCfg.selfFight);
+  const openRoadCfg = sanitizeCommanderOpenRoadConfig(cmdrCfg.openRoad);
+  const supportCfg = sanitizeFleetSupportConfig(fleetsCfg.support);
+  const safeDay = Math.max(0, Math.floor(currentDay));
+  const minWinPctClamped = Math.min(95, Math.max(1, openRoadCfg.minWinPct));
+
+  let curPilot = pilot;
+  let changed = false;
+
+  const basePlan = buildSmartAutoTargets(curPilot, adminConfig);
+
+  for (const initialTf of missionTfs) {
+    const tf = curPilot.taskForces?.find((g) => g.id === initialTf.id);
+    if (!tf || tf.status !== 'active' || !tf.mission) continue;
+
+    const { targets, lostLogs } =
+      buildMissionTargetsForTaskForce(curPilot, tf, basePlan, safeDay, adminConfig);
+
+    // Log any newly lost listed base/route once (never retake automatically)
+    if (lostLogs.length > 0) {
+      const tfMission = tf.mission;
+      const logEntries: FleetLogEntry[] = lostLogs.map((l) => ({
+        day: safeDay,
+        faction: 'ally',
+        fleetId: tf.memberFleetIds[0] ?? tf.id,
+        kind: 'order_auto',
+        params: {
+          taskForceId: tf.id,
+          mission: tfMission,
+          lostListedKey: l.key,
+        },
+        textVi: l.textVi,
+        textEn: l.textEn,
+      }));
+      const nextLostKeys = [
+        ...(tf.lostListedLogged ?? []),
+        ...lostLogs.map((l) => l.key),
+      ];
+      curPilot = {
+        ...updateTaskForceMeta(curPilot, tf.id, (g) => ({
+          ...g,
+          lostListedLogged: nextLostKeys,
+        })),
+        fleetLog: appendFleetLog(
+          curPilot.fleetLog,
+          logEntries,
+          fleetsCfg.fleetLogSize
+        ),
+      };
+      changed = true;
+    }
+
+    const targetBySector = new Map<string, MissionTarget>();
+    for (const t of targets) {
+      targetBySector.set(t.sectorId, t);
+    }
+
+    // Classify member fleets: movable vs busy/locked/resting
+    const coveredCountBySector = new Map<string, number>();
+    const coveredPowerBySector = new Map<string, number>();
+    const addCoverage = (sectorId: string, power: number) => {
+      coveredCountBySector.set(
+        sectorId,
+        (coveredCountBySector.get(sectorId) ?? 0) + 1
+      );
+      coveredPowerBySector.set(
+        sectorId,
+        (coveredPowerBySector.get(sectorId) ?? 0) + power
+      );
+    };
+
+    interface MovableMember {
+      fleet: Fleet;
+      standing: string;
+      ready: number;
+      power: number;
+      wasResting: boolean;
+      returnSectorId?: string;
+      standingTarget: MissionTarget | undefined;
+    }
+
+    const movable: MovableMember[] = [];
+    const nextRestMap: Record<string, string> = {
+      ...(tf.memberRestReturnByFleetId ?? {}),
+    };
+    let restMapDirty = false;
+
+    for (const fid of tf.memberFleetIds) {
+      const f = curPilot.fleets?.ally.find((fl) => fl.id === fid);
+      if (!f || f.taskForceId !== tf.id) continue;
+
+      const hasRunningSelf = (curPilot.autoRuns ?? []).some(
+        (r) => r.selfFleetId === f.id && r.round < r.rounds
+      );
+      const ready = Math.max(0, Math.floor(f.pool.ready));
+      const power = ready * supportCfg.commanderPowerPerGear;
+
+      if (
+        (f.status !== 'at_base' && f.status !== 'capital') ||
+        f.pendingOrder ||
+        f.blockedBy ||
+        hasRunningSelf
+      ) {
+        const activeTarget =
+          f.status === 'moving'
+            ? f.targetId
+            : getCommanderFleetStandingSector(curPilot, f, adminConfig);
+        if (activeTarget && targetBySector.has(activeTarget)) {
+          addCoverage(activeTarget, power);
+        }
+        continue;
+      }
+
+      const standing = getCommanderFleetStandingSector(curPilot, f, adminConfig);
+      if (!standing || getSectorFaction(curPilot, standing) !== 'allied') {
+        continue;
+      }
+
+      const cap = Math.max(1, getFleetGearCap(f, fleetsCfg));
+      const readyPct = Math.floor((ready * 100) / cap);
+      const standingUnderAttack = isAlliedSectorUnderAttackOrBesieged(
+        curPilot,
+        standing,
+        adminConfig
+      );
+
+      // Never leave a mission target base that is currently under attack
+      if (standingUnderAttack && targetBySector.has(standing)) {
+        addCoverage(standing, power);
+        continue;
+      }
+
+      // ITEM 3: Below self-fight minReadyPct -> rest at nearest safe base
+      const memberMinReady = selfCfg.minReadyPct;
+      if (ready <= 0 || readyPct < memberMinReady) {
+        const safeBaseId = findNearestSafeAlliedBase(
+          curPilot,
+          standing,
+          f,
+          adminConfig
+        );
+        const remembered =
+          nextRestMap[f.id] ??
+          (targetBySector.has(standing) ? standing : undefined);
+        if (remembered && nextRestMap[f.id] !== remembered) {
+          nextRestMap[f.id] = remembered;
+          restMapDirty = true;
+        }
+        const safeVi = safeBaseId
+          ? getFleetSectorDisplayName(safeBaseId, 'vi')
+          : getFleetSectorDisplayName(standing, 'vi');
+        const safeEn = safeBaseId
+          ? getFleetSectorDisplayName(safeBaseId, 'en')
+          : getFleetSectorDisplayName(standing, 'en');
+        const reasonVi = `Đội ${tf.name}: về ${safeVi} nghỉ hồi phục GEAR (${readyPct}% < ${memberMinReady}%)`;
+        const reasonEn = `Team ${tf.name}: resting at ${safeEn} to recover GEAR (${readyPct}% < ${memberMinReady}%)`;
+
+        if (safeBaseId && safeBaseId !== standing) {
+          const moveRes = orderMove(
+            curPilot,
+            f.id,
+            safeBaseId,
+            'reserve',
+            safeDay,
+            adminConfig?.fleets,
+            {
+              source: 'auto',
+              orderKind: 'wait',
+              bypassPriorityCheck: true,
+              skipBlockedFallback: true,
+              reasonKey: 'rest_safe',
+              reasonVi,
+              reasonEn,
+            }
+          );
+          if (moveRes.ok) {
+            curPilot = moveRes.pilot;
+            changed = true;
+          }
+        } else if (!f.smartAuto?.resting) {
+          const restLog: FleetLogEntry = {
+            day: safeDay,
+            faction: 'ally',
+            fleetId: f.id,
+            kind: 'order_auto',
+            params: {
+              taskForceId: tf.id,
+              reasonKey: 'rest_safe',
+              sectorId: standing,
+              readyPct,
+              minReadyPct: memberMinReady,
+            },
+            textVi: `${f.name}: ${reasonVi}`,
+            textEn: `${f.name}: ${reasonEn}`,
+          };
+          curPilot = {
+            ...curPilot,
+            fleetLog: appendFleetLog(
+              curPilot.fleetLog,
+              [restLog],
+              fleetsCfg.fleetLogSize
+            ),
+          };
+          changed = true;
+        }
+        curPilot = updateFleetSmartState(curPilot, f.id, {
+          targetSectorId: safeBaseId ?? standing,
+          reasonKey: 'rest_safe',
+          reasonVi,
+          reasonEn,
+          resting: true,
+          ...(remembered ? { returnSectorId: remembered } : {}),
+          updatedDay: safeDay,
+        });
+        continue;
+      }
+
+      const wasResting = f.smartAuto?.resting === true || Boolean(nextRestMap[f.id]);
+      const returnSectorId = nextRestMap[f.id] ?? f.smartAuto?.returnSectorId;
+      if (nextRestMap[f.id] !== undefined) {
+        delete nextRestMap[f.id];
+        restMapDirty = true;
+      }
+
+      movable.push({
+        fleet: f,
+        standing,
+        ready,
+        power,
+        wasResting,
+        returnSectorId,
+        standingTarget: targetBySector.get(standing),
+      });
+    }
+
+    if (restMapDirty) {
+      curPilot = updateTaskForceMeta(curPilot, tf.id, (g) => {
+        if (Object.keys(nextRestMap).length === 0) {
+          const { memberRestReturnByFleetId: _removed, ...restG } = g;
+          return restG;
+        }
+        return { ...g, memberRestReturnByFleetId: nextRestMap };
+      });
+      changed = true;
+    }
+
+    if (movable.length === 0 || targets.length === 0) {
+      continue;
+    }
+
+    const hopsCache = new Map<string, number | null>();
+    const getHops = (fromId: string, toId: string): number | null => {
+      if (fromId === toId) return 0;
+      const key = `${fromId}::${toId}`;
+      if (hopsCache.has(key)) return hopsCache.get(key)!;
+      const hops = computeFleetTravelHops(curPilot, 'ally', fromId, toId);
+      hopsCache.set(key, hops);
+      return hops;
+    };
+
+    const requiredPowerFor = (t: MissionTarget): number => {
+      if (t.threatPower <= 0) return 0;
+      return (t.threatPower * minWinPctClamped) / (100 - minWinPctClamped);
+    };
+
+    const assignedTargetByFleetId = new Map<string, MissionTarget>();
+    const standingCountAtSector = new Map<string, number>();
+    for (const [sec, cnt] of coveredCountBySector.entries()) {
+      standingCountAtSector.set(sec, cnt);
+    }
+    for (const m of movable) {
+      standingCountAtSector.set(
+        m.standing,
+        (standingCountAtSector.get(m.standing) ?? 0) + 1
+      );
+    }
+
+    const rankCandidatesForTarget = (
+      target: MissionTarget,
+      allowSamePrioritySurplus: boolean
+    ): Array<MovableMember & { hops: number }> => {
+      const cands: Array<
+        MovableMember & {
+          hops: number;
+          isHere: boolean;
+          notAtTarget: boolean;
+          standingPriority: number;
+        }
+      > = [];
+      for (const m of movable) {
+        if (assignedTargetByFleetId.has(m.fleet.id)) continue;
+        const hops = getHops(m.standing, target.sectorId);
+        if (hops === null) continue;
+        const isHere = m.standing === target.sectorId;
+        if (!isHere && m.standingTarget) {
+          const sPrio = m.standingTarget.priority;
+          const countHere = standingCountAtSector.get(m.standing) ?? 1;
+          if (target.priority >= sPrio) {
+            if (!allowSamePrioritySurplus || countHere <= 1) continue;
+          }
+        }
+        cands.push({
+          ...m,
+          hops,
+          isHere,
+          notAtTarget: !m.standingTarget,
+          standingPriority: m.standingTarget?.priority ?? 99,
+        });
+      }
+      cands.sort((a, b) => {
+        if (a.isHere !== b.isHere) return a.isHere ? -1 : 1;
+        if (a.notAtTarget !== b.notAtTarget) return a.notAtTarget ? -1 : 1;
+        if (a.standingPriority !== b.standingPriority) {
+          return b.standingPriority - a.standingPriority;
+        }
+        if (a.hops !== b.hops) return a.hops - b.hops;
+        if (a.power !== b.power) return b.power - a.power;
+        return a.fleet.id.localeCompare(b.fleet.id);
+      });
+      return cands;
+    };
+
+    const assignMember = (m: MovableMember, target: MissionTarget) => {
+      assignedTargetByFleetId.set(m.fleet.id, target);
+      addCoverage(target.sectorId, m.power);
+      if (m.standing !== target.sectorId) {
+        standingCountAtSector.set(
+          m.standing,
+          Math.max(0, (standingCountAtSector.get(m.standing) ?? 1) - 1)
+        );
+        standingCountAtSector.set(
+          target.sectorId,
+          (standingCountAtSector.get(target.sectorId) ?? 0) + 1
+        );
+      }
+    };
+
+    // ITEM 2: Pass 1 — spread 1 per place first, splitting ONLY if each part is strong enough.
+    // For the most urgent target (index 0): commit enough fleets to reach requiredPower (or all remaining).
+    // For subsequent targets: only split off a subset if that subset meets requiredPower for that target;
+    // otherwise keep weak leftovers together at the most urgent place!
+    const topTarget = targets[0];
+    for (let idx = 0; idx < targets.length; idx++) {
+      const target = targets[idx];
+      const reqPower = requiredPowerFor(target);
+      const curCount = coveredCountBySector.get(target.sectorId) ?? 0;
+      const curPower = coveredPowerBySector.get(target.sectorId) ?? 0;
+      if (curCount >= 1 && curPower >= reqPower) continue;
+
+      const cands = rankCandidatesForTarget(target, true);
+      if (cands.length === 0) continue;
+
+      // Pick minimum subset of candidates that makes this target strong enough (at least 1)
+      const picked: Array<MovableMember & { hops: number }> = [];
+      let accPower = curPower;
+      for (const c of cands) {
+        picked.push(c);
+        accPower += c.power;
+        if (picked.length + curCount >= 1 && accPower >= reqPower) break;
+      }
+
+      if (idx > 0 && reqPower > 0 && accPower < reqPower) {
+        // Remaining fleets are NOT strong enough to defend this secondary target on their own -> do NOT split!
+        continue;
+      }
+
+      for (const p of picked) {
+        assignMember(p, target);
+      }
+    }
+
+    // ITEM 2: Pass 2 — Extra unassigned fleets double up ONLY on attacked or too-strong targets;
+    // if no target is attacked/too-strong, check if remaining fleets couldn't split cleanly (keep together at topTarget if topTarget is threatened).
+    const reinforceTargets = targets
+      .filter((t) => t.isAttacked || t.enemyTooStrong)
+      .sort((a, b) => {
+        if (a.isAttacked !== b.isAttacked) return a.isAttacked ? -1 : 1;
+        if (a.enemyTooStrong !== b.enemyTooStrong) {
+          return a.enemyTooStrong ? -1 : 1;
+        }
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        if (a.urgency !== b.urgency) return b.urgency - a.urgency;
+        return a.sectorId.localeCompare(b.sectorId);
+      });
+
+    if (reinforceTargets.length > 0) {
+      let progress = true;
+      while (progress) {
+        progress = false;
+        for (const target of reinforceTargets) {
+          const cands = rankCandidatesForTarget(target, true);
+          if (cands.length === 0) continue;
+          assignMember(cands[0], target);
+          progress = true;
+        }
+      }
+    } else if (requiredPowerFor(topTarget) > 0) {
+      // If splitting left weak unassigned fleets that weren't strong enough for secondary targets,
+      // group them together at the most urgent place (topTarget) so the team stays together.
+      const remaining = movable.filter(
+        (m) => !assignedTargetByFleetId.has(m.fleet.id)
+      );
+      for (const m of remaining) {
+        if (
+          m.standing !== topTarget.sectorId &&
+          !m.standingTarget &&
+          getHops(m.standing, topTarget.sectorId) !== null
+        ) {
+          assignMember(m, topTarget);
+        } else if (
+          m.standing !== topTarget.sectorId &&
+          m.standingTarget &&
+          requiredPowerFor(m.standingTarget) > m.power &&
+          getHops(m.standing, topTarget.sectorId) !== null
+        ) {
+          assignMember(m, topTarget);
+        }
+      }
+    }
+
+    // Execute moves (1 log line per move via orderMove)
+    for (const m of movable) {
+      const liveFleet = curPilot.fleets?.ally.find((f) => f.id === m.fleet.id);
+      if (!liveFleet) continue;
+      let assigned = assignedTargetByFleetId.get(m.fleet.id);
+
+      // Recovered from rest with no other target -> return to remembered sector if valid
+      if (
+        !assigned &&
+        m.wasResting &&
+        m.returnSectorId &&
+        targetBySector.has(m.returnSectorId)
+      ) {
+        assigned = targetBySector.get(m.returnSectorId);
+      }
+
+      if (assigned) {
+        if (assigned.sectorId !== m.standing) {
+          const reasonVi = m.wasResting
+            ? `Đã hồi phục GEAR — ${assigned.reasonVi}`
+            : assigned.reasonVi;
+          const reasonEn = m.wasResting
+            ? `GEAR recovered — ${assigned.reasonEn}`
+            : assigned.reasonEn;
+          const moveRes = orderMove(
+            curPilot,
+            liveFleet.id,
+            assigned.sectorId,
+            assigned.role,
+            safeDay,
+            adminConfig?.fleets,
+            {
+              source: 'auto',
+              orderKind: 'wait',
+              bypassPriorityCheck: true,
+              skipBlockedFallback: true,
+              reasonKey: assigned.reasonKey,
+              reasonVi,
+              reasonEn,
+            }
+          );
+          if (moveRes.ok) {
+            curPilot = moveRes.pilot;
+            changed = true;
+            curPilot = updateFleetSmartState(curPilot, liveFleet.id, {
+              targetSectorId: assigned.sectorId,
+              reasonKey: assigned.reasonKey,
+              reasonVi,
+              reasonEn,
+              priority: assigned.priority,
+              updatedDay: safeDay,
+            });
+          }
+        } else {
+          curPilot = updateFleetSmartState(curPilot, liveFleet.id, {
+            targetSectorId: assigned.sectorId,
+            reasonKey: assigned.reasonKey,
+            reasonVi: assigned.reasonVi,
+            reasonEn: assigned.reasonEn,
+            priority: assigned.priority,
+            updatedDay: safeDay,
+          });
+        }
+      } else if (m.wasResting) {
+        const baseVi = getFleetSectorDisplayName(m.standing, 'vi');
+        const baseEn = getFleetSectorDisplayName(m.standing, 'en');
+        curPilot = updateFleetSmartState(curPilot, liveFleet.id, {
+          targetSectorId: m.standing,
+          reasonKey: 'return_after_rest',
+          reasonVi: `Đội ${tf.name}: đã hồi phục GEAR, trực chiến tại ${baseVi}`,
+          reasonEn: `Team ${tf.name}: GEAR recovered, on standby at ${baseEn}`,
+          updatedDay: safeDay,
+        });
+      }
+    }
+  }
+
+  return {
+    pilot: curPilot,
+    changed,
+    news: [],
   };
 }
