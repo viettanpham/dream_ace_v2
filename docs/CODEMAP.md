@@ -2371,3 +2371,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
 - src/i18n/en.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
 - src/engine/__tests__/baseProductionP27a.test.ts — P2-7a new 6-test suite (Lv70 pricing + format, Academy level bonus, low fund + NM market buy, 30% nation subsidy + budget cap, garrison-first + sell/send + `lastGearMonth` sanitizer, switch off)
+
+- src/types/game.ts — P2-7b added `BaseAidPriorityLevel`, `BaseLifeAutoBuildAidPriorityConfig`, optional `priority` on `BaseLifeAutoBuildAidConfig`, optional `monthAidLevel`/`aidAskLevel`/`aidWaitSinceDay` on `BaseLifeGovState`, and optional `aidByLevel`/`aidCrByLevel` on `GovMonthlyReportEntry`
+- src/engine/baseLifeConfig.ts — P2-7b added `DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY` and `sanitizeAutoBuildAidPriorityConfig()` wired into `autoBuild.aid.priority`
+- src/engine/baseLife.ts — P2-7b preserved optional `monthAidLevel`, `aidAskLevel`, `aidWaitSinceDay` in `sanitizeBaseLifeGov()` (save v16 unchanged)
+- src/engine/baseGovernment.ts — P2-7b added 4-level building aid classifier (`classifyBaseAidRequests()`), priority queue serving with `phong_thu_chieu_sau` military tie-break & `khan_cap`-only emergency budget in `runBaseGovernment()`, `formatGovAidLine()`, level-aware `getBaseGovLine()` & monthly report, and `priority.enabled === false` legacy branch
+- src/utils/worldNewsFormat.ts — P2-7b added `gov_aid` priority-level formatting and `gov_month` level summary suffix
+- src/i18n/vi.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
+- src/i18n/en.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
+- src/engine/__tests__/baseAidPriorityP27b.test.ts — P2-7b new 5-test suite (camp 105% -> `khan_cap`, `thap` basic Lv3 gate, priority-order budget exhaustion & wait, 95% housing -> `cao`, `priority.enabled: false` legacy parity)

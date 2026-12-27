@@ -773,6 +773,12 @@ export interface BaseLifeGovManualOverride {
   untilDay: number;
 }
 
+export type BaseAidPriorityLevel =
+  | 'khan_cap'
+  | 'cao'
+  | 'binh_thuong'
+  | 'thap';
+
 export interface BaseLifeGovState {
   autoBuild?: boolean;
   pinned?: string;
@@ -791,6 +797,10 @@ export interface BaseLifeGovState {
   monthAidCr?: number;
   aidAskCr?: number;
   shortCr?: number;
+  /** P2-7b: Highest aid priority level received this month / currently requested & waiting start day. */
+  monthAidLevel?: BaseAidPriorityLevel;
+  aidAskLevel?: BaseAidPriorityLevel;
+  aidWaitSinceDay?: number;
 }
 
 export interface GovMonthlyReportEntry {
@@ -803,6 +813,9 @@ export interface GovMonthlyReportEntry {
   reliefCr: number;
   waiting: number;
   bases?: number;
+  /** P2-7b: Optional per-priority-level aid counts & CR totals for the month. */
+  aidByLevel?: Partial<Record<BaseAidPriorityLevel, number>>;
+  aidCrByLevel?: Partial<Record<BaseAidPriorityLevel, number>>;
 }
 
 export interface FactionGovAidMonthState {
@@ -4935,6 +4948,19 @@ export interface BaseLifeAutoBuildPolicyConfig {
   holdDaysMigrated?: boolean;
 }
 
+export interface BaseLifeAutoBuildAidPriorityConfig {
+  enabled: boolean;
+  camp: number;
+  siegeHpPct: number;
+  supplyCritical: number;
+  housingHighPct: number;
+  supplyLow: number;
+  deathMult: number;
+  happinessBelow: number;
+  unemploymentPct: number;
+  basicLevel: number;
+}
+
 export interface BaseLifeAutoBuildAidConfig {
   enabled: boolean;
   budgetPctPerMonth: number;
@@ -4943,6 +4969,7 @@ export interface BaseLifeAutoBuildAidConfig {
   essentialLevel: number;
   emergencyLevel: number;
   reliefUpkeepMonths: number;
+  priority?: BaseLifeAutoBuildAidPriorityConfig;
 }
 
 export interface BaseLifeAutoBuildConfig {

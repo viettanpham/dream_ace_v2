@@ -4563,6 +4563,13 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chính quyền tháng {month}: {bases} căn cứ xây {builds} công trình (−{spentCr} CR) · quốc gia viện trợ {aids} công trình (−{aidCr} CR)',
   'worldNews.building_gov_emergency_aid':
     'Quốc gia chi viện khẩn cấp {sector}: {detail}',
+  'worldNews.building_gov_aid_line': 'Quốc gia chi viện ({level}): +{amount} CR',
+  'worldNews.building_gov_aid_detail':
+    'Quốc gia chi viện ({level}): +{amount} CR ({detail})',
+  'govAid.level.khan_cap': 'Khẩn cấp',
+  'govAid.level.cao': 'Cao',
+  'govAid.level.binh_thuong': 'Bình thường',
+  'govAid.level.thap': 'Thấp',
   'worldNews.building_mk_up': '{sector} lên {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Hoàn thành nhiệm vụ tuần tra quanh {sector}.',

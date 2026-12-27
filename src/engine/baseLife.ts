@@ -1186,6 +1186,29 @@ export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined 
   ) {
     out.shortCr = Math.floor(src.shortCr);
   }
+  if (
+    src.monthAidLevel === 'khan_cap' ||
+    src.monthAidLevel === 'cao' ||
+    src.monthAidLevel === 'binh_thuong' ||
+    src.monthAidLevel === 'thap'
+  ) {
+    out.monthAidLevel = src.monthAidLevel;
+  }
+  if (
+    src.aidAskLevel === 'khan_cap' ||
+    src.aidAskLevel === 'cao' ||
+    src.aidAskLevel === 'binh_thuong' ||
+    src.aidAskLevel === 'thap'
+  ) {
+    out.aidAskLevel = src.aidAskLevel;
+  }
+  if (
+    typeof src.aidWaitSinceDay === 'number' &&
+    Number.isFinite(src.aidWaitSinceDay) &&
+    src.aidWaitSinceDay >= 0
+  ) {
+    out.aidWaitSinceDay = Math.floor(src.aidWaitSinceDay);
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 

@@ -214,7 +214,7 @@ export function formatWorldNewsParts(
           });
         }
       } else if (params.type === 'gov_month') {
-        body = t('worldNews.building_gov_month', {
+        const baseBody = t('worldNews.building_gov_month', {
           month: Number(params.month ?? 1),
           bases: Number(params.bases ?? 0).toLocaleString(locale),
           builds: Number(params.builds ?? 0).toLocaleString(locale),
@@ -222,6 +222,39 @@ export function formatWorldNewsParts(
           aids: Number(params.aids ?? 0).toLocaleString(locale),
           aidCr: Number(params.aidCr ?? 0).toLocaleString(locale),
         });
+        const levelSummary = String(
+          lang === 'en'
+            ? (params.aidLevelSummaryEn ?? params.aidLevelSummaryVi ?? '')
+            : (params.aidLevelSummaryVi ?? params.aidLevelSummaryEn ?? '')
+        );
+        body = levelSummary ? `${baseBody} [${levelSummary}]` : baseBody;
+      } else if (params.type === 'gov_aid') {
+        const lvlKey = String(params.aidLevel ?? 'cao');
+        const levelKey =
+          lvlKey === 'khan_cap'
+            ? 'govAid.level.khan_cap'
+            : lvlKey === 'binh_thuong'
+              ? 'govAid.level.binh_thuong'
+              : lvlKey === 'thap'
+                ? 'govAid.level.thap'
+                : 'govAid.level.cao';
+        const level = t(levelKey);
+        const amount = Number(params.cost ?? 0).toLocaleString(locale);
+        const detail = String(
+          lang === 'en'
+            ? (params.listEn ?? params.listVi ?? '')
+            : (params.listVi ?? params.listEn ?? '')
+        );
+        body = detail
+          ? t('worldNews.building_gov_aid_detail', {
+              level,
+              amount,
+              detail,
+            })
+          : t('worldNews.building_gov_aid_line', {
+              level,
+              amount,
+            });
       } else if (params.type === 'gov_emergency_aid') {
         const list = String(
           lang === 'en'

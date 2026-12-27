@@ -13,6 +13,7 @@ import {
 } from '../data/baseTraits';
 import type {
   BaseLifeAutoBuildAidConfig,
+  BaseLifeAutoBuildAidPriorityConfig,
   BaseLifeAutoBuildConfig,
   BaseLifeAutoBuildPolicyConfig,
   BaseLifeBuildingsConfig,
@@ -910,6 +911,42 @@ export function sanitizeAutoBuildPolicyConfig(
   };
 }
 
+export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY: BaseLifeAutoBuildAidPriorityConfig =
+  {
+    enabled: true,
+    camp: 100,
+    siegeHpPct: 50,
+    supplyCritical: 10,
+    housingHighPct: 90,
+    supplyLow: 30,
+    deathMult: 1.5,
+    happinessBelow: 40,
+    unemploymentPct: 15,
+    basicLevel: 3,
+  };
+
+export function sanitizeAutoBuildAidPriorityConfig(
+  raw?: unknown
+): BaseLifeAutoBuildAidPriorityConfig {
+  const def = DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeAutoBuildAidPriorityConfig>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    camp: clampFloat(r.camp, def.camp, 0),
+    siegeHpPct: clampFloat(r.siegeHpPct, def.siegeHpPct, 0),
+    supplyCritical: clampFloat(r.supplyCritical, def.supplyCritical, 0),
+    housingHighPct: clampFloat(r.housingHighPct, def.housingHighPct, 0),
+    supplyLow: clampFloat(r.supplyLow, def.supplyLow, 0),
+    deathMult: clampFloat(r.deathMult, def.deathMult, 0),
+    happinessBelow: clampFloat(r.happinessBelow, def.happinessBelow, 0),
+    unemploymentPct: clampFloat(r.unemploymentPct, def.unemploymentPct, 0),
+    basicLevel: clampInt(r.basicLevel, def.basicLevel, 0),
+  };
+}
+
 export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID: BaseLifeAutoBuildAidConfig = {
   enabled: true,
   budgetPctPerMonth: 5,
@@ -918,6 +955,7 @@ export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID: BaseLifeAutoBuildAidConfig = {
   essentialLevel: 3,
   emergencyLevel: 3,
   reliefUpkeepMonths: 1,
+  priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
 };
 
 export function sanitizeAutoBuildAidConfig(
@@ -925,7 +963,10 @@ export function sanitizeAutoBuildAidConfig(
 ): BaseLifeAutoBuildAidConfig {
   const def = DEFAULT_BASE_LIFE_AUTO_BUILD_AID;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...def };
+    return {
+      ...def,
+      priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
+    };
   }
   const r = raw as Partial<BaseLifeAutoBuildAidConfig>;
   return {
@@ -955,6 +996,7 @@ export function sanitizeAutoBuildAidConfig(
       def.reliefUpkeepMonths,
       0
     ),
+    priority: sanitizeAutoBuildAidPriorityConfig(r.priority),
   };
 }
 
@@ -1014,7 +1056,10 @@ export function sanitizeAutoBuildConfig(
       priorityFrontline: [...def.priorityFrontline],
       priorityInterior: [...def.priorityInterior],
       policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
-      aid: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID },
+      aid: {
+        ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID,
+        priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
+      },
     };
   }
   const r = raw as Partial<BaseLifeAutoBuildConfig>;

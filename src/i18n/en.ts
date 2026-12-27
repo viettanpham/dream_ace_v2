@@ -4560,6 +4560,13 @@ export const EN_TRANSLATIONS = {
     'Base gov month {month}: {bases} bases built {builds} structures (−{spentCr} CR) · nation aided {aids} structures (−{aidCr} CR)',
   'worldNews.building_gov_emergency_aid':
     'Nation emergency aid for {sector}: {detail}',
+  'worldNews.building_gov_aid_line': 'Nation aid ({level}): +{amount} CR',
+  'worldNews.building_gov_aid_detail':
+    'Nation aid ({level}): +{amount} CR ({detail})',
+  'govAid.level.khan_cap': 'Emergency',
+  'govAid.level.cao': 'High',
+  'govAid.level.binh_thuong': 'Normal',
+  'govAid.level.thap': 'Low',
   'worldNews.building_mk_up': '{sector} reached {mkLabel}',
   'worldNews.mission_tuan_tra':
     'Completed patrol mission around {sector}.',
