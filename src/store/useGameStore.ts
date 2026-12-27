@@ -125,6 +125,10 @@ import {
   type TransferSocialFundResult,
 } from '../engine/refugeeCamp';
 import {
+  startCampaign as applyStartSocialFundCampaign,
+  type StartCampaignResult,
+} from '../engine/socialFundCampaign';
+import {
   cancelRelocationOrder as applyCancelRelocationOrder,
   createRelocationOrder as applyCreateRelocationOrder,
   requestFleetLoan as applyRequestFleetLoan,
@@ -1375,6 +1379,10 @@ interface GameStoreState {
     sectorId: string,
     amount: number
   ) => TransferSocialFundResult;
+  startSocialFundCampaign: (
+    sectorId: string,
+    purpose: 'quoc_phong' | 'cuu_tro' | 'xay_dung'
+  ) => StartCampaignResult;
   createRelocationOrder: (
     from: string,
     to: string,
@@ -8287,6 +8295,24 @@ export const useGameStore = create<GameStoreState>()(
           actor: 'commander',
           rawCfg: state.adminConfig.baseLife,
         });
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      startSocialFundCampaign: (sectorId, purpose) => {
+        const state = get();
+        const res = applyStartSocialFundCampaign(
+          state.pilot,
+          sectorId,
+          purpose,
+          'commander',
+          {
+            rawCfg: state.adminConfig.baseLife,
+            worldTimeCfg: state.adminConfig.worldTime,
+          }
+        );
         if (res.ok && res.pilot !== state.pilot) {
           set({ pilot: res.pilot, hasSaveData: true });
         }

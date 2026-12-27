@@ -25,6 +25,7 @@ import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 import { applyCaptureResidentUnrest } from './residentMood';
+import { cancelSocialFundCampaignOnLoss } from './socialFundCampaign';
 
 const MAX_ADMIN_NUMBER = 999_999_999;
 
@@ -391,8 +392,12 @@ export function applyBaseOwnerChange(
   }
 
   // P2-4 ITEM 6: Capture resident unrest (after existing takeover pop losses)
+  let cancelledCampaignNews: WorldNewsEntry | null = null;
   if (nextLife) {
     nextLife = applyCaptureResidentUnrest(nextLife, lifeCfg);
+    const cancelRes = cancelSocialFundCampaignOnLoss(nextLife, sectorId, safeDay);
+    nextLife = cancelRes.life;
+    cancelledCampaignNews = cancelRes.news;
   }
 
   // (c) Level & MK recomputed by BR-3a helpers from updated buildings
@@ -471,6 +476,9 @@ export function applyBaseOwnerChange(
 
   // (g) News: 'capture' + takeover start ('takeover', scope: 'nation')
   const emittedNews: WorldNewsEntry[] = [];
+  if (cancelledCampaignNews) {
+    emittedNews.push(cancelledCampaignNews);
+  }
   if (cfg.switchOn) {
     emittedNews.push({
       day: safeDay,

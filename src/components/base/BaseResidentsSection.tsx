@@ -498,7 +498,12 @@ export function BaseResidentsSection({
         isOpen={Boolean(openBlocks.social)}
         onToggle={() => toggleBlock('social')}
       >
-        <BaseSocialFundBlock sectorId={sector.id} socialView={socialView} />
+        <BaseSocialFundBlock
+          sectorId={sector.id}
+          socialView={socialView}
+          loyaltyPct={loyaltyPct}
+          happiness={happinessView.value}
+        />
       </ResidentSubBlock>
 
       <ResidentSubBlock

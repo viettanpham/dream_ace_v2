@@ -708,6 +708,12 @@ export interface BaseLifeState {
   campSharePct?: number;
   /** P2-6a: True when chỉ huy manually set campSharePct. */
   campShareManual?: boolean;
+  /** P2-12: Active social fund campaign on this base (optional). */
+  socialFundCampaign?: BaseSocialFundCampaignState;
+  /** P2-12: worldDay when the last social fund campaign started (for cooldown, optional). */
+  lastSocialCampaignStartDay?: number;
+  /** P2-12: Cumulative CR raised into socialFund tagged by campaign purpose (optional). */
+  socialFundTags?: BaseSocialFundTags;
   /** P2-6b: Busy transport fleets assigned to relocation/lending/relay orders. */
   busyFleets?: BaseBusyTransportFleet[];
   battleMonth?: BaseLifeBattleMonthState;
@@ -5229,12 +5235,34 @@ export interface BaseLifeCampFeedTier {
   peoplePerCr: number;
 }
 
+export type SocialFundCampaignPurpose = 'quoc_phong' | 'cuu_tro' | 'xay_dung';
+
+export type SocialFundCampaignActor = 'commander' | 'government';
+
+export interface BaseSocialFundCampaignState {
+  purpose: SocialFundCampaignPurpose;
+  by: SocialFundCampaignActor;
+  startDay: number;
+  endDay: number;
+  faction?: 'allied' | 'hostile';
+}
+
+export type BaseSocialFundTags = Partial<
+  Record<SocialFundCampaignPurpose, number>
+>;
+
 export interface BaseLifeSocialFundConfig {
   enabled: boolean;
   nameVi: string;
   monthlyPoolPct: number;
   bizDonationPct: number;
   campShareDefaultPct: number;
+  /** P2-12: Social fund campaign ("Kêu gọi ủng hộ") settings */
+  campaignEnabled: boolean;
+  campaignTakePct: number;
+  campaignMonths: number;
+  cooldownMonths: number;
+  refuseBelowWillingness: number;
 }
 
 export interface BaseLifeCampConfig {

@@ -4518,6 +4518,12 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Chỉ huy chuyển {amount} CR từ Quỹ xã hội hóa sang quỹ căn cứ {sector}.',
   'worldNews.residents_social_transfer_gov':
     'Chính quyền {sector} trích {amount} CR từ Quỹ xã hội hóa bù chi phí duy trì.',
+  'worldNews.residents_social_campaign_done':
+    'Kêu gọi ủng hộ ({purpose}) tại {sector} hoàn tất: huy động {amount} CR vào Quỹ xã hội hóa.',
+  'worldNews.residents_social_campaign_refused':
+    'Kêu gọi ủng hộ ({purpose}) tại {sector} không đạt mức sẵn lòng: huy động 0 CR.',
+  'worldNews.residents_social_campaign_cancelled':
+    'Đợt kêu gọi ủng hộ ({purpose}) tại {sector} bị hủy do căn cứ đổi chủ.',
   'worldNews.residents_relocate_ministry':
     'Bộ An dân: di dân {from} → {to} ({fleets} đội, {days} ngày)',
   'worldNews.residents_relocate_ministry_via':
@@ -8802,6 +8808,20 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'baseScreen.residents.social.transferBtn': 'Chuyển vào quỹ',
   'baseScreen.residents.social.transferOk': 'Đã chuyển {amount} CR sang quỹ căn cứ.',
   'baseScreen.residents.social.transferFail': 'Không thể chuyển số tiền này.',
+  'baseScreen.residents.social.poolLine': 'Sức đóng góp năm nay: còn {remaining} / {yearly} CR',
+  'baseScreen.residents.social.campaignBtn': 'Kêu gọi ủng hộ',
+  'baseScreen.residents.social.campaignPurposeLabel': 'Mục đích kêu gọi',
+  'baseScreen.residents.social.campaignPurpose.quoc_phong': 'Quốc phòng',
+  'baseScreen.residents.social.campaignPurpose.cuu_tro': 'Cứu trợ',
+  'baseScreen.residents.social.campaignPurpose.xay_dung': 'Xây dựng',
+  'baseScreen.residents.social.campaignEstimate': 'Ước huy động: ~{amount} CR (mức sẵn lòng {willingness}%)',
+  'baseScreen.residents.social.campaignEstimateRefuse': 'Ước huy động: 0 CR (mức sẵn lòng {willingness}% thấp hơn ngưỡng)',
+  'baseScreen.residents.social.campaignRunning': 'Đang kêu gọi: {purpose} · còn {days} ngày',
+  'baseScreen.residents.social.campaignCooldown': 'Có thể kêu gọi lại sau {months} tháng',
+  'baseScreen.residents.social.campaignDisabled': 'Kêu gọi ủng hộ đang tắt.',
+  'baseScreen.residents.social.campaignStarted': 'Đã phát động kêu gọi ủng hộ: {purpose}.',
+  'baseScreen.residents.social.campaignConfirm': 'Phát động',
+  'baseScreen.residents.social.campaignCancel': 'Đóng',
   'baseScreen.residents.nano.stock': 'Kho nano: {stock} / {cap} NM',
   'baseScreen.residents.nano.mined': 'Khai thác tháng gần nhất: {mined} NM',
   'baseScreen.residents.nano.exchangeBtn': 'Đổi ở Chợ',
@@ -9655,6 +9675,11 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.p211b.camp.monthlyPoolPct': 'Trích ngân sách tháng vào quỹ (%)',
   'admin.p211b.camp.bizDonationPct': 'Doanh nghiệp đóng góp (%)',
   'admin.p211b.camp.campShareDefaultPct': 'Tỷ lệ mặc định chi cho trại (%)',
+  'admin.p211b.camp.campaignEnabled': 'Bật kêu gọi ủng hộ',
+  'admin.p211b.camp.campaignTakePct': 'Tỷ lệ huy động từ sức đóng góp (%)',
+  'admin.p211b.camp.campaignMonths': 'Thời gian kêu gọi (tháng)',
+  'admin.p211b.camp.cooldownMonths': 'Thời gian chờ giữa 2 đợt (tháng)',
+  'admin.p211b.camp.refuseBelowWillingness': 'Ngưỡng từ chối sẵn lòng (0–1)',
   'admin.p211b.camp.happinessPer10': 'Ảnh hưởng Hài lòng / 10% lấp đầy',
   'admin.p211b.camp.supplyDecayPer10': 'Hao hụt tiếp tế / 10% lấp đầy (%)',
   'admin.p211b.camp.deathRatePer10': 'Tỷ lệ tử vong / 10% lấp đầy (%)',

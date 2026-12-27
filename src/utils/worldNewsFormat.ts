@@ -864,6 +864,40 @@ export function formatWorldNewsParts(
                 sector,
                 amount,
               });
+      } else if (
+        resType === 'social_campaign_done' ||
+        resType === 'social_campaign_refused' ||
+        resType === 'social_campaign_cancelled'
+      ) {
+        const rawPurpose = String(params.purpose ?? 'quoc_phong');
+        const purposeKey =
+          rawPurpose === 'cuu_tro'
+            ? 'baseScreen.residents.social.campaignPurpose.cuu_tro'
+            : rawPurpose === 'xay_dung'
+              ? 'baseScreen.residents.social.campaignPurpose.xay_dung'
+              : 'baseScreen.residents.social.campaignPurpose.quoc_phong';
+        const purpose = t(purposeKey);
+        if (resType === 'social_campaign_done') {
+          const amount = Math.max(
+            0,
+            Math.floor(Number(params.amount ?? 0))
+          ).toLocaleString(locale);
+          body = t('worldNews.residents_social_campaign_done', {
+            sector,
+            purpose,
+            amount,
+          });
+        } else if (resType === 'social_campaign_refused') {
+          body = t('worldNews.residents_social_campaign_refused', {
+            sector,
+            purpose,
+          });
+        } else {
+          body = t('worldNews.residents_social_campaign_cancelled', {
+            sector,
+            purpose,
+          });
+        }
       } else if (resType === 'relocate_ministry') {
         const fromId = String(params.fromId ?? entry.sectorId ?? '');
         const toId = String(params.toId ?? '');

@@ -2428,3 +2428,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/components/__tests__/adminUx3a.test.tsx` — P2-11a updated stale `display` tab expected section list (`battle-status-strip`, `player-extra-info`).
 - `src/components/__tests__/adminUx3b.test.tsx` — P2-11a updated stale `battle-rules` count (`5`→`6`), `battle` total (`15`→`16`), and `campaign` total (`10`→`16`).
 - `src/components/__tests__/p2_11a.test.tsx` — P2-11a added 3 jsdom tests for edit effect + live example + save, add/delete custom row, and restore default.
+
+- `src/types/game.ts` — P2-12 added `SocialFundCampaignPurpose`, `SocialFundCampaignActor`, `BaseSocialFundCampaignState`, `BaseSocialFundTags`, optional `BaseLifeState.{socialFundCampaign,lastSocialCampaignStartDay,socialFundTags}`, and `BaseLifeSocialFundConfig.{campaignEnabled,campaignTakePct,campaignMonths,cooldownMonths,refuseBelowWillingness}`.
+- `src/engine/baseLifeConfig.ts` — P2-12 defaulted & sanitized `camp.socialFund` campaign fields (`campaignEnabled`, `campaignTakePct`, `campaignMonths`, `cooldownMonths`, `refuseBelowWillingness`).
+- `src/engine/socialFundCampaign.ts` — P2-12 pure engine (`startCampaign`, `computeSocialCampaignWillingness`, `estimateSocialCampaignOutcome`, `tickSocialFundCampaignsForDay`, `cancelSocialFundCampaignOnLoss`, `runGovernmentAutoSocialCampaigns`, `getSocialCampaignView`) reusing P2-6a yearly pool & social fund.
+- `src/engine/baseLife.ts` — P2-12 sanitized optional social campaign fields on `BaseLifeState` and wired daily campaign resolution + government auto campaigns into `runLifeUpdate`.
+- `src/engine/baseCapture.ts` — P2-12 cancelled running social fund campaign on base capture/loss with base log entry.
+- `src/utils/worldNewsFormat.ts` — P2-12 formatted `social_campaign_done`, `social_campaign_refused`, `social_campaign_cancelled` base logs.
+- `src/store/useGameStore.ts` — P2-12 exposed `startSocialFundCampaign(sectorId, purpose)` action for commander.
+- `src/components/admin/ResidentsAdminBlocks.tsx` — P2-12 added `camp.socialFund` campaign switch & 4 fields with hints and live examples in `BaseLifeCampAdminBlock`.
+- `src/components/base/BaseResidentsEconomyBlocks.tsx` — P2-12 added yearly pool line, `[Kêu gọi ủng hộ]` button with purpose picker + estimate, running line, and cooldown reason to `BaseSocialFundBlock`.
+- `src/components/base/BaseResidentsSection.tsx` — P2-12 passed `loyaltyPct` and `happiness` into `BaseSocialFundBlock`.
+- `src/i18n/vi.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
+- `src/i18n/en.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
+- `src/engine/__tests__/p2_12.test.ts` — P2-12 5 tests (second campaign raises less, cooldown + hostile gov-only, low willingness 0 CR, threat +0.3 for `quoc_phong`, gov auto on besieged poor base).

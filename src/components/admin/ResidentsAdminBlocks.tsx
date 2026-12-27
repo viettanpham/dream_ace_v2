@@ -1220,6 +1220,12 @@ export function BaseLifeCampAdminBlock({ onFlash }: ResidentsBlockProps) {
             checked={camp.socialFund.enabled}
             onChange={(enabled) => patchSocial({ enabled })}
           />
+          <SwitchRow
+            testId="admin-camp-social-campaignEnabled"
+            label={t('admin.p211b.camp.campaignEnabled')}
+            checked={camp.socialFund.campaignEnabled}
+            onChange={(campaignEnabled) => patchSocial({ campaignEnabled })}
+          />
         </div>
         <ResetBtn
           testId="admin-camp-reset"
@@ -1275,6 +1281,84 @@ export function BaseLifeCampAdminBlock({ onFlash }: ResidentsBlockProps) {
           max={100}
           integer={false}
           onCommit={(campShareDefaultPct) => patchSocial({ campShareDefaultPct })}
+        />
+        <NumField
+          testId="admin-camp-social-campaignTakePct"
+          label={t('admin.p211b.camp.campaignTakePct')}
+          hint={
+            lang === 'vi'
+              ? 'Phần trăm sức đóng góp năm còn lại có thể huy động tối đa trong 1 đợt kêu gọi.'
+              : 'Max % of remaining yearly donation pool raised per campaign.'
+          }
+          example={ex(
+            `100.000 CR, 0,6 -> ${fmt(
+              Math.floor((100000 * camp.socialFund.campaignTakePct) / 100 * 0.6),
+              lang
+            )} CR`
+          )}
+          value={camp.socialFund.campaignTakePct}
+          max={100}
+          integer={false}
+          step={1}
+          onCommit={(campaignTakePct) => patchSocial({ campaignTakePct })}
+        />
+        <NumField
+          testId="admin-camp-social-campaignMonths"
+          label={t('admin.p211b.camp.campaignMonths')}
+          hint={
+            lang === 'vi'
+              ? 'Số tháng đợt kêu gọi diễn ra trước khi kết sổ vào Quỹ xã hội hóa.'
+              : 'Months a donation drive runs before paying out.'
+          }
+          example={ex(
+            lang === 'vi'
+              ? `${fmt(camp.socialFund.campaignMonths, lang)} tháng -> ${fmt(camp.socialFund.campaignMonths * 30, lang)} ngày`
+              : `${fmt(camp.socialFund.campaignMonths, lang)} mo -> ${fmt(camp.socialFund.campaignMonths * 30, lang)} days`
+          )}
+          value={camp.socialFund.campaignMonths}
+          min={1}
+          max={24}
+          onCommit={(campaignMonths) => patchSocial({ campaignMonths })}
+        />
+        <NumField
+          testId="admin-camp-social-cooldownMonths"
+          label={t('admin.p211b.camp.cooldownMonths')}
+          hint={
+            lang === 'vi'
+              ? 'Số tháng tối thiểu sau khi phát động mới được kêu gọi đợt tiếp theo.'
+              : 'Minimum months after campaign start before starting another.'
+          }
+          example={ex(
+            lang === 'vi'
+              ? `chờ ${fmt(camp.socialFund.cooldownMonths, lang)} tháng (${fmt(camp.socialFund.cooldownMonths * 30, lang)} ngày)`
+              : `wait ${fmt(camp.socialFund.cooldownMonths, lang)} mo (${fmt(camp.socialFund.cooldownMonths * 30, lang)} days)`
+          )}
+          value={camp.socialFund.cooldownMonths}
+          min={0}
+          max={60}
+          onCommit={(cooldownMonths) => patchSocial({ cooldownMonths })}
+        />
+        <NumField
+          testId="admin-camp-social-refuseBelowWillingness"
+          label={t('admin.p211b.camp.refuseBelowWillingness')}
+          hint={
+            lang === 'vi'
+              ? 'Mức sẵn lòng dưới ngưỡng này thì đợt kêu gọi thu 0 CR.'
+              : 'If willingness is below this threshold, the campaign raises 0 CR.'
+          }
+          example={ex(
+            `< ${fmt(camp.socialFund.refuseBelowWillingness, lang, 2)} (${fmt(
+              camp.socialFund.refuseBelowWillingness * 100,
+              lang,
+              0
+            )}%) -> 0 CR`
+          )}
+          value={camp.socialFund.refuseBelowWillingness}
+          min={0}
+          max={1}
+          integer={false}
+          step={0.05}
+          onCommit={(refuseBelowWillingness) => patchSocial({ refuseBelowWillingness })}
         />
         <NumField
           testId="admin-camp-happinessPer10"

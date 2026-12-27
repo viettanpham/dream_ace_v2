@@ -5,6 +5,10 @@ import {
   getCampOccupancy,
   type SocialFundView,
 } from '../../engine/refugeeCamp';
+import {
+  ALL_SOCIAL_CAMPAIGN_PURPOSES,
+  getSocialCampaignView,
+} from '../../engine/socialFundCampaign';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -12,6 +16,7 @@ import type {
   BaseLifeConfig,
   BaseLifeState,
   RefugeePolicyValue,
+  SocialFundCampaignPurpose,
 } from '../../types/game';
 
 const REFUGEE_POLICIES: readonly RefugeePolicyValue[] = [
@@ -117,15 +122,52 @@ export function BaseRefugeeBlock({
 export function BaseSocialFundBlock({
   sectorId,
   socialView,
+  loyaltyPct,
+  happiness,
 }: {
   sectorId: string;
   socialView: SocialFundView;
+  loyaltyPct?: number;
+  happiness?: number;
 }) {
   const { lang, t } = useI18n();
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  const pilot = useGameStore((s) => s.pilot);
+  const adminConfig = useGameStore((s) => s.adminConfig);
   const transferSocialToBaseFund = useGameStore((s) => s.transferSocialToBaseFund);
+  const startSocialFundCampaign = useGameStore((s) => s.startSocialFundCampaign);
   const [transferAmount, setTransferAmount] = useState<string>('');
   const [transferFeedback, setTransferFeedback] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  const [purpose, setPurpose] = useState<SocialFundCampaignPurpose>('quoc_phong');
+  const [campaignFeedback, setCampaignFeedback] = useState<string | null>(null);
+
+  const campaignView = getSocialCampaignView(
+    pilot,
+    sectorId,
+    adminConfig.baseLife,
+    {
+      baseTypesCfg: adminConfig.baseTypes,
+      worldTimeCfg: adminConfig.worldTime,
+      loyaltyPct,
+      happiness,
+    }
+  );
+  const selectedEstimate = campaignView.estimates[purpose];
+  const purposeLabel = (p: SocialFundCampaignPurpose) =>
+    t(`baseScreen.residents.social.campaignPurpose.${p}` as TranslationKey);
+
+  const handleStartCampaign = () => {
+    const res = startSocialFundCampaign(sectorId, purpose);
+    if (res.ok) {
+      setPickerOpen(false);
+      setCampaignFeedback(
+        t('baseScreen.residents.social.campaignStarted', {
+          purpose: purposeLabel(purpose),
+        })
+      );
+    }
+  };
 
   const handleTransferSocial = () => {
     const amt = Math.floor(Number(transferAmount));
@@ -147,11 +189,20 @@ export function BaseSocialFundBlock({
   };
 
   return (
-    <div className="space-y-2 min-w-0">
+    <div className="space-y-2.5 min-w-0">
       <p className="font-mono-nums break-words">
         {t('baseScreen.residents.social.balance', {
           balance: socialView.balance.toLocaleString(locale),
           inflow: socialView.estimatedTotalInflow.toLocaleString(locale),
+        })}
+      </p>
+      <p
+        data-testid="residents-social-pool-line"
+        className="font-mono-nums text-slate-200 break-words"
+      >
+        {t('baseScreen.residents.social.poolLine', {
+          remaining: socialView.remainingPool.toLocaleString(locale),
+          yearly: socialView.yearlyPool.toLocaleString(locale),
         })}
       </p>
       <p className="font-mono-nums text-slate-300">
@@ -159,6 +210,116 @@ export function BaseSocialFundBlock({
           pct: Math.round(socialView.campSharePct).toLocaleString(locale),
         })}
       </p>
+
+      {/* P2-12: Social fund campaign ("Kêu gọi ủng hộ") */}
+      <div
+        data-testid="residents-social-campaign"
+        className="rounded border border-slate-800 bg-slate-900/50 p-2.5 space-y-2 min-w-0"
+      >
+        {campaignView.active && (
+          <p
+            data-testid="residents-social-campaign-running"
+            className="text-xs font-medium text-teal-200 break-words"
+          >
+            {t('baseScreen.residents.social.campaignRunning', {
+              purpose: purposeLabel(campaignView.active.purpose),
+              days: campaignView.remainingDays.toLocaleString(locale),
+            })}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <button
+            type="button"
+            data-testid="residents-social-campaign-open-btn"
+            disabled={!campaignView.canStart}
+            onClick={() => {
+              setPickerOpen((prev) => !prev);
+              setCampaignFeedback(null);
+            }}
+            className="min-h-[44px] px-3 rounded border border-teal-500/60 bg-teal-500/15 hover:bg-teal-500/25 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-teal-100 cursor-pointer shrink-0"
+          >
+            {t('baseScreen.residents.social.campaignBtn')}
+          </button>
+          {campaignView.disabledReason === 'cooldown' && (
+            <span
+              data-testid="residents-social-campaign-cooldown"
+              className="text-xs text-slate-300 break-words"
+            >
+              {t('baseScreen.residents.social.campaignCooldown', {
+                months: campaignView.cooldownRemainingMonths.toLocaleString(locale),
+              })}
+            </span>
+          )}
+          {campaignView.disabledReason === 'disabled' && (
+            <span className="text-xs text-slate-400 break-words">
+              {t('baseScreen.residents.social.campaignDisabled')}
+            </span>
+          )}
+        </div>
+
+        {pickerOpen && campaignView.canStart && (
+          <div
+            data-testid="residents-social-campaign-picker"
+            className="space-y-2 pt-2 border-t border-slate-800 min-w-0"
+          >
+            <label className="flex flex-col gap-1 min-w-0">
+              <span className="text-xs text-slate-300">
+                {t('baseScreen.residents.social.campaignPurposeLabel')}
+              </span>
+              <select
+                data-testid="residents-social-campaign-purpose"
+                value={purpose}
+                onChange={(e) =>
+                  setPurpose(e.target.value as SocialFundCampaignPurpose)
+                }
+                className="w-full min-h-[44px] rounded border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100"
+              >
+                {ALL_SOCIAL_CAMPAIGN_PURPOSES.map((p) => (
+                  <option key={p} value={p}>
+                    {purposeLabel(p)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p
+              data-testid="residents-social-campaign-estimate"
+              className="text-xs font-mono-nums text-slate-200 break-words"
+            >
+              {selectedEstimate.refused
+                ? t('baseScreen.residents.social.campaignEstimateRefuse', {
+                    willingness: Math.round(selectedEstimate.willingness * 100),
+                  })
+                : t('baseScreen.residents.social.campaignEstimate', {
+                    amount: selectedEstimate.estimatedCr.toLocaleString(locale),
+                    willingness: Math.round(selectedEstimate.willingness * 100),
+                  })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="residents-social-campaign-confirm-btn"
+                onClick={handleStartCampaign}
+                className="min-h-[44px] px-4 rounded border border-teal-500/70 bg-teal-500/20 hover:bg-teal-500/30 text-xs font-semibold text-teal-100 cursor-pointer"
+              >
+                {t('baseScreen.residents.social.campaignConfirm')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerOpen(false)}
+                className="min-h-[44px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer"
+              >
+                {t('baseScreen.residents.social.campaignCancel')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {campaignFeedback && (
+          <p className="text-xs text-slate-300 break-words">{campaignFeedback}</p>
+        )}
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-end gap-2 min-w-0">
         <label className="flex-1 min-w-0 flex flex-col gap-1">
           <span className="text-slate-300">

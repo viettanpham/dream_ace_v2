@@ -4515,6 +4515,12 @@ export const EN_TRANSLATIONS = {
     'Commander transferred {amount} CR from Social Fund to {sector} base fund.',
   'worldNews.residents_social_transfer_gov':
     '{sector} government drew {amount} CR from Social Fund to cover upkeep.',
+  'worldNews.residents_social_campaign_done':
+    'Social fund drive ({purpose}) at {sector} finished: raised {amount} CR.',
+  'worldNews.residents_social_campaign_refused':
+    'Social fund drive ({purpose}) at {sector} fell below willingness threshold: raised 0 CR.',
+  'worldNews.residents_social_campaign_cancelled':
+    'Social fund drive ({purpose}) at {sector} was cancelled when the base changed hands.',
   'worldNews.residents_relocate_ministry':
     'Ministry of Civil Affairs: relocate {from} → {to} ({fleets} fleets, {days} days)',
   'worldNews.residents_relocate_ministry_via':
@@ -8807,6 +8813,20 @@ export const EN_TRANSLATIONS = {
   'baseScreen.residents.social.transferBtn': 'Move to base fund',
   'baseScreen.residents.social.transferOk': 'Moved {amount} CR to the base fund.',
   'baseScreen.residents.social.transferFail': 'Cannot transfer that amount.',
+  'baseScreen.residents.social.poolLine': 'Yearly contribution pool: {remaining} / {yearly} CR left',
+  'baseScreen.residents.social.campaignBtn': 'Call for donations',
+  'baseScreen.residents.social.campaignPurposeLabel': 'Campaign purpose',
+  'baseScreen.residents.social.campaignPurpose.quoc_phong': 'Defense',
+  'baseScreen.residents.social.campaignPurpose.cuu_tro': 'Relief',
+  'baseScreen.residents.social.campaignPurpose.xay_dung': 'Construction',
+  'baseScreen.residents.social.campaignEstimate': 'Est. raised: ~{amount} CR (willingness {willingness}%)',
+  'baseScreen.residents.social.campaignEstimateRefuse': 'Est. raised: 0 CR (willingness {willingness}% below threshold)',
+  'baseScreen.residents.social.campaignRunning': 'Running drive: {purpose} · {days} days left',
+  'baseScreen.residents.social.campaignCooldown': 'Can call again in {months} months',
+  'baseScreen.residents.social.campaignDisabled': 'Donation campaigns are disabled.',
+  'baseScreen.residents.social.campaignStarted': 'Started donation drive: {purpose}.',
+  'baseScreen.residents.social.campaignConfirm': 'Start drive',
+  'baseScreen.residents.social.campaignCancel': 'Close',
   'baseScreen.residents.nano.stock': 'Nano stock: {stock} / {cap} NM',
   'baseScreen.residents.nano.mined': 'Mined last month: {mined} NM',
   'baseScreen.residents.nano.exchangeBtn': 'Exchange at Market',
@@ -9659,6 +9679,11 @@ export const EN_TRANSLATIONS = {
   'admin.p211b.camp.monthlyPoolPct': 'Monthly budget pool (%)',
   'admin.p211b.camp.bizDonationPct': 'Business donation (%)',
   'admin.p211b.camp.campShareDefaultPct': 'Default camp share (%)',
+  'admin.p211b.camp.campaignEnabled': 'Enable donation campaigns',
+  'admin.p211b.camp.campaignTakePct': 'Pool share taken per campaign (%)',
+  'admin.p211b.camp.campaignMonths': 'Campaign duration (months)',
+  'admin.p211b.camp.cooldownMonths': 'Cooldown between campaigns (months)',
+  'admin.p211b.camp.refuseBelowWillingness': 'Refuse below willingness (0–1)',
   'admin.p211b.camp.happinessPer10': 'Happiness per 10% occupancy',
   'admin.p211b.camp.supplyDecayPer10': 'Supply decay per 10% (%)',
   'admin.p211b.camp.deathRatePer10': 'Death rate per 10% (%)',

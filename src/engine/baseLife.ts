@@ -75,6 +75,10 @@ import {
   runDailyCampStep,
 } from './refugeeCamp';
 import {
+  runGovernmentAutoSocialCampaigns,
+  tickSocialFundCampaignsForDay,
+} from './socialFundCampaign';
+import {
   runDailyRelocationStep,
   runMinistryAutoRelocation,
 } from './relocation';
@@ -925,6 +929,59 @@ export function sanitizeBaseLifeState(
       ? clamp(src.campSharePct, 0, 100)
       : undefined;
   const campShareManual = src.campShareManual === true ? true : undefined;
+  let socialFundCampaign: BaseLifeState['socialFundCampaign'] = undefined;
+  if (src.socialFundCampaign && typeof src.socialFundCampaign === 'object') {
+    const rawC = src.socialFundCampaign as Partial<
+      NonNullable<BaseLifeState['socialFundCampaign']>
+    >;
+    const validPurpose =
+      rawC.purpose === 'quoc_phong' ||
+      rawC.purpose === 'cuu_tro' ||
+      rawC.purpose === 'xay_dung';
+    const validBy = rawC.by === 'commander' || rawC.by === 'government';
+    if (
+      validPurpose &&
+      validBy &&
+      typeof rawC.startDay === 'number' &&
+      Number.isFinite(rawC.startDay) &&
+      typeof rawC.endDay === 'number' &&
+      Number.isFinite(rawC.endDay)
+    ) {
+      const startDay = Math.max(0, Math.floor(rawC.startDay));
+      const endDay = Math.max(startDay, Math.floor(rawC.endDay));
+      const faction =
+        rawC.faction === 'allied' || rawC.faction === 'hostile'
+          ? rawC.faction
+          : undefined;
+      socialFundCampaign = {
+        purpose: rawC.purpose!,
+        by: rawC.by!,
+        startDay,
+        endDay,
+        ...(faction !== undefined ? { faction } : {}),
+      };
+    }
+  }
+  const lastSocialCampaignStartDay =
+    typeof src.lastSocialCampaignStartDay === 'number' &&
+    Number.isFinite(src.lastSocialCampaignStartDay) &&
+    src.lastSocialCampaignStartDay >= 0
+      ? Math.floor(src.lastSocialCampaignStartDay)
+      : undefined;
+  let socialFundTags: BaseLifeState['socialFundTags'] = undefined;
+  if (src.socialFundTags && typeof src.socialFundTags === 'object') {
+    const rawTags = src.socialFundTags as Record<string, unknown>;
+    const cleanedTags: NonNullable<BaseLifeState['socialFundTags']> = {};
+    for (const k of ['quoc_phong', 'cuu_tro', 'xay_dung'] as const) {
+      const v = rawTags[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanedTags[k] = Math.round(v);
+      }
+    }
+    if (Object.keys(cleanedTags).length > 0) {
+      socialFundTags = cleanedTags;
+    }
+  }
   let busyFleets: BaseLifeState['busyFleets'] = undefined;
   if (Array.isArray(src.busyFleets) && src.busyFleets.length > 0) {
     const cleanedBusy: NonNullable<BaseLifeState['busyFleets']> = [];
@@ -974,6 +1031,11 @@ export function sanitizeBaseLifeState(
     ...(socialFundPoolYear !== undefined ? { socialFundPoolYear } : {}),
     ...(campSharePct !== undefined ? { campSharePct } : {}),
     ...(campShareManual !== undefined ? { campShareManual } : {}),
+    ...(socialFundCampaign !== undefined ? { socialFundCampaign } : {}),
+    ...(lastSocialCampaignStartDay !== undefined
+      ? { lastSocialCampaignStartDay }
+      : {}),
+    ...(socialFundTags !== undefined ? { socialFundTags } : {}),
     ...(busyFleets !== undefined ? { busyFleets } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
@@ -3141,6 +3203,34 @@ export function runLifeUpdate(
       ).pilot;
     }
   }
+
+  // P2-12 ITEM 2 & 3: Daily social fund campaign resolution + government auto campaigns (both factions)
+  const campaignTickRes = tickSocialFundCampaignsForDay(
+    pilotAfterBases,
+    safeDay,
+    cfg,
+    {
+      nodes,
+      baseTypesCfg,
+      worldTimeCfg,
+      skipWorldNewsAppend: true,
+    }
+  );
+  pilotAfterBases = campaignTickRes.pilot;
+  if (campaignTickRes.news.length > 0) {
+    emittedNews.push(...campaignTickRes.news);
+  }
+  const govCampaignRes = runGovernmentAutoSocialCampaigns(
+    pilotAfterBases,
+    safeDay,
+    cfg,
+    {
+      nodes,
+      baseTypesCfg,
+      worldTimeCfg,
+    }
+  );
+  pilotAfterBases = govCampaignRes.pilot;
 
   const fleetTickRes = tickFleetsForDayWithEvents(
     pilotAfterBases,

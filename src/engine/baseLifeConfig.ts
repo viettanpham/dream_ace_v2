@@ -625,6 +625,11 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
       monthlyPoolPct: 3,
       bizDonationPct: 2,
       campShareDefaultPct: 70,
+      campaignEnabled: true,
+      campaignTakePct: 35,
+      campaignMonths: 1,
+      cooldownMonths: 3,
+      refuseBelowWillingness: 0.1,
     },
     happinessPer10Pct: -1,
     supplyDecayPer10Pct: 5,
@@ -2390,6 +2395,11 @@ export const DEFAULT_BASE_LIFE_CAMP_CONFIG: BaseLifeCampConfig = {
     monthlyPoolPct: 3,
     bizDonationPct: 2,
     campShareDefaultPct: 70,
+    campaignEnabled: true,
+    campaignTakePct: 35,
+    campaignMonths: 1,
+    cooldownMonths: 3,
+    refuseBelowWillingness: 0.1,
   },
   happinessPer10Pct: -1,
   supplyDecayPer10Pct: 5,
@@ -2454,6 +2464,34 @@ export function sanitizeBaseLifeCampConfig(
         def.socialFund.campShareDefaultPct,
         0,
         100
+      ),
+      campaignEnabled:
+        typeof sfRaw.campaignEnabled === 'boolean'
+          ? sfRaw.campaignEnabled
+          : def.socialFund.campaignEnabled,
+      campaignTakePct: clampFloat(
+        sfRaw.campaignTakePct,
+        def.socialFund.campaignTakePct,
+        0,
+        100
+      ),
+      campaignMonths: clampInt(
+        sfRaw.campaignMonths,
+        def.socialFund.campaignMonths,
+        1,
+        24
+      ),
+      cooldownMonths: clampInt(
+        sfRaw.cooldownMonths,
+        def.socialFund.cooldownMonths,
+        0,
+        60
+      ),
+      refuseBelowWillingness: clampFloat(
+        sfRaw.refuseBelowWillingness,
+        def.socialFund.refuseBelowWillingness,
+        0,
+        1
       ),
     },
     happinessPer10Pct: clampFloat(
