@@ -2390,3 +2390,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/vi.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
 - src/i18n/en.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
 - src/components/__tests__/baseResidentsP29.test.tsx — P2-9 new 5-test suite (summary text, tax slider + auto + heavy warn, refugee select + camp visibility, market preview === engine result, enemy read-only zero controls)
+- src/components/base/BuildingCard.tsx — P2-8 new building card (name by bậc, `Lv x/max · Bậc I..V`, jobs `filled/total` + `"Thiếu nhân lực"`, effects `now → next`, non-zero CR/NM/WP cost, days, `[Xây]`/`[Nâng cấp]`/`[Nâng bậc]`, locked reasons, enemy read-only)
+- src/components/base/BaseBuildingsTab.tsx — P2-8 header (slots, running `n/crews`, base level, MK), 7 category filter chips, `BuildingCard` grid, enemy intel read-only mode, and commander WP shortfall confirm dialog
+- src/engine/baseBuildingsEngine.ts — P2-8 optional `useCommanderWp`/`commanderWp`/`wpShortfall` in `canBuild`/`startBaseBuild` (default false; auto-build never uses it) and 50% refund/cleanup of `buildWpCommanderPaid`
+- src/engine/baseLife.ts — P2-8 preserve optional `buildWpCommanderPaid` in building state sanitizer (save v16 unchanged)
+- src/types/game.ts — P2-8 added optional `buildWpCommanderPaid?: number` on `BaseLifeBuildingState`
+- src/store/useGameStore.ts — P2-8 forwarded optional `{ useCommanderWp?: boolean }` and `wpShortfall`/`requiredMk`/`nmCost`/`wpCost` in `startBuild`
+- src/i18n/vi.ts — P2-8 added building header, category chips, card, WP confirm, enemy intel, and missing `eff.*` labels
+- src/i18n/en.ts — P2-8 added building header, category chips, card, WP confirm, enemy intel, and missing `eff.*` labels
+- src/components/__tests__/baseBuildingsP28.test.tsx — P2-8 new 5-test suite (chip filter, `Nâng bậc` NM/WP, locked reason, commander WP confirm pays shortfall, cancel changes nothing)
+- src/engine/__tests__/autoBuild1a.test.ts — P2-8 ITEM 0 fixed stale test 4 (include lent `fleetGroups` in ceiling check and verify base repair fee against base damaged pools)
+- src/components/__tests__/baseScreenV2Br23.test.tsx — P2-8 ITEM 0 fixed stale tests (a) (`forces_old` -> `forces`) and (d) (expand `base-buildings-toggle-all`)
+- src/components/__tests__/baseUi1.test.tsx — P2-8 ITEM 0 fixed stale tests (1), (2) (open `overview_info`), and (6) (mark `legendSeen: true` before checking briefing modal close)

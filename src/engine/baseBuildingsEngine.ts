@@ -240,6 +240,8 @@ export interface CanBuildOptions {
   payer?: BaseBuildPayer;
   commanderCredits?: number;
   nationWp?: number;
+  commanderWp?: number;
+  useCommanderWp?: boolean;
   nmStock?: number;
   nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   travelCfg?: Partial<TravelConfig> | null;
@@ -250,6 +252,7 @@ export interface CanBuildResult {
   ok: boolean;
   reason?: BuildingCheckReason;
   requiredMk?: number;
+  wpShortfall?: number;
   cost: number;
   nmCost: number;
   wpCost: number;
@@ -262,6 +265,7 @@ export interface BaseBuildActionResult {
   ok: boolean;
   reason?: BuildingCheckReason;
   requiredMk?: number;
+  wpShortfall?: number;
   cost?: number;
   nmCost?: number;
   wpCost?: number;
@@ -671,8 +675,23 @@ export function canBuild(
       typeof options?.nationWp === 'number' && Number.isFinite(options.nationWp)
         ? Math.max(0, Math.floor(options.nationWp))
         : 0;
-    if (baseWp + nationWp < wpCost) {
-      return { ok: false, reason: 'not_enough_wp', ...resultMeta };
+    const shortfall = wpCost - baseWp - nationWp;
+    if (shortfall > 0) {
+      const cmdrWp =
+        options?.useCommanderWp &&
+        options?.faction === 'allied' &&
+        typeof options.commanderWp === 'number' &&
+        Number.isFinite(options.commanderWp)
+          ? Math.max(0, Math.floor(options.commanderWp))
+          : 0;
+      if (!options?.useCommanderWp || options?.faction !== 'allied' || cmdrWp < shortfall) {
+        return {
+          ok: false,
+          reason: 'not_enough_wp',
+          wpShortfall: shortfall,
+          ...resultMeta,
+        };
+      }
     }
   }
 
@@ -692,6 +711,7 @@ export function startBaseBuild(
   dayOverride?: number,
   options?: {
     allowAnyFaction?: boolean;
+    useCommanderWp?: boolean;
     nationBuffsCfg?: Partial<NationBuffsConfig> | null;
   }
 ): BaseBuildActionResult {
@@ -724,6 +744,10 @@ export function startBaseBuild(
       : st.faction === 'hostile'
         ? Math.max(0, Math.floor(pilot.enemyFaction?.fundWp ?? 0))
         : 0;
+  const commanderWpAvailable =
+    st.faction === 'allied'
+      ? Math.max(0, Math.floor(pilot.warPoints ?? 0))
+      : 0;
   const admBaseMods = getBaseAdmiralMods(pilot, sectorId);
   const check = canBuild(life, buildingId, cfg, day, {
     baseType: node.baseType,
@@ -731,6 +755,8 @@ export function startBaseBuild(
     payer,
     commanderCredits: pilot.credits,
     nationWp: nationWpAvailable,
+    commanderWp: commanderWpAvailable,
+    useCommanderWp: options?.useCommanderWp === true,
     ...(typeof life.nmStock === 'number' ? { nmStock: life.nmStock } : {}),
     nationBuffsCfg: options?.nationBuffsCfg,
     admiralBuildTimePct:
@@ -741,6 +767,7 @@ export function startBaseBuild(
       ok: false,
       reason: check.reason,
       ...(check.requiredMk !== undefined ? { requiredMk: check.requiredMk } : {}),
+      ...(check.wpShortfall !== undefined ? { wpShortfall: check.wpShortfall } : {}),
       cost: check.cost,
       nmCost: check.nmCost,
       wpCost: check.wpCost,
@@ -752,7 +779,14 @@ export function startBaseBuild(
 
   const baseWpBefore = Math.max(0, Math.floor(life.fundWp ?? 0));
   const wpFromBase = Math.min(baseWpBefore, check.wpCost);
-  const wpFromNation = Math.max(0, check.wpCost - wpFromBase);
+  const wpFromNation = Math.min(
+    nationWpAvailable,
+    Math.max(0, check.wpCost - wpFromBase)
+  );
+  const wpFromCommander =
+    options?.useCommanderWp === true && st.faction === 'allied'
+      ? Math.max(0, check.wpCost - wpFromBase - wpFromNation)
+      : 0;
 
   const doneDay = day + check.days;
   const idx = life.buildings.findIndex((b) => b.id === buildingId);
@@ -764,6 +798,7 @@ export function startBaseBuild(
     ...(check.nmCost > 0 ? { buildNmCost: check.nmCost } : {}),
     ...(check.wpCost > 0 ? { buildWpCost: check.wpCost } : {}),
     ...(wpFromNation > 0 ? { buildWpNationPaid: wpFromNation } : {}),
+    ...(wpFromCommander > 0 ? { buildWpCommanderPaid: wpFromCommander } : {}),
   };
   const nextBuildings: BaseLifeBuildingState[] =
     idx >= 0
@@ -841,6 +876,14 @@ export function startBaseBuild(
     ...pilot,
     credits:
       payer === 'commander' ? pilot.credits - check.cost : pilot.credits,
+    ...(wpFromCommander > 0
+      ? {
+          warPoints: Math.max(
+            0,
+            Math.floor(pilot.warPoints ?? 0) - wpFromCommander
+          ),
+        }
+      : {}),
     ...(wpFromNation > 0 && st.faction === 'allied'
       ? { nationWp: Math.max(0, Math.floor(pilot.nationWp ?? 0) - wpFromNation) }
       : {}),
@@ -926,9 +969,14 @@ export function cancelBaseBuild(
     paidWp,
     Math.max(0, Math.round(active.buildWpNationPaid ?? 0))
   );
-  const paidWpBase = Math.max(0, paidWp - paidWpNation);
+  const paidWpCommander = Math.min(
+    Math.max(0, paidWp - paidWpNation),
+    Math.max(0, Math.round(active.buildWpCommanderPaid ?? 0))
+  );
+  const paidWpBase = Math.max(0, paidWp - paidWpNation - paidWpCommander);
   const refundWpBase = Math.round(paidWpBase * 0.5);
   const refundWpNation = Math.round(paidWpNation * 0.5);
+  const refundWpCommander = Math.round(paidWpCommander * 0.5);
   const paidNm = Math.max(0, Math.round(active.buildNmCost ?? 0));
   const refundNm = Math.round(paidNm * 0.5);
 
@@ -947,6 +995,7 @@ export function cancelBaseBuild(
         buildNmCost: _nm,
         buildWpCost: _wp,
         buildWpNationPaid: _wpn,
+        buildWpCommanderPaid: _wpc,
         ...rest
       } = b;
       nextBuildings.push({
@@ -1007,6 +1056,9 @@ export function cancelBaseBuild(
         : {}),
       ...(refundWpNation > 0
         ? { nationWp: Math.round((pilot.nationWp ?? 0) + refundWpNation) }
+        : {}),
+      ...(refundWpCommander > 0
+        ? { warPoints: Math.round((pilot.warPoints ?? 0) + refundWpCommander) }
         : {}),
       ...(nextNationLedger !== undefined
         ? { nationLedger: nextNationLedger }
@@ -1070,6 +1122,7 @@ export function completeFinishedBuildingsForLife(
       buildNmCost: _nm,
       buildWpCost: _wp,
       buildWpNationPaid: _wpn,
+      buildWpCommanderPaid: _wpc,
       ...rest
     } = b;
     return {

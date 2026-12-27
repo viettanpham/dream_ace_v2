@@ -268,6 +268,12 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       b.buildWpNationPaid >= 0
         ? Math.round(b.buildWpNationPaid)
         : undefined;
+    const buildWpCommanderPaid =
+      typeof b.buildWpCommanderPaid === 'number' &&
+      Number.isFinite(b.buildWpCommanderPaid) &&
+      b.buildWpCommanderPaid >= 0
+        ? Math.round(b.buildWpCommanderPaid)
+        : undefined;
     out.push({
       id,
       level,
@@ -279,6 +285,7 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       ...(buildNmCost !== undefined ? { buildNmCost } : {}),
       ...(buildWpCost !== undefined ? { buildWpCost } : {}),
       ...(buildWpNationPaid !== undefined ? { buildWpNationPaid } : {}),
+      ...(buildWpCommanderPaid !== undefined ? { buildWpCommanderPaid } : {}),
     });
   }
   return out;

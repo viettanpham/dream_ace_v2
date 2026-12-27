@@ -1,33 +1,37 @@
 import {
   AlertTriangle,
-  Anchor,
   ArrowDown,
   ArrowUp,
-  Building2,
-  Home,
-  Maximize2,
-  Package,
-  Shield,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
-import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
+import {
+  DEFAULT_BASE_BUILDINGS,
+  getBuildingDisplayName,
+} from '../../data/baseBuildings';
 import {
   type BuildingCheckReason,
   canBuild,
+  getBaseBuildCrews,
   getStaffUsage,
   getUsedBuildSlots,
 } from '../../engine/baseBuildingsEngine';
 import type { BaseEconomyPayer } from '../../engine/baseEconomy';
 import { getGovernmentStatus } from '../../engine/baseGovernment';
+import { getBaseJobsView } from '../../engine/baseJobs';
 import {
   sanitizeAutoBuildConfig,
   sanitizeAutoBuildPolicyConfig,
   sanitizeBaseLifeConfig,
 } from '../../engine/baseLifeConfig';
-import { formatMkLabel } from '../../engine/baseTypes';
+import {
+  formatMkLabel,
+  getBaseLevel,
+  getBaseMk,
+} from '../../engine/baseTypes';
 import { getBaseBuildSlots } from '../../engine/capitalScale';
+import { canSeeIntel, getEnemyIntelLevel } from '../../engine/enemyFaction';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -37,14 +41,13 @@ import type {
   BaseGovPolicyId,
   BaseLifeBuildingDef,
   BaseLifeBuildingEffects,
-  BaseLifeBuildingState,
   BaseLifeConfig,
   BaseLifeState,
   BaseRuntimeState,
   PilotAccount,
   SectorDefinition,
 } from '../../types/game';
-import { formatWorldDuration } from '../../utils/worldClockView';
+import { BuildingCard, renderBuildingIcon } from './BuildingCard';
 
 export interface BaseBuildingsTabProps {
   sector: SectorDefinition;
@@ -67,22 +70,41 @@ const HIDDEN_DIALOG_REASONS = new Set<BuildingCheckReason>([
   'unknown_building',
 ]);
 
-function renderBuildingIcon(id: string) {
-  const cls = 'w-4 h-4 text-teal-300 shrink-0';
-  switch (id) {
-    case 'khu_dan_cu':
-      return <Home className={cls} />;
-    case 'ben_tau':
-      return <Anchor className={cls} />;
-    case 'kho_tiep_te':
-      return <Package className={cls} />;
-    case 'mo_rong':
-      return <Maximize2 className={cls} />;
-    case 'doanh_trai':
-      return <Shield className={cls} />;
-    default:
-      return <Building2 className={cls} />;
-  }
+type BuildingCategoryFilter =
+  | 'all'
+  | 'core'
+  | 'economy'
+  | 'welfare'
+  | 'military'
+  | 'logistics'
+  | 'capital';
+
+const CATEGORY_FILTERS: readonly BuildingCategoryFilter[] = [
+  'all',
+  'core',
+  'economy',
+  'welfare',
+  'military',
+  'logistics',
+  'capital',
+];
+
+function matchesBuildingCategory(
+  def: BaseLifeBuildingDef | undefined,
+  category: BuildingCategoryFilter
+): boolean {
+  if (category === 'all') return true;
+  if (!def) return false;
+  if (category === 'capital') return def.capitalOnly === true;
+  return def.category === category;
+}
+
+interface PendingWpConfirm {
+  buildingId: string;
+  payer: BaseEconomyPayer;
+  shortfall: number;
+  name: string;
+  fromDialog: boolean;
 }
 
 function signedVal(n: number): string {
@@ -230,11 +252,17 @@ export function BaseBuildingsTab({
   const [buildDialogOpen, setBuildDialogOpen] = useState(false);
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] =
+    useState<BuildingCategoryFilter>('all');
+  const [pendingWpConfirm, setPendingWpConfirm] =
+    useState<PendingWpConfirm | null>(null);
 
   useEffect(() => {
     setBuildDialogOpen(false);
     setResultMsg(null);
     setDialogError(null);
+    setCategoryFilter('all');
+    setPendingWpConfirm(null);
   }, [sector.id]);
 
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig.baseLife);
@@ -256,6 +284,24 @@ export function BaseBuildingsTab({
     );
   }
 
+  const isEnemy = baseState.faction === 'hostile';
+  const intelLevel = getEnemyIntelLevel(pilot, sector.id);
+  if (isEnemy && !canSeeIntel('baseBuildings', intelLevel, adminConfig)) {
+    return (
+      <div
+        data-testid="base-buildings-tab"
+        className="rounded-lg border border-slate-800 bg-[#0D1320] p-4 min-w-0"
+      >
+        <p
+          data-testid="buildings-enemy-intel-locked"
+          className="text-sm text-slate-300 break-words"
+        >
+          {t('baseScreen.buildings.enemyIntelLocked')}
+        </p>
+      </div>
+    );
+  }
+
   const catalog: readonly BaseLifeBuildingDef[] =
     baseLifeCfg.buildings.catalog.length > 0
       ? baseLifeCfg.buildings.catalog
@@ -268,6 +314,20 @@ export function BaseBuildingsTab({
   const totalSlots = getBaseBuildSlots(life, sector.baseType, baseLifeCfg);
 
   const isAllied = baseState.faction === 'allied';
+  const nationWpAvailable = isAllied
+    ? Math.max(0, Math.floor(pilot.nationWp ?? 0))
+    : isEnemy
+      ? Math.max(0, Math.floor(pilot.enemyFaction?.fundWp ?? 0))
+      : 0;
+  const commanderWp = Math.max(0, Math.floor(pilot.warPoints ?? 0));
+  const baseLevel = getBaseLevel(life);
+  const baseMkLabel = formatMkLabel(getBaseMk(life));
+  const jobsView = getBaseJobsView(life, sector.baseType, baseLifeCfg, {
+    baseTypesCfg: adminConfig.baseTypes,
+    baseTypeVariant: sector.baseTypeVariant,
+    happiness: life.happiness,
+  });
+
   const govStatus = isAllied
     ? getGovernmentStatus(
         pilot,
@@ -312,41 +372,127 @@ export function BaseBuildingsTab({
       if (aRun === 0) return (a.doneDay ?? 0) - (b.doneDay ?? 0);
       return 0;
     });
+  const filteredBuildings = slottedBuildings.filter((b) =>
+    matchesBuildingCategory(catalogMap.get(b.id), categoryFilter)
+  );
   const usedSlots = getUsedBuildSlots(life);
   const emptySlots = Math.max(0, totalSlots - usedSlots);
+  const runningCount = life.buildings.filter(
+    (b) => b.doneDay !== null && b.doneDay !== undefined
+  ).length;
+  const crewsTotal = govStatus
+    ? govStatus.crewsTotal
+    : getBaseBuildCrews(life, sector.baseType, baseLifeCfg);
 
   const rawWorldDay = pilot.worldClock?.worldDay ?? 0;
   const floorWorldDay = Math.max(0, Math.floor(rawWorldDay));
 
-  const getBuildingName = (def: BaseLifeBuildingDef | undefined, id: string) =>
-    def ? (lang === 'en' ? def.nameEn : def.nameVi) : id;
+  const getBuildingName = (
+    def: BaseLifeBuildingDef | undefined,
+    id: string,
+    level = 1
+  ) =>
+    def
+      ? lang === 'en'
+        ? def.nameEn
+        : getBuildingDisplayName(def, Math.max(1, level))
+      : id;
 
-  const handleUpgrade = (buildingId: string) => {
+  const tryStartManualBuild = (
+    buildingId: string,
+    payer: BaseEconomyPayer,
+    fromDialog: boolean
+  ) => {
     const def = catalogMap.get(buildingId);
-    const res = startBuild(sector.id, buildingId, 'base');
+    const existing = life.buildings.find((b) => b.id === buildingId);
+    const bName = getBuildingName(def, buildingId, existing?.level ?? 1);
+    const res = startBuild(sector.id, buildingId, payer);
     if (res.ok) {
+      if (fromDialog) {
+        setDialogError(null);
+        setBuildDialogOpen(false);
+      }
       setResultMsg({
         ok: true,
-        text: t('baseScreen.buildings.resultStarted', {
-          name: getBuildingName(def, buildingId),
-        }),
+        text: t('baseScreen.buildings.resultStarted', { name: bName }),
+      });
+      return;
+    }
+    if (
+      isAllied &&
+      res.reason === 'not_enough_wp' &&
+      typeof res.wpShortfall === 'number' &&
+      res.wpShortfall > 0
+    ) {
+      if (commanderWp >= res.wpShortfall) {
+        setPendingWpConfirm({
+          buildingId,
+          payer,
+          shortfall: res.wpShortfall,
+          name: bName,
+          fromDialog,
+        });
+        return;
+      }
+      const errText = t('baseScreen.buildings.reasonWpCommanderNotEnough', {
+        wp: res.wpShortfall.toLocaleString(locale),
+        balance: commanderWp.toLocaleString(locale),
+      });
+      if (fromDialog) setDialogError(errText);
+      setResultMsg({ ok: false, text: errText });
+      return;
+    }
+    const errText = mapBuildingReason(res.reason, t, res.requiredMk);
+    if (fromDialog) setDialogError(errText);
+    setResultMsg({ ok: false, text: errText });
+  };
+
+  const handleConfirmCommanderWp = () => {
+    if (!pendingWpConfirm) return;
+    const { buildingId, payer, name, fromDialog } = pendingWpConfirm;
+    const res = startBuild(sector.id, buildingId, payer, {
+      useCommanderWp: true,
+    });
+    setPendingWpConfirm(null);
+    if (res.ok) {
+      if (fromDialog) {
+        setDialogError(null);
+        setBuildDialogOpen(false);
+      }
+      setResultMsg({
+        ok: true,
+        text: t('baseScreen.buildings.resultStarted', { name }),
       });
     } else {
-      setResultMsg({
-        ok: false,
-        text: mapBuildingReason(res.reason, t, res.requiredMk),
-      });
+      const errText =
+        res.reason === 'not_enough_wp' &&
+        typeof res.wpShortfall === 'number' &&
+        res.wpShortfall > 0
+          ? t('baseScreen.buildings.reasonWpCommanderNotEnough', {
+              wp: res.wpShortfall.toLocaleString(locale),
+              balance: commanderWp.toLocaleString(locale),
+            })
+          : mapBuildingReason(res.reason, t, res.requiredMk);
+      if (fromDialog) setDialogError(errText);
+      setResultMsg({ ok: false, text: errText });
     }
   };
 
+  const handleUpgrade = (buildingId: string) => {
+    if (isEnemy) return;
+    tryStartManualBuild(buildingId, 'base', false);
+  };
+
   const handleCancel = (buildingId: string) => {
+    if (isEnemy) return;
     const def = catalogMap.get(buildingId);
+    const existing = life.buildings.find((b) => b.id === buildingId);
     const res = cancelBuild(sector.id, buildingId);
     if (res.ok) {
       setResultMsg({
         ok: true,
         text: t('baseScreen.buildings.resultCancelled', {
-          name: getBuildingName(def, buildingId),
+          name: getBuildingName(def, buildingId, existing?.level ?? 1),
         }),
       });
     } else {
@@ -358,22 +504,8 @@ export function BaseBuildingsTab({
   };
 
   const handleDialogBuild = (buildingId: string, payer: BaseEconomyPayer) => {
-    const def = catalogMap.get(buildingId);
-    const res = startBuild(sector.id, buildingId, payer);
-    if (res.ok) {
-      setDialogError(null);
-      setResultMsg({
-        ok: true,
-        text: t('baseScreen.buildings.resultStarted', {
-          name: getBuildingName(def, buildingId),
-        }),
-      });
-      setBuildDialogOpen(false);
-    } else {
-      const errText = mapBuildingReason(res.reason, t, res.requiredMk);
-      setDialogError(errText);
-      setResultMsg({ ok: false, text: errText });
-    }
+    if (isEnemy) return;
+    tryStartManualBuild(buildingId, payer, true);
   };
 
   // Catalog entries shown in the "+ Xây" dialog
@@ -389,17 +521,27 @@ export function BaseBuildingsTab({
       }
       const baseCheck = canBuild(life, def.id, baseLifeCfg, floorWorldDay, {
         baseType: sector.baseType,
+        faction: baseState.faction,
         payer: 'base',
         commanderCredits: pilot.credits,
+        nationWp: nationWpAvailable,
+        ...(typeof life.nmStock === 'number' ? { nmStock: life.nmStock } : {}),
         nationBuffsCfg: adminConfig.nationBuffs,
       });
-      if (!baseCheck.ok && baseCheck.reason && HIDDEN_DIALOG_REASONS.has(baseCheck.reason)) {
+      if (
+        !baseCheck.ok &&
+        baseCheck.reason &&
+        HIDDEN_DIALOG_REASONS.has(baseCheck.reason)
+      ) {
         return null;
       }
       const cmdCheck = canBuild(life, def.id, baseLifeCfg, floorWorldDay, {
         baseType: sector.baseType,
+        faction: baseState.faction,
         payer: 'commander',
         commanderCredits: pilot.credits,
+        nationWp: nationWpAvailable,
+        ...(typeof life.nmStock === 'number' ? { nmStock: life.nmStock } : {}),
         nationBuffsCfg: adminConfig.nationBuffs,
       });
       return { def, baseCheck, cmdCheck };
@@ -416,18 +558,40 @@ export function BaseBuildingsTab({
 
   return (
     <div data-testid="base-buildings-tab" className="space-y-4 min-w-0">
-      {/* Top staff, slot & government policy box */}
-      <div className="rounded-lg border border-slate-800 bg-[#0D1320] px-4 py-3 space-y-2.5 min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm min-w-0">
-          <span
-            data-testid="buildings-staff-line"
-            className="font-mono-nums text-slate-200 font-medium break-words"
-          >
-            {t('baseScreen.buildings.staffLine', {
-              needed: staffUsage.needed.toLocaleString(locale),
-              available: staffUsage.available.toLocaleString(locale),
-            })}
-          </span>
+      {/* Top header: slots, running n/crews, base level, MK, staff & government policy box */}
+      <div className="rounded-lg border border-slate-800 bg-[#0D1320] px-3.5 sm:px-4 py-3 space-y-2.5 min-w-0">
+        <div
+          data-testid="buildings-header-stats"
+          className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm min-w-0"
+        >
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <span
+              data-testid="buildings-base-level-mk"
+              className="font-mono-nums text-slate-100 font-semibold break-words"
+            >
+              {t('baseScreen.buildings.headerBaseLevel', {
+                level: baseLevel.toLocaleString(locale),
+                mk: baseMkLabel,
+              })}
+            </span>
+            <span
+              data-testid="buildings-running-line"
+              className="font-mono-nums text-amber-200 font-medium shrink-0"
+            >
+              {t('baseScreen.buildings.headerRunning', {
+                busy: runningCount.toLocaleString(locale),
+                total: crewsTotal.toLocaleString(locale),
+              })}
+            </span>
+            {isEnemy && (
+              <span
+                data-testid="buildings-enemy-readonly-badge"
+                className="rounded border border-rose-500/50 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-200 shrink-0"
+              >
+                {t('baseScreen.buildings.enemyReadOnlyBadge')}
+              </span>
+            )}
+          </div>
           <span
             data-testid="buildings-slots-line"
             className="font-mono-nums text-teal-300 font-semibold shrink-0"
@@ -435,6 +599,18 @@ export function BaseBuildingsTab({
             {t('baseScreen.buildings.slotsLine', {
               used: usedSlots.toLocaleString(locale),
               total: totalSlots.toLocaleString(locale),
+            })}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
+          <span
+            data-testid="buildings-staff-line"
+            className="font-mono-nums text-slate-200 font-medium break-words"
+          >
+            {t('baseScreen.buildings.staffLine', {
+              needed: staffUsage.needed.toLocaleString(locale),
+              available: staffUsage.available.toLocaleString(locale),
             })}
           </span>
         </div>
@@ -686,94 +862,49 @@ export function BaseBuildingsTab({
         )}
       </div>
 
+      {/* Category filter chips */}
+      <div
+        data-testid="buildings-category-chips"
+        className="flex flex-wrap gap-2 min-w-0"
+      >
+        {CATEGORY_FILTERS.map((cat) => {
+          const active = categoryFilter === cat;
+          return (
+            <button
+              key={cat}
+              type="button"
+              data-testid={`buildings-chip-${cat}`}
+              aria-pressed={active}
+              onClick={() => setCategoryFilter(cat)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                active
+                  ? 'border-teal-400 bg-teal-500/20 text-teal-100'
+                  : 'border-slate-700 bg-[#0D1320] hover:bg-slate-800/80 text-slate-300'
+              }`}
+            >
+              {t(`baseScreen.buildings.cat.${cat}` as TranslationKey)}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Slot cards grid: 1 col phone, 2-3 cols PC */}
       <div
         data-testid="buildings-slots-grid"
         className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0"
       >
-        {slottedBuildings.map((inst) => {
+        {filteredBuildings.length === 0 &&
+          (isEnemy || categoryFilter !== 'all' || emptySlots <= 0) && (
+            <p
+              data-testid="buildings-category-empty"
+              className="col-span-full text-xs text-slate-400 py-3"
+            >
+              {t('baseScreen.buildings.catEmpty')}
+            </p>
+          )}
 
+        {filteredBuildings.map((inst) => {
           const def = catalogMap.get(inst.id);
-          const name = getBuildingName(def, inst.id);
-          const maxLevel = def?.maxLevel ?? Math.max(1, inst.level);
-          const isInProgress =
-            inst.doneDay !== null && inst.doneDay !== undefined;
-
-          // In-progress card
-          if (isInProgress) {
-            const doneDay = inst.doneDay as number;
-            const remainingDays = Math.max(0, doneDay - rawWorldDay);
-            const totalDays = Math.max(
-              0.01,
-              typeof inst.buildDays === 'number' &&
-                Number.isFinite(inst.buildDays) &&
-                inst.buildDays > 0
-                ? inst.buildDays
-                : estimateTotalBuildDays(life, baseLifeCfg)
-            );
-            const progressPct = Math.max(
-              0,
-              Math.min(
-                100,
-                Math.round(((totalDays - remainingDays) / totalDays) * 100)
-              )
-            );
-            const durationText = formatWorldDuration(remainingDays, lang);
-
-            return (
-              <div
-                key={inst.id}
-                data-testid={`building-card-${inst.id}`}
-                className="rounded-lg border border-amber-500/40 bg-[#0D1320] p-4 flex flex-col justify-between gap-3 min-w-0"
-              >
-                <div className="space-y-2 min-w-0">
-                  <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {renderBuildingIcon(inst.id)}
-                      <h3 className="text-sm font-bold text-slate-100 truncate">
-                        {name}
-                      </h3>
-                    </div>
-                    <span className="text-xs font-mono-nums text-slate-400 shrink-0">
-                      {t('baseScreen.buildings.levelBadge', {
-                        level: inst.level,
-                        max: maxLevel,
-                      })}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1 min-w-0">
-                    <p
-                      data-testid={`building-progress-text-${inst.id}`}
-                      className="text-xs text-amber-300 font-medium"
-                    >
-                      {t('baseScreen.buildings.inProgressText', {
-                        duration: durationText,
-                      })}
-                    </p>
-                    <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
-                      <div
-                        data-testid={`building-progress-bar-${inst.id}`}
-                        className="h-full bg-amber-400 transition-all"
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  data-testid={`building-cancel-btn-${inst.id}`}
-                  onClick={() => handleCancel(inst.id)}
-                  className="min-h-[44px] w-full px-3 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer"
-                >
-                  {t('baseScreen.buildings.cancelBtn')}
-                </button>
-              </div>
-            );
-          }
-
-          // Built card
           const perLevelStaff = Math.max(
             0,
             def?.staffPerLevel ?? baseLifeCfg.buildings.staffPerLevel ?? 0
@@ -782,14 +913,6 @@ export function BaseBuildingsTab({
           const cardAllocatedStaff = Math.round(
             cardNeededStaff * staffUsage.share
           );
-          const currentEffect =
-            def && inst.level > 0
-              ? def.effectsByLevel[
-                  Math.min(inst.level, def.effectsByLevel.length) - 1
-                ]
-              : undefined;
-          const effectLine = formatBuildingEffectLine(currentEffect, t, inst.id);
-
           const upgradeCheck = canBuild(
             life,
             inst.id,
@@ -797,113 +920,53 @@ export function BaseBuildingsTab({
             floorWorldDay,
             {
               baseType: sector.baseType,
+              faction: baseState.faction,
               payer: 'base',
               commanderCredits: pilot.credits,
+              nationWp: nationWpAvailable,
+              ...(typeof life.nmStock === 'number'
+                ? { nmStock: life.nmStock }
+                : {}),
               nationBuffsCfg: adminConfig.nationBuffs,
             }
           );
-          const isMaxLevel =
-            inst.level >= maxLevel || upgradeCheck.reason === 'max_level';
 
           return (
-            <div
+            <BuildingCard
               key={inst.id}
-              data-testid={`building-card-${inst.id}`}
-              className="rounded-lg border border-slate-800 bg-[#0D1320] p-4 flex flex-col justify-between gap-3 min-w-0"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center justify-between gap-2 min-w-0">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {renderBuildingIcon(inst.id)}
-                    <h3 className="text-sm font-bold text-slate-100 truncate">
-                      {name}
-                    </h3>
-                    {inst.prebuilt && (
-                      <span
-                        data-testid={`building-prebuilt-tag-${inst.id}`}
-                        className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 shrink-0"
-                      >
-                        {t('baseScreen.buildings.prebuiltTag')}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-xs font-mono-nums text-teal-300 font-semibold shrink-0">
-                    {t('baseScreen.buildings.levelBadge', {
-                      level: inst.level,
-                      max: maxLevel,
-                    })}
-                  </span>
-                </div>
-
-                <p className="text-xs font-mono-nums text-slate-400">
-                  {t('baseScreen.buildings.cardStaff', {
-                    allocated: cardAllocatedStaff.toLocaleString(locale),
-                    needed: cardNeededStaff.toLocaleString(locale),
-                  })}
-                </p>
-
-                <p className="text-xs text-slate-200 break-words">{effectLine}</p>
-              </div>
-
-              <div className="space-y-1.5 min-w-0">
-                {isAllied && life.gov?.pinned === inst.id && (
-                  <span
-                    data-testid={`building-pinned-badge-${inst.id}`}
-                    className="inline-block rounded border border-amber-400/60 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-200"
-                  >
-                    {t('baseScreen.buildings.pinnedBadge')}
-                  </span>
-                )}
-                <div className="flex flex-wrap gap-2 min-w-0">
-                  <button
-                    type="button"
-                    data-testid={`building-upgrade-btn-${inst.id}`}
-                    disabled={!upgradeCheck.ok}
-                    onClick={() => handleUpgrade(inst.id)}
-                    className="min-h-[44px] flex-1 min-w-[140px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                  >
-                    {isMaxLevel
-                      ? t('baseScreen.buildings.maxLevelBtn')
-                      : t('baseScreen.buildings.upgradeBtn', {
-                          cost: upgradeCheck.cost.toLocaleString(locale),
-                          days: upgradeCheck.days,
-                        })}
-                  </button>
-                  {isAllied &&
-                    (life.gov?.pinned === inst.id ? (
-                      <button
-                        type="button"
-                        data-testid={`building-unpin-btn-${inst.id}`}
-                        onClick={() => pinBaseBuild(sector.id, null)}
-                        className="min-h-[44px] px-3 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
-                      >
-                        {t('baseScreen.buildings.unpinBtn')}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        data-testid={`building-pin-btn-${inst.id}`}
-                        onClick={() => pinBaseBuild(sector.id, inst.id)}
-                        className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
-                      >
-                        {t('baseScreen.buildings.pinBtn')}
-                      </button>
-                    ))}
-                </div>
-                {!upgradeCheck.ok && !isMaxLevel && (
-                  <p
-                    data-testid={`building-upgrade-reason-${inst.id}`}
-                    className="text-xs text-slate-400"
-                  >
-                    {mapBuildingReason(upgradeCheck.reason, t, upgradeCheck.requiredMk)}
-                  </p>
-                )}
-              </div>
-            </div>
+              buildingId={inst.id}
+              def={def}
+              inst={inst}
+              check={upgradeCheck}
+              jobAlloc={jobsView.byBuildingId[inst.id]}
+              fallbackStaffAllocated={cardAllocatedStaff}
+              fallbackStaffNeeded={cardNeededStaff}
+              rawWorldDay={rawWorldDay}
+              estimatedTotalDays={estimateTotalBuildDays(life, baseLifeCfg)}
+              isAllied={isAllied}
+              isPinned={life.gov?.pinned === inst.id}
+              readOnly={isEnemy}
+              commanderWp={commanderWp}
+              lang={lang}
+              locale={locale}
+              t={t}
+              reasonText={
+                !upgradeCheck.ok && upgradeCheck.reason !== 'max_level'
+                  ? mapBuildingReason(
+                      upgradeCheck.reason,
+                      t,
+                      upgradeCheck.requiredMk
+                    )
+                  : null
+              }
+              onAction={handleUpgrade}
+              onCancel={handleCancel}
+              onPin={(id) => pinBaseBuild(sector.id, id)}
+            />
           );
         })}
 
-        {emptySlots > 0 && (
+        {!isEnemy && categoryFilter === 'all' && emptySlots > 0 && (
           <div
             data-testid="building-empty-slots-card"
             role="button"
@@ -1079,6 +1142,53 @@ export function BaseBuildingsTab({
                 })}
               </ul>
             )}
+          </div>
+        </div>
+      )}
+      {/* WP shortfall confirmation dialog */}
+      {pendingWpConfirm && (
+        <div
+          data-testid="buildings-wp-confirm-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('baseScreen.buildings.wpConfirmTitle')}
+          className="fixed inset-0 z-[70] bg-black/80 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-lg border border-amber-500/50 bg-[#0D1320] p-4 space-y-3 min-w-0">
+            <h2 className="text-sm font-bold text-slate-100 break-words">
+              {t('baseScreen.buildings.wpConfirmTitle')}
+            </h2>
+            <p
+              data-testid="buildings-wp-confirm-message"
+              className="text-sm text-amber-200 break-words"
+            >
+              {t('baseScreen.buildings.wpConfirmMessage', {
+                wp: pendingWpConfirm.shortfall.toLocaleString(locale),
+              })}
+            </p>
+            <p className="text-xs font-mono-nums text-slate-300 break-words">
+              {t('baseScreen.buildings.wpConfirmBalance', {
+                balance: commanderWp.toLocaleString(locale),
+              })}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="buildings-wp-confirm-cancel"
+                onClick={() => setPendingWpConfirm(null)}
+                className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                {t('baseScreen.buildings.wpConfirmCancel')}
+              </button>
+              <button
+                type="button"
+                data-testid="buildings-wp-confirm-yes"
+                onClick={handleConfirmCommanderWp}
+                className="min-h-[44px] px-4 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
+              >
+                {t('baseScreen.buildings.wpConfirmYes')}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -999,7 +999,8 @@ interface GameStoreState {
   startBuild: (
     sectorId: string,
     buildingId: string,
-    payer?: BaseEconomyPayer
+    payer?: BaseEconomyPayer,
+    opts?: { useCommanderWp?: boolean }
   ) => Omit<BaseBuildActionResult, 'pilot'>;
   cancelBuild: (
     sectorId: string,
@@ -4767,7 +4768,7 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: true };
       },
 
-      startBuild: (sectorId, buildingId, payer = 'base') => {
+      startBuild: (sectorId, buildingId, payer = 'base', opts) => {
         const state = get();
         const res = startBaseBuild(
           state.pilot,
@@ -4776,7 +4777,10 @@ export const useGameStore = create<GameStoreState>()(
           payer,
           state.adminConfig.baseLife,
           undefined,
-          { nationBuffsCfg: state.adminConfig.nationBuffs }
+          {
+            nationBuffsCfg: state.adminConfig.nationBuffs,
+            ...(opts?.useCommanderWp ? { useCommanderWp: true } : {}),
+          }
         );
         if (res.ok && res.pilot) {
           soundFx.playConfirm();
@@ -4784,6 +4788,8 @@ export const useGameStore = create<GameStoreState>()(
           return {
             ok: true,
             cost: res.cost,
+            nmCost: res.nmCost,
+            wpCost: res.wpCost,
             days: res.days,
             payer: res.payer,
           };
@@ -4791,7 +4797,15 @@ export const useGameStore = create<GameStoreState>()(
         return {
           ok: false,
           reason: res.reason,
+          ...(res.requiredMk !== undefined
+            ? { requiredMk: res.requiredMk }
+            : {}),
+          ...(res.wpShortfall !== undefined
+            ? { wpShortfall: res.wpShortfall }
+            : {}),
           ...(res.cost !== undefined ? { cost: res.cost } : {}),
+          ...(res.nmCost !== undefined ? { nmCost: res.nmCost } : {}),
+          ...(res.wpCost !== undefined ? { wpCost: res.wpCost } : {}),
           ...(res.days !== undefined ? { days: res.days } : {}),
         };
       },

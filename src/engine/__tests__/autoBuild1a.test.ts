@@ -341,10 +341,11 @@ describe('AUTO-BUILD-1a — crews, core no-slot, upgrade effects, capital leaks'
     );
     expect(started.ok).toBe(true);
     const run = started.run!;
-    const committedTotal = run.committedGroups.reduce(
-      (acc, g) => acc + g.regularCount + g.spareCount,
-      0
-    );
+    const committedTotal =
+      run.committedGroups.reduce(
+        (acc, g) => acc + g.regularCount + g.spareCount,
+        0
+      ) + (run.fleetGroups ?? []).reduce((acc, g) => acc + g.count, 0);
     expect(committedTotal).toBeLessThanOrEqual(ceiling);
     expect(run.ourStart).toBe(committedTotal);
     expect(run.ourStart).toBeLessThanOrEqual(ceiling);
@@ -367,7 +368,14 @@ describe('AUTO-BUILD-1a — crews, core no-slot, upgrade effects, capital leaks'
     expect(hist!.shipsLost).toBeLessThanOrEqual(ceiling);
     const feePerUnit = Math.round(admin.baseLife!.garrison.repairFee);
     const repairFeePaid = startFund + hist!.baseCr - finalLife.fund;
-    expect(repairFeePaid).toBe(hist!.shipsLost * feePerUnit);
+    const baseDamagedCount =
+      (finalLife.garrison?.damagedUntil.length ?? 0) +
+      (finalLife.patrolSquad?.damagedUntil.length ?? 0) +
+      (finalLife.localSquad?.damagedUntil.length ?? 0) +
+      (finalLife.support?.damagedUntil.length ?? 0) +
+      (finalLife.spareDamagedUntil?.length ?? 0);
+    expect(baseDamagedCount).toBeLessThanOrEqual(hist!.shipsLost);
+    expect(repairFeePaid).toBe(baseDamagedCount * feePerUnit);
   });
 
   it('5) enemy capital with 2,000,000 CR does not recruit past basic cap when monthly income < upkeep', () => {

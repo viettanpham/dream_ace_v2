@@ -458,6 +458,7 @@ export interface BaseLifeBuildingState {
   buildNmCost?: number;
   buildWpCost?: number;
   buildWpNationPaid?: number;
+  buildWpCommanderPaid?: number;
 }
 
 export type BaseMissionKind =

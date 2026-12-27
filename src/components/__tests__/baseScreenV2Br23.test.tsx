@@ -123,7 +123,7 @@ describe('TASK BR-23 — Base screen v2 part 1', () => {
       container.querySelector('[data-testid="base-header-shield-value"]')
     ).not.toBeNull();
 
-    // Default open: active_ops (when any) and forces_old; manager/history closed
+    // Default open: active_ops (when any) and forces; manager/history closed
     expect(
       container
         .querySelector('[data-testid="base-section-toggle-active_ops"]')
@@ -131,7 +131,7 @@ describe('TASK BR-23 — Base screen v2 part 1', () => {
     ).toBe('true');
     expect(
       container
-        .querySelector('[data-testid="base-section-toggle-forces_old"]')
+        .querySelector('[data-testid="base-section-toggle-forces"]')
         ?.getAttribute('aria-expanded')
     ).toBe('true');
     expect(
@@ -475,6 +475,14 @@ describe('TASK BR-23 — Base screen v2 part 1', () => {
         ) as HTMLButtonElement
       ).click();
     });
+    const toggleAllBuildings = container.querySelector<HTMLButtonElement>(
+      '[data-testid="base-buildings-toggle-all"]'
+    );
+    if (toggleAllBuildings) {
+      act(() => {
+        toggleAllBuildings.click();
+      });
+    }
 
     const expectedTestIds = [
       'base-screen-overlay',
