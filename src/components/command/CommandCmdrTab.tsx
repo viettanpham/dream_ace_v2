@@ -44,6 +44,7 @@ import {
 import { CommandCmdrByBase } from './CommandCmdrByBase';
 import { CommandCmdrByFleet } from './CommandCmdrByFleet';
 import { buildCmdrBaseGroups } from './cmdrPlaces';
+import { CommandCmdrBattleLog } from './CommandCmdrBattleLog';
 import { CommandCmdrFleetDetail } from './CommandCmdrFleetDetail';
 import { CommandCmdrFundingBox } from './CommandCmdrFundingBox';
 
@@ -72,6 +73,10 @@ export function CommandCmdrTab() {
   const [dispatchDraft, setDispatchDraft] = useState<TaskForceDispatchDraft | null>(
     null
   );
+  const [battleLogOpenRequest, setBattleLogOpenRequest] = useState<{
+    seq: number;
+    fleetId: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!pendingTaskForceDraft) return;
@@ -376,6 +381,13 @@ export function CommandCmdrTab() {
             setListViewMode('byFleet');
             setDispatchOpen(true);
           }}
+          onOpenBattleLog={(fleetId) => {
+            setSelectedFleetId(null);
+            setBattleLogOpenRequest((prev) => ({
+              seq: (prev?.seq ?? 0) + 1,
+              fleetId,
+            }));
+          }}
         />
       ) : (
         <>
@@ -645,6 +657,12 @@ export function CommandCmdrTab() {
             formatAdmiral={formatAdmiral}
             onOpenBuyGear={openBuyGear}
             onOpenFleetDetail={setSelectedFleetId}
+          />
+
+          {/* FLEET-LOG-2: Collapsible battle log block */}
+          <CommandCmdrBattleLog
+            pilot={pilot}
+            openRequest={battleLogOpenRequest}
           />
         </>
       )}

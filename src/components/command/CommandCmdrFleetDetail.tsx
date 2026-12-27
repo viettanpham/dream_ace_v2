@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CornerDownLeft,
   Navigation,
+  ScrollText,
   Shield,
   ShoppingCart,
   Swords,
@@ -27,6 +28,7 @@ import {
 import {
   getFleetCommandSeatInfo,
   getFleetGearCap,
+  queryFleetBattleLog,
   recallFleet,
   sanitizeFleetRanksConfig,
 } from '../../engine/fleets';
@@ -46,6 +48,7 @@ import type {
   PilotAccount,
 } from '../../types/game';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
+import { BattleLogCardList, BattleLogTable } from './CommandCmdrBattleLog';
 import { formatCmdrError } from './CommandCmdrDialogs';
 import type { TaskForceDispatchDraft } from './CommandCmdrDispatch';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
@@ -74,6 +77,7 @@ export interface CommandCmdrFleetDetailProps {
   onBack: () => void;
   onOpenBuyGear: (fleetId: string) => void;
   onOpenDispatch?: (draft: TaskForceDispatchDraft) => void;
+  onOpenBattleLog?: (fleetId: string) => void;
 }
 
 
@@ -128,6 +132,7 @@ export function CommandCmdrFleetDetail({
   onBack,
   onOpenBuyGear,
   onOpenDispatch,
+  onOpenBattleLog,
 }: CommandCmdrFleetDetailProps) {
   const { lang, t } = useI18n();
   const setFleetSelfFight = useGameStore((s) => s.setFleetSelfFight);
@@ -144,6 +149,10 @@ export function CommandCmdrFleetDetail({
   const selfFightView = useMemo(
     () => getFleetSelfFightView(pilot, fleet, adminConfig),
     [pilot, fleet, adminConfig]
+  );
+  const recentFleetBattles = useMemo(
+    () => queryFleetBattleLog(pilot, { fleetId: fleet.id }).rows.slice(0, 5),
+    [pilot, fleet.id]
   );
 
   const taskForceView = useMemo(() => {
@@ -1161,6 +1170,58 @@ export function CommandCmdrFleetDetail({
             );
           })}
         </div>
+      </section>
+
+      {/* FLEET-LOG-2 ITEM 3 — Battles of this fleet (last 5 rows) */}
+      <section
+        data-testid="cmdr-detail-battle-log-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+            <ScrollText
+              className="w-4 h-4 shrink-0 text-amber-300"
+              aria-hidden="true"
+            />
+            <span className="break-words">
+              {t('command.cmdr.battleLog.fleetTitle')}
+            </span>
+          </h3>
+          {onOpenBattleLog && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-battle-log-all-btn"
+              onClick={() => onOpenBattleLog(fleet.id)}
+              className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer whitespace-nowrap"
+            >
+              {t('command.cmdr.battleLog.viewAll')}
+            </button>
+          )}
+        </div>
+
+        {recentFleetBattles.length === 0 ? (
+          <p
+            data-testid="cmdr-detail-battle-log-empty"
+            className="text-xs text-slate-400"
+          >
+            {t('command.cmdr.battleLog.emptyFleet')}
+          </p>
+        ) : (
+          <>
+            <div className="hidden md:block">
+              <BattleLogTable
+                rows={recentFleetBattles}
+                testIdPrefix="cmdr-detail-battle-row"
+              />
+            </div>
+            <div className="md:hidden">
+              <BattleLogCardList
+                rows={recentFleetBattles}
+                testIdPrefix="cmdr-detail-battle-card"
+              />
+            </div>
+          </>
+        )}
       </section>
 
       {/* ITEM 5 — Status-appropriate actions */}

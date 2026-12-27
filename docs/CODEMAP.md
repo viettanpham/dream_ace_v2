@@ -2477,3 +2477,11 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/store/useGameStore.ts` — FLEET-LOG-1 passed manual battle metadata (`won`, `battleType`, `cr`, `wp`, `exp`) into `settlePostBattleFleetLosses` in `finalizeBattleOutcome`.
 - `src/engine/__tests__/cmdr1d2.test.ts` — FLEET-LOG-1 ITEM 0b updated 3 stale P2-5 base-borrowing test expectations without changing engine logic.
 - `src/engine/__tests__/fleetLog1.test.ts` — FLEET-LOG-1 5 unit tests (win/loss & exact split rewards, task force name kept after recall, 500 battles survive 250 movement lines, filters/order/totals, legacy save-16 entry compatibility).
+- `src/components/command/CommandCmdrBattleLog.tsx` — FLEET-LOG-2 collapsible `"Nhật ký chiến trường"` block (`CommandCmdrBattleLog`, `BattleLogTable`, `BattleLogCardList`, `BattleRewardChips`, `BattleResultLabel`, `getFleetBattleColorClass`: 5 filters, CR/WP/EXP totals w/ `Coins`/`Award`/`Sparkles`, `THẮNG`/`THUA` text, 50-row paging, PC table / phone cards, deterministic dark-theme fleet colours).
+- `src/components/command/CommandCmdrFleetDetail.tsx` — FLEET-LOG-2 added `"Chiến trường của hạm này"` section (last 5 rows via shared table/card components) and `"Xem tất cả"` button triggering `onOpenBattleLog(fleet.id)`.
+- `src/components/command/CommandCmdrTab.tsx` — FLEET-LOG-2 mounted `<CommandCmdrBattleLog />` below escort settings and wired `battleLogOpenRequest` from fleet detail `"Xem tất cả"`.
+- `src/i18n/vi.ts` — FLEET-LOG-2 added `command.cmdr.battleLog.*` Vietnamese strings.
+- `src/i18n/en.ts` — FLEET-LOG-2 added `command.cmdr.battleLog.*` English strings.
+- `src/engine/__tests__/cmdr1d.test.ts` — FLEET-LOG-2 ITEM 0b updated stale P2-5 fill-order expectations in test (c) (`fl_cmdr_posted` borrowed before `fl_nat_help`, national helpers lent before base top-up).
+- `src/components/__tests__/fleetLog2.test.tsx` — FLEET-LOG-2 4 jsdom tests (collapse/expand + 50-row paging + totals + THẮNG/THUA, filters narrow rows & totals, deterministic fleet colour across remounts, fleet detail 5 rows + `"Xem tất cả"` filtered jump).
+
