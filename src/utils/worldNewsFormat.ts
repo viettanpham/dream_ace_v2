@@ -929,6 +929,23 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'cruise_missile': {
+      const intercepted = Number(params.intercepted ?? 0) === 1;
+      if (intercepted) {
+        body = t('worldNews.cruise_missile_intercepted', {
+          sector,
+          other,
+        });
+      } else {
+        body = t('worldNews.cruise_missile_hit', {
+          sector,
+          other,
+          shieldDmg: Number(params.shieldDmg ?? 0).toLocaleString(locale),
+          hpDmg: Number(params.hpDmg ?? 0).toLocaleString(locale),
+        });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

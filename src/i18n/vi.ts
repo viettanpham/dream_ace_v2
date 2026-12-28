@@ -915,6 +915,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'log.capitalDefenseStart': 'Thủ đô {capital} · {steps}',
   'log.capitalSkillCast':
     'Thủ đô {capital}: [{skill}] gây {damage} sát thương lên {targets} mục tiêu',
+  'log.baseSkillsStart': 'Căn cứ {base}: kỹ năng căn cứ hoạt động: {skills}',
+  'log.baseSkillCast': 'Căn cứ {base}: [{skill}] {detail}',
   'log.guardianOverlordMode': '{actor} kích hoạt {mode} — {text}',
   'log.guardianRewardSkipped': 'Phần thưởng {item} chưa có trong game — bỏ qua',
   'log.buffApplied': '{actor} kích hoạt {skill} (-{spCost} SP).',
@@ -8358,6 +8360,10 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'worldNews.world_op_end': '[{nation}] Chiến dịch {op} tại {sector} đã kết thúc',
   'worldNews.residents_base_settle': '+{count} cư dân định cư tại {sector}',
   'worldNews.residents_nation_settle': 'Định cư năm {year}: +{total} cư dân',
+  'worldNews.cruise_missile_hit':
+    'Tên lửa hành trình từ {sector} đánh trúng {other} (Khiên -{shieldDmg}, HP -{hpDmg})',
+  'worldNews.cruise_missile_intercepted':
+    'Tên lửa hành trình từ {sector} bắn tới {other} đã bị phòng không đánh chặn',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -10125,6 +10131,99 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.mysteryBox.nanoRangeTitle': 'Lượng nano theo bậc (T1–T5 NM)',
   'admin.mysteryBox.nanoRangeHint': 'Dải số lượng NM nhận được khi mở hòm nano theo bậc rơi ra.',
   'admin.mysteryBox.nanoTierLabel': 'Bậc T{tier} (min ~ max)',
+  'baseScreen.buildings.combatSkillLine': 'Kỹ năng chiến đấu: [{name}] {effect}',
+  'baseScreen.buildings.combatSkillLocked':
+    'Kỹ năng chiến đấu: [{name}] (mở ở bậc {bac})',
+  'baseScreen.firepower.title': 'Hỏa lực căn cứ ({count} kỹ năng)',
+  'baseScreen.firepower.empty': 'Chưa có kỹ năng chiến đấu căn cứ đang hoạt động.',
+  'baseScreen.firepower.typeMult': 'Hệ số loại căn cứ: ×{mult}',
+  'baseScreen.cruise.title': 'Tên lửa hành trình (Lv.{level} · Bậc {bac})',
+  'baseScreen.cruise.statusReady': 'Sẵn sàng',
+  'baseScreen.cruise.statusOff': 'Đang tắt',
+  'baseScreen.cruise.cooldownDays': 'Hồi chiêu còn {days} ngày',
+  'baseScreen.cruise.costLine': 'Chi phí: {cost} NM (kho: {stock} NM)',
+  'baseScreen.cruise.rangeLine': 'Tầm bắn: {hops} chặng',
+  'baseScreen.cruise.dmgLine': 'Sát thương: {pct}% (HP + Khiên tối đa)',
+  'baseScreen.cruise.launchBtn': 'Phóng',
+  'baseScreen.cruise.selectTargetTitle': 'Chọn mục tiêu tên lửa hành trình',
+  'baseScreen.cruise.hopsBadge': '{hops} chặng',
+  'baseScreen.cruise.targetHp': 'HP {pct}%',
+  'baseScreen.cruise.targetShield': 'Khiên {pct}%',
+  'baseScreen.cruise.besiegedTag': 'Đang bị công thành',
+  'baseScreen.cruise.aaTag': 'Phòng không {pct}%',
+  'baseScreen.cruise.confirmPrompt':
+    'Xác nhận phóng tên lửa hành trình vào {target}? Chi phí {cost} NM.',
+  'baseScreen.cruise.targetMeta': 'HP {hpPct}% · Khiên {shieldPct}% · {hops} chặng',
+  'baseScreen.cruise.interceptWarn':
+    'Mục tiêu có phòng không: {pct}% cơ hội đánh chặn (vẫn tốn NM).',
+  'baseScreen.cruise.confirmBtn': 'Xác nhận phóng',
+  'baseScreen.cruise.cancelBtn': 'Đóng',
+  'baseScreen.cruise.reasonDisabled': 'Tên lửa hành trình đang tắt trong cấu hình.',
+  'baseScreen.cruise.reasonNoBuilding': 'Căn cứ chưa xây bệ tên lửa hành trình.',
+  'baseScreen.cruise.reasonNotAllied': 'Chỉ có thể phóng từ căn cứ phe ta.',
+  'baseScreen.cruise.reasonNotEnoughNm': 'Không đủ NM (cần {cost} NM).',
+  'baseScreen.cruise.reasonOutOfRange': 'Mục tiêu ngoài tầm bắn hoặc không hợp lệ.',
+  'baseScreen.cruise.reasonNoTargets':
+    'Không có căn cứ địch nào trong tầm {hops} chặng.',
+  'baseScreen.cruise.reasonUnavailable': 'Không thể phóng tên lửa lúc này.',
+  'baseScreen.cruise.resultHit':
+    'Tên lửa đã đánh trúng {target}: Khiên -{shield}, HP -{hp}.',
+  'baseScreen.cruise.resultIntercepted':
+    'Tên lửa nhắm vào {target} đã bị phòng không đánh chặn (đã tiêu {nm} NM).',
+  'prestage.baseSkills.ally': 'Kỹ năng căn cứ phe ta: {list}',
+  'prestage.baseSkills.enemy': 'Kỹ năng căn cứ địch: {list}',
+  'prestage.baseSkills.enemyCountOnly': 'Kỹ năng căn cứ địch: {count} kỹ năng',
+  'admin.baselifeSection.combatSkills.title': 'Kỹ năng căn cứ',
+  'admin.baselifeSection.combatSkills.desc':
+    '18 kỹ năng chiến đấu của công trình căn cứ (áp dụng như nhau cho cả hai phe).',
+  'admin.baselifeSection.cruiseMissile.title': 'Tên lửa hành trình',
+  'admin.baselifeSection.cruiseMissile.desc':
+    'Tầm bắn, sát thương, hồi chiêu, chi phí NM, đánh chặn phòng không và tự động bắn.',
+  'admin.baseCombatSkills.switchOn': 'Bật kỹ năng chiến đấu căn cứ',
+  'admin.baseCombatSkills.switchOnHint':
+    'Bật/tắt toàn bộ 18 kỹ năng chiến đấu của công trình căn cứ trong trận.',
+  'admin.baseCombatSkills.kindsLabel': 'Loại trận áp dụng',
+  'admin.baseCombatSkills.kindsAll': 'Tất cả loại trận (all)',
+  'admin.baseCombatSkills.kindsHint':
+    'Chọn tất cả hoặc giới hạn các loại trận kích hoạt kỹ năng căn cứ.',
+  'admin.baseCombatSkills.perHitCapPct': 'Trần sát thương mỗi đòn (% HP hiện tại)',
+  'admin.baseCombatSkills.perHitCapHint':
+    'Sát thương cố định mỗi đòn từ kỹ năng căn cứ không vượt quá % HP hiện tại của mục tiêu.',
+  'admin.baseCombatSkills.firePlatformMult': 'Hệ số loại căn cứ Bệ hỏa lực',
+  'admin.baseCombatSkills.firePlatformMultHint':
+    'Nhân toàn bộ hiệu ứng kỹ năng khi căn cứ là Bệ hỏa lực (fire_platform).',
+  'admin.baseCombatSkills.liveExample': 'Ví dụ trực tiếp (Bậc {bac} / Lv.{level}): {text}',
+  'admin.baseCombatSkills.resetBtn': 'Khôi phục mặc định',
+  'admin.baseCombatSkills.resetDone': 'Đã khôi phục mặc định Kỹ năng căn cứ.',
+  'admin.baseCombatSkills.saved': 'Đã cập nhật cấu hình Kỹ năng căn cứ.',
+  'admin.cruiseMissile.switchOn': 'Bật tên lửa hành trình',
+  'admin.cruiseMissile.switchOnHint':
+    'Cho phép phóng và tự động bắn tên lửa hành trình từ công trình tương ứng.',
+  'admin.cruiseMissile.autoFire': 'Tự động phóng mỗi ngày (cả hai phe)',
+  'admin.cruiseMissile.autoFireHint':
+    'Ưu tiên căn cứ địch đang bị phe mình công thành, sau đó là mục tiêu HP%/Khiên% thấp nhất.',
+  'admin.cruiseMissile.rangeHops': 'Tầm bắn (số chặng)',
+  'admin.cruiseMissile.rangeHopsHint':
+    'Số chặng tối đa từ căn cứ phóng tới căn cứ mục tiêu.',
+  'admin.cruiseMissile.dmgPctPerBac': 'Sát thương mỗi bậc (% tổng HP + Khiên tối đa)',
+  'admin.cruiseMissile.dmgPctPerBacHint':
+    'Đánh khiên trước, dư tràn vào HP, không bao giờ phá dưới sàn HP và không chiếm căn cứ.',
+  'admin.cruiseMissile.cooldownDays': 'Hồi chiêu gốc (ngày)',
+  'admin.cruiseMissile.cooldownDaysHint': 'Số ngày hồi chiêu trước khi trừ theo cấp công trình.',
+  'admin.cruiseMissile.cooldownMinus': 'Giảm hồi chiêu mỗi 3 cấp (ngày)',
+  'admin.cruiseMissile.cooldownMinusHint':
+    'Công thức: hồi chiêu = gốc - giảm × floor(cấp / 3).',
+  'admin.cruiseMissile.nmPerBac': 'Chi phí NM mỗi bậc',
+  'admin.cruiseMissile.nmPerBacHint':
+    'Lấy từ kho NM của căn cứ phóng; vẫn tiêu NM ngay cả khi bị đánh chặn.',
+  'admin.cruiseMissile.interceptPctPerBac': 'Tỷ lệ đánh chặn mỗi bậc phòng không (%)',
+  'admin.cruiseMissile.interceptPctPerBacHint':
+    'Nhân với bậc của Bệ tên lửa phòng không tại căn cứ mục tiêu (0–100%).',
+  'admin.cruiseMissile.liveExample':
+    'Ví dụ trực tiếp (Lv.12 · Bậc IV, mục tiêu Phòng không Bậc III): Sát thương {dmgPct}% · Chi phí {nm} NM · Hồi chiêu {cd} ngày · Đánh chặn {aaPct}% · Tầm {hops} chặng.',
+  'admin.cruiseMissile.resetBtn': 'Khôi phục mặc định',
+  'admin.cruiseMissile.resetDone': 'Đã khôi phục mặc định Tên lửa hành trình.',
+  'admin.cruiseMissile.saved': 'Đã cập nhật cấu hình Tên lửa hành trình.',
 };
 
 

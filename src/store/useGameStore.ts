@@ -129,6 +129,10 @@ import {
   type StartCampaignResult,
 } from '../engine/socialFundCampaign';
 import {
+  fireCruiseMissile as applyFireCruiseMissile,
+  type CruiseLaunchResult,
+} from '../engine/cruiseMissile';
+import {
   cancelRelocationOrder as applyCancelRelocationOrder,
   createRelocationOrder as applyCreateRelocationOrder,
   requestFleetLoan as applyRequestFleetLoan,
@@ -1423,6 +1427,10 @@ interface GameStoreState {
     sectorId: string,
     purpose: 'quoc_phong' | 'cuu_tro' | 'xay_dung'
   ) => StartCampaignResult;
+  launchCruiseMissile: (
+    fromSectorId: string,
+    targetSectorId: string
+  ) => CruiseLaunchResult;
   createRelocationOrder: (
     from: string,
     to: string,
@@ -8454,6 +8462,26 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
+      launchCruiseMissile: (fromSectorId, targetSectorId) => {
+        const state = get();
+        const currentDay = Math.max(
+          0,
+          Math.floor(state.pilot.worldClock?.worldDay ?? 0)
+        );
+        const res = applyFireCruiseMissile(
+          state.pilot,
+          fromSectorId,
+          targetSectorId,
+          currentDay,
+          state.adminConfig,
+          { requireAllied: true }
+        );
+        if (res.ok && res.pilot !== state.pilot) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
       createRelocationOrder: (from, to, fleets, days) => {
         const state = get();
         const currentDay = Math.max(
@@ -9170,6 +9198,7 @@ export const useGameStore = create<GameStoreState>()(
         let nextTurnOrder = reconciledOrder;
         let finalTurnIndex = nextIndex;
         let nextCapitalDefense = battle.capitalDefense;
+        let nextBaseCombatSkills = battle.baseCombatSkills;
         const nextRound = wrappedRound ? battle.round + 1 : battle.round;
         let nextSnapshots = appendRoundSnapshot(
           battle.roundSnapshots,
@@ -9187,6 +9216,7 @@ export const useGameStore = create<GameStoreState>()(
             {
               units: finalUnits,
               capitalDefense: nextCapitalDefense,
+              baseCombatSkills: nextBaseCombatSkills,
               guardianPresent: battle.guardianPresent,
               round: nextRound,
             },
@@ -9194,6 +9224,9 @@ export const useGameStore = create<GameStoreState>()(
           );
           finalUnits = capRes.units;
           nextCapitalDefense = capRes.capitalDefense;
+          if (capRes.baseCombatSkills !== undefined) {
+            nextBaseCombatSkills = capRes.baseCombatSkills;
+          }
           if (capRes.logs.length > 0) {
             nextLog = [...nextLog, ...capRes.logs];
           }
@@ -9276,6 +9309,9 @@ export const useGameStore = create<GameStoreState>()(
               : {}),
             ...(nextCapitalDefense !== undefined
               ? { capitalDefense: nextCapitalDefense }
+              : {}),
+            ...(nextBaseCombatSkills !== undefined
+              ? { baseCombatSkills: nextBaseCombatSkills }
               : {}),
             voice: nextVoice,
             supplyByUnit: nextSupplyByUnit,

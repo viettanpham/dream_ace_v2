@@ -88,6 +88,10 @@ import {
   BuildingRulesAdminBlock,
 } from './admin/BuildingCatalogAdminBlock';
 import {
+  BaseCombatSkillsAdminBlock,
+  CruiseMissileAdminBlock,
+} from './admin/BaseCombatSkillsAdminBlock';
+import {
   NationBaseAidBlock,
   NationBattleFundBlock,
   NationCouncilBlock,
@@ -6402,6 +6406,22 @@ export function AdminPanel() {
                   description={t('admin.baselifeSection.traits.desc')}
                 >
                   <BaseLifeTraitsBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-combat-skills"
+                  title={t('admin.baselifeSection.combatSkills.title')}
+                  description={t('admin.baselifeSection.combatSkills.desc')}
+                >
+                  <BaseCombatSkillsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-cruise-missile"
+                  title={t('admin.baselifeSection.cruiseMissile.title')}
+                  description={t('admin.baselifeSection.cruiseMissile.desc')}
+                >
+                  <CruiseMissileAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

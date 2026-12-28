@@ -913,6 +913,8 @@ export const EN_TRANSLATIONS = {
   'log.capitalDefenseStart': 'Capital {capital} · {steps}',
   'log.capitalSkillCast':
     'Capital {capital}: [{skill}] deals {damage} damage to {targets} targets',
+  'log.baseSkillsStart': 'Base {base}: active base skills: {skills}',
+  'log.baseSkillCast': 'Base {base}: [{skill}] {detail}',
   'log.guardianOverlordMode': '{actor} activates {mode} — {text}',
   'log.guardianRewardSkipped': 'Reward {item} is not in the game yet — skipped',
   'log.buffApplied': '{actor} activated {skill} (-{spCost} SP).',
@@ -8363,6 +8365,10 @@ export const EN_TRANSLATIONS = {
   'worldNews.world_op_end': '[{nation}] {op} at {sector} ended',
   'worldNews.residents_base_settle': '+{count} residents settled at {sector}',
   'worldNews.residents_nation_settle': 'Year {year} settlement: +{total} residents',
+  'worldNews.cruise_missile_hit':
+    'Cruise missile from {sector} struck {other} (Shield -{shieldDmg}, HP -{hpDmg})',
+  'worldNews.cruise_missile_intercepted':
+    'Cruise missile from {sector} toward {other} was intercepted by air defense',
   'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
@@ -10129,6 +10135,99 @@ export const EN_TRANSLATIONS = {
   'admin.mysteryBox.nanoRangeTitle': 'Nano amount by tier (T1–T5 NM)',
   'admin.mysteryBox.nanoRangeHint': 'NM amount range granted when opening a nano box by rolled tier.',
   'admin.mysteryBox.nanoTierLabel': 'Tier T{tier} (min ~ max)',
+  'baseScreen.buildings.combatSkillLine': 'Combat skill: [{name}] {effect}',
+  'baseScreen.buildings.combatSkillLocked':
+    'Combat skill: [{name}] (unlocks at tier {bac})',
+  'baseScreen.firepower.title': 'Base firepower ({count} skills)',
+  'baseScreen.firepower.empty': 'No active base combat skills yet.',
+  'baseScreen.firepower.typeMult': 'Base type multiplier: ×{mult}',
+  'baseScreen.cruise.title': 'Cruise Missile (Lv.{level} · Tier {bac})',
+  'baseScreen.cruise.statusReady': 'Ready',
+  'baseScreen.cruise.statusOff': 'Disabled',
+  'baseScreen.cruise.cooldownDays': 'Cooldown: {days} days left',
+  'baseScreen.cruise.costLine': 'Cost: {cost} NM (stock: {stock} NM)',
+  'baseScreen.cruise.rangeLine': 'Range: {hops} hops',
+  'baseScreen.cruise.dmgLine': 'Damage: {pct}% (max HP + max Shield)',
+  'baseScreen.cruise.launchBtn': 'Launch',
+  'baseScreen.cruise.selectTargetTitle': 'Select cruise missile target',
+  'baseScreen.cruise.hopsBadge': '{hops} hops',
+  'baseScreen.cruise.targetHp': 'HP {pct}%',
+  'baseScreen.cruise.targetShield': 'Shield {pct}%',
+  'baseScreen.cruise.besiegedTag': 'Under siege',
+  'baseScreen.cruise.aaTag': 'AA {pct}%',
+  'baseScreen.cruise.confirmPrompt':
+    'Confirm cruise missile launch at {target}? Cost: {cost} NM.',
+  'baseScreen.cruise.targetMeta': 'HP {hpPct}% · Shield {shieldPct}% · {hops} hops',
+  'baseScreen.cruise.interceptWarn':
+    'Target has air defense: {pct}% intercept chance (NM is still spent).',
+  'baseScreen.cruise.confirmBtn': 'Confirm launch',
+  'baseScreen.cruise.cancelBtn': 'Close',
+  'baseScreen.cruise.reasonDisabled': 'Cruise missiles are currently disabled.',
+  'baseScreen.cruise.reasonNoBuilding': 'No cruise missile launcher built at this base.',
+  'baseScreen.cruise.reasonNotAllied': 'Can only launch from an allied base.',
+  'baseScreen.cruise.reasonNotEnoughNm': 'Not enough NM (requires {cost} NM).',
+  'baseScreen.cruise.reasonOutOfRange': 'Target is out of range or invalid.',
+  'baseScreen.cruise.reasonNoTargets':
+    'No enemy bases within {hops} hops.',
+  'baseScreen.cruise.reasonUnavailable': 'Cannot launch missile right now.',
+  'baseScreen.cruise.resultHit':
+    'Missile struck {target}: Shield -{shield}, HP -{hp}.',
+  'baseScreen.cruise.resultIntercepted':
+    'Missile targeting {target} was intercepted by air defense ({nm} NM spent).',
+  'prestage.baseSkills.ally': 'Allied base skills: {list}',
+  'prestage.baseSkills.enemy': 'Enemy base skills: {list}',
+  'prestage.baseSkills.enemyCountOnly': 'Enemy base skills: {count} skills',
+  'admin.baselifeSection.combatSkills.title': 'Base combat skills',
+  'admin.baselifeSection.combatSkills.desc':
+    '18 building combat skills applied identically to both factions.',
+  'admin.baselifeSection.cruiseMissile.title': 'Cruise missile',
+  'admin.baselifeSection.cruiseMissile.desc':
+    'Range, damage, cooldown, NM cost, air-defense interception, and daily auto-fire.',
+  'admin.baseCombatSkills.switchOn': 'Enable base combat skills',
+  'admin.baseCombatSkills.switchOnHint':
+    'Toggle all 18 building combat skills in base battles.',
+  'admin.baseCombatSkills.kindsLabel': 'Active battle kinds',
+  'admin.baseCombatSkills.kindsAll': 'All battle kinds (all)',
+  'admin.baseCombatSkills.kindsHint':
+    'Select all or limit which battle kinds activate base skills.',
+  'admin.baseCombatSkills.perHitCapPct': 'Per-hit damage cap (% current HP)',
+  'admin.baseCombatSkills.perHitCapHint':
+    'Fixed damage per base skill hit never exceeds this % of target current HP.',
+  'admin.baseCombatSkills.firePlatformMult': 'Fire Platform base type multiplier',
+  'admin.baseCombatSkills.firePlatformMultHint':
+    'Multiplies all skill effect numbers when the base is a Fire Platform.',
+  'admin.baseCombatSkills.liveExample': 'Live example (Tier {bac} / Lv.{level}): {text}',
+  'admin.baseCombatSkills.resetBtn': 'Reset defaults',
+  'admin.baseCombatSkills.resetDone': 'Reset Base combat skills to defaults.',
+  'admin.baseCombatSkills.saved': 'Updated Base combat skills config.',
+  'admin.cruiseMissile.switchOn': 'Enable cruise missiles',
+  'admin.cruiseMissile.switchOnHint':
+    'Allow manual and automatic launches from Cruise Missile buildings.',
+  'admin.cruiseMissile.autoFire': 'Daily auto-fire (both factions)',
+  'admin.cruiseMissile.autoFireHint':
+    'Targets besieged enemy bases first, then lowest HP%/Shield% in range.',
+  'admin.cruiseMissile.rangeHops': 'Range (hops)',
+  'admin.cruiseMissile.rangeHopsHint':
+    'Maximum map hops from firing base to target base.',
+  'admin.cruiseMissile.dmgPctPerBac': 'Damage per tier (% of max HP + max Shield)',
+  'admin.cruiseMissile.dmgPctPerBacHint':
+    'Hits shield first, spills to HP, respects siege HP floor, never captures.',
+  'admin.cruiseMissile.cooldownDays': 'Base cooldown (days)',
+  'admin.cruiseMissile.cooldownDaysHint': 'Cooldown days before building level reduction.',
+  'admin.cruiseMissile.cooldownMinus': 'Cooldown reduction per 3 levels (days)',
+  'admin.cruiseMissile.cooldownMinusHint':
+    'Formula: cooldown = base - minus × floor(level / 3).',
+  'admin.cruiseMissile.nmPerBac': 'NM cost per tier',
+  'admin.cruiseMissile.nmPerBacHint':
+    'Spent from firing base NM stock even if intercepted.',
+  'admin.cruiseMissile.interceptPctPerBac': 'Intercept chance per AA tier (%)',
+  'admin.cruiseMissile.interceptPctPerBacHint':
+    'Multiplied by target Anti-Air Launcher tier (0–100%).',
+  'admin.cruiseMissile.liveExample':
+    'Live example (Lv.12 · Tier IV vs Tier III AA): Damage {dmgPct}% · Cost {nm} NM · Cooldown {cd} days · Intercept {aaPct}% · Range {hops} hops.',
+  'admin.cruiseMissile.resetBtn': 'Reset defaults',
+  'admin.cruiseMissile.resetDone': 'Reset Cruise missile config to defaults.',
+  'admin.cruiseMissile.saved': 'Updated Cruise missile config.',
 } as const;
 
 

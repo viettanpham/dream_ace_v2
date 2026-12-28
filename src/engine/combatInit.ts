@@ -152,6 +152,11 @@ import {
   evaluateCapitalDefenseAtBattleStart,
   onCapitalDefenseRoundStart,
 } from './capitalDefense';
+import {
+  buildBaseCombatSkillsStartLog,
+  evaluateBaseCombatSkillsAtBattleStart,
+} from './baseCombatSkills';
+import type { BattleBaseCombatSkillsState } from '../types/game';
 
 export const ARCHETYPE_ROSTER_BY_SIZE: Record<number, EnemyArchetype[]> = {
   4: ['gunship', 'drone', 'sniper', 'repair_ship'],
@@ -263,6 +268,41 @@ function mergeCapitalDefenseIntoEventMods(
   return {
     ...prev,
     defPct: prev.defPct + capitalDefense.defPct,
+  };
+}
+
+function mergeBaseCombatSkillsIntoEventMods(
+  baseMods: BattleUnitEventModifiers | undefined,
+  baseSkills: BattleBaseCombatSkillsState | null,
+  side: 'ally' | 'enemy'
+): BattleUnitEventModifiers | undefined {
+  if (!baseSkills || !baseSkills.active) return baseMods;
+  const p = baseSkills.passiveMods;
+  if (baseSkills.holderSide === side) {
+    if (
+      p.defPct === 0 &&
+      p.atkPct === 0 &&
+      p.critAddPct === 0 &&
+      p.dmgVsStealthFastPct === 0
+    ) {
+      return baseMods;
+    }
+    const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+    return {
+      ...prev,
+      defPct: prev.defPct + p.defPct,
+      damagePct: prev.damagePct + p.atkPct,
+      critAddPct: (prev.critAddPct ?? 0) + p.critAddPct,
+      dmgVsStealthFastPct:
+        (prev.dmgVsStealthFastPct ?? 0) + p.dmgVsStealthFastPct,
+    };
+  }
+  if (p.enemyEvaDeltaPct === 0 && p.enemyAccDeltaPct === 0) return baseMods;
+  const prev = baseMods ?? ZERO_BATTLE_UNIT_EVENT_MODIFIERS;
+  return {
+    ...prev,
+    evaPct: (prev.evaPct ?? 0) + p.enemyEvaDeltaPct,
+    accDeltaPct: (prev.accDeltaPct ?? 0) + p.enemyAccDeltaPct,
   };
 }
 
@@ -822,16 +862,27 @@ export function createInitialBattleState(
     sourceId,
     adminConfig,
   });
-  const allyBaseEventMods = mergeCapitalDefenseIntoEventMods(
-    mergePolicyIntoEventMods(
-      mergeBaseBuffsIntoEventMods(
-        mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
-        baseBuffMods,
-        'ally'
+  const baseCombatSkills = evaluateBaseCombatSkillsAtBattleStart({
+    pilot,
+    sector,
+    kind: resolvedKind,
+    sourceId,
+    adminConfig,
+  });
+  const allyBaseEventMods = mergeBaseCombatSkillsIntoEventMods(
+    mergeCapitalDefenseIntoEventMods(
+      mergePolicyIntoEventMods(
+        mergeBaseBuffsIntoEventMods(
+          mergeBaseDefenseIntoEventMods(rawAllyEventMods, baseDefenseBonus, 'ally'),
+          baseBuffMods,
+          'ally'
+        ),
+        allyPolicyBonus
       ),
-      allyPolicyBonus
+      capitalDefense,
+      'ally'
     ),
-    capitalDefense,
+    baseCombatSkills,
     'ally'
   );
   const playerNationBuffBonus = getNationBuffsBattleSideBonus(
@@ -885,16 +936,20 @@ export function createInitialBattleState(
     mergeNationBuffsIntoEventMods(allyBaseEventMods, allySideNationBuffBonus),
     worldOpMods.ally
   );
-  const enemyBaseEventMods = mergeCapitalDefenseIntoEventMods(
-    mergePolicyIntoEventMods(
-      mergeBaseBuffsIntoEventMods(
-        mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
-        baseBuffMods,
-        'enemy'
+  const enemyBaseEventMods = mergeBaseCombatSkillsIntoEventMods(
+    mergeCapitalDefenseIntoEventMods(
+      mergePolicyIntoEventMods(
+        mergeBaseBuffsIntoEventMods(
+          mergeBaseDefenseIntoEventMods(rawEnemyEventMods, baseDefenseBonus, 'enemy'),
+          baseBuffMods,
+          'enemy'
+        ),
+        enemyPolicyBonus
       ),
-      enemyPolicyBonus
+      capitalDefense,
+      'enemy'
     ),
-    capitalDefense,
+    baseCombatSkills,
     'enemy'
   );
   const enemyEventMods = mergeWorldOpIntoEventMods(
@@ -2847,6 +2902,11 @@ export function createInitialBattleState(
         )
       : null;
 
+  const baseCombatSkillsStartLog =
+    baseCombatSkills && baseCombatSkills.active
+      ? buildBaseCombatSkillsStartLog(baseCombatSkills, 1)
+      : null;
+
   const tangVienLogs: CombatLogEntry[] = [];
   if (enemyTvRolled > 0) {
     tangVienLogs.push({
@@ -2889,6 +2949,7 @@ export function createInitialBattleState(
     ...(sectorSupplyLog ? [sectorSupplyLog] : []),
     openingLog,
     ...(capitalDefenseStartLog ? [capitalDefenseStartLog] : []),
+    ...(baseCombatSkillsStartLog ? [baseCombatSkillsStartLog] : []),
     ...(baseDefenseLog ? [baseDefenseLog] : []),
     ...(baseBuffsLog ? [baseBuffsLog] : []),
     ...tangVienLogs,
@@ -2960,6 +3021,7 @@ export function createInitialBattleState(
       ? { startedAtWorldDay: battleWorldDay }
       : {}),
     ...(capitalDefense ? { capitalDefense } : {}),
+    ...(baseCombatSkills ? { baseCombatSkills } : {}),
     ...(capitalDefense?.guardianCall ? { capitalGuardianCall: true } : {}),
     ...(guardianSpawned ? { guardianPresent: true } : {}),
     ...(battleAdmiralPlan.context.allyFleetIds.length > 0 ||
@@ -2973,7 +3035,10 @@ export function createInitialBattleState(
   };
 
   let readyBattle = initialBattle;
-  if (readyBattle.capitalDefense?.skillsEnabled) {
+  if (
+    readyBattle.capitalDefense?.skillsEnabled ||
+    readyBattle.baseCombatSkills?.active
+  ) {
     const r1 = onCapitalDefenseRoundStart(readyBattle, {
       round: 1,
       adminConfig,
@@ -2983,6 +3048,9 @@ export function createInitialBattleState(
       ...readyBattle,
       units: r1.units,
       capitalDefense: r1.capitalDefense,
+      ...(r1.baseCombatSkills !== undefined
+        ? { baseCombatSkills: r1.baseCombatSkills }
+        : {}),
       ...(r1.logs.length > 0 ? { log: [...readyBattle.log, ...r1.logs] } : {}),
       ...(r1.events.length > 0
         ? { events: [...readyBattle.events, ...r1.events] }

@@ -1041,6 +1041,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.baselifeSection.traits.title',
     descKey: 'admin.baselifeSection.traits.desc',
   },
+  'baselife-combat-skills': {
+    icon: Swords,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.combatSkills.title',
+    descKey: 'admin.baselifeSection.combatSkills.desc',
+  },
+  'baselife-cruise-missile': {
+    icon: ShieldHalf,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.cruiseMissile.title',
+    descKey: 'admin.baselifeSection.cruiseMissile.desc',
+  },
 
   // baselife / baselife-residents (P2-11b)
   'baselife-nano': {

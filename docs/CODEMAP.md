@@ -2550,3 +2550,34 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — UI-PACK-3 added Vietnamese strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
 - `src/i18n/en.ts` — UI-PACK-3 added English strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
 - `src/components/__tests__/uiPack3.test.tsx` — UI-PACK-3 added 7 jsdom tests covering ops, banner, trade dialog, WP shop boxes, nano overflow, and prestage intel.
+
+- `src/types/game.ts` — P2K-ALL added optional `BaseLifeState.cruiseReadyDay`, `'cruise_missile'` news kind, base combat skill & cruise missile config/runtime types, and combat log keys.
+- `src/data/baseCombatSkills.ts` — P2K-ALL added catalog of 18 building combat skills (`#1`–`#18`), default numbers, clone/sanitizer helpers, and building lookup.
+- `src/engine/baseCombatSkills.ts` — P2K-ALL implemented invisible base caster, passive mods, round-start active triggers for all 18 skills, perHitCapPct clamp, and `typeMult` scaling.
+- `src/engine/capitalDefense.ts` — P2K-ALL chained `onBaseCombatSkillsRoundStart` inside the round-start hook (round 1 included) for any base battle.
+- `src/engine/combatStats.ts` — P2K-ALL applied base skill `critAddPct`, forwarded `baseAccDeltaPct`/`baseDmgVsStealthFastPct`, and added `#13` flat Speed penalty.
+- `src/engine/combatTargeting.ts` — P2K-ALL applied `baseAccDeltaPct` to dodge and `baseDmgVsStealthFastPct` against stealthed/fast targets.
+- `src/engine/combatInit.ts` — P2K-ALL evaluated base combat skills at battle start, merged holder/enemy passive mods, emitted start log, and ran round 1 hook.
+- `src/engine/events.ts` — P2K-ALL extended `BattleUnitEventModifiers` with optional `critAddPct`, `accDeltaPct`, and `dmgVsStealthFastPct`.
+- `src/engine/cruiseMissile.ts` — P2K-ALL implemented `ten_lua_hanh_trinh` launch checks, shield-then-HP siege floor math, AA interception, daily auto-fire for both factions, and `getCruiseTargets`.
+- `src/engine/baseLife.ts` — P2K-ALL hooked `runDailyCruiseMissileAutoFire` into the daily world tick and appended emitted news.
+- `src/engine/migration.ts` — P2K-ALL initialized and sanitized `adminConfig.baseCombatSkills` and `adminConfig.cruiseMissile` without bumping `CURRENT_SAVE_VERSION`.
+- `src/store/useGameStore.ts` — P2K-ALL propagated `baseCombatSkills` across round wrap and added `launchCruiseMissile(from, target)` action for chỉ huy.
+- `src/utils/baseCombatSkillsView.ts` — P2K-ALL added live effect formatters for building cards, base firepower summary, and Admin live examples.
+- `src/utils/combatLogFormat.ts` — P2K-ALL formatted `log.baseSkillsStart` and `log.baseSkillCast` battle log entries.
+- `src/utils/newsKindStyle.ts` — P2K-ALL added `cruise_missile` badge styling.
+- `src/utils/worldNewsFormat.ts` — P2K-ALL formatted `cruise_missile` strike and interception world news entries.
+- `src/components/base/BuildingCard.tsx` — P2K-ALL displayed unlocked combat skill effects and locked tier-III indicators on building cards.
+- `src/components/base/CruiseMissileCard.tsx` — P2K-ALL added cruise missile status/cost/range card with `[Phóng]` in-range target picker, confirm step, and text refusal reasons.
+- `src/components/base/BaseBuildingsTab.tsx` — P2K-ALL rendered `"Hỏa lực căn cứ (N kỹ năng)"` block, mounted `CruiseMissileCard`, and passed base skill props to `BuildingCard`.
+- `src/components/PrestageDialog.tsx` — P2K-ALL added per-side base combat skills line (enemy intel 0 shows skill count only).
+- `src/components/admin/BaseCombatSkillsAdminBlock.tsx` — P2K-ALL added Admin editors with hints and live examples for all 18 base skills and cruise missile settings.
+- `src/components/admin/adminSectionMeta.ts` — P2K-ALL registered `baselife-combat-skills` and `baselife-cruise-missile` sections under `baselife-buildings`.
+- `src/components/AdminPanel.tsx` — P2K-ALL mounted collapsed `Kỹ năng căn cứ` and `Tên lửa hành trình` AdminSections in tab Căn cứ.
+- `src/i18n/vi.ts` — P2K-ALL added Vietnamese strings for base combat skill logs, cruise missile news/UI, prestage lines, and Admin sections.
+- `src/i18n/en.ts` — P2K-ALL added English strings for base combat skill logs, cruise missile news/UI, prestage lines, and Admin sections.
+- `src/i18n/index.ts` — P2K-ALL exported base skill log keys for translator type checking.
+- `src/engine/__tests__/baseSkillsA.test.ts` — P2K-ALL PART A 5 tests covering caster, 12 skills, cap/cooldown, fire platform x1.5, enemy holder, and non-base exclusion.
+- `src/engine/__tests__/baseSkillsB.test.ts` — P2K-ALL PART B 4 tests covering drones at tier V, repair threshold/cooldown, mines once, `#10` dedupe, and `#12` stun skip.
+- `src/engine/__tests__/cruiseMissile.test.ts` — P2K-ALL PART C 4 tests covering shield-then-HP math, L12 cooldown/NM/range checks, AA intercept & home floor, and enemy auto-fire news.
+- `src/components/__tests__/p2kUi.test.tsx` — P2K-ALL PART D 3 UI tests covering built/locked skill text, prestage intel 0 vs 1, and `[Phóng]` in-range target firing.

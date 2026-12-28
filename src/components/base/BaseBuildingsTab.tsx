@@ -47,7 +47,9 @@ import type {
   PilotAccount,
   SectorDefinition,
 } from '../../types/game';
+import { getActiveBaseFirepowerSkills } from '../../utils/baseCombatSkillsView';
 import { BuildingCard, renderBuildingIcon } from './BuildingCard';
+import { CruiseMissileCard } from './CruiseMissileCard';
 
 export interface BaseBuildingsTabProps {
   sector: SectorDefinition;
@@ -248,6 +250,7 @@ export function BaseBuildingsTab({
   const setBaseAutoBuild = useGameStore((s) => s.setBaseAutoBuild);
   const setBasePolicy = useGameStore((s) => s.setBasePolicy);
   const pinBaseBuild = useGameStore((s) => s.pinBaseBuild);
+  const launchCruiseMissile = useGameStore((s) => s.launchCruiseMissile);
 
   const [buildDialogOpen, setBuildDialogOpen] = useState(false);
   const [resultMsg, setResultMsg] = useState<ActionFeedback | null>(null);
@@ -862,6 +865,73 @@ export function BaseBuildingsTab({
         )}
       </div>
 
+      {/* P2K PART D: Base firepower summary ("Hỏa lực căn cứ (N kỹ năng)") */}
+      {(() => {
+        const firepower = getActiveBaseFirepowerSkills(
+          baseState,
+          sector.baseType,
+          adminConfig.baseCombatSkills,
+          lang
+        );
+        return (
+          <div
+            data-testid="base-firepower-block"
+            className="rounded-lg border border-slate-800 bg-[#0D1320] p-3.5 sm:p-4 space-y-2 min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <h3
+                data-testid="base-firepower-title"
+                className="text-sm font-bold text-slate-100 break-words"
+              >
+                {t('baseScreen.firepower.title', {
+                  count: firepower.items.length,
+                })}
+              </h3>
+              {firepower.typeMult !== 1 && (
+                <span className="rounded border border-cyan-500/50 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-mono-nums font-semibold text-cyan-200 shrink-0">
+                  {t('baseScreen.firepower.typeMult', {
+                    mult: firepower.typeMult,
+                  })}
+                </span>
+              )}
+            </div>
+            {firepower.items.length === 0 ? (
+              <p className="text-xs text-slate-400 break-words">
+                {t('baseScreen.firepower.empty')}
+              </p>
+            ) : (
+              <ul
+                data-testid="base-firepower-list"
+                className="space-y-1 text-xs text-cyan-100/95 min-w-0"
+              >
+                {firepower.items.map((item) => (
+                  <li key={item.id} className="break-words">
+                    <span className="font-semibold text-cyan-200">
+                      [{item.name}]
+                    </span>{' '}
+                    <span>{item.effectText}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* P2K PART D: Cruise missile launch card when ten_lua_hanh_trinh is built */}
+      <CruiseMissileCard
+        pilot={pilot}
+        sectorId={sector.id}
+        baseState={baseState}
+        worldDay={floorWorldDay}
+        adminConfig={adminConfig}
+        readOnly={isEnemy}
+        lang={lang}
+        locale={locale}
+        t={t}
+        onLaunch={launchCruiseMissile}
+      />
+
       {/* Category filter chips */}
       <div
         data-testid="buildings-category-chips"
@@ -947,6 +1017,8 @@ export function BaseBuildingsTab({
               isPinned={life.gov?.pinned === inst.id}
               readOnly={isEnemy}
               commanderWp={commanderWp}
+              baseType={sector.baseType}
+              baseCombatSkillsCfg={adminConfig.baseCombatSkills}
               lang={lang}
               locale={locale}
               t={t}

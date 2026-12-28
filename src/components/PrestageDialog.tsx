@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
 import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
+import { getBaseCombatSkillName } from '../data/baseCombatSkills';
 import { getBaseBuffView, getTangVienInfo } from '../engine/baseBuffs';
+import { evaluateBaseCombatSkillsAtBattleStart } from '../engine/baseCombatSkills';
 import {
   evaluateCapitalDefenseAtBattleStart,
   sanitizeCapitalDefenseConfig,
@@ -453,6 +455,55 @@ export function PrestageDialog({
     return { ally: allyLine, enemy: enemyLine };
   }, [battle.lifeInfo, battle.sectorId, lang, pilotForEvents, t]);
 
+  const baseSkillHeaderLines = useMemo(() => {
+    const sectorDef = battle.sectorId
+      ? getMapNodeById(battle.sectorId)
+      : undefined;
+    const bcs =
+      battle.baseCombatSkills ??
+      (sectorDef && pilotForEvents
+        ? evaluateBaseCombatSkillsAtBattleStart({
+            pilot: pilotForEvents,
+            sector: sectorDef,
+            kind: battleKind,
+            sourceId: battle.sourceId,
+            adminConfig,
+          })
+        : null);
+    if (!bcs || !bcs.active || bcs.skills.length === 0) {
+      return { ally: null as string | null, enemy: null as string | null };
+    }
+    const skillNames = bcs.skills.map((s) =>
+      getBaseCombatSkillName(s.id, lang)
+    );
+    if (bcs.holderSide === 'ally') {
+      return {
+        ally: t('prestage.baseSkills.ally', { list: skillNames.join(', ') }),
+        enemy: null,
+      };
+    }
+    const enemyIntel =
+      battle.sectorId && pilotForEvents
+        ? getEnemyIntelLevel(pilotForEvents, battle.sectorId)
+        : 0;
+    const enemyText =
+      enemyIntel >= 1
+        ? t('prestage.baseSkills.enemy', { list: skillNames.join(', ') })
+        : t('prestage.baseSkills.enemyCountOnly', {
+            count: bcs.skills.length,
+          });
+    return { ally: null, enemy: enemyText };
+  }, [
+    battle.baseCombatSkills,
+    battle.sectorId,
+    battle.sourceId,
+    battleKind,
+    pilotForEvents,
+    adminConfig,
+    lang,
+    t,
+  ]);
+
   const sectorWorldOps = useMemo(() => {
     if (!battle.sectorId || !pilotForEvents) return [];
     return getVisibleWorldOps(pilotForEvents).filter(
@@ -511,6 +562,22 @@ export function PrestageDialog({
           className="text-xs text-rose-200 break-words"
         >
           {chiVienHeaderLines.enemy}
+        </div>
+      )}
+      {baseSkillHeaderLines.ally && (
+        <div
+          data-testid="prestage-base-skills-ally"
+          className="text-xs text-cyan-200 break-words"
+        >
+          {baseSkillHeaderLines.ally}
+        </div>
+      )}
+      {baseSkillHeaderLines.enemy && (
+        <div
+          data-testid="prestage-base-skills-enemy"
+          className="text-xs text-rose-200 break-words"
+        >
+          {baseSkillHeaderLines.enemy}
         </div>
       )}
       {sectorWorldOps.length > 0 && (

@@ -354,6 +354,16 @@ import {
   sanitizeCapitalDefenseConfig,
 } from './capitalDefense';
 import {
+  cloneBaseCombatSkillsConfig,
+  DEFAULT_BASE_COMBAT_SKILLS_CONFIG,
+  sanitizeBaseCombatSkillsConfig,
+} from '../data/baseCombatSkills';
+import {
+  cloneCruiseMissileConfig,
+  DEFAULT_CRUISE_MISSILE_CONFIG,
+  sanitizeCruiseMissileConfig,
+} from './cruiseMissile';
+import {
   cloneCapitalGuardianConfig,
   DEFAULT_CAPITAL_GUARDIAN_CONFIG,
   sanitizeCapitalGuardianConfig,
@@ -1247,6 +1257,8 @@ export function createDefaultAdminConfig(): AdminConfig {
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
+    baseCombatSkills: cloneBaseCombatSkillsConfig(DEFAULT_BASE_COMBAT_SKILLS_CONFIG),
+    cruiseMissile: cloneCruiseMissileConfig(DEFAULT_CRUISE_MISSILE_CONFIG),
     fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
     travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
     admirals: cloneAdmiralsConfig(DEFAULT_ADMIRALS_CONFIG),
@@ -2592,6 +2604,8 @@ export function sanitizeAdminConfig(
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
+    baseCombatSkills: sanitizeBaseCombatSkillsConfig(rawAdmin.baseCombatSkills),
+    cruiseMissile: sanitizeCruiseMissileConfig(rawAdmin.cruiseMissile),
     fleets: sanitizeFleetsConfig(rawAdmin.fleets),
     travel: sanitizeTravelConfig(rawAdmin.travel),
     admirals: sanitizeAdmiralsConfig(rawAdmin.admirals),

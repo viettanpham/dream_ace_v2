@@ -712,6 +712,8 @@ export interface BaseLifeState {
   socialFundCampaign?: BaseSocialFundCampaignState;
   /** P2-12: worldDay when the last social fund campaign started (for cooldown, optional). */
   lastSocialCampaignStartDay?: number;
+  /** P2K: worldDay when this base's cruise missile is next ready to fire (optional). */
+  cruiseReadyDay?: number;
   /** P2-12: Cumulative CR raised into socialFund tagged by campaign purpose (optional). */
   socialFundTags?: BaseSocialFundTags;
   /** P2-6b: Busy transport fleets assigned to relocation/lending/relay orders. */
@@ -882,7 +884,8 @@ export type WorldNewsKind =
   | 'fleet'
   | 'trade'
   | 'world_op'
-  | 'residents';
+  | 'residents'
+  | 'cruise_missile';
 
 export interface WorldNewsEntry {
   day: number;
@@ -2919,6 +2922,85 @@ export interface BattleCapitalDefenseState {
   lastProcessedRound: number;
 }
 
+export type BaseCombatSkillId =
+  | '#1'
+  | '#2'
+  | '#3'
+  | '#4'
+  | '#5'
+  | '#6'
+  | '#7'
+  | '#8'
+  | '#9'
+  | '#10'
+  | '#11'
+  | '#12'
+  | '#13'
+  | '#14'
+  | '#15'
+  | '#16'
+  | '#17'
+  | '#18';
+
+export interface BaseCombatSkillNumericConfig {
+  [key: string]: number | number[];
+}
+
+export interface BaseCombatSkillsConfig {
+  switchOn: boolean;
+  kinds: 'all' | BattleKind[];
+  perHitCapPct: number;
+  typeMult: Record<string, number>;
+  skills: Record<BaseCombatSkillId, Record<string, number | number[]>>;
+}
+
+export interface ActiveBaseCombatSkillInstance {
+  id: BaseCombatSkillId;
+  buildingId: string;
+  level: number;
+  bac: number;
+}
+
+export interface BattleBaseCombatSkillPassiveMods {
+  defPct: number;
+  atkPct: number;
+  critAddPct: number;
+  dmgVsStealthFastPct: number;
+  enemyEvaDeltaPct: number;
+  enemyAccDeltaPct: number;
+}
+
+export interface BattleBaseCombatSkillsState {
+  active: boolean;
+  sectorId: string;
+  baseName: string;
+  holderSide: CombatSide;
+  typeMult: number;
+  skills: ActiveBaseCombatSkillInstance[];
+  passiveMods: BattleBaseCombatSkillPassiveMods;
+  lastProcessedRound: number;
+  lastFiredRound: Partial<Record<BaseCombatSkillId, number>>;
+  usesCount: Partial<Record<BaseCombatSkillId, number>>;
+  usedOnce: Partial<Record<BaseCombatSkillId, boolean>>;
+  activeDrones?: {
+    remainingRounds: number;
+    count: number;
+    bac: number;
+    level: number;
+  } | null;
+}
+
+export interface CruiseMissileConfig {
+  switchOn: boolean;
+  rangeHops: number;
+  dmgPctPerBac: number;
+  cooldownDays: number;
+  cooldownMinusDaysPer3Levels: number;
+  nmPerBac: number;
+  interceptPctPerBac: number;
+  autoFire: boolean;
+}
+
 export type CapitalGuardianOverlordModeId = 'silver' | 'golden' | 'god';
 
 export interface CapitalGuardianMultiConfig {
@@ -3518,6 +3600,10 @@ export interface CombatUnit {
   lastActionWasBuff?: boolean;
   eventDamagePct?: number;
   eventDamageVsPiratePct?: number;
+  /** P2K: Base combat skill accuracy delta (can be negative, e.g. #11 Nhiễu sóng). */
+  baseAccDeltaPct?: number;
+  /** P2K: Base combat skill bonus damage % vs stealthed or fast targets (#9 Phòng không). */
+  baseDmgVsStealthFastPct?: number;
   isPirate?: boolean;
   garrisonFrom?: string;
   forceGroup?: ForceCommitGroupId | 'royal' | 'fleet';
@@ -3678,6 +3764,8 @@ export type CombatLogTemplateKey =
   | 'log.baseSiegeCaptured'
   | 'log.capitalDefenseStart'
   | 'log.capitalSkillCast'
+  | 'log.baseSkillsStart'
+  | 'log.baseSkillCast'
   | 'log.guardianOverlordMode'
   | 'log.guardianRewardSkipped';
 
@@ -4049,6 +4137,8 @@ export interface BattleState {
   startedAtWorldDay?: number;
   /** BR-16a: Capital defense thresholds & skill #19/#20 runtime state. */
   capitalDefense?: BattleCapitalDefenseState;
+  /** P2K: Base combat skills runtime state for this battle. */
+  baseCombatSkills?: BattleBaseCombatSkillsState;
   /** BR-16a -> BR-16b: Set true when capital starts below Tử thủ threshold (<30%). */
   capitalGuardianCall?: boolean;
   /** BR-16b: Set true while capital Thủ hộ is alive/present; triggers Enhanced skills #19/#20. */
@@ -4513,6 +4603,8 @@ export interface AdminConfig {
   nationBuffs?: NationBuffsConfig;
   capitalDefense?: CapitalDefenseConfig;
   capitalGuardian?: CapitalGuardianConfig;
+  baseCombatSkills?: BaseCombatSkillsConfig;
+  cruiseMissile?: CruiseMissileConfig;
   fleets?: FleetsConfig;
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;

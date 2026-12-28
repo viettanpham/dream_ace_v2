@@ -150,6 +150,7 @@ import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
+import { runDailyCruiseMissileAutoFire } from './cruiseMissile';
 import type { RaidStrikeResult } from './mapWorld';
 
 registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
@@ -3271,6 +3272,16 @@ export function runLifeUpdate(
     emittedNews.push(...managerAutoRes.news);
   }
 
+  const cruiseRes = runDailyCruiseMissileAutoFire(
+    managerAutoRes.pilot,
+    safeDay,
+    fullAdminConfig,
+    { rng, skipWorldNewsAppend: true }
+  );
+  if (cruiseRes.news.length > 0) {
+    emittedNews.push(...cruiseRes.news);
+  }
+
   const newsCap = Math.max(0, Math.floor(cfg.newsSize));
   const combinedNews =
     emittedNews.length > 0
@@ -3286,7 +3297,7 @@ export function runLifeUpdate(
       : undefined;
 
   const rawBasePilotAfterCore: PilotAccount = {
-    ...managerAutoRes.pilot,
+    ...cruiseRes.pilot,
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 

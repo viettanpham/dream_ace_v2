@@ -17,9 +17,12 @@ import type { BuildingJobAllocation } from '../../engine/baseJobs';
 import { formatMkLabel } from '../../engine/baseTypes';
 import type { TranslationKey } from '../../i18n/en';
 import type {
+  BaseCombatSkillsConfig,
   BaseLifeBuildingDef,
   BaseLifeBuildingState,
+  BaseType,
 } from '../../types/game';
+import { getBuildingCombatSkillViews } from '../../utils/baseCombatSkillsView';
 import { formatWorldDuration } from '../../utils/worldClockView';
 
 export function toRomanBac(bac: number): string {
@@ -140,6 +143,8 @@ export interface BuildingCardProps {
   isPinned: boolean;
   readOnly?: boolean;
   commanderWp?: number;
+  baseType?: BaseType | null;
+  baseCombatSkillsCfg?: Partial<BaseCombatSkillsConfig> | null;
   lang: 'vi' | 'en';
   locale: string;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -163,6 +168,8 @@ export function BuildingCard({
   isPinned,
   readOnly = false,
   commanderWp = 0,
+  baseType,
+  baseCombatSkillsCfg,
   lang,
   locale,
   t,
@@ -214,6 +221,43 @@ export function BuildingCard({
       : buildingId === 'mo_rong'
         ? [t('baseScreen.buildings.desc.mo_rong')]
         : [];
+
+  const combatSkillViews = getBuildingCombatSkillViews(
+    buildingId,
+    level,
+    baseType,
+    baseCombatSkillsCfg,
+    lang
+  );
+  const renderCombatSkillsBlock = () => {
+    if (combatSkillViews.length === 0) return null;
+    return (
+      <ul
+        data-testid={`building-combat-skills-${buildingId}`}
+        className="space-y-0.5 text-xs min-w-0 pt-1 border-t border-slate-800/70"
+      >
+        {combatSkillViews.map((sk) => (
+          <li
+            key={sk.id}
+            data-testid={`building-combat-skill-${buildingId}-${sk.id.slice(1)}`}
+            className={`break-words ${
+              sk.unlocked ? 'text-cyan-200' : 'text-slate-400'
+            }`}
+          >
+            {sk.unlocked
+              ? t('baseScreen.buildings.combatSkillLine', {
+                  name: sk.name,
+                  effect: sk.effectText,
+                })
+              : t('baseScreen.buildings.combatSkillLocked', {
+                  name: sk.name,
+                  bac: toRomanBac(sk.unlockTier),
+                })}
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   const costParts: string[] = [];
   if (!isMaxLevel) {
@@ -334,6 +378,7 @@ export function BuildingCard({
               ))}
             </ul>
           )}
+          {renderCombatSkillsBlock()}
         </div>
 
         {!readOnly && (
@@ -432,6 +477,7 @@ export function BuildingCard({
             ))}
           </ul>
         )}
+        {renderCombatSkillsBlock()}
 
         {!isMaxLevel && (costParts.length > 0 || check.days > 0) && (
           <p
