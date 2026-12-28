@@ -152,6 +152,11 @@ import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
 import { runSupplyConvoysForDay } from './supplyConvoys';
 import { runFleetEventsForDay } from './fleetEvents';
+import {
+  sanitizeGearStockBuckets,
+  tickGearMarketAutoForDay,
+  tickGearShipmentsForDay,
+} from './gearMarket';
 import { runDailyCruiseMissileAutoFire } from './cruiseMissile';
 import type { RaidStrikeResult } from './mapWorld';
 
@@ -160,6 +165,7 @@ registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'tuan_tra',
   'ho_tong',
+  'ho_tong_gear',
   'trinh_sat',
   'truy_quet',
   'chong_pha_hoai',
@@ -195,6 +201,7 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'cruise_missile',
   'convoy',
   'fleet_event',
+  'gear_shipment',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -359,6 +366,10 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       typeof m.fleetEventId === 'string' && m.fleetEventId.trim().length > 0
         ? m.fleetEventId.trim()
         : undefined;
+    const gearShipmentId =
+      typeof m.gearShipmentId === 'string' && m.gearShipmentId.trim().length > 0
+        ? m.gearShipmentId.trim()
+        : undefined;
     const forceCount =
       typeof m.forceCount === 'number' &&
       Number.isFinite(m.forceCount) &&
@@ -379,6 +390,7 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       ...(opId !== undefined ? { opId } : {}),
       ...(convoyId !== undefined ? { convoyId } : {}),
       ...(fleetEventId !== undefined ? { fleetEventId } : {}),
+      ...(gearShipmentId !== undefined ? { gearShipmentId } : {}),
       ...(forceCount !== undefined ? { forceCount } : {}),
       ...(rewardMult !== undefined ? { rewardMult } : {}),
       expiresDay,
@@ -1101,6 +1113,23 @@ export function sanitizeBaseLifeState(
     ...(mkFloor !== undefined ? { mkFloor } : {}),
     ...(gov !== undefined ? { gov } : {}),
     ...(chiVienKeepPct !== undefined ? { chiVienKeepPct } : {}),
+    ...(() => {
+      const cleanGearStock = sanitizeGearStockBuckets(src.gearStock);
+      return cleanGearStock ? { gearStock: cleanGearStock } : {};
+    })(),
+    ...(typeof src.gearMarketAuto === 'boolean'
+      ? { gearMarketAuto: src.gearMarketAuto }
+      : {}),
+    ...(typeof src.gearPriceOverridePct === 'number' &&
+    Number.isFinite(src.gearPriceOverridePct) &&
+    src.gearPriceOverridePct > 0
+      ? {
+          gearPriceOverridePct: Math.min(
+            999_999_999,
+            Math.max(1, Math.round(src.gearPriceOverridePct))
+          ),
+        }
+      : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
@@ -3414,8 +3443,21 @@ export function runLifeUpdate(
     rng
   );
 
-  const autoRes = tickAutoMissionsForDay(
+  const gearAutoRes = tickGearMarketAutoForDay(
     fleetEventRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+
+  const gearShipRes = tickGearShipmentsForDay(
+    gearAutoRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const autoRes = tickAutoMissionsForDay(
+    gearShipRes.pilot,
     safeDay,
     autoAdminCfg,
     rng,
@@ -3469,12 +3511,14 @@ export function runLifeUpdate(
     clashRes.news.length > 0 ||
     storyRes.news.length > 0 ||
     convoyRes.news.length > 0 ||
+    gearShipRes.news.length > 0 ||
     autoRes.news.length > 0
       ? [
           ...emittedNews,
           ...clashRes.news,
           ...storyRes.news,
           ...convoyRes.news,
+          ...gearShipRes.news,
           ...autoRes.news,
         ]
       : emittedNews;

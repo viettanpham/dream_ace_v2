@@ -2617,3 +2617,34 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/event2b1.test.ts` — EVENT2-ALL PART B 6 tests covering shared Fleet Events form, Pirate Season, pool math, `sao_huyet`, and `allInAttack`.
 - `src/engine/__tests__/event2b2.test.ts` — EVENT2-ALL PART C 6 tests covering Tàu mẹ MK I–X, aura, battle/retreat, host defence/relocation, repair, and 10 skills.
 - `src/components/__tests__/event2Ui.test.tsx` — EVENT2-ALL PART D 5 UI tests covering Mothership frame/MS01/radar, clickable banner + `EventMissionDialog`, base board card, map chips/convoy marker, and Command overview fleet picker.
+
+- `src/types/game.ts` — GEAR-ECON-ALL added optional `GearMarketConfig`, `GearStockBucket`, `GearShipment`, `ho_tong_gear`, `gear_shipment`, `gear_aid`, `gear_market_vat`, and pilot/base override fields (save v16).
+- `src/engine/gearMarket.ts` — GEAR-ECON-ALL core engine: Kho GEAR spare-dock migration, capacity, production routing, demand pricing/overrides/tax, trade board, transport shipments, escort combos & VSS elite pricing/VAT, ambush/`ho_tong_gear`, auto buy, and `gear_aid` inbox handler.
+- `src/engine/baseProduction.ts` — GEAR-ECON-ALL routed monthly produced GEAR into Kho GEAR warehouse and exported `updateEnemyFundAndLedger`.
+- `src/engine/baseLife.ts` — GEAR-ECON-ALL sanitized `gearStock`/`gearMarketAuto`/`gearPriceOverridePct`, validated `ho_tong_gear`/`gear_shipment`, and wired daily auto-trade & shipment ticks.
+- `src/engine/baseMissions.ts` — GEAR-ECON-ALL settled `ho_tong_gear` mission victories via `resolveGearShipmentAmbushResult`.
+- `src/engine/worldOps.ts` — GEAR-ECON-ALL allowed `chan_doan_tiep_te` to target active enemy `gearShipments` and trigger ambush.
+- `src/engine/nationConfig.ts` — GEAR-ECON-ALL added `gear_aid` inbox deadline and `gear_market_vat`/`gear_aid` ledger kinds.
+- `src/engine/nationInbox.ts` — GEAR-ECON-ALL registered `gear_aid` inbox kind support.
+- `src/engine/migration.ts` — GEAR-ECON-ALL defaulted/sanitized `adminConfig.gearMarket`, `pilot.gearShipments`, price overrides, and spare-dock migration (CURRENT_SAVE_VERSION stays 16).
+- `src/engine/configLoader.ts` — GEAR-ECON-ALL added `gearMarket` under economy config keys.
+- `src/store/useGameStore.ts` — GEAR-ECON-ALL added `buyGearOrder`, `setNationGearPrice`, `setBaseGearPrice`, `setBaseGearMarketAutoFlag`, `runGearShipmentAmbushAuto`, `allInGearShipmentRescue`, and `ho_tong_gear` loss settlement.
+- `src/utils/newsKindStyle.ts` — GEAR-ECON-ALL added `gear_shipment` news style.
+- `src/utils/worldNewsFormat.ts` — GEAR-ECON-ALL formatted `mission_ho_tong_gear` and `gear_shipment` arrival/ambush news lines.
+- `src/components/admin/GearMarketAdminBlock.tsx` — GEAR-ECON-ALL added Admin "Kho GEAR & Chợ GEAR" editor with editable escort combos and live examples.
+- `src/components/AdminPanel.tsx` — GEAR-ECON-ALL mounted `GearMarketAdminBlock`.
+- `src/components/EventMissionDialog.tsx` — GEAR-ECON-ALL added `gearShipment` mission target with Xuất kích / Căn cứ tự điều quân / Toàn lực xuất kích.
+- `src/components/CaptureBannerWatcher.tsx` — GEAR-ECON-ALL added clickable ambush banner for `gear_shipment` opening `EventMissionDialog`.
+- `src/components/base/BaseMissionsTab.tsx` — GEAR-ECON-ALL added `ho_tong_gear` mission effect description.
+- `src/components/command/BaseLinkChip.tsx` — GEAR-ECON-ALL added optional `jumpToMapOutOfBattle` prop (jumps to map outside battle, opens info dialog only in battle).
+- `src/components/command/GearBuyDialog.tsx` — GEAR-ECON-ALL added Buy GEAR dialog with escort combo, extra escorts, VSS elite fleet + collapsible info, route security in words, and live VAT invoice from engine quote.
+- `src/components/command/CommandGearMarketTab.tsx` — GEAR-ECON-ALL added Command "Chợ GEAR" tab with summary, price adjust confirm dialog, board, active shipments + rescue button, and `gear_aid` cards.
+- `src/components/command/CommandView.tsx` — GEAR-ECON-ALL registered `gear_market` ("Chợ GEAR") in `COMMAND_TABS` and `COMMAND_GROUPS`.
+- `src/components/base/BaseGearWarehouseSection.tsx` — GEAR-ECON-ALL added "Kho GEAR — used/cap" view (allied breakdown/status/production/auto switch; intel-gated read-only enemy view).
+- `src/components/base/BaseScreen.tsx` — GEAR-ECON-ALL mounted `gear_stock` ("Kho GEAR — used/cap") section.
+- `src/components/command/BaseInfoDialog.tsx` — GEAR-ECON-ALL rendered intel-gated read-only `BaseGearWarehouseSection` for hostile bases.
+- `src/i18n/vi.ts` — GEAR-ECON-ALL added Vietnamese UI, Admin, news, banner, and mission strings for Kho GEAR & Chợ GEAR.
+- `src/i18n/en.ts` — GEAR-ECON-ALL added matching English strings for Kho GEAR & Chợ GEAR.
+- `src/engine/__tests__/gearMarketA.test.ts` — GEAR-ECON-ALL PART A 5 tests (warehouse migration/capacity, production routing, pricing/overrides/tax, board/2-hop, buyGear/auto-buy/gear_aid).
+- `src/engine/__tests__/gearMarketB.test.ts` — GEAR-ECON-ALL PART B 5 tests (transport wait/travel/arrival, escort combos/shortfall, VSS 26400/30360 & invoice 470888, daily ambush/`chan_doan_tiep_te`, 50% cargo loss/win).
+- `src/components/__tests__/gearMarketUi.test.tsx` — GEAR-ECON-ALL PART C 5 UI tests (Command Chợ GEAR, shipments/aid, GearBuyDialog, Base Kho GEAR allied/enemy intel, base chips in/out battle).

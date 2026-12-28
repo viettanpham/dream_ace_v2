@@ -114,6 +114,7 @@ import {
 } from './admin/NationAdminBlocks';
 import { NationIntelMerchantAdminBlock } from './admin/NationIntelMerchantAdminBlock';
 import { FleetEventsAdminBlock } from './admin/FleetEventsAdminBlock';
+import { GearMarketAdminBlock } from './admin/GearMarketAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -6638,6 +6639,14 @@ export function AdminPanel() {
                   description={t('admin.nationSection.fleetEvents.desc')}
                 >
                   <FleetEventsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-gear-market"
+                  title={t('admin.nationSection.gearMarket.title')}
+                  description={t('admin.nationSection.gearMarket.desc')}
+                >
+                  <GearMarketAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

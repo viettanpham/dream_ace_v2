@@ -107,6 +107,7 @@ const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'council_op',
   'council_cmdr_share',
   'cmdr_help',
+  'gear_aid',
 ];
 
 const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
@@ -218,6 +219,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       council_op: 3,
       council_cmdr_share: 7,
       cmdr_help: 3,
+      gear_aid: 3,
     },
     riskByAction: {
       subsidy_over_cap: 'safe',

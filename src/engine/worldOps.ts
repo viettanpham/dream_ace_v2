@@ -55,6 +55,11 @@ import {
   triggerConvoyAmbush,
 } from './supplyConvoys';
 import {
+  getActiveGearShipments,
+  getGearShipmentCurrentSectorId,
+  triggerGearShipmentAmbush,
+} from './gearMarket';
+import {
   computeWorldYearNumber,
   DEFAULT_MOTHERSHIP_ROW,
   getActiveMothershipForFaction,
@@ -788,10 +793,11 @@ interface ResolvedOpTarget {
   counterBaseId?: string;
   subKind?: SabotageSubKind;
   convoyId?: string;
+  gearShipmentId?: string;
 }
 
 function resolveOpTargetAndArea(
-  pilot: Pick<PilotAccount, 'baseStates' | 'supplyConvoys'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'supplyConvoys' | 'gearShipments'>,
   faction: WorldOpFaction,
   row: WorldOpRowConfig,
   baseLifeCfg: BaseLifeConfig,
@@ -807,23 +813,62 @@ function resolveOpTargetAndArea(
     const enemyConvoys = getActiveSupplyConvoys(pilot, targetFaction).filter(
       (c) => c.status === 'in_transit'
     );
-    if (enemyConvoys.length === 0) return null;
-    const chosen =
-      (explicitTargetId
-        ? enemyConvoys.find(
-            (c) =>
-              c.id === explicitTargetId ||
-              c.toSectorId === explicitTargetId ||
-              c.path[c.currentStepIndex] === explicitTargetId
-          )
-        : undefined) ??
-      enemyConvoys[Math.floor(clamp(rng(), 0, 0.999999) * enemyConvoys.length)];
-    if (!chosen) return null;
-    const curSector = chosen.path[chosen.currentStepIndex] ?? chosen.toSectorId;
+    const enemyShipments = getActiveGearShipments(pilot, targetFaction).filter(
+      (s) => s.status === 'in_transit'
+    );
+    if (enemyConvoys.length === 0 && enemyShipments.length === 0) return null;
+
+    if (explicitTargetId) {
+      const explicitShip = enemyShipments.find(
+        (s) =>
+          s.id === explicitTargetId ||
+          s.toSectorId === explicitTargetId ||
+          getGearShipmentCurrentSectorId(s) === explicitTargetId
+      );
+      if (explicitShip) {
+        const curSector = getGearShipmentCurrentSectorId(explicitShip);
+        return {
+          targetId: curSector,
+          areaIds: [curSector],
+          gearShipmentId: explicitShip.id,
+        };
+      }
+      const explicitConvoy = enemyConvoys.find(
+        (c) =>
+          c.id === explicitTargetId ||
+          c.toSectorId === explicitTargetId ||
+          c.path[c.currentStepIndex] === explicitTargetId
+      );
+      if (explicitConvoy) {
+        const curSector =
+          explicitConvoy.path[explicitConvoy.currentStepIndex] ??
+          explicitConvoy.toSectorId;
+        return {
+          targetId: curSector,
+          areaIds: [curSector],
+          convoyId: explicitConvoy.id,
+        };
+      }
+    }
+
+    const totalPool = enemyConvoys.length + enemyShipments.length;
+    const pickIdx = Math.floor(clamp(rng(), 0, 0.999999) * totalPool);
+    if (pickIdx < enemyConvoys.length) {
+      const chosen = enemyConvoys[pickIdx];
+      const curSector = chosen.path[chosen.currentStepIndex] ?? chosen.toSectorId;
+      return {
+        targetId: curSector,
+        areaIds: [curSector],
+        convoyId: chosen.id,
+      };
+    }
+    const chosenShip = enemyShipments[pickIdx - enemyConvoys.length];
+    if (!chosenShip) return null;
+    const curSector = getGearShipmentCurrentSectorId(chosenShip);
     return {
       targetId: curSector,
       areaIds: [curSector],
-      convoyId: chosen.id,
+      gearShipmentId: chosenShip.id,
     };
   }
 
@@ -1915,6 +1960,19 @@ export function launchWorldOpForFaction(
       resolved.convoyId,
       safeDay,
       adminConfig,
+      { forcedByOp: true }
+    );
+    nextPilot = amb.pilot;
+    news.push(makeWorldOpNews(safeDay, op, 'buy'));
+    news.push(makeWorldOpNews(safeDay, op, 'activate'));
+    if (amb.news) news.push(amb.news);
+  } else if (row.id === 'chan_doan_tiep_te' && resolved.gearShipmentId) {
+    const amb = triggerGearShipmentAmbush(
+      nextPilot,
+      resolved.gearShipmentId,
+      safeDay,
+      adminConfig,
+      rng,
       { forcedByOp: true }
     );
     nextPilot = amb.pilot;

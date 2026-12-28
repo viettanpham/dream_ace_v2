@@ -23,6 +23,7 @@ import {
   resolveConvoyAmbushResult,
   resolveConvoyInterceptWin,
 } from './supplyConvoys';
+import { resolveGearShipmentAmbushResult } from './gearMarket';
 import {
   resolveCounterAttackMissionWin,
   resolveCounterSabotageMissionWin,
@@ -416,6 +417,14 @@ export function applyMissionBattleWin(
     nextPilot = resolveConvoyAmbushResult(
       nextPilot,
       matched.convoyId,
+      true,
+      currentDay,
+      adminConfig ?? { baseLife: cfg }
+    ).pilot;
+  } else if (matched.kind === 'ho_tong_gear' && matched.gearShipmentId) {
+    nextPilot = resolveGearShipmentAmbushResult(
+      nextPilot,
+      matched.gearShipmentId,
       true,
       currentDay,
       adminConfig ?? { baseLife: cfg }

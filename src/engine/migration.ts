@@ -194,6 +194,13 @@ import {
   sanitizeFleetEventsConfig,
   sanitizePilotFleetEvents,
 } from './fleetEvents';
+import {
+  cloneGearMarketConfig,
+  DEFAULT_GEAR_MARKET_CONFIG,
+  migrateSpareDockToGearStock,
+  sanitizeGearMarketConfig,
+  sanitizePilotGearShipments,
+} from './gearMarket';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -1268,6 +1275,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     storyteller: cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
     supplyConvoys: cloneSupplyConvoysConfig(DEFAULT_SUPPLY_CONVOYS_CONFIG),
     fleetEvents: cloneFleetEventsConfig(DEFAULT_FLEET_EVENTS_CONFIG),
+    gearMarket: cloneGearMarketConfig(DEFAULT_GEAR_MARKET_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
@@ -2617,6 +2625,7 @@ export function sanitizeAdminConfig(
     storyteller: sanitizeStorytellerConfig(rawAdmin.storyteller),
     supplyConvoys: sanitizeSupplyConvoysConfig(rawAdmin.supplyConvoys),
     fleetEvents: sanitizeFleetEventsConfig(rawAdmin.fleetEvents),
+    gearMarket: sanitizeGearMarketConfig(rawAdmin.gearMarket),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
@@ -3025,10 +3034,20 @@ export function migrateSaveData(
                 adminConfig.baseLife
               )
             : cleanLifeWithSquads;
-        const cleanLife =
+        const cleanLifePreKho =
           cleanLifeWithCore && rawPilot.tramVanTaiV2Applied !== true
             ? ensureTramVanTaiOnLife(cleanLifeWithCore, adminConfig.baseLife)
             : cleanLifeWithCore;
+        const cleanLife = cleanLifePreKho
+          ? migrateSpareDockToGearStock(
+              cleanLifePreKho,
+              sec,
+              rawPilot as PilotAccount,
+              adminConfig.baseLife,
+              adminConfig.baseTypes,
+              adminConfig.gearMarket
+            )
+          : undefined;
         const rawSnap = rawB.siegeMaxSnapshot;
         const cleanRawSnap =
           rawSnap &&
@@ -3357,6 +3376,24 @@ export function migrateSaveData(
     const sanitizedFleetEvents = sanitizePilotFleetEvents(
       rawPilot.fleetEvents
     );
+    const sanitizedGearShipments = sanitizePilotGearShipments(
+      rawPilot.gearShipments
+    );
+    const sanitizedNationGearPriceOverridePct =
+      typeof rawPilot.nationGearPriceOverridePct === 'number' &&
+      Number.isFinite(rawPilot.nationGearPriceOverridePct) &&
+      rawPilot.nationGearPriceOverridePct > 0
+        ? Math.min(999_999_999, Math.max(1, Math.round(rawPilot.nationGearPriceOverridePct)))
+        : undefined;
+    const sanitizedEnemyNationGearPriceOverridePct =
+      typeof rawPilot.enemyNationGearPriceOverridePct === 'number' &&
+      Number.isFinite(rawPilot.enemyNationGearPriceOverridePct) &&
+      rawPilot.enemyNationGearPriceOverridePct > 0
+        ? Math.min(
+            999_999_999,
+            Math.max(1, Math.round(rawPilot.enemyNationGearPriceOverridePct))
+          )
+        : undefined;
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
     const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
@@ -3656,6 +3693,15 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedFleetEvents !== undefined
         ? { fleetEvents: sanitizedFleetEvents }
+        : {}),
+      ...(sanitizedGearShipments !== undefined
+        ? { gearShipments: sanitizedGearShipments }
+        : {}),
+      ...(sanitizedNationGearPriceOverridePct !== undefined
+        ? { nationGearPriceOverridePct: sanitizedNationGearPriceOverridePct }
+        : {}),
+      ...(sanitizedEnemyNationGearPriceOverridePct !== undefined
+        ? { enemyNationGearPriceOverridePct: sanitizedEnemyNationGearPriceOverridePct }
         : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined

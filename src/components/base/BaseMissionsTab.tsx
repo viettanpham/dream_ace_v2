@@ -164,6 +164,8 @@ export function BaseMissionsTab({
           target,
         });
       }
+      case 'ho_tong_gear':
+        return t('baseScreen.missions.effect.ho_tong_gear');
       case 'trinh_sat':
         return t('baseScreen.missions.effect.trinh_sat', {
           cost: SCOUT_COST_CREDITS.toLocaleString(locale),

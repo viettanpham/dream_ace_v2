@@ -32,6 +32,7 @@ const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'council_op',
   'council_cmdr_share',
   'cmdr_help',
+  'gear_aid',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
@@ -99,6 +100,8 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'interest',
   'welfare',
   'gear_subsidy',
+  'gear_market_vat',
+  'gear_aid',
 ]);
 
 function clamp(n: number, min: number, max: number): number {

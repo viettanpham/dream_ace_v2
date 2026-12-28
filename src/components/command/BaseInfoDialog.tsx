@@ -26,6 +26,7 @@ import { getActivePirateIncidentForNode } from '../../engine/pirates';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import { formatWorldDuration } from '../../utils/worldClockView';
+import { BaseGearWarehouseSection } from '../base/BaseGearWarehouseSection';
 import { safeGetSectorDisplayName } from './BaseLinkChip';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
 
@@ -569,6 +570,11 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
                     >
                       {t('command.infoDialog.noIntel')}
                     </p>
+                  )}
+                  {!isAllied && faction === 'hostile' && (
+                    <div className="pt-2">
+                      <BaseGearWarehouseSection sectorId={sectorId} compact />
+                    </div>
                   )}
                 </section>
               )}

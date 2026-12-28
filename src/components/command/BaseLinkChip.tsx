@@ -13,6 +13,7 @@ import type {
 import type { WorldNewsTranslateFn } from '../../utils/worldNewsFormat';
 import { NewsLineContent } from '../NewsLineContent';
 import { BaseInfoDialog } from './BaseInfoDialog';
+import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 export function safeGetSectorDisplayName(
   lang: Language,
@@ -29,16 +30,24 @@ export interface BaseLinkChipProps {
   sectorId: string;
   label?: string;
   className?: string;
+  /** When true, clicking jumps directly to map outside battle and opens BaseInfoDialog only during battle. */
+  jumpToMapOutOfBattle?: boolean;
 }
 
 export function BaseLinkChip({
   sectorId,
   label,
   className = '',
+  jumpToMapOutOfBattle = false,
 }: BaseLinkChipProps) {
   const { lang } = useI18n();
+  const { inBattle } = useCommandReadOnly();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
+  const selectSector = useGameStore((s) => s.selectSector);
+  const requestMapFocus = useGameStore((s) => s.requestMapFocus);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
   const [infoOpen, setInfoOpen] = useState(false);
 
   const visible = isVisible(pilot, sectorId);
@@ -53,6 +62,13 @@ export function BaseLinkChip({
       : '#94a3b8';
 
   const handleClick = () => {
+    if (jumpToMapOutOfBattle && !inBattle && visible) {
+      openBaseScreen(null);
+      setActiveTab('map');
+      selectSector(sectorId);
+      requestMapFocus(sectorId);
+      return;
+    }
     setInfoOpen(true);
   };
 

@@ -38,6 +38,10 @@ import {
 import { appendNationLedger } from './nationInbox';
 import { getMoodOutputMult } from './residentMood';
 import { moveBaseGear } from './travel';
+import {
+  depositProducedGearToWarehouse,
+  sanitizeGearMarketConfig,
+} from './gearMarket';
 
 const ENEMY_FUND_LEDGER_CAP = 20;
 
@@ -538,7 +542,7 @@ function computeSaleSplitPct(
   return Math.max(0, Math.min(100, splitBasePct));
 }
 
-function updateEnemyFundAndLedger(
+export function updateEnemyFundAndLedger(
   pilot: PilotAccount,
   deltaFund: number,
   month: number,
@@ -929,182 +933,204 @@ export function applyMonthlyBaseProduction(
     const afterPayLife = afterPaySt?.life;
     if (!afterPaySt || !afterPayLife) continue;
 
-    const cap = getBaseGarrisonCap(afterPayLife, baseType, baseLifeCfg);
-    const curGarrisonTotal = getGarrisonPoolTotal(afterPayLife);
-    const room = Math.max(0, cap - curGarrisonTotal);
-    const toGarrison = Math.min(made, room);
-
-    if (toGarrison > 0) {
-      const gPool = getBaseGroupPool(afterPayLife, 'garrison');
-      const nextLifeWithGarrison = setBaseGroupPool(afterPayLife, 'garrison', {
-        ...gPool,
-        ready: Math.max(0, Math.floor(gPool.ready)) + toGarrison,
-      });
-      curPilot = {
-        ...curPilot,
-        baseStates: {
-          ...curPilot.baseStates,
-          [sectorId]: {
-            ...afterPaySt,
-            life: nextLifeWithGarrison,
-          },
-        },
-      };
-    }
-
-    let surplus = made - toGarrison;
+    const gearMarketCfg = sanitizeGearMarketConfig(adminCfg?.gearMarket);
+    let toGarrison = 0;
     let sent = 0;
+    let sold = 0;
+    let soldCr = 0;
 
-    // Surplus mode 'send': moveBaseGear to nearest same-faction bases below garrison cap
-    if (surplus > 0 && prodCfg.surplusMode === 'send') {
-      const opposingFaction: BaseFaction =
-        faction === 'allied' ? 'hostile' : 'allied';
-      const distMap = computeHopDistances(
-        sectorId,
-        adj,
+    if (gearMarketCfg.enabled) {
+      // GEAR-ECON-ALL PART A: production goes into Kho GEAR:
+      // fill own garrison gap -> store in kho (reserve -> offer) -> full sells oldest surplus at current price.
+      const dep = depositProducedGearToWarehouse(
         curPilot,
-        opposingFaction
+        sectorId,
+        gearLevel,
+        made,
+        safeDay,
+        adminCfg,
+        node
       );
+      curPilot = dep.pilot;
+      toGarrison = dep.toGarrison;
+      sold = dep.overflowSold;
+      soldCr = dep.overflowSoldCr;
+    } else {
+      const cap = getBaseGarrisonCap(afterPayLife, baseType, baseLifeCfg);
+      const curGarrisonTotal = getGarrisonPoolTotal(afterPayLife);
+      const room = Math.max(0, cap - curGarrisonTotal);
+      toGarrison = Math.min(made, room);
 
-      const candidates: Array<{ id: string; dist: number; room: number }> = [];
-      for (const otherId of sectorIds) {
-        if (otherId === sectorId) continue;
-        const otherSt = curPilot.baseStates?.[otherId];
-        const otherLife = otherSt?.life;
-        if (!otherSt || !otherLife) continue;
-        if (otherSt.faction !== faction || otherSt.status !== 'operational') continue;
-        const d = distMap.get(otherId);
-        if (d === undefined) continue;
-        const otherNode = nodeById.get(otherId) ?? getMapNodeById(otherId);
-        const otherCap = getBaseGarrisonCap(
-          otherLife,
-          otherNode?.baseType ?? 'outpost',
-          baseLifeCfg
-        );
-        const otherCur =
-          getGarrisonPoolTotal(otherLife) +
-          getInFlightGarrisonTransfersTo(curPilot, otherId);
-        const otherRoom = Math.max(0, otherCap - otherCur);
-        if (otherRoom > 0) {
-          candidates.push({ id: otherId, dist: d, room: otherRoom });
-        }
-      }
-      candidates.sort((a, b) => a.dist - b.dist || a.id.localeCompare(b.id));
-
-      for (const cand of candidates) {
-        if (surplus <= 0) break;
-        const sendCount = Math.min(surplus, cand.room);
-        if (sendCount <= 0) continue;
-
-        // Place surplus units transiently in source garrison so moveBaseGear deducts them into a transfer
-        const srcSt = curPilot.baseStates?.[sectorId];
-        const srcLife = srcSt?.life;
-        if (!srcSt || !srcLife) break;
-        const srcPool = getBaseGroupPool(srcLife, 'garrison');
-        const stagedPilot: PilotAccount = {
+      if (toGarrison > 0) {
+        const gPool = getBaseGroupPool(afterPayLife, 'garrison');
+        const nextLifeWithGarrison = setBaseGroupPool(afterPayLife, 'garrison', {
+          ...gPool,
+          ready: Math.max(0, Math.floor(gPool.ready)) + toGarrison,
+        });
+        curPilot = {
           ...curPilot,
           baseStates: {
             ...curPilot.baseStates,
             [sectorId]: {
-              ...srcSt,
-              life: setBaseGroupPool(srcLife, 'garrison', {
-                ...srcPool,
-                ready: Math.max(0, Math.floor(srcPool.ready)) + sendCount,
-              }),
+              ...afterPaySt,
+              life: nextLifeWithGarrison,
             },
           },
         };
+      }
 
-        const moveRes = moveBaseGear(
-          stagedPilot,
+      let surplus = made - toGarrison;
+
+      // Surplus mode 'send': moveBaseGear to nearest same-faction bases below garrison cap
+      if (surplus > 0 && prodCfg.surplusMode === 'send') {
+        const opposingFaction: BaseFaction =
+          faction === 'allied' ? 'hostile' : 'allied';
+        const distMap = computeHopDistances(
           sectorId,
-          cand.id,
-          'garrison',
-          sendCount,
-          safeDay,
-          {
-            ...adminCfg,
-            baseLife: baseLifeCfg,
-            nation: nationCfg,
-          },
-          { orderedBy: 'auto' }
+          adj,
+          curPilot,
+          opposingFaction
         );
-        if (moveRes.ok) {
-          curPilot = moveRes.pilot;
-          sent += sendCount;
-          surplus -= sendCount;
+
+        const candidates: Array<{ id: string; dist: number; room: number }> = [];
+        for (const otherId of sectorIds) {
+          if (otherId === sectorId) continue;
+          const otherSt = curPilot.baseStates?.[otherId];
+          const otherLife = otherSt?.life;
+          if (!otherSt || !otherLife) continue;
+          if (otherSt.faction !== faction || otherSt.status !== 'operational') continue;
+          const d = distMap.get(otherId);
+          if (d === undefined) continue;
+          const otherNode = nodeById.get(otherId) ?? getMapNodeById(otherId);
+          const otherCap = getBaseGarrisonCap(
+            otherLife,
+            otherNode?.baseType ?? 'outpost',
+            baseLifeCfg
+          );
+          const otherCur =
+            getGarrisonPoolTotal(otherLife) +
+            getInFlightGarrisonTransfersTo(curPilot, otherId);
+          const otherRoom = Math.max(0, otherCap - otherCur);
+          if (otherRoom > 0) {
+            candidates.push({ id: otherId, dist: d, room: otherRoom });
+          }
+        }
+        candidates.sort((a, b) => a.dist - b.dist || a.id.localeCompare(b.id));
+
+        for (const cand of candidates) {
+          if (surplus <= 0) break;
+          const sendCount = Math.min(surplus, cand.room);
+          if (sendCount <= 0) continue;
+
+          // Place surplus units transiently in source garrison so moveBaseGear deducts them into a transfer
+          const srcSt = curPilot.baseStates?.[sectorId];
+          const srcLife = srcSt?.life;
+          if (!srcSt || !srcLife) break;
+          const srcPool = getBaseGroupPool(srcLife, 'garrison');
+          const stagedPilot: PilotAccount = {
+            ...curPilot,
+            baseStates: {
+              ...curPilot.baseStates,
+              [sectorId]: {
+                ...srcSt,
+                life: setBaseGroupPool(srcLife, 'garrison', {
+                  ...srcPool,
+                  ready: Math.max(0, Math.floor(srcPool.ready)) + sendCount,
+                }),
+              },
+            },
+          };
+
+          const moveRes = moveBaseGear(
+            stagedPilot,
+            sectorId,
+            cand.id,
+            'garrison',
+            sendCount,
+            safeDay,
+            {
+              ...adminCfg,
+              baseLife: baseLifeCfg,
+              nation: nationCfg,
+            },
+            { orderedBy: 'auto' }
+          );
+          if (moveRes.ok) {
+            curPilot = moveRes.pilot;
+            sent += sendCount;
+            surplus -= sendCount;
+          }
         }
       }
-    }
 
-    // Remaining surplus is sold
-    const sold = surplus;
-    let soldCr = 0;
-    if (sold > 0) {
-      const saleMult = hooks?.saleMult
-        ? Math.max(0, hooks.saleMult(node))
-        : getGearSaleMult(node);
-      const unitSaleCr = Math.max(
-        0,
-        Math.round(((unitCr * prodCfg.saleMultPct) / 100) * saleMult)
-      );
-      soldCr = sold * unitSaleCr;
+      // Remaining surplus is sold
+      sold = surplus;
+      if (sold > 0) {
+        const saleMult = hooks?.saleMult
+          ? Math.max(0, hooks.saleMult(node))
+          : getGearSaleMult(node);
+        const unitSaleCr = Math.max(
+          0,
+          Math.round(((unitCr * prodCfg.saleMultPct) / 100) * saleMult)
+        );
+        soldCr = sold * unitSaleCr;
 
-      if (soldCr > 0) {
-        const curStForSale = curPilot.baseStates?.[sectorId];
-        const curLifeForSale = curStForSale?.life;
-        if (curStForSale && curLifeForSale) {
-          const splitBasePct = computeSaleSplitPct(
-            curLifeForSale,
-            node,
-            baseLifeCfg,
-            adminCfg?.baseTypes
-          );
-          const baseShare = Math.round((soldCr * splitBasePct) / 100);
-          const nationShare = Math.max(0, soldCr - baseShare);
+        if (soldCr > 0) {
+          const curStForSale = curPilot.baseStates?.[sectorId];
+          const curLifeForSale = curStForSale?.life;
+          if (curStForSale && curLifeForSale) {
+            const splitBasePct = computeSaleSplitPct(
+              curLifeForSale,
+              node,
+              baseLifeCfg,
+              adminCfg?.baseTypes
+            );
+            const baseShare = Math.round((soldCr * splitBasePct) / 100);
+            const nationShare = Math.max(0, soldCr - baseShare);
 
-          if (baseShare > 0) {
-            curPilot = {
-              ...curPilot,
-              baseStates: {
-                ...curPilot.baseStates,
-                [sectorId]: {
-                  ...curStForSale,
-                  life: {
-                    ...curLifeForSale,
-                    fund: Math.max(0, Math.round(curLifeForSale.fund + baseShare)),
-                  },
-                },
-              },
-            };
-          }
-          if (nationShare > 0) {
-            if (faction === 'allied') {
+            if (baseShare > 0) {
               curPilot = {
                 ...curPilot,
-                nationFund: Math.max(
-                  0,
-                  Math.round((curPilot.nationFund ?? 0) + nationShare)
-                ),
-                nationLedger: appendNationLedger(
-                  curPilot.nationLedger,
-                  {
-                    day: safeDay,
-                    kind: 'income',
-                    amount: nationShare,
-                    sectorId,
+                baseStates: {
+                  ...curPilot.baseStates,
+                  [sectorId]: {
+                    ...curStForSale,
+                    life: {
+                      ...curLifeForSale,
+                      fund: Math.max(0, Math.round(curLifeForSale.fund + baseShare)),
+                    },
                   },
-                  nationCfg.ledgerSize
-                ),
+                },
               };
-            } else {
-              curPilot = updateEnemyFundAndLedger(
-                curPilot,
-                nationShare,
-                safeMonth,
-                nationCfg,
-                { income: nationShare }
-              );
+            }
+            if (nationShare > 0) {
+              if (faction === 'allied') {
+                curPilot = {
+                  ...curPilot,
+                  nationFund: Math.max(
+                    0,
+                    Math.round((curPilot.nationFund ?? 0) + nationShare)
+                  ),
+                  nationLedger: appendNationLedger(
+                    curPilot.nationLedger,
+                    {
+                      day: safeDay,
+                      kind: 'income',
+                      amount: nationShare,
+                      sectorId,
+                    },
+                    nationCfg.ledgerSize
+                  ),
+                };
+              } else {
+                curPilot = updateEnemyFundAndLedger(
+                  curPilot,
+                  nationShare,
+                  safeMonth,
+                  nationCfg,
+                  { income: nationShare }
+                );
+              }
             }
           }
         }

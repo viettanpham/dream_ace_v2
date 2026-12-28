@@ -474,7 +474,8 @@ export type BaseMissionKind =
   | 'phan_cong'
   | 'chan_doan_dich'
   | 'sao_huyet'
-  | 'tau_me';
+  | 'tau_me'
+  | 'ho_tong_gear';
 
 export interface BaseMission {
   id: string;
@@ -484,6 +485,8 @@ export interface BaseMission {
   opId?: string;
   /** EVENT2-A: Links a `ho_tong` ambush or `chan_doan_dich` intercept mission to its SupplyConvoy id. */
   convoyId?: string;
+  /** GEAR-ECON-ALL: Links a `ho_tong_gear` ambush mission to its GearShipment id. */
+  gearShipmentId?: string;
   /** EVENT2-B/C: Links a `sao_huyet` or `tau_me` mission to its ActiveFleetEvent id. */
   fleetEventId?: string;
   /** EVENT2-A: Assembled force count for a `phan_cong` counter-attack mission. */
@@ -761,6 +764,12 @@ export interface BaseLifeState {
   gov?: BaseLifeGovState;
   /** CV-MID-a: Dynamically adjusted home reserve percentage for chi viện (optional, computed daily). */
   chiVienKeepPct?: number;
+  /** GEAR-ECON-ALL: Unified Kho GEAR buckets [{ level, count }] migrated from spare dock. */
+  gearStock?: GearStockBucket[];
+  /** GEAR-ECON-ALL: Base government auto buy/sell switch (default true). */
+  gearMarketAuto?: boolean;
+  /** GEAR-ECON-ALL: Manual % price override set by base government (0/undefined = auto). */
+  gearPriceOverridePct?: number;
 }
 
 /** P2-7a: Per-base monthly GEAR production summary (optional). */
@@ -903,7 +912,8 @@ export type WorldNewsKind =
   | 'residents'
   | 'cruise_missile'
   | 'convoy'
-  | 'fleet_event';
+  | 'fleet_event'
+  | 'gear_shipment';
 
 export interface WorldNewsEntry {
   day: number;
@@ -2135,6 +2145,12 @@ export interface PilotAccount {
   supplyConvoys?: SupplyConvoy[];
   /** EVENT2-B/C: Active & recent fleet events (Pirate Season, Mothership, custom rows). */
   fleetEvents?: PilotFleetEventsState;
+  /** GEAR-ECON-ALL: Active & recent GEAR shipments (both factions). */
+  gearShipments?: GearShipment[];
+  /** GEAR-ECON-ALL: Manual % price override set by council for allied GEAR market. */
+  nationGearPriceOverridePct?: number;
+  /** GEAR-ECON-ALL: Manual % price override for hostile GEAR market (faction parity). */
+  enemyNationGearPriceOverridePct?: number;
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
   cards?: Record<string, number>;
@@ -3304,7 +3320,9 @@ export type NationLedgerKind =
   | 'purchase_tax'
   | 'interest'
   | 'welfare'
-  | 'gear_subsidy';
+  | 'gear_subsidy'
+  | 'gear_market_vat'
+  | 'gear_aid';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -4660,6 +4678,7 @@ export interface AdminConfig {
   storyteller?: StorytellerConfig;
   supplyConvoys?: SupplyConvoysConfig;
   fleetEvents?: FleetEventsConfig;
+  gearMarket?: GearMarketConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -5756,7 +5775,8 @@ export type NationInboxKind =
   | 'council_policy'
   | 'council_op'
   | 'council_cmdr_share'
-  | 'cmdr_help';
+  | 'cmdr_help'
+  | 'gear_aid';
 
 export interface NationSwitchesConfig {
   managers: boolean;
@@ -6492,6 +6512,97 @@ export interface MysteryBoxesConfig {
   grades: Record<MysteryBoxGradeId, MysteryBoxGradeConfig>;
   rows: MysteryBoxRow[];
   nanoTierRanges?: Record<number, { min: number; max: number }>;
+}
+
+export interface GearStockBucket {
+  level: number;
+  count: number;
+}
+
+export type GearBuyerKind = 'base' | 'chi_huy' | 'nation';
+
+export interface GearEscortComboConfig {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  count: number;
+  discountPct: number;
+  capitalOnly?: boolean;
+}
+
+export interface GearMarketConfig {
+  enabled: boolean;
+  baseMarkupPct: number;
+  minDemandMultPct: number;
+  maxDemandMultPct: number;
+  spareReservePct: number;
+  warehouseBaseCap: number;
+  warehouseCapPerLevel: number;
+  boardVisibilityHopsNoHub: number;
+  /** 0 = auto; > 0 = global Admin manual % price override until reset. */
+  manualPricePct: number;
+  vatPct: number;
+  escortNormalBase: number;
+  escortNormalPlusPct: number;
+  escortVssBase: number;
+  escortVssPlusPct: number;
+  escortExtraCostPerGear: number;
+  vssTravelPerGearHop: number;
+  vssTravelPlusPct: number;
+  vssDaysPerHop: number;
+  vssRatioStart: number;
+  vssRatioStep: number;
+  vssRatioStepYears: number;
+  vssRatioMax: number;
+  combos: GearEscortComboConfig[];
+  ambushStrengthMin: number;
+  ambushStrengthMax: number;
+  ambushLossCargoPct: number;
+  ambushMissionDays: number;
+  shipmentDaysPerHop: number;
+}
+
+export type GearShipmentStatus =
+  | 'waiting_transport'
+  | 'waiting_vss'
+  | 'in_transit'
+  | 'ambushed'
+  | 'arrived'
+  | 'lost';
+
+export interface GearShipment {
+  id: string;
+  faction: WorldOpFaction;
+  buyerKind: GearBuyerKind;
+  fromSectorId: string;
+  toSectorId: string;
+  gearLevel: number;
+  cargo: number;
+  cargoInitial: number;
+  unitPriceCr: number;
+  totalPaidCr: number;
+  path: string[];
+  currentStepIndex: number;
+  startDay: number;
+  departDay: number;
+  arrivalDay: number;
+  totalDays: number;
+  escortName: string;
+  escortComboId?: string;
+  escortSellerPatrolUsed: number;
+  escortHiredCount: number;
+  escortTotalCount: number;
+  escortRemaining: number;
+  vssFleetId?: string;
+  vssGearCount?: number;
+  vssStagingArrivalDay?: number;
+  transportOrderId?: string;
+  status: GearShipmentStatus;
+  ambushStrength?: number;
+  ambushMissionId?: string;
+  ambushBaseId?: string;
+  ambushExpiresDay?: number;
+  lastTickDay?: number;
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';

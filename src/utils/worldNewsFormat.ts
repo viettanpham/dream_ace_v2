@@ -455,6 +455,8 @@ export function formatWorldNewsParts(
         body = t('worldNews.mission_tuan_tra', { sector });
       } else if (mKind === 'ho_tong') {
         body = t('worldNews.mission_ho_tong', { sector, other });
+      } else if (mKind === 'ho_tong_gear') {
+        body = t('worldNews.mission_ho_tong_gear', { sector });
       } else if (mKind === 'trinh_sat') {
         body = t('worldNews.mission_trinh_sat', { sector });
       } else if (mKind === 'truy_quet') {
@@ -1034,6 +1036,45 @@ export function formatWorldNewsParts(
           fleet: fleetName,
           event: eventName,
           sector,
+        });
+      }
+      break;
+    }
+    case 'gear_shipment': {
+      const faction = params.faction === 'hostile' ? 'hostile' : 'allied';
+      const nation =
+        faction === 'allied'
+          ? getAlliedNationName(undefined)
+          : (getEnemyNationName(undefined, undefined, getActiveMap()) ??
+            t('worldNews.captureFactionHostile'));
+      const subtype = String(params.type ?? params.subtype ?? 'arrived');
+      const count = Number(params.cargo ?? params.count ?? 0).toLocaleString(locale);
+      const lost = Number(params.lostCargo ?? params.lost ?? 0).toLocaleString(locale);
+      if (subtype === 'ambush') {
+        body = t('worldNews.gear_shipment_ambushed', {
+          nation,
+          count,
+          from: String(params.fromName ?? other),
+          to: other,
+          sector,
+        });
+      } else if (subtype === 'ambush_won') {
+        body = t('worldNews.gear_shipment_ambush_won', {
+          nation,
+          sector,
+        });
+      } else if (subtype === 'ambush_lost') {
+        body = t('worldNews.gear_shipment_ambush_lost', {
+          nation,
+          sector,
+          lost,
+        });
+      } else {
+        body = t('worldNews.gear_shipment_arrived', {
+          nation,
+          count,
+          from: other,
+          to: sector,
         });
       }
       break;

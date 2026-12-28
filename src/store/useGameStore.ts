@@ -312,6 +312,17 @@ import {
   sanitizeFleetEventsConfig,
   shouldMothershipRetreatNow,
 } from '../engine/fleetEvents';
+import {
+  buyGear,
+  resolveGearShipmentAmbushResult,
+  runGearShipmentAmbushAutoNow,
+  sanitizeGearMarketConfig,
+  setBaseGearMarketAuto,
+  setBaseGearPriceOverride,
+  setNationGearPriceOverride,
+  type BuyGearOptions,
+  type BuyGearResult,
+} from '../engine/gearMarket';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import {
   FORCE_COMMIT_GROUPS,
@@ -1119,6 +1130,24 @@ interface GameStoreState {
     baseId: string,
     missionId: string
   ) => { ok: boolean; won: boolean; creditLoot: number };
+  buyGearOrder: (
+    buyer: 'base' | 'chi_huy' | 'nation',
+    fromSectorId: string,
+    toSectorId: string,
+    level: number,
+    count: number,
+    opts?: BuyGearOptions
+  ) => BuyGearResult;
+  setNationGearPrice: (overridePct: number | null) => void;
+  setBaseGearPrice: (sectorId: string, overridePct: number | null) => void;
+  setBaseGearMarketAutoFlag: (sectorId: string, enabled: boolean) => void;
+  runGearShipmentAmbushAuto: (
+    shipmentId: string
+  ) => { ok: boolean; won: boolean };
+  allInGearShipmentRescue: (
+    shipmentId: string,
+    fromSectorId: string
+  ) => { ok: boolean; reason?: string };
   allInAttack: (
     eventId: string,
     fromSectorId: string
@@ -2272,6 +2301,17 @@ function finalizeBattleOutcome(
       pilotAfterMissionWin = resolveConvoyAmbushResult(
         pilotAfterMissionWin,
         failedMission.convoyId,
+        false,
+        battleSettlementDay,
+        state.adminConfig
+      ).pilot;
+    } else if (
+      failedMission?.kind === 'ho_tong_gear' &&
+      failedMission.gearShipmentId
+    ) {
+      pilotAfterMissionWin = resolveGearShipmentAmbushResult(
+        pilotAfterMissionWin,
+        failedMission.gearShipmentId,
         false,
         battleSettlementDay,
         state.adminConfig
@@ -5761,6 +5801,102 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: nextPilot, hasSaveData: true });
         }
         return { ok: res.ok, won: res.won, creditLoot: res.creditLoot };
+      },
+
+      buyGearOrder: (buyer, fromSectorId, toSectorId, level, count, opts) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = buyGear(
+          state.pilot,
+          buyer,
+          fromSectorId,
+          toSectorId,
+          level,
+          count,
+          state.adminConfig,
+          { ...opts, day: opts?.day ?? worldDay }
+        );
+        if (res.ok) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+          return { ...res, pilot: nextPilot };
+        }
+        return res;
+      },
+
+      setNationGearPrice: (overridePct) => {
+        const state = get();
+        const nextPilot = setNationGearPriceOverride(
+          state.pilot,
+          'allied',
+          overridePct
+        );
+        set({ pilot: nextPilot, hasSaveData: true });
+      },
+
+      setBaseGearPrice: (sectorId, overridePct) => {
+        const state = get();
+        const nextPilot = setBaseGearPriceOverride(
+          state.pilot,
+          sectorId,
+          overridePct
+        );
+        set({ pilot: nextPilot, hasSaveData: true });
+      },
+
+      setBaseGearMarketAutoFlag: (sectorId, enabled) => {
+        const state = get();
+        const nextPilot = setBaseGearMarketAuto(state.pilot, sectorId, enabled);
+        set({ pilot: nextPilot, hasSaveData: true });
+      },
+
+      runGearShipmentAmbushAuto: (shipmentId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = runGearShipmentAmbushAutoNow(
+          state.pilot,
+          shipmentId,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+        return { ok: res.ok, won: res.won };
+      },
+
+      allInGearShipmentRescue: (shipmentId, fromSectorId) => {
+        const state = get();
+        if (isBattleActive(state)) {
+          return { ok: false, reason: 'battle_active' };
+        }
+        const shipment = (state.pilot.gearShipments ?? []).find(
+          (s) => s.id === shipmentId && s.status === 'ambushed'
+        );
+        if (!shipment) {
+          return { ok: false, reason: 'not_found' };
+        }
+        let missionBaseId = fromSectorId;
+        let missionId = shipment.ambushMissionId;
+        for (const [sid, bs] of Object.entries(state.pilot.baseStates ?? {})) {
+          const found = bs?.life?.missions?.find(
+            (m) => m.kind === 'ho_tong_gear' && m.gearShipmentId === shipment.id
+          );
+          if (found) {
+            missionBaseId = sid;
+            missionId = found.id;
+            break;
+          }
+        }
+        if (!missionId) {
+          return { ok: false, reason: 'no_mission' };
+        }
+        state.startBattle(missionBaseId, {
+          kind: 'mission',
+          sourceId: missionId,
+        });
+        return { ok: true };
       },
 
       allInAttack: (eventId, fromSectorId) => {
@@ -12202,6 +12338,11 @@ export const useGameStore = create<GameStoreState>()(
               patch.fleetEvents !== undefined
                 ? patch.fleetEvents
                 : state.adminConfig.fleetEvents
+            ),
+            gearMarket: sanitizeGearMarketConfig(
+              patch.gearMarket !== undefined
+                ? patch.gearMarket
+                : state.adminConfig.gearMarket
             ),
             switchesOnV1:
               typeof patch.switchesOnV1 === 'boolean'

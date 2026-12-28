@@ -48,6 +48,7 @@ function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
     a.params?.eventId === b.params?.eventId &&
     a.params?.subtype === b.params?.subtype &&
     a.params?.convoyId === b.params?.convoyId &&
+    a.params?.shipmentId === b.params?.shipmentId &&
     a.params?.opId === b.params?.opId
   );
 }
@@ -217,6 +218,32 @@ export function CaptureBannerWatcher() {
           eventTarget: {
             kind: 'convoy',
             convoyId: entry.params.convoyId,
+            baseSectorId: entry.sectorId,
+          },
+        });
+      } else if (
+        entry.kind === 'gear_shipment' &&
+        (entry.params?.type === 'ambush' || entry.params?.subtype === 'ambush') &&
+        typeof entry.params?.shipmentId === 'string' &&
+        entry.params?.faction !== 'hostile'
+      ) {
+        seqRef.current += 1;
+        const secLabel = (() => {
+          try {
+            return getSectorName(lang, entry.sectorId);
+          } catch {
+            return entry.sectorId;
+          }
+        })();
+        additions.push({
+          key: `gship:${entry.day}:${entry.params.shipmentId}:${seqRef.current}`,
+          kind: 'event_mission',
+          sectorId: entry.sectorId,
+          winnerFaction: 'hostile',
+          eventMessage: t('eventBanner.gearShipmentAmbush', { sector: secLabel }),
+          eventTarget: {
+            kind: 'gearShipment',
+            shipmentId: entry.params.shipmentId,
             baseSectorId: entry.sectorId,
           },
         });

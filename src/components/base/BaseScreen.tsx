@@ -24,6 +24,7 @@ import {
   getBaseMk,
   getBaseTypeRow,
 } from '../../engine/baseTypes';
+import { getBaseGearWarehouseStatus } from '../../engine/gearMarket';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -43,6 +44,7 @@ import {
   BaseForcesSection,
   computeForcesPoolSummary,
 } from './BaseForcesSection';
+import { BaseGearWarehouseSection } from './BaseGearWarehouseSection';
 import {
   BaseHistoryChart,
   formatBaseFundSummary,
@@ -78,6 +80,7 @@ export type BaseScreenSectionId =
   | 'overview_info'
   | 'residents'
   | 'forces'
+  | 'gear_stock'
   | 'buildings'
   | 'actions'
   | 'log';
@@ -480,6 +483,13 @@ export function BaseScreen() {
     spare: forcesPool.spare,
   });
 
+  const gearWh = getBaseGearWarehouseStatus(pilot, sector.id, adminConfig);
+  const gearStockTitle = t('gearMarket.base.title', {
+    used: gearWh.used.toLocaleString(locale),
+    cap: gearWh.capacity.toLocaleString(locale),
+  });
+  const gearStockSummary = `${t('gearMarket.base.reservedLabel')}: ${gearWh.reservedTotal} · ${t('gearMarket.base.forSaleLabel')}: ${gearWh.offeredTotal}`;
+
   const visibleSectionIds: BaseScreenSectionId[] = [
     ...(showActiveOpsSection ? (['active_ops'] as const) : []),
     'manager',
@@ -489,6 +499,7 @@ export function BaseScreen() {
     'overview_info',
     'residents',
     'forces',
+    'gear_stock',
     'buildings',
     'actions',
     'log',
@@ -940,6 +951,18 @@ export function BaseScreen() {
               pilot={pilot}
               adminConfig={adminConfig}
             />
+          </BaseSection>
+
+          {/* 7b. Kho GEAR — used/cap */}
+          <BaseSection
+            id="gear_stock"
+            title={gearStockTitle}
+            summary={gearStockSummary}
+            isOpen={isSectionOpen('gear_stock')}
+            onToggle={() => handleToggleSection('gear_stock')}
+            tone={1}
+          >
+            <BaseGearWarehouseSection sectorId={sector.id} hideHeader />
           </BaseSection>
 
           {/* 8. Công trình */}

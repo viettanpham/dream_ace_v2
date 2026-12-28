@@ -12,6 +12,10 @@ import {
 } from '../engine/fleetEvents';
 import { getSectorFaction, neighbours } from '../engine/frontline';
 import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
+import {
+  getActiveGearShipments,
+  getGearShipmentCurrentSectorId,
+} from '../engine/gearMarket';
 import { getVisibleWorldOps } from '../engine/worldOps';
 import { getSectorName, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
@@ -19,6 +23,7 @@ import { useGameStore } from '../store/useGameStore';
 import type {
   ActiveFleetEvent,
   BaseMission,
+  GearShipment,
   PilotAccount,
   SupplyConvoy,
   WorldOp,
@@ -27,6 +32,7 @@ import type {
 export type EventMissionTarget =
   | { kind: 'fleetEvent'; eventId: string; baseSectorId?: string }
   | { kind: 'convoy'; convoyId: string; baseSectorId?: string; missionId?: string }
+  | { kind: 'gearShipment'; shipmentId: string; baseSectorId?: string; missionId?: string }
   | { kind: 'counterAttack'; opId?: string; baseSectorId: string; missionId?: string };
 
 type Listener = (target: EventMissionTarget | null) => void;
@@ -127,6 +133,8 @@ export function EventMissionCard({
   const runCounterAttackAuto = useGameStore((s) => s.runCounterAttackAuto);
   const runConvoyAmbushAuto = useGameStore((s) => s.runConvoyAmbushAuto);
   const runConvoyInterceptAuto = useGameStore((s) => s.runConvoyInterceptAuto);
+  const runGearShipmentAmbushAuto = useGameStore((s) => s.runGearShipmentAmbushAuto);
+  const allInGearShipmentRescue = useGameStore((s) => s.allInGearShipmentRescue);
   const selectSector = useGameStore((s) => s.selectSector);
   const requestMapFocus = useGameStore((s) => s.requestMapFocus);
   const setScreen = useGameStore((s) => s.setScreen);
@@ -162,6 +170,7 @@ export function EventMissionCard({
   // Resolve target entities
   let fleetEvent: ActiveFleetEvent | null = null;
   let convoy: SupplyConvoy | null = null;
+  let gearShipment: GearShipment | null = null;
   let counterOp: WorldOp | null = null;
 
   if (target.kind === 'fleetEvent') {
@@ -169,6 +178,11 @@ export function EventMissionCard({
   } else if (target.kind === 'convoy') {
     convoy =
       getActiveSupplyConvoys(pilot).find((c) => c.id === target.convoyId) ??
+      null;
+  } else if (target.kind === 'gearShipment') {
+    gearShipment =
+      getActiveGearShipments(pilot).find((s) => s.id === target.shipmentId) ??
+      (pilot.gearShipments ?? []).find((s) => s.id === target.shipmentId) ??
       null;
   } else if (target.kind === 'counterAttack') {
     counterOp =
@@ -198,6 +212,13 @@ export function EventMissionCard({
           (m) =>
             (target.missionId && m.id === target.missionId) ||
             m.convoyId === convoy!.id
+        )
+      : target.kind === 'gearShipment' && gearShipment
+      ? findBoardMission(
+          pilot,
+          (m) =>
+            (target.missionId && m.id === target.missionId) ||
+            m.gearShipmentId === gearShipment!.id
         )
       : target.kind === 'counterAttack'
       ? findBoardMission(
@@ -258,6 +279,19 @@ export function EventMissionCard({
       cargo: convoy.cargo,
       days: daysLeft,
     });
+  } else if (target.kind === 'gearShipment' && gearShipment) {
+    title = t('baseScreen.missions.kind.ho_tong_gear');
+    targetSectorId =
+      gearShipment.ambushBaseId ?? getGearShipmentCurrentSectorId(gearShipment);
+    summaryLine = t('eventMission.card.gearShipmentSummary', {
+      count: gearShipment.cargo,
+      from: formatSectorName(gearShipment.fromSectorId),
+      to: formatSectorName(gearShipment.toSectorId),
+      escort: gearShipment.escortRemaining,
+      enemy: gearShipment.ambushStrength ?? 0,
+    });
+    showAllIn = true;
+    allInLabel = t('eventMission.btn.allInDefault');
   } else if (target.kind === 'counterAttack') {
     title = t('baseScreen.missions.kind.phan_cong');
     targetSectorId =
@@ -339,7 +373,10 @@ export function EventMissionCard({
       }
     } else if (!linkedBoard) {
       deployDisabledReason = t('eventMission.reason.noMission');
-      if (target.kind !== 'convoy' || convoy?.status !== 'ambushed') {
+      if (
+        (target.kind !== 'convoy' || convoy?.status !== 'ambushed') &&
+        (target.kind !== 'gearShipment' || gearShipment?.status !== 'ambushed')
+      ) {
         autoDisabledReason = t('eventMission.reason.noMission');
       }
     }
@@ -371,6 +408,12 @@ export function EventMissionCard({
               ? t('eventMission.reason.noReadyGear')
               : t('eventMission.reason.noBase');
         }
+      }
+    } else if (showAllIn && target.kind === 'gearShipment') {
+      if (!launchBaseId) {
+        allInDisabledReason = t('eventMission.reason.noBase');
+      } else if (!gearShipment || gearShipment.status !== 'ambushed') {
+        allInDisabledReason = t('eventMission.reason.noMission');
       }
     }
   }
@@ -429,6 +472,18 @@ export function EventMissionCard({
       });
       return;
     }
+    if (target.kind === 'gearShipment' && gearShipment) {
+      const res = runGearShipmentAmbushAuto(gearShipment.id);
+      setFeedback({
+        ok: res.won,
+        text: t(
+          res.won
+            ? 'eventMission.feedback.autoWin'
+            : 'eventMission.feedback.autoLoss'
+        ),
+      });
+      return;
+    }
     if (linkedBoard) {
       const res = startAutoRun({
         kind: 'mission',
@@ -445,7 +500,21 @@ export function EventMissionCard({
   };
 
   const handleAllIn = () => {
-    if (allInDisabledReason || !fleetEvent || !launchBaseId) return;
+    if (allInDisabledReason || !launchBaseId) return;
+    if (target.kind === 'gearShipment' && gearShipment) {
+      const res = allInGearShipmentRescue(gearShipment.id, launchBaseId);
+      if (res.ok) {
+        openBaseScreen(null);
+        onAfterAction?.();
+      } else {
+        setFeedback({
+          ok: false,
+          text: t('eventMission.reason.noReadyGear'),
+        });
+      }
+      return;
+    }
+    if (!fleetEvent) return;
     const res = allInAttack(fleetEvent.id, launchBaseId);
     if (res.ok) {
       openBaseScreen(null);
@@ -459,7 +528,7 @@ export function EventMissionCard({
   };
 
   const Icon =
-    target.kind === 'convoy'
+    target.kind === 'convoy' || target.kind === 'gearShipment'
       ? Truck
       : target.kind === 'counterAttack'
       ? Crosshair

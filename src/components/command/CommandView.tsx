@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeFleetsConfig } from '../../engine/fleets';
+import { sanitizeGearMarketConfig } from '../../engine/gearMarket';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -15,6 +16,7 @@ import { CommandBasesTab } from './CommandBasesTab';
 import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
+import { CommandGearMarketTab } from './CommandGearMarketTab';
 import { CommandInboxTab } from './CommandInboxTab';
 import { CommandIntelTab } from './CommandIntelTab';
 import { CommandLogTab } from './CommandLogTab';
@@ -27,6 +29,7 @@ export type CommandTabId =
   | 'overview'
   | 'events'
   | 'fund'
+  | 'gear_market'
   | 'inbox'
   | 'policy'
   | 'bases'
@@ -68,6 +71,13 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     hasContent: true,
     isEnabled: ({ adminConfig }) =>
       sanitizeBaseLifeConfig(adminConfig?.baseLife).switches.economy,
+  },
+  {
+    id: 'gear_market',
+    labelKey: 'command.tab.gear_market',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) =>
+      sanitizeGearMarketConfig(adminConfig?.gearMarket).enabled,
   },
   {
     id: 'inbox',
@@ -133,7 +143,7 @@ export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
   {
     id: 'nation',
     labelKey: 'command.group.nation',
-    sections: ['fund', 'policy'],
+    sections: ['fund', 'gear_market', 'policy'],
   },
   {
     id: 'bases',
@@ -306,6 +316,8 @@ export function CommandView() {
         return <CommandEventsTab />;
       case 'fund':
         return <CommandFundTab />;
+      case 'gear_market':
+        return <CommandGearMarketTab />;
       case 'inbox':
         return <CommandInboxTab />;
       case 'policy':
