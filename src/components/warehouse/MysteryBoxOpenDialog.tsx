@@ -2,7 +2,7 @@ import { parseBuffCardId } from '../../data/buffCards';
 import { ITEM_TEMPLATES } from '../../data/items';
 import type { MysteryBoxRollItemKind } from '../../engine/mysteryBoxes';
 import { getCardName } from '../../engine/starterEvent';
-import { getBuffCardName, useI18n } from '../../i18n';
+import { getBuffCardName, getSectorName, useI18n } from '../../i18n';
 import { BottomSheet } from '../BottomSheet';
 import { getSupplyName } from '../SupplyLoadoutBar';
 
@@ -15,6 +15,9 @@ export interface MysteryBoxOpenDialogItem {
   rolledQty: number;
   lostQty: number;
   jackpotHits: number;
+  nanoBaseId?: string;
+  nanoSold?: number;
+  nanoSoldCr?: number;
 }
 
 export interface MysteryBoxOpenDialogState {
@@ -123,17 +126,52 @@ export function MysteryBoxOpenDialog({
             </ul>
           )}
 
-          {(result.soldForCredit > 0 || totalLost > 0) && (
-            <div
-              data-testid="mystery-box-result-overflow"
-              className="p-2 rounded border border-sky-500/40 bg-sky-500/10 text-sky-200 text-[11px] break-words"
-            >
-              {t('gear.box.overflowLine', {
-                n: totalLost,
-                cr: result.soldForCredit.toLocaleString(numberLocale),
-              })}
-            </div>
-          )}
+          {(result.soldForCredit > 0 || totalLost > 0) &&
+            !result.items.some((it) => it.itemKind === 'nano') && (
+              <div
+                data-testid="mystery-box-result-overflow"
+                className="p-2 rounded border border-sky-500/40 bg-sky-500/10 text-sky-200 text-[11px] break-words"
+              >
+                {t('gear.box.overflowLine', {
+                  n: totalLost,
+                  cr: result.soldForCredit.toLocaleString(numberLocale),
+                })}
+              </div>
+            )}
+
+          {result.items
+            .filter((it) => it.itemKind === 'nano')
+            .map((it) => {
+              const baseLabel = it.nanoBaseId
+                ? getSectorName(lang, it.nanoBaseId) || it.nanoBaseId
+                : '—';
+              return (
+                <div
+                  key={`nano-summary-${it.itemId}`}
+                  data-testid="mystery-box-result-nano-line"
+                  className="p-2 rounded border border-cyan-500/40 bg-cyan-500/10 text-cyan-100 text-[11px] space-y-1 break-words"
+                >
+                  <div>
+                    {t('mysteryBox.nano.received', {
+                      amount: it.qty.toLocaleString(numberLocale),
+                      base: baseLabel,
+                    })}
+                  </div>
+                  {(it.nanoSold ?? 0) > 0 && (
+                    <div
+                      data-testid="mystery-box-result-nano-overflow"
+                      className="text-amber-200"
+                    >
+                      {t('mysteryBox.nano.overflowSold', {
+                        amount: (it.nanoSold ?? 0).toLocaleString(numberLocale),
+                        base: baseLabel,
+                        cr: (it.nanoSoldCr ?? 0).toLocaleString(numberLocale),
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
         </div>
       )}
     </BottomSheet>

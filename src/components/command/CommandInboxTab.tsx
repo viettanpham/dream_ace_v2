@@ -36,6 +36,7 @@ import {
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
 import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
+import { CouncilOpProposalCard } from './WorldOpsOverviewBlock';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
@@ -400,6 +401,33 @@ export function CommandInboxTab({
                 ? t('command.inbox.expiryRule.danger')
                 : t('command.inbox.expiryRule.auto');
             const cardReason = reasonsById[item.id];
+
+            if (item.kind === 'council_op') {
+              return (
+                <CouncilOpProposalCard
+                  key={item.id}
+                  item={item}
+                  worldDay={rawWorldDay}
+                  readOnly={!isInteractiveDecisions}
+                  onDecide={(id, choice) => {
+                    const res = resolveInboxItem(id, choice);
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: res.reason!,
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
 
             if (item.kind === 'cmdr_help') {
               return (

@@ -22,6 +22,14 @@ import {
 } from '../data/buffCards';
 import { ITEM_SLOTS, RARITY_META, SHOP_CONFIG } from '../data/items';
 import { getCatalogRow } from '../data/iconCatalog';
+import {
+  getEffectiveMysteryBoxStats,
+  getMysteryBoxDescription,
+  getMysteryBoxName,
+  getMysteryBoxRowById,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { getBoxCapacity } from '../engine/migration';
 import { SHOP_STOCK_CONFIG } from '../data/shopConfig';
 import {
@@ -105,8 +113,31 @@ type MobileShopSheetState =
 function getWpOfferText(
   lang: Language,
   t: (key: TranslationKey, params?: Record<string, string | number>) => string,
-  offer: WpMarketOffer
-): { name: string; desc: string } {
+  offer: WpMarketOffer,
+  mysteryBoxesCfg?: ReturnType<typeof sanitizeMysteryBoxesConfig> | null
+): { name: string; desc: string; avgValueWp?: number } {
+  if (offer.kind === 'mystery_box' && offer.boxRowId) {
+    const cfg = mysteryBoxesCfg ?? sanitizeMysteryBoxesConfig(undefined);
+    const row = getMysteryBoxRowById(offer.boxRowId, cfg);
+    if (row) {
+      const eff = getEffectiveMysteryBoxStats(row, cfg);
+      const avgQty = (eff.amountMin + eff.amountMax) / 2;
+      const tierMult = 1 + (eff.jackpotPct / 100) * 0.6;
+      const avgValueWp = Math.max(
+        1,
+        Math.round((offer.wpCost || 10) * Math.max(0.8, Math.min(2.5, (avgQty * tierMult) / Math.max(1, eff.amountMin || 1))))
+      );
+      return {
+        name: getMysteryBoxName(row, cfg, lang),
+        desc: getMysteryBoxDescription(row, cfg, lang),
+        avgValueWp,
+      };
+    }
+    return {
+      name: offer.boxRowId,
+      desc: '',
+    };
+  }
   if (offer.kind === 'buff_card') {
     const parsed = parseBuffCardId(offer.cardId);
     const buffKind = offer.buffKind ?? parsed?.kind ?? 'attack';
@@ -183,6 +214,14 @@ export function ShopScreen() {
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [noticeAction, setNoticeAction] = useState<NoticeAction>('gear');
   const [mobileSheet, setMobileSheet] = useState<MobileShopSheetState>(null);
+  const [pendingBoxOffer, setPendingBoxOffer] = useState<WpMarketOffer | null>(
+    null
+  );
+  const showAdditionalInfo = useShowAdditionalInfo();
+  const mysteryBoxesCfg = useMemo(
+    () => sanitizeMysteryBoxesConfig(adminConfig?.mysteryBoxes),
+    [adminConfig?.mysteryBoxes]
+  );
   const [premiumConfirmOpen, setPremiumConfirmOpen] = useState(false);
   const [premiumNotice, setPremiumNotice] = useState<{
     text: string;
@@ -435,15 +474,25 @@ export function ShopScreen() {
     }
   };
 
-  const handleBuyWpOffer = (offer: WpMarketOffer) => {
+  const executeBuyWpOffer = (offer: WpMarketOffer) => {
     if (offer.soldOut || (pilot.warPoints ?? 0) < offer.wpCost) return;
     const res = buyWpMarketOffer(offer.id);
     if (res.ok) {
-      const { name } = getWpOfferText(lang, t, offer);
+      const { name } = getWpOfferText(lang, t, offer, mysteryBoxesCfg);
       setNoticeAction('consumables');
       setNoticeText(t('shop.wpBoughtOfferFeedback', { name }));
       setMobileSheet(null);
+      setPendingBoxOffer(null);
     }
+  };
+
+  const handleBuyWpOffer = (offer: WpMarketOffer) => {
+    if (offer.soldOut || (pilot.warPoints ?? 0) < offer.wpCost) return;
+    if (offer.kind === 'mystery_box') {
+      setPendingBoxOffer(offer);
+      return;
+    }
+    executeBuyWpOffer(offer);
   };
 
   const handleRefreshWp = () => {
@@ -1105,7 +1154,12 @@ export function ShopScreen() {
                   {/* Mobile Rotating WP List (< md) */}
                   <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#080C14] overflow-hidden">
                     {wpMarketOffers.map((offer) => {
-                      const { name } = getWpOfferText(lang, t, offer);
+                      const { name } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
                       const isSoldOut = Boolean(offer.soldOut);
                       const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
                       return (
@@ -1193,7 +1247,12 @@ export function ShopScreen() {
                   {/* Desktop Rotating WP Grid (>= md) */}
                   <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3">
                     {wpMarketOffers.map((offer) => {
-                      const { name, desc } = getWpOfferText(lang, t, offer);
+                      const { name, desc, avgValueWp } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
                       const isSoldOut = Boolean(offer.soldOut);
                       const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
                       const rarityStyle =
@@ -1280,6 +1339,31 @@ export function ShopScreen() {
                             <p className="text-xs text-slate-400 leading-relaxed">
                               {desc}
                             </p>
+                            {offer.kind === 'mystery_box' && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums">
+                                <span
+                                  data-testid={`wp-box-stock-${offer.id}`}
+                                  className="text-slate-300"
+                                >
+                                  {t('shop.wp.boxStock', {
+                                    stock: Math.max(0, offer.stock ?? 0),
+                                  })}
+                                </span>
+                                {showAdditionalInfo &&
+                                  typeof avgValueWp === 'number' && (
+                                    <span
+                                      data-testid={`wp-box-avg-${offer.id}`}
+                                      className="text-amber-300"
+                                    >
+                                      {t('shop.wp.boxAvgValue', {
+                                        val: avgValueWp.toLocaleString(
+                                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                                        ),
+                                      })}
+                                    </span>
+                                  )}
+                              </div>
+                            )}
                           </div>
 
                           <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
@@ -2161,7 +2245,7 @@ export function ShopScreen() {
               : mobileSheet?.kind === 'sell' && activeSellItem
               ? getItemInstanceName(lang, activeSellItem, true)
               : activeWpOffer
-              ? getWpOfferText(lang, t, activeWpOffer).name
+              ? getWpOfferText(lang, t, activeWpOffer, mysteryBoxesCfg).name
               : activeWpCard
               ? getSkillName(lang, activeWpCard.skillId)
               : ''
@@ -2393,7 +2477,12 @@ export function ShopScreen() {
             activeWpOffer &&
             (() => {
               const offer = activeWpOffer;
-              const { desc } = getWpOfferText(lang, t, offer);
+              const { desc, avgValueWp } = getWpOfferText(
+                lang,
+                t,
+                offer,
+                mysteryBoxesCfg
+              );
               const isSoldOut = Boolean(offer.soldOut);
               const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
               return (
@@ -2406,6 +2495,24 @@ export function ShopScreen() {
                   <p className="text-sm text-slate-300 leading-relaxed">
                     {desc}
                   </p>
+                  {offer.kind === 'mystery_box' && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums">
+                      <span className="text-slate-300">
+                        {t('shop.wp.boxStock', {
+                          stock: Math.max(0, offer.stock ?? 0),
+                        })}
+                      </span>
+                      {showAdditionalInfo && typeof avgValueWp === 'number' && (
+                        <span className="text-amber-300">
+                          {t('shop.wp.boxAvgValue', {
+                            val: avgValueWp.toLocaleString(
+                              lang === 'vi' ? 'vi-VN' : 'en-US'
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={isSoldOut || !canAffordWp}
@@ -2522,6 +2629,46 @@ export function ShopScreen() {
               cr: formatThousands(premiumStockView.priceCr),
             })}
           </p>
+        </BottomSheet>
+
+        <BottomSheet
+          open={pendingBoxOffer !== null}
+          onClose={() => setPendingBoxOffer(null)}
+          title={t('shop.wp.boxBuyConfirmTitle')}
+          footer={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="shop-wp-box-confirm-cancel"
+                onClick={() => setPendingBoxOffer(null)}
+                className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                {t('rookieBoost.btnCancel')}
+              </button>
+              <button
+                type="button"
+                data-testid="shop-wp-box-confirm-ok"
+                onClick={() => {
+                  if (pendingBoxOffer) executeBuyWpOffer(pendingBoxOffer);
+                }}
+                className="min-h-[44px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+              >
+                {t('rookieBoost.btnConfirm')}
+              </button>
+            </div>
+          }
+        >
+          {pendingBoxOffer && (
+            <p className="text-sm text-slate-200 leading-relaxed break-words">
+              {t('shop.wp.boxBuyConfirmBody', {
+                name: getWpOfferText(lang, t, pendingBoxOffer, mysteryBoxesCfg)
+                  .name,
+                cost: pendingBoxOffer.wpCost.toLocaleString(
+                  lang === 'vi' ? 'vi-VN' : 'en-US'
+                ),
+              })}
+            </p>
+          )}
         </BottomSheet>
       </div>
     </div>

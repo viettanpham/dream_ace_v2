@@ -1670,6 +1670,8 @@ export interface WpMarketOffer {
   minRarity?: ItemRarity;
   bonusPct?: number;
   battlesCount?: number;
+  boxRowId?: string;
+  stock?: number;
 }
 
 export type InventorySlotFilter =
@@ -6190,6 +6192,7 @@ export interface MysteryBoxesConfig {
   overflow: MysteryBoxOverflowMode;
   grades: Record<MysteryBoxGradeId, MysteryBoxGradeConfig>;
   rows: MysteryBoxRow[];
+  nanoTierRanges?: Record<number, { min: number; max: number }>;
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';

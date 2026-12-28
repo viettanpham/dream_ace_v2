@@ -20,6 +20,7 @@ import type {
 } from '../types/game';
 import {
   DEFAULT_STATUS_CHIP_SIZE,
+  getFixedStatusAreaHeightPx,
   resolveStatusChipSizeSpec,
   STATUS_AREA_PAD_TOP_PX,
   STATUS_AREA_PAD_X_PX,
@@ -34,7 +35,7 @@ import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { StatusChip } from './StatusChip';
 
-export { STATUS_ROW_GAP_PX };
+export { getFixedStatusAreaHeightPx, STATUS_ROW_GAP_PX };
 
 export const CARD_STATUS_FALLBACK_WIDTH_PX = 280;
 
@@ -62,17 +63,6 @@ interface FixedStatusAreaProps {
   /** When true alongside scrollOverflow/scrollOnOverflow, keeps rendering the "+N" overflow mark */
   showOverflowMarkInScroll?: boolean;
   className?: string;
-}
-
-export function getFixedStatusAreaHeightPx(
-  rows: number,
-  compact = false,
-  chipSize: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
-): number {
-  const safeRows = Math.max(0, Math.min(5, Math.round(rows)));
-  if (safeRows === 0) return 0;
-  const spec = resolveStatusChipSizeSpec(compact ? 'bar' : 'sm', chipSize);
-  return safeRows * (spec.boxPx + STATUS_ROW_GAP_PX);
 }
 
 export function estimateStatusChipWidthPx(

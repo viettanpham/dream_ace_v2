@@ -89,7 +89,7 @@ export function BattleSidebarUnitPanel({
         data-testid="battle-selected-unit-panel"
         data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
         style={panelFixedStyle}
-        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
+        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
       >
         {t('battle.noUnitSelected')}
       </div>
@@ -134,7 +134,7 @@ export function BattleSidebarUnitPanel({
       data-testid="battle-selected-unit-panel"
       data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
       style={panelFixedStyle}
-      className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
+      className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
     >
       <div
         data-testid="sidebar-unit-header"

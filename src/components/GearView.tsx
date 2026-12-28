@@ -33,6 +33,8 @@ import {
   getMysteryBoxRowById,
   sanitizeMysteryBoxesConfig,
 } from '../data/mysteryBoxes';
+import { getMapNodes } from '../data/maps';
+import { isNanoEnabled } from '../engine/nanoMaterial';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
   ENCHANT_CONFIG,
@@ -93,6 +95,7 @@ import {
   getItemInstanceDesc,
   getItemInstanceName,
   getRarityLabel,
+  getSectorName,
   getSkillName,
   getSlotLabel,
   getSlotShort,
@@ -245,6 +248,12 @@ export function GearView() {
   const sellSupply = useGameStore((s) => s.sellSupply);
   const [mysteryBoxResult, setMysteryBoxResult] =
     useState<MysteryBoxOpenDialogState | null>(null);
+  const [pendingNanoOpen, setPendingNanoOpen] = useState<{
+    consumableId: string;
+    boxName: string;
+    count: 1 | 'all';
+    selectedBaseId: string;
+  } | null>(null);
   const [pendingSellSupply, setPendingSellSupply] =
     useState<SupplyTemplate | null>(null);
 
@@ -2666,8 +2675,11 @@ export function GearView() {
                       const boxDesc = boxRow
                         ? getMysteryBoxDescription(boxRow, boxCfg, lang)
                         : '';
-                      const handleOpenBox = (count: 1 | 'all') => {
-                        const res = openMysteryBox(c.id, count);
+                      const executeOpenBox = (
+                        count: 1 | 'all',
+                        targetSectorId?: string | null
+                      ) => {
+                        const res = openMysteryBox(c.id, count, targetSectorId);
                         if (!res.ok) {
                           setInventoryNotice(
                             res.message ?? t('inv.consumableUseFailed')
@@ -2681,6 +2693,37 @@ export function GearView() {
                           soldForCredit: res.soldForCredit,
                           items: res.items,
                         });
+                      };
+                      const handleOpenBox = (count: 1 | 'all') => {
+                        if (boxRow?.content === 'nano') {
+                          if (!isNanoEnabled(adminConfig?.baseLife)) {
+                            setInventoryNotice(t('mysteryBox.nano.disabled'));
+                            return;
+                          }
+                          const opBases = getMapNodes().filter((n) => {
+                            const bs = pilot.baseStates?.[n.id];
+                            return (
+                              bs?.faction === 'allied' &&
+                              bs?.status === 'operational'
+                            );
+                          });
+                          if (opBases.length === 0) {
+                            setInventoryNotice(t('mysteryBox.nano.noBase'));
+                            return;
+                          }
+                          const capId = opBases.find(
+                            (n) => n.baseType === 'capital'
+                          )?.id;
+                          const defaultBaseId = capId ?? opBases[0].id;
+                          setPendingNanoOpen({
+                            consumableId: c.id,
+                            boxName,
+                            count,
+                            selectedBaseId: defaultBaseId,
+                          });
+                          return;
+                        }
+                        executeOpenBox(count);
                       };
                       return (
                         <div
@@ -3222,6 +3265,86 @@ export function GearView() {
         result={mysteryBoxResult}
         onClose={() => setMysteryBoxResult(null)}
       />
+
+      {/* Nano Box Base Picker Dialog */}
+      <BottomSheet
+        open={pendingNanoOpen !== null}
+        onClose={() => setPendingNanoOpen(null)}
+        title={t('mysteryBox.nano.pickBaseTitle')}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              data-testid="nano-box-base-cancel"
+              onClick={() => setPendingNanoOpen(null)}
+              className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              {t('mysteryBox.nano.cancel')}
+            </button>
+            <button
+              type="button"
+              data-testid="nano-box-base-confirm"
+              onClick={() => {
+                if (!pendingNanoOpen) return;
+                const req = pendingNanoOpen;
+                setPendingNanoOpen(null);
+                const res = openMysteryBox(
+                  req.consumableId,
+                  req.count,
+                  req.selectedBaseId
+                );
+                if (!res.ok) {
+                  setInventoryNotice(
+                    res.message ?? t('inv.consumableUseFailed')
+                  );
+                  return;
+                }
+                setMysteryBoxResult({
+                  boxName: req.boxName,
+                  opened: res.opened,
+                  jackpotCount: res.jackpotCount,
+                  soldForCredit: res.soldForCredit,
+                  items: res.items,
+                });
+              }}
+              className="min-h-[44px] px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
+            >
+              {t('mysteryBox.nano.confirmOpen')}
+            </button>
+          </div>
+        }
+      >
+        {pendingNanoOpen && (
+          <div className="space-y-3 text-xs text-slate-200">
+            <p className="text-slate-300">
+              {t('mysteryBox.nano.pickBaseDesc')}
+            </p>
+            <select
+              data-testid="nano-box-base-select"
+              value={pendingNanoOpen.selectedBaseId}
+              onChange={(e) =>
+                setPendingNanoOpen((prev) =>
+                  prev ? { ...prev, selectedBaseId: e.target.value } : null
+                )
+              }
+              className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-slate-100"
+            >
+              {getMapNodes()
+                .filter((n) => {
+                  const bs = pilot.baseStates?.[n.id];
+                  return (
+                    bs?.faction === 'allied' && bs?.status === 'operational'
+                  );
+                })
+                .map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {getSectorName(lang, n.id) || n.id}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 }

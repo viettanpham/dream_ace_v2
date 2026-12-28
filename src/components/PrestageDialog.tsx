@@ -22,6 +22,12 @@ import {
 import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
 import { getBattleActingNationBuffs } from '../engine/nationBuffs';
 import { isPirateIncidentId } from '../engine/pirates';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import {
+  getWorldOpEffectLine,
+  getWorldOpKindLabel,
+  isSectorInWorldOp,
+} from '../utils/worldOpDisplay';
 import {
   buildAllySupplyBagSummary,
   buildEnemySupplyBagSummary,
@@ -405,19 +411,56 @@ export function PrestageDialog({
     if (info.garrisonJoined > 0) {
       parts.push(t('prestage.lifeGarrison', { n: info.garrisonJoined }));
     }
-    if (info.chiVien.length > 0) {
-      const items = info.chiVien
-        .map((c) => {
-          const name = getSectorName(lang, c.id);
-          return c.arrived
-            ? t('prestage.lifeChiVienArrived', { base: name, n: c.n })
-            : t('prestage.lifeChiVienMissed', { base: name });
-        })
-        .join(', ');
-      parts.push(t('prestage.lifeChiVien', { list: items }));
-    }
     return parts.join(' · ');
   }, [battle.lifeInfo, lang, t]);
+
+  const chiVienHeaderLines = useMemo(() => {
+    const info = battle.lifeInfo;
+    if (!info || info.chiVien.length === 0) return { ally: null, enemy: null };
+    const formatEntry = (c: (typeof info.chiVien)[number]) => {
+      const name = getSectorName(lang, c.id);
+      if (typeof c.arriveRound === 'number' && c.arriveRound > 0) {
+        return t('prestage.chiVien.round', {
+          base: name,
+          n: c.n,
+          round: c.arriveRound,
+        });
+      }
+      return c.arrived
+        ? t('prestage.chiVien.inTime', { base: name, n: c.n })
+        : t('prestage.chiVien.missed', { base: name });
+    };
+    const allyEntries = info.chiVien.filter((c) => (c.side ?? 'ally') === 'ally');
+    const enemyEntries = info.chiVien.filter((c) => c.side === 'enemy');
+    const allyLine =
+      allyEntries.length > 0
+        ? t('prestage.chiVien.summary', {
+            list: allyEntries.map(formatEntry).join(' · '),
+          })
+        : null;
+    let enemyLine: string | null = null;
+    if (enemyEntries.length > 0) {
+      const hasIntel =
+        battle.sectorId != null &&
+        pilotForEvents != null &&
+        getEnemyIntelLevel(pilotForEvents, battle.sectorId) >= 1;
+      enemyLine = hasIntel
+        ? t('prestage.chiVien.enemySummary', {
+            list: enemyEntries.map(formatEntry).join(' · '),
+          })
+        : t('prestage.chiVien.enemyHidden');
+    }
+    return { ally: allyLine, enemy: enemyLine };
+  }, [battle.lifeInfo, battle.sectorId, lang, pilotForEvents, t]);
+
+  const sectorWorldOps = useMemo(() => {
+    if (!battle.sectorId || !pilotForEvents) return [];
+    return getVisibleWorldOps(pilotForEvents).filter(
+      (op) =>
+        (op.status === 'active' || op.status === 'countdown') &&
+        isSectorInWorldOp(op, battle.sectorId)
+    );
+  }, [battle.sectorId, pilotForEvents]);
 
   const infoHeaderBlock = (
     <div className="space-y-0.5 min-w-0">
@@ -452,6 +495,46 @@ export function PrestageDialog({
           className="text-xs text-amber-200/90 truncate"
         >
           {lifeInfoLine}
+        </div>
+      )}
+      {chiVienHeaderLines.ally && (
+        <div
+          data-testid="prestage-info-chivien-ally"
+          className="text-xs text-sky-200 break-words"
+        >
+          {chiVienHeaderLines.ally}
+        </div>
+      )}
+      {chiVienHeaderLines.enemy && (
+        <div
+          data-testid="prestage-info-chivien-enemy"
+          className="text-xs text-rose-200 break-words"
+        >
+          {chiVienHeaderLines.enemy}
+        </div>
+      )}
+      {sectorWorldOps.length > 0 && (
+        <div
+          data-testid="prestage-info-worldops"
+          className="flex flex-col gap-0.5"
+        >
+          {sectorWorldOps.map((op) => (
+            <div
+              key={op.id}
+              data-testid={`prestage-worldop-${op.id}`}
+              className="text-xs text-rose-200/95 break-words"
+            >
+              {t('worldOp.prestage.line', {
+                kind: getWorldOpKindLabel(
+                  op.kind,
+                  t,
+                  adminConfig?.storyteller,
+                  lang
+                ),
+                effect: getWorldOpEffectLine(op.kind, op.subKind, t),
+              })}
+            </div>
+          ))}
         </div>
       )}
       {showWorldLevelLine && (

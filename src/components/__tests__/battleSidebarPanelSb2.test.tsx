@@ -187,10 +187,10 @@ describe('TASK SB2 — Selected-unit panel fixed height & header slots (>640px)'
     expect(SIDEBAR_UNIT_PANEL_HEIGHTS.statusAreaPx).toBe(
       getFixedStatusAreaHeightPx(2, false)
     );
-    expect(SIDEBAR_UNIT_PANEL_HEIGHTS.statusAreaPx).toBe(92);
+    expect(SIDEBAR_UNIT_PANEL_HEIGHTS.statusAreaPx).toBe(88);
     // Today's smallest state (no lock button, no blocked banner) = 245px
     expect(SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX).toBeLessThanOrEqual(245);
-    expect(SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX).toBe(240);
+    expect(SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX).toBe(236);
 
     setViewport(1280, 800);
 

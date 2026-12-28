@@ -7,6 +7,7 @@ import {
   MYSTERY_BOX_GRADE_IDS,
   MYSTERY_BOX_GRADE_LABELS,
   cloneMysteryBoxesConfig,
+  DEFAULT_NANO_BOX_TIER_RANGES,
   getMysteryBoxName,
   makeDefaultMysteryBoxId,
   sanitizeMysteryBoxesConfig,
@@ -21,6 +22,7 @@ import type {
   MysteryBoxRow,
   MysteryBoxesConfig,
 } from '../../types/game';
+import { NumberTextInput } from '../NumberTextInput';
 import { AdminFieldHint } from './AdminFieldHint';
 
 export interface MysteryBoxAdminBlockProps {
@@ -336,6 +338,77 @@ export function MysteryBoxAdminBlock({ onFlash }: MysteryBoxAdminBlockProps) {
         <AdminFieldHint
           testId="admin-hint-mysteryBox-grades"
           text={t('admin.mysteryBox.desc')}
+        />
+      </div>
+
+      {/* Nano box tier amount ranges (T1-T5 NM) */}
+      <div className="space-y-2 min-w-0">
+        <div className="text-xs font-bold text-cyan-300">
+          {t('admin.mysteryBox.nanoRangeTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 min-w-0">
+          {[1, 2, 3, 4, 5].map((tier) => {
+            const range =
+              cfg.nanoTierRanges?.[tier] ?? DEFAULT_NANO_BOX_TIER_RANGES[tier];
+            return (
+              <div
+                key={`nano-t${tier}`}
+                data-testid={`admin-mystery-box-nano-t${tier}`}
+                className="rounded border border-slate-800 bg-slate-950/60 p-2 space-y-1.5 min-w-0"
+              >
+                <div className="text-[11px] font-semibold text-slate-200">
+                  {t('admin.mysteryBox.nanoTierLabel', { tier })}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <NumberTextInput
+                    data-testid={`admin-mystery-box-nano-t${tier}-min`}
+                    value={range.min}
+                    min={0}
+                    max={999_999_999}
+                    onChange={(val) => {
+                      if (val === null) return;
+                      const next = cloneMysteryBoxesConfig(cfg);
+                      next.nanoTierRanges = next.nanoTierRanges ?? {};
+                      const prev =
+                        next.nanoTierRanges[tier] ??
+                        DEFAULT_NANO_BOX_TIER_RANGES[tier];
+                      next.nanoTierRanges[tier] = {
+                        min: Math.max(0, Math.floor(val)),
+                        max: Math.max(Math.floor(val), prev.max),
+                      };
+                      commit(next);
+                    }}
+                    className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 font-mono-nums text-xs"
+                  />
+                  <span className="text-slate-500 text-xs">~</span>
+                  <NumberTextInput
+                    data-testid={`admin-mystery-box-nano-t${tier}-max`}
+                    value={range.max}
+                    min={0}
+                    max={999_999_999}
+                    onChange={(val) => {
+                      if (val === null) return;
+                      const next = cloneMysteryBoxesConfig(cfg);
+                      next.nanoTierRanges = next.nanoTierRanges ?? {};
+                      const prev =
+                        next.nanoTierRanges[tier] ??
+                        DEFAULT_NANO_BOX_TIER_RANGES[tier];
+                      next.nanoTierRanges[tier] = {
+                        min: prev.min,
+                        max: Math.max(prev.min, Math.floor(val)),
+                      };
+                      commit(next);
+                    }}
+                    className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 font-mono-nums text-xs"
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <AdminFieldHint
+          testId="admin-hint-mysteryBox-nano-ranges"
+          text={t('admin.mysteryBox.nanoRangeHint')}
         />
       </div>
 

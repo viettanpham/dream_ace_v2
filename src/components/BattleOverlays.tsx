@@ -22,6 +22,7 @@ import { BattleMoreActionsMenu } from './BattleMoreActionsMenu';
 import { BattleResultDialog } from './BattleResultDialog';
 import { CombatLogPopupSheet, PhoneUnitDetailSheet } from './BattleSheets';
 import { BattleStatsModal } from './BattleStatsModal';
+import { ChiVienArrivalBanner } from './ChiVienArrivalBanner';
 import { ErrorBoundary } from './ErrorBoundary';
 import { FieldSuppliesSheet } from './FieldSuppliesSheet';
 import { FluxTransferPicker } from './FluxTransferPicker';
@@ -432,6 +433,13 @@ export function BattleOverlays({
           onOpenLog={onOpenCombatLogPopup}
         />
       </ErrorBoundary>
+
+      {/* ==================== MID-BATTLE REINFORCEMENT BANNER (zero layout height) ==================== */}
+      <ChiVienArrivalBanner
+        banner={battle.chiVienBanner}
+        pilot={pilot}
+        adminConfig={adminConfig}
+      />
     </>
   );
 }

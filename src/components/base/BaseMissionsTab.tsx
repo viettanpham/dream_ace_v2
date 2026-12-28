@@ -753,9 +753,22 @@ export function BaseMissionsTab({
                   <div className="flex items-center gap-2 min-w-0">
                     {renderMissionIcon(mission.kind)}
                     <h3 className="text-sm font-bold text-slate-100 truncate">
-                      {t(
-                        `baseScreen.missions.kind.${mission.kind}` as TranslationKey
-                      )}
+                      {mission.kind === 'chong_pha_hoai'
+                        ? t('baseScreen.missions.chongPhaHoaiTitle', {
+                            sub: (() => {
+                              const linkedOp = (
+                                pilot.storyteller?.ops ?? []
+                              ).find((o) => o.missionId === mission.id);
+                              return linkedOp?.subKind
+                                ? t(
+                                    `worldOp.sub.${linkedOp.subKind}` as TranslationKey
+                                  )
+                                : t('worldOp.kind.pha_hoai');
+                            })(),
+                          })
+                        : t(
+                            `baseScreen.missions.kind.${mission.kind}` as TranslationKey
+                          )}
                     </h3>
                   </div>
 
@@ -770,10 +783,25 @@ export function BaseMissionsTab({
                         wp: mission.rewardWp.toLocaleString(locale),
                       })}
                     </span>
-                    <span className="text-slate-400">
-                      {t('baseScreen.missions.expires', {
-                        duration: expiryDuration,
-                      })}
+                    <span
+                      data-testid={
+                        mission.kind === 'chong_pha_hoai'
+                          ? `base-mission-deadline-${mission.id}`
+                          : undefined
+                      }
+                      className={
+                        mission.kind === 'chong_pha_hoai'
+                          ? 'text-rose-300 font-semibold'
+                          : 'text-slate-400'
+                      }
+                    >
+                      {mission.kind === 'chong_pha_hoai'
+                        ? t('baseScreen.missions.chongPhaHoaiDeadline', {
+                            days: Math.ceil(remainingDays),
+                          })
+                        : t('baseScreen.missions.expires', {
+                            duration: expiryDuration,
+                          })}
                     </span>
                   </div>
                 </div>

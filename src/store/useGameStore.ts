@@ -1333,13 +1333,21 @@ interface GameStoreState {
     openedItem?: ItemInstance;
     openedSupplies?: Array<{ templateId: string; qty: number; lost?: number }>;
     openedCardId?: string;
-    reason?: 'all_owned' | 'busy' | 'disabled' | 'not_found' | 'nano_not_implemented';
+    reason?:
+      | 'all_owned'
+      | 'busy'
+      | 'disabled'
+      | 'not_found'
+      | 'nano_not_implemented'
+      | 'nano_disabled'
+      | 'no_base';
     message?: string;
     kind?: ConsumableItem['kind'];
   };
   openMysteryBox: (
     consumableId: string,
-    count?: number | 'all'
+    count?: number | 'all',
+    targetSectorId?: string | null
   ) => {
     ok: boolean;
     reason?:
@@ -1347,6 +1355,8 @@ interface GameStoreState {
       | 'disabled'
       | 'not_found'
       | 'nano_not_implemented'
+      | 'nano_disabled'
+      | 'no_base'
       | 'invalid_count';
     message?: string;
     rowId?: string;
@@ -1363,6 +1373,9 @@ interface GameStoreState {
       lostQty: number;
       jackpotHits: number;
       instanceIds?: string[];
+      nanoBaseId?: string;
+      nanoSold?: number;
+      nanoSoldCr?: number;
     }>;
   };
   sellItem: (instanceId: string) => { ok: boolean; creditsEarned: number };
@@ -7485,6 +7498,39 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: false, reason: 'insufficient_wp' };
         }
 
+        if (offer.kind === 'mystery_box' && offer.boxRowId) {
+          const prevStock =
+            typeof offer.stock === 'number' && Number.isFinite(offer.stock)
+              ? Math.max(1, Math.floor(offer.stock))
+              : 1;
+          const nextStock = prevStock - 1;
+          const boxOffers = state.wpMarketOffers.map((o, i) =>
+            i === idx
+              ? {
+                  ...o,
+                  stock: nextStock,
+                  soldOut: nextStock <= 0,
+                }
+              : o
+          );
+          const grantRes = grantMysteryBox(
+            state.pilot.consumables ?? [],
+            offer.boxRowId,
+            1
+          );
+          soundFx.playConfirm();
+          set({
+            pilot: {
+              ...state.pilot,
+              warPoints: state.pilot.warPoints - offer.wpCost,
+              consumables: grantRes.consumables,
+            },
+            wpMarketOffers: boxOffers,
+            hasSaveData: true,
+          });
+          return { ok: true };
+        }
+
         const nextOffers = state.wpMarketOffers.map((o, i) =>
           i === idx ? { ...o, soldOut: true } : o
         );
@@ -7903,7 +7949,7 @@ export const useGameStore = create<GameStoreState>()(
         return { ok: false };
       },
 
-      openMysteryBox: (consumableId, count = 1) => {
+      openMysteryBox: (consumableId, count = 1, targetSectorId = null) => {
         const state = get();
         if (isBattleActive(state) || state.autoRepeatSession?.active) {
           return {
@@ -7936,7 +7982,7 @@ export const useGameStore = create<GameStoreState>()(
         const entry = consumables[idx];
         const rowId = entry.templateId?.trim() ?? '';
         const boxCfg = sanitizeMysteryBoxesConfig(state.adminConfig.mysteryBoxes);
-        const check = canOpenMysteryBoxRow(rowId, boxCfg);
+        const check = canOpenMysteryBoxRow(rowId, boxCfg, state.adminConfig);
         if (!check.ok) {
           return {
             ok: false,
@@ -7991,6 +8037,9 @@ export const useGameStore = create<GameStoreState>()(
             lostQty: number;
             jackpotHits: number;
             instanceIds?: string[];
+            nanoBaseId?: string;
+            nanoSold?: number;
+            nanoSoldCr?: number;
           }
         >();
 
@@ -8007,7 +8056,8 @@ export const useGameStore = create<GameStoreState>()(
             roll,
             boxCfg,
             state.adminConfig,
-            Math.random
+            Math.random,
+            targetSectorId
           );
           workingPilot = applied.pilot;
           opened += 1;
@@ -8021,6 +8071,15 @@ export const useGameStore = create<GameStoreState>()(
             prev.rolledQty += applied.granted.rolledQty;
             prev.lostQty += applied.granted.lostQty;
             if (roll.jackpot) prev.jackpotHits += 1;
+            if (applied.granted.nanoBaseId) {
+              prev.nanoBaseId = applied.granted.nanoBaseId;
+            }
+            if (applied.granted.nanoSold) {
+              prev.nanoSold = (prev.nanoSold ?? 0) + applied.granted.nanoSold;
+            }
+            if (applied.granted.nanoSoldCr) {
+              prev.nanoSoldCr = (prev.nanoSoldCr ?? 0) + applied.granted.nanoSoldCr;
+            }
             if (applied.granted.instanceIds?.length) {
               prev.instanceIds = [
                 ...(prev.instanceIds ?? []),
@@ -8037,6 +8096,15 @@ export const useGameStore = create<GameStoreState>()(
               rolledQty: applied.granted.rolledQty,
               lostQty: applied.granted.lostQty,
               jackpotHits: roll.jackpot ? 1 : 0,
+              ...(applied.granted.nanoBaseId
+                ? { nanoBaseId: applied.granted.nanoBaseId }
+                : {}),
+              ...(applied.granted.nanoSold
+                ? { nanoSold: applied.granted.nanoSold }
+                : {}),
+              ...(applied.granted.nanoSoldCr
+                ? { nanoSoldCr: applied.granted.nanoSoldCr }
+                : {}),
               ...(applied.granted.instanceIds?.length
                 ? { instanceIds: [...applied.granted.instanceIds] }
                 : {}),

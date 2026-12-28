@@ -2521,3 +2521,32 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/components/__tests__/BattleSheets.test.tsx` — UI-PACK-2 ITEM 0b queried document.body for BottomSheet portal in detail-status-def_up test.
 - `src/components/__tests__/battleCardG4a2c.test.tsx` — UI-PACK-2 ITEM 0b updated status height assertions to 44/88px and overflow-y-visible.
 - `src/components/__tests__/uiPack2.test.tsx` — UI-PACK-2 added 6 jsdom tests for officer locks, blocked switch, config round-trip, box open, admin give, and muster confirm.
+- `src/utils/statusDisplayPrefs.ts` — UI-PACK-3 ITEM 0b added `getFixedStatusAreaHeightPx` helper.
+- `src/components/FixedStatusArea.tsx` — UI-PACK-3 ITEM 0b re-exported `getFixedStatusAreaHeightPx` from `statusDisplayPrefs`.
+- `src/utils/battleDisplay.ts` — UI-PACK-3 ITEM 0b derived `SIDEBAR_UNIT_PANEL_HEIGHTS.statusAreaPx` (88px) from `getFixedStatusAreaHeightPx(2, false)`.
+- `src/components/BattleSidebarUnitPanel.tsx` — UI-PACK-3 ITEM 0b updated fixed panel height classes from 240px to 236px.
+- `src/components/__tests__/battleSidebarPanelSb2.test.tsx` — UI-PACK-3 ITEM 0b updated assertions to 88px/236px.
+- `src/utils/worldOpDisplay.ts` — UI-PACK-3 ITEM 1/2 added world op labels, effect lines, time text, target helper, and sector matching.
+- `src/components/mapStatusBadges.ts` — UI-PACK-3 ITEM 1 added `worldOp` badge from `getVisibleWorldOps`.
+- `src/components/base/BaseMissionsTab.tsx` — UI-PACK-3 ITEM 1 added `chong_pha_hoai` title and deadline display.
+- `src/components/command/WorldOpsOverviewBlock.tsx` — UI-PACK-3 ITEM 1/2 added enemy ops summary/history, collapsible allied ops block, and shared `CouncilOpProposalCard`.
+- `src/components/command/CommandOverviewTab.tsx` — UI-PACK-3 ITEM 1/2 mounted `WorldOpsOverviewBlock`.
+- `src/components/command/CommandInboxTab.tsx` — UI-PACK-3 ITEM 2 rendered `CouncilOpProposalCard` for `council_op` inbox items.
+- `src/components/command/TradeRoutesBlock.tsx` — UI-PACK-3 ITEM 4 added sorted trade routes summary list and `TradeRouteDetailDialog`.
+- `src/components/command/CommandBasesTab.tsx` — UI-PACK-3 ITEM 4 mounted `TradeRoutesCommandBlock`.
+- `src/components/PrestageDialog.tsx` — UI-PACK-3 ITEM 1/3 added world op effect lines and ally/enemy chi viện lines (enemy hidden below intel 1).
+- `src/components/ChiVienArrivalBanner.tsx` — UI-PACK-3 ITEM 3 added 2.8s floating arrival banner for ally/enemy mid-battle reinforcements.
+- `src/components/BattleOverlays.tsx` — UI-PACK-3 ITEM 3 mounted `ChiVienArrivalBanner`.
+- `src/components/MapView.tsx` — UI-PACK-3 ITEM 1/4 added worldOp badges/briefing, trade routes toggle/SVG overlay, and `TradeRouteDetailDialog`.
+- `src/types/game.ts` — UI-PACK-3 ITEM 5/6 added `WpMarketOffer.boxRowId?`/`stock?` and `MysteryBoxesConfig.nanoTierRanges?`.
+- `src/engine/shop.ts` — UI-PACK-3 ITEM 5 rolled enabled WP shop mystery box offers without displacing guaranteed offers.
+- `src/components/ShopScreen.tsx` — UI-PACK-3 ITEM 5 rendered mystery box WP offer card with stock, gated EV, and confirm sheet.
+- `src/store/useGameStore.ts` — UI-PACK-3 ITEM 5/6 wired `mystery_box` WP purchase and nano `targetSectorId` open/error reasons.
+- `src/data/mysteryBoxes.ts` — UI-PACK-3 ITEM 6 added `DEFAULT_NANO_BOX_TIER_RANGES`, sanitizer support, and 4 default nano box rows.
+- `src/engine/mysteryBoxes.ts` — UI-PACK-3 ITEM 6 enabled `'nano'` box rolling/applying via `creditBaseNmWithOverflow` with no wallet credit.
+- `src/components/admin/MysteryBoxAdminBlock.tsx` — UI-PACK-3 ITEM 6 added editable T1-T5 NM ranges using `NumberTextInput`.
+- `src/components/warehouse/MysteryBoxOpenDialog.tsx` — UI-PACK-3 ITEM 6 displayed received base and overflow-sold NM lines.
+- `src/components/GearView.tsx` — UI-PACK-3 ITEM 6 added operational allied base picker sheet when opening nano boxes.
+- `src/i18n/vi.ts` — UI-PACK-3 added Vietnamese strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
+- `src/i18n/en.ts` — UI-PACK-3 added English strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
+- `src/components/__tests__/uiPack3.test.tsx` — UI-PACK-3 added 7 jsdom tests covering ops, banner, trade dialog, WP shop boxes, nano overflow, and prestage intel.

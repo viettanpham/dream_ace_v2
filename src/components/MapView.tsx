@@ -18,8 +18,10 @@ import {
   Lock,
   Maximize2,
   Rocket,
+  Route,
   ScrollText,
   Shield,
+  ShieldAlert,
   ShoppingBag,
   Skull,
   Star,
@@ -74,6 +76,20 @@ import {
   MapForcesLegend,
 } from './MapForcesLegend';
 import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import {
+  getWorldOpDaysLeft,
+  getWorldOpKindLabel,
+  getWorldOpSubLabel,
+  isSectorInWorldOp,
+} from '../utils/worldOpDisplay';
+import {
+  getAlliedTradeRoutes,
+  readMapTradeRoutesPref,
+  TradeRouteDetailDialog,
+  writeMapTradeRoutesPref,
+} from './command/TradeRoutesBlock';
+import type { TradeRouteSnapshotEntry } from '../types/game';
 import {
   computeBaseRepairAmount,
   computeBaseRepairCost,
@@ -699,6 +715,18 @@ export function MapView() {
     markLegendSeen,
   } = useMapForcesPrefs();
   const showMapForces = mapForcesPrefs.showMapForces;
+  const [showTradeRoutes, setShowTradeRoutes] = useState<boolean>(() =>
+    readMapTradeRoutesPref()
+  );
+  const [selectedTradeRoute, setSelectedTradeRoute] =
+    useState<TradeRouteSnapshotEntry | null>(null);
+  const toggleShowTradeRoutes = () => {
+    setShowTradeRoutes((prev) => {
+      const next = !prev;
+      writeMapTradeRoutesPref(next);
+      return next;
+    });
+  };
   const [forcesLegendOpen, setForcesLegendOpen] = useState(false);
   const [forceTooltip, setForceTooltip] = useState<string | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
@@ -1876,6 +1904,109 @@ export function MapView() {
                   )}
                 </div>
               )}
+
+              {(() => {
+                const worldDayNow = Math.max(
+                  0,
+                  Math.floor(pilot.worldClock?.worldDay ?? 0)
+                );
+                const sectorOps = getVisibleWorldOps(pilot).filter(
+                  (op) =>
+                    op.faction === 'hostile' &&
+                    (op.status === 'countdown' || op.status === 'active') &&
+                    isSectorInWorldOp(op, selectedSector.id)
+                );
+                const sectorTradeRoutes = isAllied
+                  ? getAlliedTradeRoutes(pilot).filter(
+                      (r) =>
+                        r.a === selectedSector.id ||
+                        r.b === selectedSector.id ||
+                        r.path.includes(selectedSector.id)
+                    )
+                  : [];
+                const sectorTradeCr = sectorTradeRoutes
+                  .filter((r) => r.status !== 'blocked')
+                  .reduce((sum, r) => sum + Math.round(r.value), 0);
+
+                if (sectorOps.length === 0 && sectorTradeRoutes.length === 0) {
+                  return null;
+                }
+                return (
+                  <div className="space-y-1.5 min-w-0">
+                    {sectorOps.map((op) => {
+                      const days = getWorldOpDaysLeft(op, worldDayNow);
+                      const kindText = getWorldOpKindLabel(
+                        op.kind,
+                        t,
+                        adminConfig?.storyteller,
+                        lang
+                      );
+                      const subText = getWorldOpSubLabel(op.subKind, t);
+                      const lineText =
+                        op.status === 'countdown'
+                          ? t('map.briefing.worldOpCountdown', {
+                              kind: kindText,
+                              sub: subText,
+                              days,
+                            })
+                          : t('map.briefing.worldOpActive', {
+                              kind: kindText,
+                              sub: subText,
+                              days,
+                            });
+                      const counterBaseId = op.counterBaseId;
+                      return (
+                        <div
+                          key={op.id}
+                          data-testid={`map-briefing-worldop-${op.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-rose-500/40 bg-rose-950/30 px-2.5 py-1.5 text-xs text-rose-100"
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0 break-words">
+                            <ShieldAlert
+                              className="w-3.5 h-3.5 text-rose-300 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{lineText}</span>
+                          </span>
+                          {counterBaseId &&
+                            pilot.baseStates?.[counterBaseId]?.faction ===
+                              'allied' &&
+                            isBaseScreenRegistered() && (
+                              <button
+                                type="button"
+                                data-testid={`map-briefing-worldop-mission-${op.id}`}
+                                onClick={() => {
+                                  setMobileBriefingOpen(false);
+                                  openBaseScreen(counterBaseId);
+                                }}
+                                className="min-h-[44px] md:min-h-[28px] px-2 rounded border border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                              >
+                                {t('map.briefing.worldOpViewMission')}
+                              </button>
+                            )}
+                        </div>
+                      );
+                    })}
+                    {sectorTradeRoutes.length > 0 && (
+                      <div
+                        data-testid="map-briefing-trade-line"
+                        className="flex items-center gap-1.5 text-xs text-emerald-200 break-words"
+                      >
+                        <Route
+                          className="w-3.5 h-3.5 text-emerald-300 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {t('map.tradeRoutes.briefingLine', {
+                            count: sectorTradeRoutes.length,
+                            cr: sectorTradeCr.toLocaleString(numLocale),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {isAllied && (() => {
                 const autoCfg = sanitizeAutoMissionsConfig(
@@ -3810,6 +3941,19 @@ export function MapView() {
               >
                 <Info className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                data-testid="map-trade-routes-toggle"
+                aria-pressed={showTradeRoutes}
+                onClick={toggleShowTradeRoutes}
+                className={`px-2 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  showTradeRoutes
+                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {t('map.tradeRoutes.toggle')}
+              </button>
             </div>
           </div>
         </div>
@@ -3851,6 +3995,19 @@ export function MapView() {
                   className="w-7 h-7 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer"
                 >
                   <Info className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="map-trade-routes-toggle"
+                  aria-pressed={showTradeRoutes}
+                  onClick={toggleShowTradeRoutes}
+                  className={`px-2.5 py-0.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    showTradeRoutes
+                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t('map.tradeRoutes.toggle')}
                 </button>
               </div>
             </div>
@@ -4248,6 +4405,78 @@ export function MapView() {
                 </g>
               );
             })}
+
+            {/* Allied Trade Routes dashed overlay (UI-PACK-3 ITEM 4) */}
+            {showTradeRoutes &&
+              getAlliedTradeRoutes(pilot).map((route, idx) => {
+                const sA = getSectorById(route.a);
+                const sB = getSectorById(route.b);
+                if (!sA || !sB) return null;
+                const x1 = sA.mapPos.x;
+                const y1 = sA.mapPos.y;
+                const x2 = sB.mapPos.x;
+                const y2 = sB.mapPos.y;
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+                const strokeColor =
+                  route.status === 'blocked'
+                    ? '#F43F5E'
+                    : route.status === 'reduced'
+                      ? '#F59E0B'
+                      : '#34D399';
+                const labelText =
+                  route.status === 'blocked'
+                    ? t('map.tradeRoutes.blocked')
+                    : route.status === 'reduced'
+                      ? t('map.tradeRoutes.reduced')
+                      : `+${Math.round(route.value).toLocaleString(
+                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                        )}`;
+                return (
+                  <g
+                    key={`trade-${route.a}-${route.b}-${idx}`}
+                    data-testid={`map-trade-route-${route.a}-${route.b}`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedTradeRoute(route);
+                    }}
+                  >
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={strokeColor}
+                      strokeWidth="2.2"
+                      strokeDasharray="6 4"
+                      opacity="0.88"
+                    />
+                    <g transform={`translate(${mx}, ${my})`}>
+                      <rect
+                        x="-28"
+                        y="-9"
+                        width="56"
+                        height="18"
+                        rx="4"
+                        fill="#0B1220"
+                        stroke={strokeColor}
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="3.5"
+                        textAnchor="middle"
+                        fill={strokeColor}
+                        fontSize="9"
+                        fontWeight="700"
+                      >
+                        {labelText}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
 
             {/* Marching Fleet / Detachment Lines (MAP-FORCES-1) */}
             {showMapForces &&
@@ -4670,6 +4899,44 @@ export function MapView() {
                       </text>
                     </g>
                   )}
+
+                  {/* World Op Badge (icon + days left as text, UI-PACK-3 ITEM 1) */}
+                  {(() => {
+                    const worldOpBadge = statusBadges.find(
+                      (b) => b.kind === 'worldOp'
+                    );
+                    if (!worldOpBadge) return null;
+                    const daysText = t('map.statusBadge.worldOpDays', {
+                      days: worldOpBadge.worldOpDaysLeft ?? 0,
+                    });
+                    return (
+                      <g
+                        data-testid={`map-node-worldop-${sector.id}`}
+                        transform={`translate(${pos.x - 18}, ${pos.y + 18})`}
+                      >
+                        <rect
+                          x="-18"
+                          y="-8"
+                          width="36"
+                          height="16"
+                          rx="4"
+                          fill="#881337"
+                          stroke="#FDA4AF"
+                          strokeWidth="1.1"
+                        />
+                        <text
+                          x="0"
+                          y="3"
+                          textAnchor="middle"
+                          fill="#FFE4E6"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          OP {daysText}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                   {/* Damaged / Repairing Mini Badge (Top-Left) */}
                   {baseState.faction === 'allied' &&
@@ -5513,6 +5780,26 @@ export function MapView() {
                                     </span>
                                   );
                                 }
+                                if (badge.kind === 'worldOp') {
+                                  return (
+                                    <span
+                                      key={badge.kind}
+                                      data-testid={`map-card-worldop-${sector.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-400/60 text-rose-100 font-semibold"
+                                    >
+                                      <ShieldAlert
+                                        className="w-3 h-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        {t(badge.labelKey)}{' '}
+                                        {t('map.statusBadge.worldOpDays', {
+                                          days: badge.worldOpDaysLeft ?? 0,
+                                        })}
+                                      </span>
+                                    </span>
+                                  );
+                                }
                                 return (
                                   <span
                                     key={badge.kind}
@@ -6017,6 +6304,11 @@ export function MapView() {
             muster,
           });
         }}
+      />
+
+      <TradeRouteDetailDialog
+        route={selectedTradeRoute}
+        onClose={() => setSelectedTradeRoute(null)}
       />
     </div>
   );
