@@ -27,6 +27,12 @@ import {
   STAT_KEYS,
 } from '../data/classes';
 import { getSupplyTemplateById } from '../data/consumables';
+import {
+  getMysteryBoxDescription,
+  getMysteryBoxName,
+  getMysteryBoxRowById,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
   ENCHANT_CONFIG,
@@ -117,6 +123,10 @@ import { CatalogIcon } from './CatalogIcon';
 import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
 import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
+import {
+  MysteryBoxOpenDialog,
+  type MysteryBoxOpenDialogState,
+} from './warehouse/MysteryBoxOpenDialog';
 import { GearChooserBar } from './GearChooserBar';
 import { GearItemCompareBlock } from './gear/GearItemCompareBlock';
 import { GearStatsBox } from './gear/GearStatsBox';
@@ -191,6 +201,7 @@ const CHEST_CONSUMABLE_KINDS = new Set<ConsumableKind>([
   'supply_crate',
   'skill_chest_active',
   'skill_chest_passive',
+  'mystery_box',
 ]);
 
 export function GearView() {
@@ -229,8 +240,11 @@ export function GearView() {
   const undoAutoEquip = useGameStore((s) => s.undoAutoEquip);
   const clearAutoEquipUndo = useGameStore((s) => s.clearAutoEquipUndo);
   const useConsumable = useGameStore((s) => s.useConsumable);
+  const openMysteryBox = useGameStore((s) => s.openMysteryBox);
   const setSupplyLoadout = useGameStore((s) => s.setSupplyLoadout);
   const sellSupply = useGameStore((s) => s.sellSupply);
+  const [mysteryBoxResult, setMysteryBoxResult] =
+    useState<MysteryBoxOpenDialogState | null>(null);
   const [pendingSellSupply, setPendingSellSupply] =
     useState<SupplyTemplate | null>(null);
 
@@ -2640,6 +2654,80 @@ export function GearView() {
                   };
 
                   const renderChestRow = (c: ConsumableItem) => {
+                    if (c.kind === 'mystery_box') {
+                      const boxCfg = sanitizeMysteryBoxesConfig(
+                        adminConfig.mysteryBoxes
+                      );
+                      const rowId = c.templateId?.trim() ?? '';
+                      const boxRow = getMysteryBoxRowById(rowId, boxCfg);
+                      const boxName = boxRow
+                        ? getMysteryBoxName(boxRow, boxCfg, lang)
+                        : rowId || c.id;
+                      const boxDesc = boxRow
+                        ? getMysteryBoxDescription(boxRow, boxCfg, lang)
+                        : '';
+                      const handleOpenBox = (count: 1 | 'all') => {
+                        const res = openMysteryBox(c.id, count);
+                        if (!res.ok) {
+                          setInventoryNotice(
+                            res.message ?? t('inv.consumableUseFailed')
+                          );
+                          return;
+                        }
+                        setMysteryBoxResult({
+                          boxName,
+                          opened: res.opened,
+                          jackpotCount: res.jackpotCount,
+                          soldForCredit: res.soldForCredit,
+                          items: res.items,
+                        });
+                      };
+                      return (
+                        <div
+                          key={c.id}
+                          data-testid={`mystery-box-row-${rowId || c.id}`}
+                          className="min-h-[44px] rounded border border-amber-500/40 bg-[#080C14] px-2.5 py-2 flex flex-wrap items-center gap-2 min-w-0"
+                        >
+                          <span className="h-[30px] w-[30px] rounded border border-amber-400/40 bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+                            <ConsumableIcon kind="supply_crate" className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="text-xs font-semibold text-slate-100 break-words">
+                              {boxName}
+                            </div>
+                            {boxDesc && (
+                              <div className="text-[10px] text-slate-400 break-words">
+                                {boxDesc}
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            data-testid={`mystery-box-qty-${rowId || c.id}`}
+                            className="font-mono-nums text-xs font-bold text-amber-300 shrink-0"
+                          >
+                            ×{c.quantity}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              data-testid={`mystery-box-open1-${rowId || c.id}`}
+                              onClick={() => handleOpenBox(1)}
+                              className="min-h-[36px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              {t('gear.box.openOne')}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`mystery-box-openall-${rowId || c.id}`}
+                              onClick={() => handleOpenBox('all')}
+                              className="min-h-[36px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap"
+                            >
+                              {t('gear.box.openAll')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
                     const { name, desc } = renderConsumableText(c);
                     const isSupplyCrate = c.kind === 'supply_crate';
                     const isActiveChest = c.kind === 'skill_chest_active';
@@ -3127,6 +3215,12 @@ export function GearView() {
           }
         }}
         onCancel={() => setPendingSellSupply(null)}
+      />
+
+      {/* Mystery Box Open Result Dialog */}
+      <MysteryBoxOpenDialog
+        result={mysteryBoxResult}
+        onClose={() => setMysteryBoxResult(null)}
       />
     </div>
   );

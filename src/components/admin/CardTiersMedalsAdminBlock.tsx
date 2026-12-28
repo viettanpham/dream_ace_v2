@@ -80,6 +80,17 @@ export function CardTiersMedalsAdminBlock({
     commitCardTiers(next);
   };
 
+  const handleCardWpValueChange = (idx: number, raw: string) => {
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) return;
+    const next = cloneCardTiersConfig(cardCfg);
+    if (!next.wp) {
+      next.wp = { values: [...(cardCfg.wp?.values ?? [100, 300, 1000, 3000, 10000])] };
+    }
+    next.wp.values[idx] = parsed;
+    commitCardTiers(next);
+  };
+
   const handleWastePctChange = (raw: string) => {
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) return;
@@ -290,6 +301,37 @@ export function CardTiersMedalsAdminBlock({
               </div>
             );
           })}
+        </div>
+
+        {/* Thẻ chiến công T1-T5 (WP) */}
+        <div
+          data-testid="admin-cardtier-wp-row"
+          className="rounded border border-violet-500/35 bg-slate-950/70 p-2 space-y-1.5"
+        >
+          <div className="text-[11px] font-bold text-violet-200">
+            {t('admin.mysteryBox.cardTierRow')}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {TIERS.map((tier, idx) => {
+              const wpVal = cardCfg.wp?.values?.[idx] ?? 0;
+              return (
+                <label key={tier} className="block space-y-0.5 min-w-0">
+                  <span className="text-[10px] text-violet-300 block">
+                    T{tier}
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000000}
+                    data-testid={`admin-cardtier-wp-val-${tier}`}
+                    value={wpVal}
+                    onChange={(e) => handleCardWpValueChange(idx, e.target.value)}
+                    className="w-full h-8 px-2 rounded border border-slate-700 bg-slate-900 text-[11px] font-mono-nums"
+                  />
+                </label>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

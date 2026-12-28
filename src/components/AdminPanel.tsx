@@ -55,6 +55,9 @@ import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
 import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
+import { ConfigTransferAdminBlock } from './admin/ConfigTransferAdminBlock';
+import { MysteryBoxAdminBlock } from './admin/MysteryBoxAdminBlock';
+import { MusterAdminBlock } from './admin/MusterAdminBlock';
 import {
   BaseLifeBuildingsBlock,
   BaseLifeCapitalScaleBlock,
@@ -4613,6 +4616,15 @@ export function AdminPanel() {
                     adminUpdateConfig={adminUpdateConfig}
                   />
                 </AdminSection>
+
+                {/* 11c. Mystery Boxes */}
+                <AdminSection
+                  id="mysteryBoxes"
+                  title={t('admin.mysteryBox.title')}
+                  description={t('admin.mysteryBox.desc')}
+                >
+                  <MysteryBoxAdminBlock onFlash={flash} />
+                </AdminSection>
                 </AdminGroup>
 
                 <AdminGroup id="battle-npc">
@@ -6650,6 +6662,14 @@ export function AdminPanel() {
                     t={t}
                   />
                 </AdminSection>
+
+                <AdminSection
+                  id="nation-muster"
+                  title={t('admin.muster.title')}
+                  description={t('admin.muster.desc')}
+                >
+                  <MusterAdminBlock />
+                </AdminSection>
               </AdminGroup>
             </div>
           )}
@@ -7429,6 +7449,15 @@ export function AdminPanel() {
                     description={t('admin.systemSection.contentSource.desc')}
                   >
                     <ContentSourceAdminBlock onFlash={flash} />
+                  </AdminSection>
+
+                  {/* 6. Config Export / Import */}
+                  <AdminSection
+                    id="configTransfer"
+                    title={t('admin.configTransfer.title')}
+                    description={t('admin.configTransfer.desc')}
+                  >
+                    <ConfigTransferAdminBlock onFlash={flash} />
                   </AdminSection>
                 </AdminGroup>
               </div>

@@ -215,7 +215,8 @@ export function CardVoucherPanel() {
       .filter((r): r is NonNullable<typeof r> => r !== null)
       .sort((a, b) => {
         if (a.def.kind !== b.def.kind) {
-          return a.def.kind === 'credit' ? -1 : 1;
+          const order = { credit: 0, exp: 1, wp: 2 } as const;
+          return (order[a.def.kind] ?? 9) - (order[b.def.kind] ?? 9);
         }
         return a.def.value - b.def.value;
       });
@@ -401,6 +402,12 @@ export function CardVoucherPanel() {
           value: (res.credit ?? 0).toLocaleString(numberLocale),
         })
       );
+    } else if (res.kind === 'wp') {
+      setCardResultText(
+        t('gear.warCard.usedResult', {
+          wp: (res.wp ?? 0).toLocaleString(numberLocale),
+        })
+      );
     } else if (res.kind === 'exp') {
       const gearName = getClassName(lang, res.gearId ?? pilot.activeGearId);
       const applied = res.appliedExp ?? res.exp ?? 0;
@@ -448,6 +455,7 @@ export function CardVoucherPanel() {
     if (
       !def ||
       def.kind === 'credit' ||
+      def.kind === 'wp' ||
       transferLocked ||
       !activeGearForCards ||
       !activeGearForCards.owned ||
@@ -662,10 +670,13 @@ export function CardVoucherPanel() {
                             className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
                               def.kind === 'credit'
                                 ? 'border-amber-500/40 bg-amber-500/15 text-amber-300'
-                                : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
+                                : def.kind === 'wp'
+                                  ? 'border-violet-500/40 bg-violet-500/15 text-violet-200'
+                                  : 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300'
                             }`}
                           >
                             T{tier}
+                            {def.kind === 'wp' ? ` · ${t('gear.warCard.tag')}` : ''}
                           </span>
                         </div>
                         <div
@@ -678,7 +689,9 @@ export function CardVoucherPanel() {
                             onClick={() => handleRequestRedeemCard(def.id, 1, false)}
                             className="min-h-[34px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-semibold text-xs cursor-pointer"
                           >
-                            {t('warehouse.cardUseOne')}
+                            {def.kind === 'wp'
+                              ? t('gear.warCard.useOne')
+                              : t('warehouse.cardUseOne')}
                           </button>
                           <button
                             type="button"
@@ -686,7 +699,9 @@ export function CardVoucherPanel() {
                             onClick={() => handleRequestRedeemCard(def.id, qty, true)}
                             className="min-h-[34px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
                           >
-                            {t('warehouse.cardUseAll')}
+                            {def.kind === 'wp'
+                              ? t('gear.warCard.useAll')
+                              : t('warehouse.cardUseAll')}
                           </button>
                         </div>
                       </div>

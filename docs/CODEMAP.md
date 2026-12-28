@@ -2501,3 +2501,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/components/__tests__/uiPack1.test.tsx` — UI-PACK-1 6 jsdom tests (stat dialog + crit 150%, buff/debuff arrows & side word, active-turn brackets, rank icons/colours, long name truncation keeping icon, large battle hiding names until selected).
 - `src/components/__tests__/radarLargeF2b2c.test.tsx` — UI-PACK-1 updated player name tag expectation (hidden until hovered/selected in large battles).
 - `src/components/__tests__/radarMediumF2b2b.test.tsx` — UI-PACK-1 excluded `radar-unit-rank-icon-` when selecting marker `<g>` elements.
+- `src/components/command/CommandCmdrOfficerDialog.tsx` — UI-PACK-2 ITEM 1 added Replace, Move, Remove actions with captain/in-transit locks and push-out notice.
+- `src/components/command/CommandCmdrFleetDetail.tsx` — UI-PACK-2 ITEM 1/2 passed officer management props and added blocked-road card with open-road switch.
+- `src/components/command/CommandCmdrTab.tsx` — UI-PACK-2 ITEM 2 added text tag "Đường bị chặn" on blocked fleet rows.
+- `src/components/admin/ConfigTransferAdminBlock.tsx` — UI-PACK-2 ITEM 3 added Admin JSON export/import block with per-section check and partial apply.
+- `src/components/admin/MysteryBoxAdminBlock.tsx` — UI-PACK-2 ITEM 4 added Admin mystery box config, grade rows, shop list, overflow mode, and give block.
+- `src/components/warehouse/MysteryBoxOpenDialog.tsx` — UI-PACK-2 ITEM 4 added BottomSheet result dialog for opening mystery boxes.
+- `src/components/GearView.tsx` — UI-PACK-2 ITEM 4 rendered mystery box rows in Bag with Open 1 / Open all and result dialog.
+- `src/components/warehouse/CardVoucherPanel.tsx` — UI-PACK-2 ITEM 4 added Thẻ chiến công (WP card) display, T1-T5 chip, redeem, and +N WP result.
+- `src/components/admin/CardTiersMedalsAdminBlock.tsx` — UI-PACK-2 ITEM 4 added "Thẻ chiến công T1-T5 (WP)" row.
+- `src/components/admin/StarterEventAdminBlock.tsx` — UI-PACK-2 ITEM 4 added "Thẻ chiến công" and "Hòm bí ẩn" options and passed full adminConfig to sanitizer.
+- `src/components/MusterDialog.tsx` — UI-PACK-2 ITEM 5 added assault muster dialog with total redistribution, neighbour base steppers, escort label, and intel enemy block.
+- `src/components/admin/MusterAdminBlock.tsx` — UI-PACK-2 ITEM 5 added Admin section "Triệu tập quân khi tấn công".
+- `src/components/MapView.tsx` — UI-PACK-2 ITEM 5 wired MusterDialog into assault deploy buttons when switch and dialog are enabled.
+- `src/components/AdminPanel.tsx` — UI-PACK-2 mounted configTransfer, mysteryBoxes, and nation-muster AdminSection blocks.
+- `src/components/admin/adminSectionMeta.ts` — UI-PACK-2 registered configTransfer, mysteryBoxes, and nation-muster section metadata.
+- `src/i18n/vi.ts` — UI-PACK-2 added Vietnamese strings for officer actions, blocked road, config transfer, mystery boxes, merit cards, and muster.
+- `src/i18n/en.ts` — UI-PACK-2 added English strings for officer actions, blocked road, config transfer, mystery boxes, merit cards, and muster.
+- `src/components/__tests__/BattleSheets.test.tsx` — UI-PACK-2 ITEM 0b queried document.body for BottomSheet portal in detail-status-def_up test.
+- `src/components/__tests__/battleCardG4a2c.test.tsx` — UI-PACK-2 ITEM 0b updated status height assertions to 44/88px and overflow-y-visible.
+- `src/components/__tests__/uiPack2.test.tsx` — UI-PACK-2 added 6 jsdom tests for officer locks, blocked switch, config round-trip, box open, admin give, and muster confirm.

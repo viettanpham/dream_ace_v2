@@ -31,6 +31,7 @@ import {
   queryFleetBattleLog,
   recallFleet,
   sanitizeFleetRanksConfig,
+  setCommanderFleetOpenRoadOff,
 } from '../../engine/fleets';
 import { getFleetSelfFightView } from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
@@ -42,6 +43,7 @@ import type {
   AdminConfig,
   AutoMissionKind,
   Fleet,
+  FleetRank,
   FleetRole,
   FleetSelfFightConfig,
   FleetSelfFightMode,
@@ -737,6 +739,57 @@ export function CommandCmdrFleetDetail({
         </ul>
       </section>
 
+      {/* UI-PACK-2 ITEM 2 — Blocked-road card & auto open-road switch */}
+      <section
+        data-testid={fleet.blockedBy ? 'cmdr-blocked-road-card' : 'cmdr-open-road-setting'}
+        className={`rounded-lg border p-3.5 space-y-2 text-xs min-w-0 ${
+          fleet.blockedBy
+            ? 'border-rose-500/50 bg-rose-950/25'
+            : 'border-slate-800 bg-slate-900/75'
+        }`}
+      >
+        {fleet.blockedBy && (
+          <div className="space-y-1 min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-rose-200 flex flex-wrap items-center gap-1.5 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <span>{t('command.cmdr.blocked.cardTitle')}</span>
+              <BaseLinkChip sectorId={fleet.blockedBy} />
+            </h3>
+            <p className="text-xs text-slate-200" data-testid="cmdr-blocked-road-action-line">
+              {!fleet.openRoadOff
+                ? t('command.cmdr.blocked.willAttack')
+                : t('command.cmdr.blocked.willWait')}
+            </p>
+          </div>
+        )}
+
+        <label className="flex items-center justify-between gap-3 min-h-[44px] cursor-pointer">
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-100">
+              {t('command.cmdr.blocked.autoOpenSwitch')}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {t('command.cmdr.blocked.autoOpenHint')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="cmdr-open-road-switch"
+            checked={!fleet.openRoadOff}
+            onChange={(e) => {
+              const res = setCommanderFleetOpenRoadOff(
+                pilot,
+                fleet.id,
+                !e.target.checked,
+                adminConfig.fleets
+              );
+              if (res.ok) commitFleetPilotUpdate(res.pilot);
+            }}
+            className="w-5 h-5 accent-amber-400 shrink-0 cursor-pointer"
+          />
+        </label>
+      </section>
+
       {/* CMDR-AUTO-3 ITEM 3 — Current Task Force / mission details */}
       {taskForceView && (
         <section
@@ -1360,6 +1413,15 @@ export function CommandCmdrFleetDetail({
       {selectedOfficerKey && (() => {
         const seat = officerRows.find((s) => s.key === selectedOfficerKey);
         if (!seat || !seat.resolved) return null;
+        let seatRank: FleetRank = 'captain';
+        let seatIndex = 0;
+        if (seat.key.startsWith('vice-')) {
+          seatRank = 'vice';
+          seatIndex = Number(seat.key.slice(5)) || 0;
+        } else if (seat.key.startsWith('officer-')) {
+          seatRank = 'officer';
+          seatIndex = Number(seat.key.slice(8)) || 0;
+        }
         return (
           <CommandCmdrOfficerDialog
             resolved={seat.resolved}
@@ -1368,6 +1430,11 @@ export function CommandCmdrFleetDetail({
             isOfficerSeat={seat.isOfficer}
             inactiveOfficerOnMain={seat.inactiveOfficerOnMain}
             inTransit={seat.inTransit}
+            pilot={pilot}
+            adminConfig={adminConfig}
+            fleet={fleet}
+            seatRank={seatRank}
+            seatIndex={seatIndex}
             onClose={() => setSelectedOfficerKey(null)}
           />
         );

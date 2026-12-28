@@ -321,13 +321,19 @@ export function CommandCmdrTab() {
         </span>
       );
     }
-    if (row.group === 'blocked') {
+    if (row.group === 'blocked' || row.blockedBy) {
       const baseId = row.blockedBy || row.locationId;
       const parts = t('command.cmdr.status.blockedAt', { base: '__BASE__' }).split(
         '__BASE__'
       );
       return (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-rose-200 min-w-0">
+          <span
+            data-testid={`cmdr-row-blocked-tag-${row.id}`}
+            className="px-1.5 py-0.5 rounded border border-rose-500/50 bg-rose-950/60 text-[10px] font-bold text-rose-100 shrink-0"
+          >
+            {t('command.cmdr.blocked.tag')}
+          </span>
           <span>{parts[0]}</span>
           {baseId && <BaseLinkChip sectorId={baseId} />}
           <span>{parts[1]}</span>

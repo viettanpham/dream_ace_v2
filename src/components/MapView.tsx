@@ -123,7 +123,9 @@ import {
 } from '../engine/fleets';
 import {
   getForceCommitView,
+  getMusterView,
   hasBaseForcePool,
+  sanitizeForceCommitMusterConfig,
 } from '../engine/forceCommit';
 import { getBaseBuffView } from '../engine/baseBuffs';
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
@@ -148,6 +150,7 @@ import { TakeoverStatusLine } from './base/TakeoverStatusLine';
 import {
   formatEnemyForceByIntel,
 } from './ForceCommitPanel';
+import { MusterDialog } from './MusterDialog';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -563,6 +566,31 @@ export function MapView() {
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);
   const selectSector = useGameStore((s) => s.selectSector);
   const startBattle = useGameStore((s) => s.startBattle);
+  const [pendingMuster, setPendingMuster] = useState<{
+    sectorId: string;
+    opts?: Parameters<typeof startBattle>[1];
+  } | null>(null);
+  const launchOrOpenMuster = (
+    sectorId: string,
+    opts?: Parameters<typeof startBattle>[1],
+    effectiveKind?: string | null
+  ) => {
+    const kind = opts?.kind ?? effectiveKind;
+    const fcOn = Boolean(adminConfig.forceCommit?.switchOn);
+    const musterCfg = sanitizeForceCommitMusterConfig(
+      adminConfig.forceCommit?.muster
+    );
+    if (
+      kind === 'assault' &&
+      fcOn &&
+      musterCfg.dialogOn &&
+      getMusterView(pilot, sectorId, adminConfig).ok
+    ) {
+      setPendingMuster({ sectorId, opts });
+      return;
+    }
+    startBattle(sectorId, opts);
+  };
   const startAutoRun = useGameStore((s) => s.startAutoRun);
   const joinAutoRun = useGameStore((s) => s.joinAutoRun);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
@@ -1700,7 +1728,7 @@ export function MapView() {
           onClick={() => {
             if (!defaultBattleKind) return;
             setMobileBriefingOpen(false);
-            startBattle(selectedSector.id);
+            launchOrOpenMuster(selectedSector.id, undefined, defaultBattleKind);
           }}
           className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
             !canDeploy
@@ -3252,7 +3280,7 @@ export function MapView() {
                                   if (matchingAutoRun) {
                                     joinAutoRun(matchingAutoRun.id);
                                   } else {
-                                    startBattle(selectedSector.id, {
+                                    launchOrOpenMuster(selectedSector.id, {
                                       kind: opt.kind,
                                       sourceId: opt.sourceId ?? null,
                                       ...(showEscortStepper
@@ -3849,7 +3877,11 @@ export function MapView() {
               title={selectedBlockedReasonText}
               onClick={() => {
                 if (!selectedDefaultBattleKind) return;
-                startBattle(selectedSector.id);
+                launchOrOpenMuster(
+                  selectedSector.id,
+                  undefined,
+                  selectedDefaultBattleKind
+                );
               }}
               className="flex-1 sm:flex-none min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -5749,7 +5781,11 @@ export function MapView() {
             }
             onClick={() => {
               if (!selectedDefaultBattleKind) return;
-              startBattle(selectedSector.id);
+              launchOrOpenMuster(
+                selectedSector.id,
+                undefined,
+                selectedDefaultBattleKind
+              );
             }}
             className={`flex-1 min-w-0 min-h-[44px] h-[44px] px-2.5 inline-flex flex-col items-center justify-center leading-tight rounded-lg font-semibold transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
               selectedCanDeploy
@@ -5966,6 +6002,22 @@ export function MapView() {
           </div>
         </div>
       )}
+
+      <MusterDialog
+        open={pendingMuster !== null}
+        targetSectorId={pendingMuster?.sectorId ?? null}
+        onCancel={() => setPendingMuster(null)}
+        onConfirm={(muster) => {
+          const target = pendingMuster;
+          setPendingMuster(null);
+          if (!target) return;
+          startBattle(target.sectorId, {
+            ...target.opts,
+            kind: 'assault',
+            muster,
+          });
+        }}
+      />
     </div>
   );
 }

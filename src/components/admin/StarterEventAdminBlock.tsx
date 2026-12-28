@@ -9,6 +9,11 @@ import {
   parseBuffCardId,
 } from '../../data/buffCards';
 import { getSupplyTemplateById, SUPPLY_TEMPLATES } from '../../data/consumables';
+import {
+  DEFAULT_MYSTERY_BOXES_CONFIG,
+  getMysteryBoxName,
+  sanitizeMysteryBoxesConfig,
+} from '../../data/mysteryBoxes';
 import { getAllVouchers } from '../../data/vouchers';
 import {
   clampCardValue,
@@ -85,9 +90,13 @@ export function StarterEventAdminBlock({
     SUPPLY_TEMPLATES[0]?.id ?? 'sup_hp_t1'
   );
 
-  const cfg = sanitizeStarterEventConfig(
-    adminConfig.starterEvent,
-    adminConfig.vouchers
+  const cfg = sanitizeStarterEventConfig(adminConfig.starterEvent, adminConfig);
+  const mysteryBoxCfg = useMemo(
+    () =>
+      sanitizeMysteryBoxesConfig(
+        adminConfig.mysteryBoxes ?? DEFAULT_MYSTERY_BOXES_CONFIG
+      ),
+    [adminConfig.mysteryBoxes]
   );
   const allVouchers = useMemo(
     () => getAllVouchers(adminConfig.vouchers),
@@ -129,7 +138,7 @@ export function StarterEventAdminBlock({
 
   const commitConfig = (next: StarterEventConfig) => {
     adminUpdateConfig({
-      starterEvent: sanitizeStarterEventConfig(next, adminConfig.vouchers),
+      starterEvent: sanitizeStarterEventConfig(next, adminConfig),
     });
   };
 
@@ -151,6 +160,9 @@ export function StarterEventAdminBlock({
       nextValue = cardTiersCfg.exp.values.includes(cur.value)
         ? cur.value
         : cardTiersCfg.exp.values[0];
+    } else if (nextType === 'card_wp') {
+      const wpVals = cardTiersCfg.wp?.values ?? [100, 300, 1000, 3000, 10000];
+      nextValue = wpVals.includes(cur.value) ? cur.value : wpVals[0];
     } else if (nextType === 'medal') {
       nextRefId = 'medal_t1';
       nextValue = 1;
@@ -169,6 +181,9 @@ export function StarterEventAdminBlock({
       const tpl = SUPPLY_TEMPLATES[0];
       nextRefId = tpl?.id ?? 'sup_hp_t1';
       nextValue = tpl?.tier ?? 1;
+    } else if (nextType === 'mystery_box') {
+      nextRefId = mysteryBoxCfg.rows[0]?.id ?? 'hom_vat_tu_bi_an_thuong';
+      nextValue = 1;
     }
 
     next.entries[idx] = {
@@ -193,6 +208,11 @@ export function StarterEventAdminBlock({
       next.entries[idx] = {
         ...cur,
         value: clampCardValue('exp', raw),
+      };
+    } else if (cur.type === 'card_wp') {
+      next.entries[idx] = {
+        ...cur,
+        value: clampCardValue('wp', raw),
       };
     } else if (cur.type === 'medal') {
       const tier = Math.max(
@@ -235,6 +255,12 @@ export function StarterEventAdminBlock({
         ...cur,
         refId: tpl.id,
         value: tpl.tier,
+      };
+    } else if (cur.type === 'mystery_box') {
+      next.entries[idx] = {
+        ...cur,
+        refId,
+        value: 1,
       };
     }
     commitConfig(next);
@@ -290,6 +316,25 @@ export function StarterEventAdminBlock({
       return t('admin.starterEvent.rowItemExample', {
         name,
         qty: entry.qty,
+      });
+    }
+    if (entry.type === 'mystery_box') {
+      const row = mysteryBoxCfg.rows.find((r) => r.id === entry.refId);
+      const name = row
+        ? getMysteryBoxName(row, mysteryBoxCfg, lang)
+        : entry.refId ?? '';
+      return t('admin.starterEvent.rowItemExample', {
+        name,
+        qty: entry.qty,
+      });
+    }
+    if (entry.type === 'card_wp') {
+      const name = getCardName(makeCardId('wp', entry.value), lang);
+      return t('admin.starterEvent.rowExample', {
+        name,
+        qty: entry.qty,
+        total: fmtLocale(entry.value * entry.qty, lang),
+        unit: 'WP',
       });
     }
     if (entry.type === 'medal') {
@@ -495,6 +540,36 @@ export function StarterEventAdminBlock({
                 >
                   {t('admin.starterEvent.typeMedal')}
                 </button>
+                <button
+                  type="button"
+                  data-testid="admin-starter-add-card-wp"
+                  onClick={() =>
+                    appendEntry({
+                      type: 'card_wp',
+                      value: cardTiersCfg.wp?.values?.[0] ?? 100,
+                      qty: 1,
+                    })
+                  }
+                  className="h-8 px-2 text-left rounded border border-slate-700 bg-slate-900 hover:border-violet-400 text-slate-100 cursor-pointer"
+                >
+                  {t('admin.mysteryBox.starterWarCard')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="admin-starter-add-mystery-box"
+                  onClick={() =>
+                    appendEntry({
+                      type: 'mystery_box',
+                      refId:
+                        mysteryBoxCfg.rows[0]?.id ?? 'hom_vat_tu_bi_an_thuong',
+                      value: 1,
+                      qty: 1,
+                    })
+                  }
+                  className="h-8 px-2 text-left rounded border border-slate-700 bg-slate-900 hover:border-amber-400 text-slate-100 cursor-pointer"
+                >
+                  {t('admin.mysteryBox.starterBox')}
+                </button>
               </div>
             </div>
 
@@ -654,11 +729,14 @@ export function StarterEventAdminBlock({
         <div className="space-y-2 min-w-0">
           {cfg.entries.map((entry, idx) => {
             const isCard =
-              entry.type === 'card_credit' || entry.type === 'card_exp';
+              entry.type === 'card_credit' ||
+              entry.type === 'card_exp' ||
+              entry.type === 'card_wp';
             const isMedal = entry.type === 'medal';
             const isVoucher =
               entry.type === 'voucher_credit' || entry.type === 'voucher_exp';
             const isBuffCard = entry.type === 'buff_card';
+            const isMysteryBox = entry.type === 'mystery_box';
             const isZeroQty = entry.qty <= 0;
             const voucherOptions =
               entry.type === 'voucher_credit' ? creditVouchers : expVouchers;
@@ -667,11 +745,17 @@ export function StarterEventAdminBlock({
             const cardTierValues =
               entry.type === 'card_credit'
                 ? cardTiersCfg.credit.values
-                : cardTiersCfg.exp.values;
+                : entry.type === 'card_wp'
+                  ? cardTiersCfg.wp?.values ?? [100, 300, 1000, 3000, 10000]
+                  : cardTiersCfg.exp.values;
             const isCardExactTier = isCard && cardTierValues.includes(entry.value);
             const cardTier = isCard
               ? getCardTier(
-                  entry.type === 'card_credit' ? 'credit' : 'exp',
+                  entry.type === 'card_credit'
+                    ? 'credit'
+                    : entry.type === 'card_wp'
+                      ? 'wp'
+                      : 'exp',
                   entry.value,
                   cardTiersCfg
                 )
@@ -726,6 +810,9 @@ export function StarterEventAdminBlock({
                       <option value="card_exp">
                         {t('admin.starterEvent.typeCardExp')}
                       </option>
+                      <option value="card_wp">
+                        {t('admin.mysteryBox.starterWarCard')}
+                      </option>
                       <option value="medal">
                         {t('admin.starterEvent.typeMedal')}
                       </option>
@@ -740,6 +827,9 @@ export function StarterEventAdminBlock({
                       </option>
                       <option value="supply">
                         {t('admin.starterEvent.typeSupply')}
+                      </option>
+                      <option value="mystery_box">
+                        {t('admin.mysteryBox.starterBox')}
                       </option>
                     </select>
                     <AdminFieldHint
@@ -776,12 +866,14 @@ export function StarterEventAdminBlock({
                           )}
                           {cardTierValues.map((val, tIdx) => (
                             <option key={tIdx + 1} value={val}>
-                              {entry.type === 'card_credit'
+                                {entry.type === 'card_credit'
                                 ? t('admin.starterEvent.tierCreditOpt', {
                                     tier: tIdx + 1,
                                     value: fmtLocale(val, lang),
                                   })
-                                : t('admin.starterEvent.tierExpOpt', {
+                                : entry.type === 'card_wp'
+                                  ? `T${tIdx + 1} (${fmtLocale(val, lang)} WP)`
+                                  : t('admin.starterEvent.tierExpOpt', {
                                     tier: tIdx + 1,
                                     value: fmtLocale(val, lang),
                                     lv: cardTiersCfg.exp.maxLevels[tIdx] ?? 1,
@@ -866,6 +958,30 @@ export function StarterEventAdminBlock({
                               {getBuffCardName(lang, def.kind, def.tier)} (+
                               {getBuffCardPercent(def.kind, def.tier, adminConfig)}
                               %)
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-[11px] text-slate-400 block leading-snug break-words">
+                          {rowExample}
+                        </span>
+                      </>
+                    ) : isMysteryBox ? (
+                      <>
+                        <select
+                          data-testid={`admin-starter-event-ref-${idx}`}
+                          value={
+                            entry.refId ??
+                            mysteryBoxCfg.rows[0]?.id ??
+                            'hom_vat_tu_bi_an_thuong'
+                          }
+                          onChange={(e) =>
+                            handleEntryRefChange(idx, e.target.value)
+                          }
+                          className="w-full h-9 px-2 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+                        >
+                          {mysteryBoxCfg.rows.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {getMysteryBoxName(r, mysteryBoxCfg, lang)}
                             </option>
                           ))}
                         </select>

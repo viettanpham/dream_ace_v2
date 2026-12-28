@@ -718,6 +718,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.battleSection.supplyRewards.title',
     descKey: 'admin.battleSection.supplyRewards.desc',
   },
+  mysteryBoxes: {
+    icon: Gift,
+    group: 'battle-rewards',
+    tab: 'battle',
+    titleKey: 'admin.mysteryBox.title',
+    descKey: 'admin.mysteryBox.desc',
+  },
 
   // battle / battle-npc
   'npc-supply': {
@@ -1244,6 +1251,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.cmdrFleets.sectionTitle',
     descKey: 'admin.cmdrFleets.sectionDesc',
   },
+  'nation-muster': {
+    icon: Compass,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.muster.title',
+    descKey: 'admin.muster.desc',
+  },
 
   // formation / formation
   'formation-capacities': {
@@ -1319,6 +1333,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'system',
     titleKey: 'admin.systemSection.contentSource.title',
     descKey: 'admin.systemSection.contentSource.desc',
+  },
+  configTransfer: {
+    icon: Archive,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.configTransfer.title',
+    descKey: 'admin.configTransfer.desc',
   },
 };
 

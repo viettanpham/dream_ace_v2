@@ -267,12 +267,8 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
     const s3 = statusesForRowCount(3);
 
     expect(getFixedStatusAreaHeightPx(0, false)).toBe(0);
-    expect(getFixedStatusAreaHeightPx(1, false)).toBe(
-      STATUS_CHIP_FRAME_PX + STATUS_ROW_GAP_PX
-    ); // 46
-    expect(getFixedStatusAreaHeightPx(2, false)).toBe(
-      2 * (STATUS_CHIP_FRAME_PX + STATUS_ROW_GAP_PX)
-    ); // 92
+    expect(getFixedStatusAreaHeightPx(1, false)).toBe(44); // 30 small chip + 14 gap
+    expect(getFixedStatusAreaHeightPx(2, false)).toBe(88); // 2 * 44
 
     const battle = makeBattle([
       // Tiền: Ally 1, 1 | Enemy 2, 1 -> max = 2
@@ -333,7 +329,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
       ) as HTMLElement;
       expect(area).not.toBeNull();
       expect(area.getAttribute('data-status-area-rows')).toBe('2');
-      expect(area.style.height).toBe('92px');
+      expect(area.style.height).toBe('88px');
       expect(parseInt(area.style.paddingTop, 10)).toBeGreaterThanOrEqual(
         STATUS_BADGE_SAFE_PX
       );
@@ -347,7 +343,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
         STATUS_AREA_PAD_X_PX
       );
       // Cards with <= 2 rows do not enable internal scroll
-      expect(area.className).toContain('overflow-visible');
+      expect(area.className).toContain('overflow-y-visible');
     }
 
     // Trung: em1 (0 statuses) still gets 2 rows (92px) to stay aligned with lane max 2
@@ -355,7 +351,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
       '[data-testid="card-status-row-em1"]'
     ) as HTMLElement;
     expect(em1Area).not.toBeNull();
-    expect(em1Area.style.height).toBe('92px');
+    expect(em1Area.style.height).toBe('88px');
 
     // Trung: em2 (needs 3 rows) caps at 2 rows (92px) + scrollOverflow + all chips + "+N" mark
     const em2Area = container!.querySelector(
@@ -363,7 +359,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
     ) as HTMLElement;
     expect(em2Area).not.toBeNull();
     expect(em2Area.getAttribute('data-status-area-rows')).toBe('2');
-    expect(em2Area.style.height).toBe('92px');
+    expect(em2Area.style.height).toBe('88px');
     expect(em2Area.className).toContain('overflow-y-auto');
     expect(em2Area.className).toContain('tactical-scroll-thin');
     expect(parseInt(em2Area.style.paddingTop, 10)).toBeGreaterThanOrEqual(
@@ -417,14 +413,14 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
       root!.render(createElement(BattleScreen));
     });
 
-    // Turn 1: front = 1 row (46px)
+    // Turn 1: front = 1 row (44px with default 'small' chip size)
     expect(
       (
         container!.querySelector(
           '[data-testid="card-status-row-af"]'
         ) as HTMLElement
       ).style.height
-    ).toBe('46px');
+    ).toBe('44px');
 
     // Turn 2: enemy gains 2 rows -> front grows to 2 rows (92px)
     const b1Turn2 = makeBattle(
@@ -444,7 +440,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
           '[data-testid="card-status-row-af"]'
         ) as HTMLElement
       ).style.height
-    ).toBe('92px');
+    ).toBe('88px');
 
     // Turn 3: all statuses wear off -> front STILL stays at 2 rows (running max never shrinks)
     const b1Turn3 = makeBattle(
@@ -464,7 +460,7 @@ describe('TASK G4a-2c — Card mode: lane grid + dynamic status rows + compact c
           '[data-testid="card-status-row-af"]'
         ) as HTMLElement
       ).style.height
-    ).toBe('92px');
+    ).toBe('88px');
 
     // New battle starts (turnCounter resets to 1) with 0 statuses -> running max resets to 0
     const b2Turn1 = makeBattle(

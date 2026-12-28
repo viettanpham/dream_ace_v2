@@ -1,19 +1,33 @@
-import { ArrowDown, ArrowUp, BookOpen, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Repeat, UserMinus, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DOMAIN_COLOR, getRosterById } from '../../data/characterRoster';
 import {
+  assignFleetLeader,
+  formatAdmiralDisplayName,
   getScaledEffectValue,
+  LEGENDARY_ADMIRALS,
+  resolveAdmiralById,
   type ResolvedAdmiral,
 } from '../../engine/admirals';
+import {
+  getFleetCommandSeatInfo,
+  sanitizeFleetRanksConfig,
+} from '../../engine/fleets';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
-import type { AdmiralEffectDef } from '../../types/game';
+import type {
+  AdminConfig,
+  AdmiralEffectDef,
+  Fleet,
+  FleetRank,
+  PilotAccount,
+} from '../../types/game';
 import {
   PilotThumbImage,
   useRosterThumbLookup,
 } from '../library/PilotThumbImage';
-import { formatAdmiralEffectText } from './fleetUiHelpers';
+import { commitFleetPilotUpdate, formatAdmiralEffectText } from './fleetUiHelpers';
 
 const INVERTED_BENEFIT_KEYS = new Set<string>([
   'enemySpeedPct',
@@ -55,6 +69,37 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function findCurrentServing(
+  pilot: PilotAccount | undefined,
+  admiralId: string,
+  t: (key: any, params?: Record<string, string | number>) => string
+): string | null {
+  if (!pilot?.fleets?.ally) return null;
+  for (const f of pilot.fleets.ally) {
+    if (f.admiralId === admiralId) {
+      return t('command.cmdr.officerAct.servingAt', {
+        fleet: f.name,
+        rank: t('command.fleet.rank.captain'),
+      });
+    }
+    const vIdx = (f.command?.vices ?? []).indexOf(admiralId);
+    if (vIdx >= 0) {
+      return t('command.cmdr.officerAct.servingAt', {
+        fleet: f.name,
+        rank: t('command.fleet.rank.vice'),
+      });
+    }
+    const oIdx = (f.command?.officers ?? []).indexOf(admiralId);
+    if (oIdx >= 0) {
+      return t('command.cmdr.officerAct.servingAt', {
+        fleet: f.name,
+        rank: t('command.fleet.rank.officer'),
+      });
+    }
+  }
+  return null;
+}
+
 export interface CommandCmdrOfficerDialogProps {
   resolved: ResolvedAdmiral;
   rankLabel: string;
@@ -63,7 +108,15 @@ export interface CommandCmdrOfficerDialogProps {
   inactiveOfficerOnMain: boolean;
   inTransit: boolean;
   onClose: () => void;
+  // Optional management props (ITEM 1)
+  pilot?: PilotAccount;
+  adminConfig?: AdminConfig;
+  fleet?: Fleet;
+  seatRank?: FleetRank;
+  seatIndex?: number;
 }
+
+type OfficerActionMode = 'none' | 'replace' | 'move' | 'remove';
 
 export function CommandCmdrOfficerDialog({
   resolved,
@@ -73,10 +126,19 @@ export function CommandCmdrOfficerDialog({
   inactiveOfficerOnMain,
   inTransit,
   onClose,
+  pilot,
+  adminConfig,
+  fleet,
+  seatRank,
+  seatIndex = 0,
 }: CommandCmdrOfficerDialogProps) {
   const { lang, t } = useI18n();
   const openLibraryEntry = useGameStore((s) => s.openLibraryEntry);
   const lookupThumb = useRosterThumbLookup();
+  const [actionMode, setActionMode] = useState<OfficerActionMode>('none');
+  const [targetFleetId, setTargetFleetId] = useState<string>('');
+  const [targetSeatKey, setTargetSeatKey] = useState<string>('vice:0');
+  const [actionErr, setActionErr] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -99,9 +161,167 @@ export function CommandCmdrOfficerDialog({
     : t('command.cmdr.officerDialog.tierRecruit');
 
   const appliedPct = inTransit || inactiveOfficerOnMain ? 0 : rankPct;
+  const canManage = Boolean(pilot && fleet && seatRank && adminConfig);
+  const isCaptainSeat = seatRank === 'captain';
+
+  const replaceCandidates = useMemo(() => {
+    if (!canManage || !pilot || !adminConfig) return [];
+    const seen = new Set<string>();
+    const list: ResolvedAdmiral[] = [];
+    const pushIfOk = (id: string) => {
+      if (seen.has(id) || id === resolved.id) return;
+      const r = resolveAdmiralById(pilot, id, adminConfig.admirals);
+      if (!r || r.faction !== 'ally') return;
+      if (isOfficerSeat && r.tier === 'legendary') return;
+      seen.add(id);
+      list.push(r);
+    };
+    for (const leg of LEGENDARY_ADMIRALS) {
+      pushIfOk(leg.id);
+    }
+    for (const rec of pilot.admirals?.recruits ?? []) {
+      if (rec.faction === 'ally') pushIfOk(rec.id);
+    }
+    return list;
+  }, [canManage, pilot, adminConfig, resolved.id, isOfficerSeat]);
+
+  const moveFleets = useMemo(() => {
+    if (!canManage || !pilot || !fleet) return [];
+    return (pilot.fleets?.ally ?? []).filter((f) => f.id !== fleet.id);
+  }, [canManage, pilot, fleet]);
+
+  const selectedTargetFleet = useMemo(() => {
+    if (!moveFleets.length) return null;
+    return moveFleets.find((f) => f.id === targetFleetId) ?? moveFleets[0];
+  }, [moveFleets, targetFleetId]);
+
+  const ranksCfg = useMemo(
+    () => sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks),
+    [adminConfig?.fleets?.ranks]
+  );
+
+  const targetSeatOptions = useMemo(() => {
+    if (!selectedTargetFleet) return [];
+    const info = getFleetCommandSeatInfo(selectedTargetFleet, ranksCfg);
+    const opts: Array<{
+      key: string;
+      rank: FleetRank;
+      seat: number;
+      label: string;
+      occupantId: string | null;
+    }> = [];
+    opts.push({
+      key: 'captain:0',
+      rank: 'captain',
+      seat: 0,
+      label: t('command.fleet.rank.captain'),
+      occupantId: selectedTargetFleet.admiralId ?? null,
+    });
+    for (let i = 0; i < info.viceSeats; i += 1) {
+      opts.push({
+        key: `vice:${i}`,
+        rank: 'vice',
+        seat: i,
+        label: t('command.cmdr.officerAct.seatLabel', {
+          rank: t('command.fleet.rank.vice'),
+          n: i + 1,
+        }),
+        occupantId: selectedTargetFleet.command?.vices?.[i] ?? null,
+      });
+    }
+    if (!isLegendary) {
+      for (let i = 0; i < info.officerSeats; i += 1) {
+        opts.push({
+          key: `officer:${i}`,
+          rank: 'officer',
+          seat: i,
+          label: t('command.cmdr.officerAct.seatLabel', {
+            rank: t('command.fleet.rank.officer'),
+            n: i + 1,
+          }),
+          occupantId: selectedTargetFleet.command?.officers?.[i] ?? null,
+        });
+      }
+    }
+    return opts;
+  }, [selectedTargetFleet, ranksCfg, t, isLegendary]);
+
+  const selectedTargetSeat = useMemo(() => {
+    if (targetSeatOptions.length === 0) return null;
+    return (
+      targetSeatOptions.find((o) => o.key === targetSeatKey) ??
+      targetSeatOptions[0]
+    );
+  }, [targetSeatOptions, targetSeatKey]);
+
+  const pushedOutName = useMemo(() => {
+    if (!selectedTargetSeat?.occupantId || !pilot || !adminConfig) return null;
+    const occ = resolveAdmiralById(
+      pilot,
+      selectedTargetSeat.occupantId,
+      adminConfig.admirals
+    );
+    return occ ? formatAdmiralDisplayName(occ, lang) : selectedTargetSeat.occupantId;
+  }, [selectedTargetSeat, pilot, adminConfig, lang]);
 
   const handleOpenGallery = () => {
     openLibraryEntry('admiral', resolved.id);
+    onClose();
+  };
+
+  const handleReplace = (newAdmiralId: string) => {
+    if (!pilot || !fleet || !seatRank || !adminConfig) return;
+    const res = assignFleetLeader(
+      pilot,
+      fleet.id,
+      seatRank,
+      seatIndex,
+      newAdmiralId,
+      adminConfig
+    );
+    if (!res.ok) {
+      setActionErr(res.reason ?? 'error');
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+    onClose();
+  };
+
+  const handleConfirmMove = () => {
+    if (!pilot || !selectedTargetFleet || !selectedTargetSeat || !adminConfig) {
+      return;
+    }
+    const res = assignFleetLeader(
+      pilot,
+      selectedTargetFleet.id,
+      selectedTargetSeat.rank,
+      selectedTargetSeat.seat,
+      resolved.id,
+      adminConfig
+    );
+    if (!res.ok) {
+      setActionErr(res.reason ?? 'error');
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+    onClose();
+  };
+
+  const handleConfirmRemove = () => {
+    if (!pilot || !fleet || !seatRank || !adminConfig) return;
+    const res = assignFleetLeader(
+      pilot,
+      fleet.id,
+      seatRank,
+      seatIndex,
+      null,
+      adminConfig
+    );
+    if (!res.ok) {
+      setActionErr(res.reason ?? 'error');
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
     onClose();
   };
 
@@ -255,6 +475,227 @@ export function CommandCmdrOfficerDialog({
               </ul>
             )}
           </section>
+
+          {/* ITEM 1 — Management actions: Replace / Move / Remove */}
+          {canManage && (
+            <section
+              data-testid="cmdr-officer-actions-section"
+              className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 space-y-2.5 min-w-0"
+            >
+              <h3 className="text-xs font-bold text-slate-200">
+                {t('command.cmdr.officerAct.title')}
+              </h3>
+
+              {inTransit && (
+                <p
+                  data-testid="cmdr-officer-intransit-reason"
+                  className="text-xs text-amber-300"
+                >
+                  {t('command.cmdr.officerAct.inTransitLocked')}
+                </p>
+              )}
+
+              {!inTransit && isCaptainSeat && (
+                <p
+                  data-testid="cmdr-officer-captain-reason"
+                  className="text-xs text-amber-300"
+                >
+                  {t('command.cmdr.officerAct.captainLocked')}
+                </p>
+              )}
+
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="cmdr-officer-replace-btn"
+                  disabled={inTransit}
+                  onClick={() => {
+                    setActionErr(null);
+                    setActionMode(actionMode === 'replace' ? 'none' : 'replace');
+                  }}
+                  className="min-h-[44px] flex-1 px-3 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-sky-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('command.cmdr.officerAct.replace')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="cmdr-officer-move-btn"
+                  disabled={inTransit || isCaptainSeat || moveFleets.length === 0}
+                  title={
+                    inTransit
+                      ? t('command.cmdr.officerAct.inTransitLocked')
+                      : isCaptainSeat
+                      ? t('command.cmdr.officerAct.captainLocked')
+                      : undefined
+                  }
+                  onClick={() => {
+                    setActionErr(null);
+                    if (moveFleets[0] && !targetFleetId) {
+                      setTargetFleetId(moveFleets[0].id);
+                    }
+                    setActionMode(actionMode === 'move' ? 'none' : 'move');
+                  }}
+                  className="min-h-[44px] flex-1 px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-amber-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Repeat className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('command.cmdr.officerAct.move')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="cmdr-officer-remove-btn"
+                  disabled={inTransit || isCaptainSeat}
+                  title={
+                    inTransit
+                      ? t('command.cmdr.officerAct.inTransitLocked')
+                      : isCaptainSeat
+                      ? t('command.cmdr.officerAct.captainLocked')
+                      : undefined
+                  }
+                  onClick={() => {
+                    setActionErr(null);
+                    setActionMode(actionMode === 'remove' ? 'none' : 'remove');
+                  }}
+                  className="min-h-[44px] flex-1 px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <UserMinus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t('command.cmdr.officerAct.remove')}</span>
+                </button>
+              </div>
+
+              {actionErr && (
+                <p className="text-xs text-rose-300" data-testid="cmdr-officer-action-err">
+                  {actionErr}
+                </p>
+              )}
+
+              {actionMode === 'replace' && (
+                <div
+                  data-testid="cmdr-officer-replace-list"
+                  className="pt-2 border-t border-slate-800 space-y-1.5"
+                >
+                  <div className="text-xs font-semibold text-slate-300">
+                    {t('command.cmdr.officerAct.pickReplacement')}
+                  </div>
+                  {replaceCandidates.length === 0 ? (
+                    <p className="text-xs text-slate-400">
+                      {t('command.cmdr.officerAct.noEligible')}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                      {replaceCandidates.map((cand) => {
+                        const serving = findCurrentServing(pilot, cand.id, t);
+                        const candClass =
+                          lang === 'en' ? cand.classDef.nameEn : cand.classDef.nameVi;
+                        return (
+                          <button
+                            key={cand.id}
+                            type="button"
+                            data-testid={`cmdr-officer-replace-opt-${cand.id}`}
+                            onClick={() => handleReplace(cand.id)}
+                            className="w-full min-h-[44px] text-left rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 px-2.5 py-2 flex flex-col gap-0.5 cursor-pointer"
+                          >
+                            <span className="text-xs font-semibold text-slate-100">
+                              {formatAdmiralDisplayName(cand, lang)} ·{' '}
+                              <span className="text-sky-300 font-normal">{candClass}</span>
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              {serving ?? t('command.cmdr.officerAct.free')}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {actionMode === 'move' && selectedTargetFleet && (
+                <div
+                  data-testid="cmdr-officer-move-panel"
+                  className="pt-2 border-t border-slate-800 space-y-2 text-xs"
+                >
+                  <label className="block space-y-1">
+                    <span className="text-slate-300 font-semibold">
+                      {t('command.cmdr.officerAct.pickTargetFleet')}
+                    </span>
+                    <select
+                      data-testid="cmdr-officer-move-fleet"
+                      value={selectedTargetFleet.id}
+                      onChange={(e) => setTargetFleetId(e.target.value)}
+                      className="w-full min-h-[44px] rounded border border-slate-700 bg-slate-900 px-2 text-slate-100"
+                    >
+                      {moveFleets.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-slate-300 font-semibold">
+                      {t('command.cmdr.officerAct.pickTargetSeat')}
+                    </span>
+                    <select
+                      data-testid="cmdr-officer-move-seat"
+                      value={selectedTargetSeat?.key ?? ''}
+                      onChange={(e) => setTargetSeatKey(e.target.value)}
+                      className="w-full min-h-[44px] rounded border border-slate-700 bg-slate-900 px-2 text-slate-100"
+                    >
+                      {targetSeatOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <p
+                    data-testid="cmdr-officer-move-pushout"
+                    className={pushedOutName ? 'text-amber-300' : 'text-slate-400'}
+                  >
+                    {pushedOutName
+                      ? t('command.cmdr.officerAct.willPushOut', { name: pushedOutName })
+                      : t('command.cmdr.officerAct.emptySeatNote')}
+                  </p>
+
+                  <button
+                    type="button"
+                    data-testid="cmdr-officer-move-confirm"
+                    onClick={handleConfirmMove}
+                    className="w-full min-h-[44px] rounded border border-amber-400/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-semibold cursor-pointer"
+                  >
+                    {t('common.confirm')}
+                  </button>
+                </div>
+              )}
+
+              {actionMode === 'remove' && fleet && (
+                <div
+                  data-testid="cmdr-officer-remove-confirm-box"
+                  className="pt-2 border-t border-slate-800 space-y-2 text-xs"
+                >
+                  <p className="text-rose-200">
+                    {t('command.cmdr.officerAct.confirmRemove', {
+                      name: formatAdmiralDisplayName(resolved, lang),
+                      fleet: fleet.name,
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="cmdr-officer-remove-confirm"
+                    onClick={handleConfirmRemove}
+                    className="w-full min-h-[44px] rounded border border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-semibold cursor-pointer"
+                  >
+                    {t('common.confirm')}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Legendary roster profile */}
           {hasBio && rosterAdmiral && (
