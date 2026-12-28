@@ -291,10 +291,27 @@ import {
 import {
   clearAllWorldOps,
   launchWorldOpForFaction,
+  resolveCounterAttackMissionWin,
+  runCounterAttackAutoNow,
   runCounterSabotageAutoNow,
   sanitizeStorytellerConfig,
+  triggerCounterAttackReaction,
   type LaunchWorldOpResult,
 } from '../engine/worldOps';
+import {
+  resolveConvoyAmbushResult,
+  runConvoyAmbushAutoNow,
+  runConvoyInterceptAutoNow,
+  sanitizeSupplyConvoysConfig,
+} from '../engine/supplyConvoys';
+import {
+  applyFleetEventBattleOutcome,
+  computeAllInAttackPlan,
+  launchMothershipForFaction,
+  resolveMothershipTurnSkills,
+  sanitizeFleetEventsConfig,
+  shouldMothershipRetreatNow,
+} from '../engine/fleetEvents';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import {
   FORCE_COMMIT_GROUPS,
@@ -328,6 +345,7 @@ import {
   getSectorFaction,
   isVisible,
   mergeVisibleUnlockedSectors,
+  neighbours,
   pickDefaultBattle,
   validateBattleLaunch,
   visibleNodeIds,
@@ -1090,6 +1108,34 @@ interface GameStoreState {
   runCounterSabotageAuto: (
     opId: string
   ) => { ok: boolean; won: boolean };
+  runCounterAttackAuto: (
+    opId: string
+  ) => { ok: boolean; won: boolean };
+  runConvoyAmbushAuto: (
+    convoyId: string
+  ) => { ok: boolean; won: boolean };
+  runConvoyInterceptAuto: (
+    convoyId: string,
+    baseId: string,
+    missionId: string
+  ) => { ok: boolean; won: boolean; creditLoot: number };
+  allInAttack: (
+    eventId: string,
+    fromSectorId: string
+  ) => {
+    ok: boolean;
+    reason?: string;
+    allySize?: number;
+    enemySize?: number;
+  };
+  launchAlliedMothership: (opts?: {
+    hostSectorId?: string;
+    skipYearCheck?: boolean;
+  }) => {
+    ok: boolean;
+    reason?: string;
+    eventId?: string;
+  };
   adminSpawnWorldOp: (
     faction: WorldOpFaction,
     kind: WorldOpKind | string,
@@ -1983,6 +2029,12 @@ function finalizeBattleOutcome(
   const basePilotBeforeConsequences = pilotWithBaseRewards;
   const totalCreditsGained = effectiveCreditsGained;
 
+  // Capture raid source before applyBattleBaseConsequences clears underAttack/attackFromSectorId
+  const raidSourceBeforeBattle =
+    state.pilot.baseStates?.[battle.sectorId]?.underAttack
+      ? state.pilot.baseStates[battle.sectorId].attackFromSectorId
+      : null;
+
   // Freshly captured bases start Damaged (assault only when siege pool breaks); repelled raids clear alert (defend only); bonus missions paid (assault/defend)
   const baseConseq = applyBattleBaseConsequences(
     basePilotBeforeConsequences,
@@ -2199,16 +2251,120 @@ function finalizeBattleOutcome(
     won && battleKind === 'event' && battle.sourceId
       ? clearPirateIncidentById(pilotAfterBaseBuffs, battle.sourceId)
       : pilotAfterBaseBuffs;
-  const pilotAfterMissionWin =
+  let pilotAfterMissionWin =
     won && battleKind === 'mission' && battle.sourceId
       ? applyMissionBattleWin(
           pilotAfterPirateClear,
           battle.sourceId,
           state.adminConfig.baseLife,
           undefined,
-          ourBattleGearCount
+          ourBattleGearCount,
+          state.adminConfig
         )
       : pilotAfterPirateClear;
+
+  // EVENT2-A: If player lost a convoy ambush ho_tong mission, reduce convoy cargo by ambushLossCargoPct
+  if (!won && battleKind === 'mission' && battle.sourceId) {
+    const failedMission = state.pilot.baseStates?.[
+      battle.sectorId
+    ]?.life?.missions?.find((m) => m.id === battle.sourceId);
+    if (failedMission?.kind === 'ho_tong' && failedMission.convoyId) {
+      pilotAfterMissionWin = resolveConvoyAmbushResult(
+        pilotAfterMissionWin,
+        failedMission.convoyId,
+        false,
+        battleSettlementDay,
+        state.adminConfig
+      ).pilot;
+    }
+  }
+
+  // EVENT2-A: If player joined a phan_cong assault directly and won, apply 25% siege HP (shield first)
+  if (won && battle.counterAttackOpId) {
+    pilotAfterMissionWin = resolveCounterAttackMissionWin(
+      pilotAfterMissionWin,
+      battle.counterAttackOpId,
+      battleSettlementDay,
+      state.adminConfig
+    ).pilot;
+  }
+
+  // EVENT2-B/C: Settle Fleet Event battle (pool updates, leader HP carry-over, kill/retreat)
+  if (battle.fleetEventId) {
+    const enemyKilled = battle.units.filter(
+      (u) => u.side === 'enemy' && (!u.alive || u.hp <= 0)
+    ).length;
+    const allyDestroyed = battle.units.filter(
+      (u) => u.side === 'ally' && (!u.alive || u.hp <= 0)
+    ).length;
+    const leaderUnit = battle.units.find(
+      (u) => u.side === 'enemy' && u.fleetEventId === battle.fleetEventId
+    );
+    const leaderKilled = Boolean(leaderUnit && (!leaderUnit.alive || leaderUnit.hp <= 0));
+    const leaderHpPctAfter =
+      leaderUnit && leaderUnit.derived.maxHp > 0
+        ? Math.round((Math.max(0, leaderUnit.hp) / leaderUnit.derived.maxHp) * 100)
+        : undefined;
+    const leaderShieldPctAfter =
+      leaderUnit && leaderUnit.derived.maxShield > 0
+        ? Math.round(
+            (Math.max(0, leaderUnit.shield) / leaderUnit.derived.maxShield) * 100
+          )
+        : undefined;
+    const feRes = applyFleetEventBattleOutcome(
+      pilotAfterMissionWin,
+      battle.fleetEventId,
+      {
+        won,
+        enemyKilled,
+        allyDestroyed,
+        leaderHpPctAfter,
+        leaderShieldPctAfter,
+        leaderKilled,
+        retreated: Boolean(battle.mothershipRetreated),
+      },
+      battleSettlementDay,
+      state.adminConfig
+    );
+    pilotAfterMissionWin = feRes.pilot;
+  }
+
+  // EVENT2-A: Counter-attack reaction when a raid or assault is repelled (both factions)
+  if (won && battleKind === 'defend' && raidSourceBeforeBattle) {
+    const reactRes = triggerCounterAttackReaction(
+      pilotAfterMissionWin,
+      'allied',
+      battle.sectorId,
+      raidSourceBeforeBattle,
+      battleSettlementDay,
+      state.adminConfig
+    );
+    if (reactRes.ok) {
+      pilotAfterMissionWin = reactRes.pilot;
+    }
+  } else if (
+    !won &&
+    battleKind === 'assault' &&
+    getSectorFaction(pilotAfterMissionWin, battle.sectorId) === 'hostile'
+  ) {
+    const adjAlliedSource = neighbours(battle.sectorId).find(
+      (nid) => getSectorFaction(pilotAfterMissionWin, nid) === 'allied'
+    );
+    if (adjAlliedSource) {
+      const reactRes = triggerCounterAttackReaction(
+        pilotAfterMissionWin,
+        'hostile',
+        battle.sectorId,
+        adjAlliedSource,
+        battleSettlementDay,
+        state.adminConfig
+      );
+      if (reactRes.ok) {
+        pilotAfterMissionWin = reactRes.pilot;
+      }
+    }
+  }
+
   const npcSupplyCfg = sanitizeNpcSupplyConfig(state.adminConfig.npcSupply);
   const pilotAfterSupplyDrain = drainSectorSupply(
     pilotAfterMissionWin,
@@ -5555,6 +5711,127 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: nextPilot, hasSaveData: true });
         }
         return { ok: res.ok, won: res.won };
+      },
+
+      runCounterAttackAuto: (opId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = runCounterAttackAutoNow(
+          state.pilot,
+          opId,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+        return { ok: res.ok, won: res.won };
+      },
+
+      runConvoyAmbushAuto: (convoyId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = runConvoyAmbushAutoNow(
+          state.pilot,
+          convoyId,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+        return { ok: res.ok, won: res.won };
+      },
+
+      runConvoyInterceptAuto: (convoyId, baseId, missionId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = runConvoyInterceptAutoNow(
+          state.pilot,
+          convoyId,
+          baseId,
+          missionId,
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          const nextPilot = refreshBaseEffects(res.pilot, state.adminConfig);
+          set({ pilot: nextPilot, hasSaveData: true });
+        }
+        return { ok: res.ok, won: res.won, creditLoot: res.creditLoot };
+      },
+
+      allInAttack: (eventId, fromSectorId) => {
+        const state = get();
+        if (isBattleActive(state)) {
+          return { ok: false, reason: 'battle_active' };
+        }
+        const plan = computeAllInAttackPlan(
+          state.pilot,
+          eventId,
+          fromSectorId,
+          state.adminConfig
+        );
+        if (!plan.ok || !plan.event) {
+          return { ok: false, reason: plan.reason ?? 'not_available' };
+        }
+        const battleState = createInitialBattleState(
+          state.pilot,
+          plan.targetSectorId,
+          Math.random,
+          null,
+          state.adminConfig,
+          'mission',
+          plan.event.finalMissionId ?? null,
+          plan.includeLeader ? plan.row?.prizeMult : 1,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            eventId: plan.event.id,
+            isAllIn: true,
+            allySizeOverride: plan.allySize,
+            enemySizeOverride: plan.enemySize,
+            includeLeader: plan.includeLeader,
+          }
+        );
+        set({
+          battle: battleState,
+          screen: 'BATTLE',
+          selectedSectorId: plan.targetSectorId,
+          hasSaveData: true,
+        });
+        return {
+          ok: true,
+          allySize: battleState.units.filter((u) => u.side === 'ally').length,
+          enemySize: battleState.units.filter((u) => u.side === 'enemy').length,
+        };
+      },
+
+      launchAlliedMothership: (opts) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = launchMothershipForFaction(
+          state.pilot,
+          'allied',
+          worldDay,
+          state.adminConfig,
+          Math.random,
+          {
+            hostSectorId: opts?.hostSectorId,
+            skipYearCheck: opts?.skipYearCheck,
+          }
+        );
+        if (!res.ok || !res.event) {
+          return { ok: false, reason: res.reason ?? 'launch_failed' };
+        }
+        set({ pilot: res.pilot, hasSaveData: true });
+        return { ok: true, eventId: res.event.id };
       },
 
       adminSpawnWorldOp: (faction, kind, targetId, subKind) => {
@@ -9101,12 +9378,24 @@ export const useGameStore = create<GameStoreState>()(
           ? [...battle.explodedUnitIds, ...resolution.destroyedUnitIds].slice(-8)
           : battle.explodedUnitIds;
 
-        if (aliveEnemies.length === 0 || aliveAllies.length === 0) {
-          const won = aliveEnemies.length === 0;
+        const msRetreatedHere = shouldMothershipRetreatNow(
+          resolution.updatedUnits,
+          battle.fleetEventPoolRemaining
+        );
+        if (
+          aliveEnemies.length === 0 ||
+          aliveAllies.length === 0 ||
+          msRetreatedHere
+        ) {
+          const won = msRetreatedHere || aliveEnemies.length === 0;
           set(
             finalizeBattleOutcome(
               state,
-              { ...battle, voice: nextVoice },
+              {
+                ...battle,
+                voice: nextVoice,
+                ...(msRetreatedHere ? { mothershipRetreated: true } : {}),
+              },
               resolution.updatedUnits,
               won,
               false,
@@ -9680,12 +9969,24 @@ export const useGameStore = create<GameStoreState>()(
           ? [...battle.explodedUnitIds, ...resolution.destroyedUnitIds].slice(-8)
           : battle.explodedUnitIds;
 
-        if (aliveEnemies.length === 0 || aliveAllies.length === 0) {
-          const won = aliveEnemies.length === 0;
+        const msRetreatedAuto = shouldMothershipRetreatNow(
+          resolution.updatedUnits,
+          battle.fleetEventPoolRemaining
+        );
+        if (
+          aliveEnemies.length === 0 ||
+          aliveAllies.length === 0 ||
+          msRetreatedAuto
+        ) {
+          const won = msRetreatedAuto || aliveEnemies.length === 0;
           set(
             finalizeBattleOutcome(
               state,
-              { ...battle, voice: nextVoice },
+              {
+                ...battle,
+                voice: nextVoice,
+                ...(msRetreatedAuto ? { mothershipRetreated: true } : {}),
+              },
               resolution.updatedUnits,
               won,
               false,
@@ -10099,13 +10400,43 @@ export const useGameStore = create<GameStoreState>()(
           ? [...workingBattle.explodedUnitIds, ...resolution.destroyedUnitIds].slice(-8)
           : workingBattle.explodedUnitIds;
 
-        if (aliveEnemies.length === 0 || aliveAllies.length === 0) {
-          const won = aliveEnemies.length === 0;
+        let nextUnitsAfterAi = resolution.updatedUnits;
+        let nextPoolRemainingAfterAi = workingBattle.fleetEventPoolRemaining;
+        if (workingActor.isMothership && workingActor.alive) {
+          const msTurn = resolveMothershipTurnSkills({
+            units: nextUnitsAfterAi,
+            mothershipId: workingActor.id,
+            fleetEventPoolRemaining: nextPoolRemainingAfterAi ?? 0,
+          });
+          nextUnitsAfterAi = msTurn.units;
+          nextPoolRemainingAfterAi = msTurn.fleetEventPoolRemaining;
+        }
+        const aliveEnemiesAfterMs = nextUnitsAfterAi.filter(
+          (u) => u.side === 'enemy' && u.alive
+        );
+        const aliveAlliesAfterMs = nextUnitsAfterAi.filter(
+          (u) => u.side === 'ally' && u.alive
+        );
+        const msRetreatedAi = shouldMothershipRetreatNow(
+          nextUnitsAfterAi,
+          nextPoolRemainingAfterAi
+        );
+        if (
+          aliveEnemiesAfterMs.length === 0 ||
+          aliveAlliesAfterMs.length === 0 ||
+          msRetreatedAi
+        ) {
+          const won = msRetreatedAi || aliveEnemiesAfterMs.length === 0;
           set(
             finalizeBattleOutcome(
               state,
-              { ...workingBattle, voice: nextVoice },
-              resolution.updatedUnits,
+              {
+                ...workingBattle,
+                fleetEventPoolRemaining: nextPoolRemainingAfterAi,
+                voice: nextVoice,
+                ...(msRetreatedAi ? { mothershipRetreated: true } : {}),
+              },
+              nextUnitsAfterAi,
               won,
               false,
               nextLog,
@@ -10118,6 +10449,11 @@ export const useGameStore = create<GameStoreState>()(
           );
           return;
         }
+        resolution.updatedUnits = nextUnitsAfterAi;
+        workingBattle = {
+          ...workingBattle,
+          fleetEventPoolRemaining: nextPoolRemainingAfterAi,
+        };
 
         // Reconcile upcoming units in current round by live Speed DESC
         const reconciledOrder = reconcileRemainingTurnOrder(
@@ -11856,6 +12192,16 @@ export const useGameStore = create<GameStoreState>()(
               patch.storyteller !== undefined
                 ? patch.storyteller
                 : state.adminConfig.storyteller
+            ),
+            supplyConvoys: sanitizeSupplyConvoysConfig(
+              patch.supplyConvoys !== undefined
+                ? patch.supplyConvoys
+                : state.adminConfig.supplyConvoys
+            ),
+            fleetEvents: sanitizeFleetEventsConfig(
+              patch.fleetEvents !== undefined
+                ? patch.fleetEvents
+                : state.adminConfig.fleetEvents
             ),
             switchesOnV1:
               typeof patch.switchesOnV1 === 'boolean'

@@ -77,6 +77,8 @@ import {
 } from './MapForcesLegend';
 import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
 import { getVisibleWorldOps } from '../engine/worldOps';
+import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
+import { openEventMissionDialog } from './EventMissionDialog';
 import {
   getWorldOpDaysLeft,
   getWorldOpKindLabel,
@@ -4933,6 +4935,122 @@ export function MapView() {
                           fontWeight="800"
                         >
                           OP {daysText}
+                        </text>
+                      </g>
+                    );
+                  })()}
+
+                  {/* EVENT2-D: Fleet Event map chips ("Tàu mẹ Rn" / "Cướp biển Rn") */}
+                  {(() => {
+                    const activeEv = (pilot.fleetEvents?.active ?? []).find(
+                      (e) => e.status === 'active' && e.centreSectorId === sector.id
+                    );
+                    if (!activeEv) return null;
+                    const isMs = activeEv.leaderKind === 'mothership';
+                    const chipLabel = isMs
+                      ? t('map.chip.mothership', { pool: activeEv.pool })
+                      : t('map.chip.pirateSeason', { pool: activeEv.pool });
+                    return (
+                      <g
+                        data-testid={
+                          isMs
+                            ? `map-chip-mothership-${sector.id}`
+                            : `map-chip-pirate-${sector.id}`
+                        }
+                        transform={`translate(${pos.x}, ${pos.y - 31})`}
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEventMissionDialog({
+                            kind: 'fleetEvent',
+                            eventId: activeEv.id,
+                            baseSectorId: sector.id,
+                          });
+                        }}
+                      >
+                        <rect
+                          x="-44"
+                          y="-9"
+                          width="88"
+                          height="18"
+                          rx="4"
+                          fill={isMs ? '#7C2D12' : '#581C87'}
+                          stroke={isMs ? '#FBBF24' : '#E879F9'}
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#FFFBEB"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          {chipLabel}
+                        </text>
+                      </g>
+                    );
+                  })()}
+
+                  {/* EVENT2-D: Supply Convoy marker ("Đoàn tiếp tế · N ngày") */}
+                  {(() => {
+                    const convoyHere = getActiveSupplyConvoys(pilot).find(
+                      (c) =>
+                        (c.path[c.currentStepIndex] ?? c.toSectorId) === sector.id
+                    );
+                    if (!convoyHere) return null;
+                    const worldDayNow = Math.max(
+                      0,
+                      Math.floor(pilot.worldClock?.worldDay ?? 0)
+                    );
+                    const daysLeft = Math.max(
+                      0,
+                      Math.ceil(convoyHere.arrivalDay - worldDayNow)
+                    );
+                    const markerLabel = t('map.marker.convoy', {
+                      days: daysLeft,
+                    });
+                    return (
+                      <g
+                        data-testid={`map-marker-convoy-${convoyHere.id}`}
+                        transform={`translate(${pos.x}, ${pos.y + 34})`}
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEventMissionDialog({
+                            kind: 'convoy',
+                            convoyId: convoyHere.id,
+                            baseSectorId: sector.id,
+                          });
+                        }}
+                      >
+                        <rect
+                          x="-56"
+                          y="-9"
+                          width="112"
+                          height="18"
+                          rx="4"
+                          fill={
+                            convoyHere.faction === 'allied'
+                              ? '#0C4A6E'
+                              : '#7F1D1D'
+                          }
+                          stroke={
+                            convoyHere.faction === 'allied'
+                              ? '#38BDF8'
+                              : '#FCA5A5'
+                          }
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#F0F9FF"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          {markerLabel}
                         </text>
                       </g>
                     );

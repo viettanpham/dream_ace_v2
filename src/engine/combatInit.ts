@@ -33,6 +33,18 @@ import type {
   PilotAccount,
 } from '../types/game';
 import { getSecurityBand } from './baseLife';
+import {
+  computeFleetEventPirateBattleSize,
+  DEFAULT_MOTHERSHIP_ROW,
+  DEFAULT_PIRATE_SEASON_ROW,
+  evaluateMothershipHostDefense,
+  getActiveFleetEventById,
+  getFleetEventRow,
+  getMothershipAuraForSector,
+  getMothershipMkSpec,
+  getMothershipPassiveMods,
+} from './fleetEvents';
+import { BOSS_STUN_RESIST_ID, makeBossStunResistStatus } from './stunConfig';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
 import {
@@ -779,6 +791,14 @@ export function applyChiVienArrivals(
   };
 }
 
+export interface FleetEventBattleOverride {
+  eventId: string;
+  isAllIn?: boolean;
+  allySizeOverride?: BattleSize;
+  enemySizeOverride?: BattleSize;
+  includeLeader?: boolean;
+}
+
 export function createInitialBattleState(
   pilot: PilotAccount,
   sectorId: string,
@@ -793,7 +813,8 @@ export function createInitialBattleState(
   autoJoinOverride?: AutoJoinBattleOverride | null,
   musterOrder?: MusterOrder | null,
   escortCount?: number,
-  cmdrPick?: number
+  cmdrPick?: number,
+  fleetEventOverride?: FleetEventBattleOverride | null
 ): BattleState {
   const battleNowMs = nowMs ?? Date.now();
   const resolvedKind: BattleKind =
@@ -927,14 +948,51 @@ export function createInitialBattleState(
       nationBuffsCfg: adminConfig?.nationBuffs,
     }
   );
-  const worldOpMods = getWorldOpBattleMods(pilot, sector.id);
-  const playerEventMods = mergeWorldOpIntoEventMods(
-    mergeNationBuffsIntoEventMods(allyBaseEventMods, playerNationBuffBonus),
-    worldOpMods.ally
+  const allyMothershipAura = getMothershipAuraForSector(
+    pilot,
+    sector.id,
+    'ally',
+    adminConfig
   );
-  const allyEventMods = mergeWorldOpIntoEventMods(
-    mergeNationBuffsIntoEventMods(allyBaseEventMods, allySideNationBuffBonus),
-    worldOpMods.ally
+  const enemyMothershipAura = getMothershipAuraForSector(
+    pilot,
+    sector.id,
+    'enemy',
+    adminConfig
+  );
+  const mergeAuraDmg = (
+    mods: BattleUnitEventModifiers | undefined,
+    dmgPct: number
+  ): BattleUnitEventModifiers | undefined => {
+    if (dmgPct <= 0) return mods;
+    return {
+      hpPct: mods?.hpPct ?? 0,
+      defPct: mods?.defPct ?? 0,
+      shieldPct: mods?.shieldPct ?? 0,
+      spRegenPct: mods?.spRegenPct ?? 0,
+      critRatePct: mods?.critRatePct ?? 0,
+      damagePct: (mods?.damagePct ?? 0) + dmgPct,
+      damageVsPiratePct: mods?.damageVsPiratePct ?? 0,
+      ...(mods?.accDeltaPct !== undefined ? { accDeltaPct: mods.accDeltaPct } : {}),
+      ...(mods?.dmgVsStealthFastPct !== undefined
+        ? { dmgVsStealthFastPct: mods.dmgVsStealthFastPct }
+        : {}),
+    };
+  };
+  const worldOpMods = getWorldOpBattleMods(pilot, sector.id);
+  const playerEventMods = mergeAuraDmg(
+    mergeWorldOpIntoEventMods(
+      mergeNationBuffsIntoEventMods(allyBaseEventMods, playerNationBuffBonus),
+      worldOpMods.ally
+    ),
+    allyMothershipAura.dmgPct
+  );
+  const allyEventMods = mergeAuraDmg(
+    mergeWorldOpIntoEventMods(
+      mergeNationBuffsIntoEventMods(allyBaseEventMods, allySideNationBuffBonus),
+      worldOpMods.ally
+    ),
+    allyMothershipAura.dmgPct
   );
   const enemyBaseEventMods = mergeBaseCombatSkillsIntoEventMods(
     mergeCapitalDefenseIntoEventMods(
@@ -952,13 +1010,19 @@ export function createInitialBattleState(
     baseCombatSkills,
     'enemy'
   );
-  const enemyEventMods = mergeWorldOpIntoEventMods(
-    mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyNationBuffBonus),
-    worldOpMods.enemy
+  const enemyEventMods = mergeAuraDmg(
+    mergeWorldOpIntoEventMods(
+      mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyNationBuffBonus),
+      worldOpMods.enemy
+    ),
+    enemyMothershipAura.dmgPct
   );
-  const enemyGuardianEventMods = mergeWorldOpIntoEventMods(
-    mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyGuardianNationBuffBonus),
-    worldOpMods.enemy
+  const enemyGuardianEventMods = mergeAuraDmg(
+    mergeWorldOpIntoEventMods(
+      mergeNationBuffsIntoEventMods(enemyBaseEventMods, enemyGuardianNationBuffBonus),
+      worldOpMods.enemy
+    ),
+    enemyMothershipAura.dmgPct
   );
   const formationConfig = sanitizeFormationConfig(
     (adminConfig?.formation ?? adminConfig) as Record<string, unknown> | undefined
@@ -1149,6 +1213,150 @@ export function createInitialBattleState(
       ) as BattleSize;
     }
   }
+
+  // EVENT2-B: Resolve linked Fleet Event (pirate season, sao_huyet, allInAttack)
+  const matchedSourceMission =
+    resolvedKind === 'mission' && sourceId
+      ? Object.values(pilot.baseStates ?? {})
+          .flatMap((bs) => bs?.life?.missions ?? [])
+          .find((m) => m.id === sourceId)
+      : undefined;
+  let linkedFleetEvent =
+    fleetEventOverride?.eventId
+      ? getActiveFleetEventById(pilot, fleetEventOverride.eventId)
+      : matchedSourceMission?.fleetEventId
+        ? getActiveFleetEventById(pilot, matchedSourceMission.fleetEventId)
+        : null;
+  let linkedFleetEventRow = linkedFleetEvent
+    ? getFleetEventRow(adminConfig?.fleetEvents, linkedFleetEvent.rowId) ??
+      DEFAULT_PIRATE_SEASON_ROW
+    : null;
+  if (
+    !linkedFleetEvent &&
+    resolvedKind === 'event' &&
+    isPirateIncidentId(sourceId)
+  ) {
+    const pirateEventSize = computeFleetEventPirateBattleSize(
+      pilot,
+      sector.id,
+      sector.squadSize ?? 4,
+      adminConfig?.fleetEvents,
+      rng
+    );
+    if (pirateEventSize) {
+      linkedFleetEvent = pirateEventSize.event;
+      linkedFleetEventRow = pirateEventSize.row;
+      enemySize = Math.max(
+        1,
+        Math.min(battleCeiling, pirateEventSize.enemySize)
+      ) as BattleSize;
+    }
+  }
+  // EVENT2-C: Mothership aura (+2 GEAR within 2 hops for own side)
+  if (explicitOverride === null) {
+    if (allyMothershipAura.active && allyMothershipAura.extraGear > 0) {
+      allySize = Math.max(
+        1,
+        Math.min(battleCeiling, allySize + allyMothershipAura.extraGear)
+      ) as BattleSize;
+    }
+    if (enemyMothershipAura.active && enemyMothershipAura.extraGear > 0) {
+      enemySize = Math.max(
+        1,
+        Math.min(battleCeiling, enemySize + enemyMothershipAura.extraGear)
+      ) as BattleSize;
+    }
+  }
+
+  // EVENT2-C: Mothership tau_me mission or host base defense join
+  let hostDefenseMothership: ReturnType<typeof evaluateMothershipHostDefense> = null;
+  if (
+    !linkedFleetEvent &&
+    (resolvedKind === 'assault' || resolvedKind === 'defend')
+  ) {
+    hostDefenseMothership = evaluateMothershipHostDefense(
+      pilot,
+      sector.id,
+      adminConfig,
+      rng
+    );
+    if (hostDefenseMothership) {
+      const defSide =
+        hostDefenseMothership.event.faction === 'allied' ? 'ally' : 'enemy';
+      const extraTotal =
+        hostDefenseMothership.escortsToJoin +
+        (hostDefenseMothership.mothershipJoins ? 1 : 0);
+      if (defSide === 'enemy' && resolvedKind === 'assault') {
+        enemySize = Math.max(
+          1,
+          Math.min(battleCeiling, enemySize + extraTotal)
+        ) as BattleSize;
+        if (hostDefenseMothership.mothershipJoins) {
+          linkedFleetEvent = hostDefenseMothership.event;
+          linkedFleetEventRow = hostDefenseMothership.row;
+        }
+      } else if (defSide === 'ally' && resolvedKind === 'defend') {
+        allySize = Math.max(
+          1,
+          Math.min(battleCeiling, allySize + extraTotal)
+        ) as BattleSize;
+      }
+    }
+  }
+
+  if (fleetEventOverride?.allySizeOverride !== undefined) {
+    allySize = Math.max(
+      1,
+      Math.min(battleCeiling, Math.floor(fleetEventOverride.allySizeOverride))
+    ) as BattleSize;
+  }
+  if (fleetEventOverride?.enemySizeOverride !== undefined) {
+    enemySize = Math.max(
+      1,
+      Math.min(battleCeiling, Math.floor(fleetEventOverride.enemySizeOverride))
+    ) as BattleSize;
+  } else if (
+    matchedSourceMission?.kind === 'sao_huyet' &&
+    linkedFleetEvent
+  ) {
+    enemySize = Math.max(
+      1,
+      Math.min(battleCeiling, Math.max(1, linkedFleetEvent.pool))
+    ) as BattleSize;
+  } else if (
+    (matchedSourceMission?.kind === 'tau_me' ||
+      (linkedFleetEvent?.leaderKind === 'mothership' && !hostDefenseMothership)) &&
+    linkedFleetEvent &&
+    linkedFleetEventRow
+  ) {
+    const minEsc = Math.max(0, Math.floor(linkedFleetEventRow.battleMin));
+    const maxEsc = Math.max(minEsc, Math.floor(linkedFleetEventRow.battleMax));
+    const spanEsc = maxEsc - minEsc + 1;
+    const rolledEsc =
+      linkedFleetEvent.pool <= 0
+        ? 0
+        : spanEsc <= 1
+          ? minEsc
+          : minEsc + Math.floor(Math.max(0, Math.min(0.9999999, rng())) * spanEsc);
+    const escortsInBattle = Math.min(
+      linkedFleetEvent.pool,
+      rolledEsc,
+      Math.max(0, battleCeiling - 1)
+    );
+    enemySize = Math.max(
+      1,
+      Math.min(battleCeiling, 1 + escortsInBattle)
+    ) as BattleSize;
+  }
+  const includeFleetEventLeader = Boolean(
+    linkedFleetEvent &&
+      linkedFleetEventRow &&
+      (fleetEventOverride?.includeLeader ||
+        matchedSourceMission?.kind === 'sao_huyet' ||
+        matchedSourceMission?.kind === 'tau_me' ||
+        (hostDefenseMothership?.mothershipJoins ?? false) ||
+        linkedFleetEventRow.leaderAppears === 'always')
+  );
 
   const savedFormation = Array.isArray(pilot.squadFormation)
     ? pilot.squadFormation
@@ -2635,11 +2843,189 @@ export function createInitialBattleState(
     }
   }
 
-  const enemyUnits: CombatUnit[] = autoPlaceFormation(
+  // EVENT2-B: Apply fleet event leader overrides (level+, HP mult, HP carry-over, stun stacks, rear row)
+  if (
+    includeFleetEventLeader &&
+    linkedFleetEvent &&
+    linkedFleetEventRow &&
+    rawEnemyUnits.length > 0 &&
+    linkedFleetEvent.leaderKind === 'gear'
+  ) {
+    const baseLeader = rawEnemyUnits[0];
+    const boostedLevel = Math.max(
+      1,
+      baseLeader.level + Math.max(0, Math.floor(linkedFleetEventRow.leaderLevelPlus))
+    );
+    const rebuiltLeader = buildCombatUnit({
+      id: `fleet_leader_${linkedFleetEvent.id}`,
+      name: linkedFleetEvent.leaderName,
+      callsign: 'BOSS',
+      side: 'enemy',
+      row: linkedFleetEventRow.leaderRow === 'rear' ? 'back' : baseLeader.row,
+      formationCol: 0,
+      hasLongRangeWeapon: baseLeader.hasLongRangeWeapon,
+      isPlayer: false,
+      classId: baseLeader.classId,
+      archetype: baseLeader.archetype,
+      isBoss: true,
+      isStructure: false,
+      isPirate: linkedFleetEvent.faction === 'pirate',
+      level: boostedLevel,
+      allocatedPoints: generateNpcAllocations(baseLeader.classId, boostedLevel, rng),
+      adminConfig,
+      eventMods: enemyEventMods,
+    });
+    const hpMult = Math.max(0.1, linkedFleetEventRow.leaderHpMult || 1);
+    const scaledMaxHp = Math.max(1, Math.round(rebuiltLeader.derived.maxHp * hpMult));
+    const carryPct = Math.max(1, Math.min(100, linkedFleetEvent.leaderHpPct || 100));
+    const startingHp = Math.max(1, Math.round((scaledMaxHp * carryPct) / 100));
+    const filteredStatuses = rebuiltLeader.statuses.filter(
+      (s) => s.registryId !== BOSS_STUN_RESIST_ID
+    );
+    if (linkedFleetEventRow.stunStacks > 0) {
+      filteredStatuses.push(
+        makeBossStunResistStatus(linkedFleetEventRow.stunStacks)
+      );
+    }
+    rawEnemyUnits[0] = {
+      ...rebuiltLeader,
+      fleetEventId: linkedFleetEvent.id,
+      pinnedRearRow: linkedFleetEventRow.leaderRow === 'rear',
+      derived: {
+        ...rebuiltLeader.derived,
+        maxHp: scaledMaxHp,
+      },
+      hp: startingHp,
+      statuses: filteredStatuses,
+    };
+  }
+
+  // EVENT2-C: Apply Mothership unit + escorts (MK I-X table, skills, passives, rear row pinning)
+  if (
+    includeFleetEventLeader &&
+    linkedFleetEvent &&
+    linkedFleetEventRow &&
+    rawEnemyUnits.length > 0 &&
+    linkedFleetEvent.leaderKind === 'mothership'
+  ) {
+    const mk = Math.max(1, Math.min(10, Math.floor(linkedFleetEvent.mk ?? 1)));
+    const spec = getMothershipMkSpec(
+      mk,
+      linkedFleetEventRow ?? DEFAULT_MOTHERSHIP_ROW
+    );
+    const passiveMods = getMothershipPassiveMods(mk);
+    const baseLeader = rawEnemyUnits[0];
+    const boostedLevel = Math.max(
+      1,
+      baseLeader.level + Math.max(0, Math.floor(linkedFleetEventRow.leaderLevelPlus))
+    );
+    const rebuiltMs = buildCombatUnit({
+      id: `mothership_${linkedFleetEvent.id}`,
+      name: linkedFleetEvent.leaderName,
+      callsign: `TÀU MẸ MK ${spec.roman}`,
+      side: 'enemy',
+      row: 'back',
+      formationCol: 0,
+      hasLongRangeWeapon: true,
+      isPlayer: false,
+      classId: 'siege',
+      archetype: baseLeader.archetype,
+      isBoss: true,
+      isStructure: false,
+      isPirate: false,
+      level: boostedLevel,
+      allocatedPoints: generateNpcAllocations('siege', boostedLevel, rng),
+      adminConfig,
+      eventMods: enemyEventMods,
+    });
+    const scaledMaxHp = Math.max(1, Math.round(rebuiltMs.derived.maxHp * spec.hpMult));
+    const scaledMaxShield = Math.max(
+      1,
+      Math.round(rebuiltMs.derived.maxShield * passiveMods.mothershipShieldMult)
+    );
+    const hpPct = Math.max(1, Math.min(100, linkedFleetEvent.leaderHpPct || 100));
+    const shieldPct = Math.max(
+      0,
+      Math.min(100, linkedFleetEvent.leaderShieldPct ?? 100)
+    );
+    const filteredStatuses = rebuiltMs.statuses.filter(
+      (s) => s.registryId !== BOSS_STUN_RESIST_ID
+    );
+    filteredStatuses.push(makeBossStunResistStatus(spec.stunStacks));
+
+    rawEnemyUnits[0] = {
+      ...rebuiltMs,
+      fleetEventId: linkedFleetEvent.id,
+      isMothership: true,
+      mothershipMk: mk,
+      mothershipSkillIds: spec.skillIds,
+      mothershipTurnCount: 0,
+      mothershipHealUsed: false,
+      mothershipUltimateUsed: false,
+      pinnedRearRow: true,
+      row: 'back',
+      derived: {
+        ...rebuiltMs.derived,
+        maxHp: scaledMaxHp,
+        maxShield: scaledMaxShield,
+      },
+      hp: Math.max(1, Math.round((scaledMaxHp * hpPct) / 100)),
+      shield: Math.max(0, Math.round((scaledMaxShield * shieldPct) / 100)),
+      statuses: filteredStatuses,
+    };
+
+    // Tag & boost escorts (MK II +10% hit & crit, MK IX +2 level)
+    for (let j = 1; j < rawEnemyUnits.length; j++) {
+      const esc = rawEnemyUnits[j];
+      const nextLv = esc.level + passiveMods.escortLevelBonus;
+      rawEnemyUnits[j] = {
+        ...esc,
+        level: nextLv,
+        isMothershipEscort: true,
+        baseAccDeltaPct: (esc.baseAccDeltaPct ?? 0) + passiveMods.escortHitBonusPct,
+        derived: {
+          ...esc.derived,
+          critChance: Math.min(
+            0.95,
+            esc.derived.critChance + passiveMods.escortCritBonus
+          ),
+        },
+      };
+    }
+
+    // MK VII: opposing side (ally) hit -10%
+    if (passiveMods.enemyHitDeltaPct !== 0) {
+      allyUnits = allyUnits.map((u) => ({
+        ...u,
+        baseAccDeltaPct: (u.baseAccDeltaPct ?? 0) + passiveMods.enemyHitDeltaPct,
+      }));
+    }
+  }
+
+  let enemyUnits: CombatUnit[] = autoPlaceFormation(
     rawEnemyUnits,
     enemyFormationConfig,
     { rng, randomVariation: 0.25 }
   );
+  if (enemyUnits.some((u) => u.isMothership)) {
+    // Escorts fill Tiền tuyến -> Trung tuyến -> Hậu tuyến; Mothership stays pinned in Hậu tuyến
+    const maxCols = 6;
+    const msUnits = enemyUnits.filter((u) => u.isMothership);
+    const escorts = enemyUnits.filter((u) => !u.isMothership);
+    const placedEscorts = escorts.map((u, idx) => {
+      const row: CombatRow =
+        idx < maxCols ? 'front' : idx < maxCols * 2 ? 'middle' : 'back';
+      return { ...u, row };
+    });
+    const placedMs = msUnits.map((u) => ({ ...u, row: 'back' as const }));
+    enemyUnits = assignFormationColumns([...placedEscorts, ...placedMs]);
+  } else if (enemyUnits.some((u) => u.pinnedRearRow)) {
+    enemyUnits = assignFormationColumns(
+      enemyUnits.map((u) =>
+        u.pinnedRearRow ? { ...u, row: 'back' as const } : u
+      )
+    );
+  }
 
   const forceRowsInfo =
     forcePlan && forcePlan.active
@@ -3030,6 +3416,17 @@ export function createInitialBattleState(
       : {}),
     ...(worldOpMods.worldOps.length > 0 ? { worldOps: worldOpMods.worldOps } : {}),
     ...(pendingChiVien.length > 0 ? { pendingChiVien } : {}),
+    ...(linkedFleetEvent ? { fleetEventId: linkedFleetEvent.id } : {}),
+    ...(fleetEventOverride?.isAllIn ? { isAllIn: true } : {}),
+    ...(linkedFleetEvent
+      ? {
+          fleetEventPoolRemaining: Math.max(
+            0,
+            linkedFleetEvent.pool -
+              enemyUnits.filter((u) => !u.isMothership).length
+          ),
+        }
+      : {}),
     isResolving: false,
     summary: null,
   };

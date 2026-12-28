@@ -114,5 +114,6 @@
   { "id": "RW07", "nameVi": "Giảm giá Chợ", "group": "RW", "symbol": "sell", "color": "#1D9E75", "kind": "normal", "tag": "sys" },
   { "id": "RW08", "nameVi": "Giảm phí sửa / chi viện", "group": "RW", "symbol": "build", "color": "#378ADD", "kind": "normal", "tag": "sys" },
   { "id": "RW09", "nameVi": "Sức chứa kho", "group": "RW", "symbol": "warehouse", "color": "#378ADD", "kind": "normal", "tag": "sys" },
-  { "id": "RW10", "nameVi": "Hồi phục thưởng", "group": "RW", "symbol": "health_cross", "color": "#1D9E75", "kind": "normal", "tag": "sys" }
+  { "id": "RW10", "nameVi": "Hồi phục thưởng", "group": "RW", "symbol": "health_cross", "color": "#1D9E75", "kind": "normal", "tag": "sys" },
+  { "id": "MS01", "nameVi": "Tàu mẹ", "group": "MS", "symbol": "sailing", "color": "#F59E0B", "kind": "normal", "tag": "sys" }
 ]

@@ -182,6 +182,18 @@ import {
   sanitizePilotStoryteller,
   sanitizeStorytellerConfig,
 } from './worldOps';
+import {
+  cloneSupplyConvoysConfig,
+  DEFAULT_SUPPLY_CONVOYS_CONFIG,
+  sanitizePilotSupplyConvoys,
+  sanitizeSupplyConvoysConfig,
+} from './supplyConvoys';
+import {
+  cloneFleetEventsConfig,
+  DEFAULT_FLEET_EVENTS_CONFIG,
+  sanitizeFleetEventsConfig,
+  sanitizePilotFleetEvents,
+} from './fleetEvents';
 import { sanitizePriceOverrides } from './itemPrice';
 import {
   cloneCardShopConfig,
@@ -1254,6 +1266,8 @@ export function createDefaultAdminConfig(): AdminConfig {
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
     storyteller: cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
+    supplyConvoys: cloneSupplyConvoysConfig(DEFAULT_SUPPLY_CONVOYS_CONFIG),
+    fleetEvents: cloneFleetEventsConfig(DEFAULT_FLEET_EVENTS_CONFIG),
     nationBuffs: cloneNationBuffsConfig(DEFAULT_NATION_BUFFS_CONFIG),
     capitalDefense: cloneCapitalDefenseConfig(DEFAULT_CAPITAL_DEFENSE_CONFIG),
     capitalGuardian: cloneCapitalGuardianConfig(DEFAULT_CAPITAL_GUARDIAN_CONFIG),
@@ -2601,6 +2615,8 @@ export function sanitizeAdminConfig(
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
     storyteller: sanitizeStorytellerConfig(rawAdmin.storyteller),
+    supplyConvoys: sanitizeSupplyConvoysConfig(rawAdmin.supplyConvoys),
+    fleetEvents: sanitizeFleetEventsConfig(rawAdmin.fleetEvents),
     nationBuffs: sanitizeNationBuffsConfig(rawAdmin.nationBuffs),
     capitalDefense: sanitizeCapitalDefenseConfig(rawAdmin.capitalDefense),
     capitalGuardian: sanitizeCapitalGuardianConfig(rawAdmin.capitalGuardian),
@@ -3335,6 +3351,12 @@ export function migrateSaveData(
     );
     const sanitizedTradeRoutes = sanitizePilotTradeRoutes(rawPilot.tradeRoutes);
     const sanitizedStoryteller = sanitizePilotStoryteller(rawPilot.storyteller);
+    const sanitizedSupplyConvoys = sanitizePilotSupplyConvoys(
+      rawPilot.supplyConvoys
+    );
+    const sanitizedFleetEvents = sanitizePilotFleetEvents(
+      rawPilot.fleetEvents
+    );
 
     const sanitizedSectorSupply = sanitizeSectorSupply(rawPilot.sectorSupply);
     const sanitizedCards = sanitizeOwnedCards(rawPilot.cards);
@@ -3628,6 +3650,12 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedStoryteller !== undefined
         ? { storyteller: sanitizedStoryteller }
+        : {}),
+      ...(sanitizedSupplyConvoys !== undefined
+        ? { supplyConvoys: sanitizedSupplyConvoys }
+        : {}),
+      ...(sanitizedFleetEvents !== undefined
+        ? { fleetEvents: sanitizedFleetEvents }
         : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
       ...(sanitizedNationFund !== undefined

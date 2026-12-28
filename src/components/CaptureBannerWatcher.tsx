@@ -12,18 +12,24 @@ import type {
 } from '../types/game';
 import { getBannerBackground } from '../utils/bannerStyle';
 import { getEnemyNationName } from '../utils/battleDisplay';
+import {
+  openEventMissionDialog,
+  type EventMissionTarget,
+} from './EventMissionDialog';
 
 export const CAPTURE_BANNER_MAX_QUEUED = 5;
 
 export interface CaptureBannerItem {
   key: string;
-  kind?: 'capture' | 'nation_buff';
+  kind?: 'capture' | 'nation_buff' | 'event_mission';
   sectorId: string;
   winnerFaction: BaseFaction;
   buffId?: NationBuffId;
   buffPhase?: 'on' | 'change' | 'off';
   fromRank?: number;
   toRank?: number;
+  eventMessage?: string;
+  eventTarget?: EventMissionTarget;
 }
 
 function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
@@ -38,7 +44,11 @@ function sameNewsEntry(a: WorldNewsEntry, b: WorldNewsEntry): boolean {
     a.params?.buffId === b.params?.buffId &&
     a.params?.faction === b.params?.faction &&
     a.params?.phase === b.params?.phase &&
-    a.params?.toRank === b.params?.toRank
+    a.params?.toRank === b.params?.toRank &&
+    a.params?.eventId === b.params?.eventId &&
+    a.params?.subtype === b.params?.subtype &&
+    a.params?.convoyId === b.params?.convoyId &&
+    a.params?.opId === b.params?.opId
   );
 }
 
@@ -144,6 +154,99 @@ export function CaptureBannerWatcher() {
           fromRank: Number(entry.params?.fromRank ?? 0),
           toRank: Number(entry.params?.toRank ?? 0),
         });
+      } else if (
+        entry.kind === 'fleet_event' &&
+        (entry.params?.subtype === 'start' || entry.params?.subtype === 'retreat') &&
+        typeof entry.params?.eventId === 'string'
+      ) {
+        seqRef.current += 1;
+        const subtype = String(entry.params.subtype);
+        const bannerText =
+          subtype === 'start' && typeof entry.params.banner === 'string'
+            ? entry.params.banner
+            : t('worldNews.fleet_event_retreat', {
+                leader: String(entry.params.leaderName ?? ''),
+                sector: (() => {
+                  try {
+                    return getSectorName(lang, entry.sectorId);
+                  } catch {
+                    return entry.sectorId;
+                  }
+                })(),
+                pool: Number(entry.params.pool ?? 0),
+                hpPct: Math.round(Number(entry.params.hpPct ?? 100)),
+              });
+        additions.push({
+          key: `fleet_event:${entry.day}:${entry.params.eventId}:${subtype}:${seqRef.current}`,
+          kind: 'event_mission',
+          sectorId: entry.sectorId,
+          winnerFaction: entry.params.faction === 'allied' ? 'allied' : 'hostile',
+          eventMessage: bannerText,
+          eventTarget: {
+            kind: 'fleetEvent',
+            eventId: entry.params.eventId,
+            baseSectorId: entry.sectorId,
+          },
+        });
+      } else if (
+        entry.kind === 'convoy' &&
+        (entry.params?.subtype === 'ambush' ||
+          entry.params?.subtype === 'intercept_avail') &&
+        typeof entry.params?.convoyId === 'string'
+      ) {
+        seqRef.current += 1;
+        const isIntercept = entry.params.subtype === 'intercept_avail';
+        const secLabel = (() => {
+          try {
+            return getSectorName(lang, entry.sectorId);
+          } catch {
+            return entry.sectorId;
+          }
+        })();
+        additions.push({
+          key: `convoy:${entry.day}:${entry.params.convoyId}:${seqRef.current}`,
+          kind: 'event_mission',
+          sectorId: entry.sectorId,
+          winnerFaction: isIntercept ? 'allied' : 'hostile',
+          eventMessage: t(
+            isIntercept
+              ? 'eventBanner.convoyIntercept'
+              : 'eventBanner.convoyAmbush',
+            { sector: secLabel }
+          ),
+          eventTarget: {
+            kind: 'convoy',
+            convoyId: entry.params.convoyId,
+            baseSectorId: entry.sectorId,
+          },
+        });
+      } else if (
+        entry.kind === 'world_op' &&
+        entry.params?.opKind === 'phan_cong'
+      ) {
+        seqRef.current += 1;
+        const secLabel = (() => {
+          try {
+            return getSectorName(lang, entry.sectorId);
+          } catch {
+            return entry.sectorId;
+          }
+        })();
+        additions.push({
+          key: `phan_cong:${entry.day}:${entry.sectorId}:${seqRef.current}`,
+          kind: 'event_mission',
+          sectorId: entry.sectorId,
+          winnerFaction: entry.params?.faction === 'hostile' ? 'hostile' : 'allied',
+          eventMessage: t('eventBanner.counterAttack', { sector: secLabel }),
+          eventTarget: {
+            kind: 'counterAttack',
+            opId:
+              typeof entry.params?.opId === 'string'
+                ? entry.params.opId
+                : undefined,
+            baseSectorId: entry.sectorId,
+          },
+        });
       }
     }
 
@@ -155,17 +258,27 @@ export function CaptureBannerWatcher() {
           : combined;
       });
     }
-  }, [pilot.worldNews]);
+  }, [pilot.worldNews, lang, t]);
 
   useEffect(() => {
-    if (isBattleActive || visibleItem || queue.length === 0) return;
+    if (visibleItem || queue.length === 0) return;
+    if (isBattleActive) {
+      const eventIdx = queue.findIndex((item) => item.kind === 'event_mission');
+      if (eventIdx < 0) return;
+      const chosen = queue[eventIdx];
+      setVisibleItem(chosen);
+      setQueue(queue.filter((_, i) => i !== eventIdx));
+      return;
+    }
     const [next, ...rest] = queue;
     setVisibleItem(next);
     setQueue(rest);
   }, [isBattleActive, visibleItem, queue]);
 
+  const canShowDuringBattle = visibleItem?.kind === 'event_mission';
+
   useEffect(() => {
-    if (isBattleActive || !visibleItem || dismissSec <= 0) {
+    if ((isBattleActive && !canShowDuringBattle) || !visibleItem || dismissSec <= 0) {
       setRemainingSec(0);
       return;
     }
@@ -180,10 +293,11 @@ export function CaptureBannerWatcher() {
       window.clearInterval(interval);
       window.clearTimeout(timer);
     };
-  }, [isBattleActive, visibleItem, dismissSec]);
+  }, [isBattleActive, canShowDuringBattle, visibleItem, dismissSec]);
 
-  if (isBattleActive || !visibleItem) return null;
+  if (!visibleItem || (isBattleActive && !canShowDuringBattle)) return null;
 
+  const isEventMissionBanner = visibleItem.kind === 'event_mission';
   const isNationBuffBanner = visibleItem.kind === 'nation_buff';
   const isOurBanner = visibleItem.winnerFaction === 'allied';
   const ourNationName =
@@ -248,6 +362,11 @@ export function CaptureBannerWatcher() {
       : 'crisis_alert';
 
   const handleBannerClick = () => {
+    if (isEventMissionBanner && visibleItem.eventTarget) {
+      openEventMissionDialog(visibleItem.eventTarget);
+      setVisibleItem(null);
+      return;
+    }
     if (!isBaseVisible || !visibleItem.sectorId) return;
     openBaseScreen(null);
     selectSector(visibleItem.sectorId);
@@ -257,37 +376,63 @@ export function CaptureBannerWatcher() {
     setVisibleItem(null);
   };
 
+  const clickable = isEventMissionBanner || isBaseVisible;
+
   return (
     <div
       role="status"
       data-testid="capture-banner"
       data-kind={visibleItem.kind ?? 'capture'}
       data-winner={visibleItem.winnerFaction}
-      onClick={isBaseVisible ? handleBannerClick : undefined}
+      onClick={clickable ? handleBannerClick : undefined}
       style={{
         backgroundColor: getBannerBackground(
           bannerOpacityPct,
-          isOurBanner ? '6, 78, 59' : '154, 52, 18'
+          isEventMissionBanner
+            ? '120, 53, 15'
+            : isOurBanner
+              ? '6, 78, 59'
+              : '154, 52, 18'
         ),
       }}
-      className={`fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-[51] w-max max-w-[min(92vw,24rem)] rounded-lg border px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-2.5 text-left ${
-        isOurBanner
-          ? 'border-emerald-400/80 text-emerald-50'
-          : 'border-orange-400/80 text-orange-50'
-      } ${isBaseVisible ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+      className={`fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 ${
+        isEventMissionBanner ? 'z-[80]' : 'z-[51]'
+      } w-max max-w-[min(92vw,26rem)] rounded-lg border px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-2.5 text-left ${
+        isEventMissionBanner
+          ? 'border-amber-400/85 text-amber-50'
+          : isOurBanner
+            ? 'border-emerald-400/80 text-emerald-50'
+            : 'border-orange-400/80 text-orange-50'
+      } ${clickable ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
     >
       <span
         data-testid="capture-banner-icon"
         aria-hidden="true"
         className={`material-symbols-outlined text-[18px] leading-none select-none shrink-0 ${
-          isOurBanner ? 'text-emerald-300' : 'text-orange-200'
+          isEventMissionBanner
+            ? 'text-amber-300'
+            : isOurBanner
+              ? 'text-emerald-300'
+              : 'text-orange-200'
         }`}
       >
-        {iconName}
+        {isEventMissionBanner ? 'campaign' : iconName}
       </span>
 
       <span className="min-w-0 flex-1 break-words leading-snug">
-        {isNationBuffBanner ? (
+        {isEventMissionBanner ? (
+          <span className="flex flex-col gap-0.5">
+            <span data-testid="capture-banner-event-text" className="font-semibold">
+              {visibleItem.eventMessage}
+            </span>
+            <span
+              data-testid="capture-banner-click-hint"
+              className="text-[11px] font-bold underline decoration-amber-300/80 text-amber-200"
+            >
+              {t('eventBanner.clickToViewMission')}
+            </span>
+          </span>
+        ) : isNationBuffBanner ? (
           <span data-testid="capture-banner-nation-buff">{nationBuffText}</span>
         ) : (
           <>

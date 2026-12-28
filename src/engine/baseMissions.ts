@@ -1,6 +1,7 @@
 import { registerBattleSourceProvider } from '../data/battleKinds';
 import { getMapNodes } from '../data/maps';
 import type {
+  AdminConfig,
   BaseLifeConfig,
   BaseMission,
   BaseMissionKind,
@@ -18,7 +19,14 @@ import {
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
 import { getSectorFaction, neighbours } from './frontline';
-import { resolveCounterSabotageMissionWin } from './worldOps';
+import {
+  resolveConvoyAmbushResult,
+  resolveConvoyInterceptWin,
+} from './supplyConvoys';
+import {
+  resolveCounterAttackMissionWin,
+  resolveCounterSabotageMissionWin,
+} from './worldOps';
 
 export const BASE_MISSION_ID_PREFIX = 'bm_' as const;
 export const DEFAULT_REWARD_CREDITS = 300;
@@ -321,7 +329,7 @@ export function registerMissionBattleSourceProvider(
     return {
       active: true,
       sizeOverride: mission.size,
-      rewardMult: 1,
+      rewardMult: mission.rewardMult ?? 1,
     };
   });
 }
@@ -371,7 +379,8 @@ export function applyMissionBattleWin(
   sourceId: string | null | undefined,
   cfgInput?: Partial<BaseLifeConfig> | null,
   dayOverride?: number,
-  gearCount?: number
+  gearCount?: number,
+  adminConfig?: Partial<AdminConfig> | null
 ): PilotAccount {
   const cfg = sanitizeBaseLifeConfig(cfgInput);
   if (!cfg.switches.missions || !sourceId) {
@@ -403,6 +412,14 @@ export function applyMissionBattleWin(
       cfg,
       gearCount
     );
+  } else if (matched.kind === 'ho_tong' && matched.convoyId) {
+    nextPilot = resolveConvoyAmbushResult(
+      nextPilot,
+      matched.convoyId,
+      true,
+      currentDay,
+      adminConfig ?? { baseLife: cfg }
+    ).pilot;
   } else if (matched.kind === 'ho_tong' && matched.targetId) {
     const targetId = matched.targetId;
     const targetBase = nextPilot.baseStates?.[targetId];
@@ -425,6 +442,21 @@ export function applyMissionBattleWin(
       };
       nextPilot = applySecurityJump(nextPilot, targetId, 'supplyDelivered', cfg);
     }
+  } else if (matched.kind === 'chan_doan_dich' && matched.convoyId) {
+    nextPilot = resolveConvoyInterceptWin(
+      nextPilot,
+      matched.convoyId,
+      matched.id,
+      currentDay,
+      adminConfig ?? { baseLife: cfg }
+    ).pilot;
+  } else if (matched.kind === 'phan_cong' && matched.opId) {
+    nextPilot = resolveCounterAttackMissionWin(
+      nextPilot,
+      matched.opId,
+      currentDay,
+      adminConfig ?? { baseLife: cfg }
+    ).pilot;
   } else if (matched.kind === 'chong_pha_hoai' && matched.opId) {
     nextPilot = resolveCounterSabotageMissionWin(
       nextPilot,

@@ -35,6 +35,7 @@ import type {
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { BaseLinkChip } from '../command/BaseLinkChip';
+import { EventMissionCard, type EventMissionTarget } from '../EventMissionDialog';
 
 export interface BaseMissionsTabProps {
   sector: SectorDefinition;
@@ -61,7 +62,13 @@ function renderMissionIcon(kind: BaseMissionKind) {
     case 'truy_quet':
       return <Crosshair className={cls} />;
     case 'chong_pha_hoai':
+    case 'phan_cong':
       return <Crosshair className="w-4 h-4 text-amber-300 shrink-0" />;
+    case 'chan_doan_dich':
+      return <Truck className="w-4 h-4 text-amber-300 shrink-0" />;
+    case 'sao_huyet':
+    case 'tau_me':
+      return <Crosshair className="w-4 h-4 text-rose-300 shrink-0" />;
   }
 }
 
@@ -182,6 +189,39 @@ export function BaseMissionsTab({
           size,
           target,
         });
+      }
+      case 'phan_cong': {
+        const target = mission.targetId
+          ? getSectorName(lang, mission.targetId)
+          : '—';
+        const force = mission.forceCount ?? 0;
+        return lang === 'en'
+          ? `Counter-attack ${target} (force ${force} GEAR, reward x${mission.rewardMult ?? 1.5}, -25% siege HP on win)`
+          : `Phản công ${target} (lực lượng ${force} GEAR, thưởng x${mission.rewardMult ?? 1.5}, thắng giảm 25% máu công thành)`;
+      }
+      case 'chan_doan_dich': {
+        const target = mission.targetId
+          ? getSectorName(lang, mission.targetId)
+          : '—';
+        return lang === 'en'
+          ? `Intercept enemy supply convoy near ${target} (-50% enemy cargo, +30% value in CR)`
+          : `Chặn đoàn tiếp tế địch gần ${target} (giảm 50% hàng địch, thu 30% giá trị bằng CR)`;
+      }
+      case 'sao_huyet': {
+        const target = mission.targetId
+          ? getSectorName(lang, mission.targetId)
+          : '—';
+        return lang === 'en'
+          ? `Pirate lair assault at ${target} (leader + remaining fleet, reward x${mission.rewardMult ?? 5})`
+          : `Đánh sào huyệt cướp biển tại ${target} (thủ lĩnh + lực lượng còn lại, thưởng x${mission.rewardMult ?? 5})`;
+      }
+      case 'tau_me': {
+        const target = mission.targetId
+          ? getSectorName(lang, mission.targetId)
+          : '—';
+        return lang === 'en'
+          ? `Mothership battle at ${target} (reward x${mission.rewardMult ?? 10} on kill)`
+          : `Đánh Tàu mẹ tại ${target} (thưởng x${mission.rewardMult ?? 10} khi tiêu diệt)`;
       }
     }
   };
@@ -742,6 +782,49 @@ export function BaseMissionsTab({
             const hasFund = (life.fund ?? 0) >= SCOUT_COST_CREDITS;
             const remainingDays = Math.max(0, mission.expiresDay - rawWorldDay);
             const expiryDuration = formatWorldDuration(remainingDays, lang);
+
+            // EVENT2-D: Render shared EventMissionCard for fleet events, convoy ambush/intercept, and counter-attack
+            const eventTarget: EventMissionTarget | null =
+              (mission.kind === 'sao_huyet' || mission.kind === 'tau_me') &&
+              mission.fleetEventId
+                ? {
+                    kind: 'fleetEvent',
+                    eventId: mission.fleetEventId,
+                    baseSectorId: sector.id,
+                  }
+                : (mission.kind === 'chan_doan_dich' ||
+                    (mission.kind === 'ho_tong' && Boolean(mission.convoyId))) &&
+                  mission.convoyId
+                ? {
+                    kind: 'convoy',
+                    convoyId: mission.convoyId,
+                    baseSectorId: sector.id,
+                    missionId: mission.id,
+                  }
+                : mission.kind === 'phan_cong'
+                ? {
+                    kind: 'counterAttack',
+                    baseSectorId: mission.targetId ?? sector.id,
+                    missionId: mission.id,
+                  }
+                : null;
+
+            if (eventTarget) {
+              return (
+                <div
+                  key={mission.id}
+                  data-testid={`base-mission-card-${mission.id}`}
+                  className="min-w-0"
+                >
+                  <EventMissionCard
+                    target={eventTarget}
+                    boardBaseId={sector.id}
+                    boardMission={mission}
+                    compact
+                  />
+                </div>
+              );
+            }
 
             return (
               <div

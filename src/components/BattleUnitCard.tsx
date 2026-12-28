@@ -1,11 +1,13 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Crosshair, Info, Lock, Skull, X } from 'lucide-react';
 import { getTeamColorRole, hasStatus } from '../engine/combat';
+import { formatRomanMk } from '../engine/fleetEvents';
 import {
   getArchetypeLabel,
   getClassName,
   useI18n,
 } from '../i18n';
+import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
 import type {
   CombatUnit,
@@ -73,6 +75,8 @@ interface BattleUnitCardProps {
   stageFxColor?: string | null;
   stageFxKey?: string | null;
   round?: number;
+  mothershipEscortsInBattle?: number;
+  mothershipPoolRemaining?: number;
   onSelect?: () => void;
   onInspect?: () => void;
 }
@@ -254,6 +258,8 @@ export const BattleUnitCard = memo(function BattleUnitCard({
   stageFxColor = null,
   stageFxKey = null,
   round,
+  mothershipEscortsInBattle,
+  mothershipPoolRemaining,
   onSelect,
   onInspect,
 }: BattleUnitCardProps) {
@@ -515,6 +521,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       : 'bg-emerald-500';
 
   const isGuardian = Boolean(unit.isGuardian);
+  const isMothership = Boolean(unit.isMothership);
   const guardianMode = isGuardian ? (unit.guardianOverlordMode ?? null) : null;
   const guardianGlowStyle = isGuardian
     ? getGuardianModeGlowStyle(guardianMode)
@@ -539,12 +546,14 @@ export const BattleUnitCard = memo(function BattleUnitCard({
         ...(isGuardian ? { gridRow: 'span 2' } : {}),
       }
     : {
-        borderColor: teamVars.border,
+        borderColor: isMothership ? '#f59e0b' : teamVars.border,
         ...(guardianGlowStyle ?? {}),
         ...(isGuardian ? { gridRow: 'span 2' } : {}),
       };
 
-  const rowClass = isActiveTurn
+  const rowClass = isMothership
+    ? 'bg-gradient-to-br from-rose-950/90 via-slate-950/95 to-amber-950/75 hover:brightness-110'
+    : isActiveTurn
     ? skipCardMotion
       ? 'shadow-[0_0_0_1px_var(--turn-active)]'
       : 'anim-turn-active'
@@ -599,6 +608,7 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       data-unit-id={unit.id}
       data-unit-collapsed="false"
       data-guardian={isGuardian ? 'true' : undefined}
+      data-mothership={isMothership ? 'true' : undefined}
       data-guardian-mode={isGuardian ? (guardianMode ?? 'none') : undefined}
       data-acting={isActiveTurn ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
@@ -625,6 +635,8 @@ export const BattleUnitCard = memo(function BattleUnitCard({
       style={rowStyle}
       className={`relative w-full min-w-0 overflow-hidden rounded-lg border px-2 py-1 flex flex-col gap-1 transition-colors select-none ${
         isGuardian ? 'row-span-2 min-h-[116px] h-full justify-between' : ''
+      } ${
+        isMothership ? 'col-span-full sm:col-span-2 px-2.5 py-2' : ''
       } ${rowClass} ${isClickable ? 'cursor-pointer' : ''} ${
         isStealthed ? 'border-dashed opacity-75' : ''
       } ${frontBlocked ? 'opacity-65' : ''} ${getAnimClass(
@@ -817,7 +829,149 @@ export const BattleUnitCard = memo(function BattleUnitCard({
           </div>
         )}
 
-      {isGuardian ? (
+      {isMothership ? (
+        (() => {
+          const msMk = Math.max(1, Math.min(10, Math.floor(unit.mothershipMk ?? 1)));
+          const hpPct =
+            unit.derived.maxHp > 0
+              ? Math.max(0, Math.min(100, Math.round((unit.hp / unit.derived.maxHp) * 100)))
+              : 0;
+          const shieldPct =
+            unit.derived.maxShield > 0
+              ? Math.max(
+                  0,
+                  Math.min(100, Math.round((unit.shield / unit.derived.maxShield) * 100))
+                )
+              : 0;
+          const battleSnap = useGameStore.getState().battle;
+          const escortsInBattle =
+            mothershipEscortsInBattle ??
+            (battleSnap?.units.filter(
+              (u) => u.side === unit.side && u.isMothershipEscort && u.alive
+            ).length ?? 0);
+          const poolLeft =
+            mothershipPoolRemaining ?? battleSnap?.fleetEventPoolRemaining ?? 0;
+          const skillIds = unit.mothershipSkillIds ?? [];
+          return (
+            <div
+              data-testid={`mothership-card-body-${unit.id}`}
+              className="flex flex-col gap-1.5 min-w-0 w-full"
+            >
+              <div className="flex items-start justify-between gap-2 min-w-0">
+                <div className="flex items-start gap-2 min-w-0 flex-1">
+                  <div className="relative shrink-0 w-7 h-7 rounded-md border border-amber-400/70 bg-amber-950/70 flex items-center justify-center">
+                    <span
+                      data-testid={`mothership-class-icon-${unit.id}`}
+                      className="material-symbols-outlined text-[18px] leading-none text-amber-300 select-none"
+                      aria-hidden="true"
+                    >
+                      sailing
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div
+                      data-testid={`mothership-card-header-${unit.id}`}
+                      className="text-[13px] font-bold text-amber-200 leading-tight break-words"
+                    >
+                      {t('mothership.card.header', {
+                        roman: formatRomanMk(msMk),
+                        name: unit.name,
+                      })}
+                    </div>
+                    <div
+                      data-testid={`mothership-card-escorts-${unit.id}`}
+                      className="mt-0.5 text-[11px] font-mono-nums text-slate-200 break-words"
+                    >
+                      {t('mothership.card.escortsLine', {
+                        inBattle: escortsInBattle,
+                        pool: poolLeft,
+                      })}
+                    </div>
+                  </div>
+                </div>
+                {onInspect && (
+                  <button
+                    type="button"
+                    data-testid={`unit-row-info-${unit.id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspect();
+                    }}
+                    aria-label={t('battle.inspectUnit')}
+                    title={t('battle.inspectUnit')}
+                    className="min-w-[44px] min-h-[44px] rounded-md border border-amber-500/50 bg-slate-900/90 hover:bg-slate-800 text-amber-200 inline-flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <Info className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-nums">
+                  <span
+                    data-testid={`mothership-card-hp-text-${unit.id}`}
+                    className="font-semibold text-rose-200"
+                  >
+                    {t('mothership.card.hpCarried', { pct: hpPct })}
+                  </span>
+                  <span className="text-slate-300 shrink-0">
+                    {unit.hp}/{unit.derived.maxHp}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-900 border border-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full w-full ${hpBarColor}`}
+                    style={{
+                      transform: `scaleX(${hpRatio})`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] font-mono-nums">
+                  <span
+                    data-testid={`mothership-card-shield-text-${unit.id}`}
+                    className="font-semibold text-sky-200"
+                  >
+                    {t('mothership.card.shieldLine', { pct: shieldPct })}
+                  </span>
+                  <span className="text-slate-300 shrink-0">
+                    {unit.shield}/{unit.derived.maxShield}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                  <div
+                    className={`h-full w-full ${
+                      shieldBroken ? 'bg-red-500/60' : 'bg-sky-400'
+                    }`}
+                    style={{
+                      transform: `scaleX(${
+                        unit.derived.maxShield > 0 ? shdRatio : 0
+                      })`,
+                      transformOrigin: 'left center',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {skillIds.length > 0 && (
+                <div
+                  data-testid={`mothership-skills-${unit.id}`}
+                  className="flex flex-wrap gap-1 pt-0.5 min-w-0"
+                >
+                  {skillIds.map((sid) => (
+                    <span
+                      key={sid}
+                      className="px-1.5 py-0.5 rounded border border-amber-500/40 bg-slate-900/80 text-[10px] font-medium text-amber-100 break-words"
+                    >
+                      {t(`skill.${sid}.name` as TranslationKey)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()
+      ) : isGuardian ? (
         <div
           data-testid={`guardian-card-body-${unit.id}`}
           className="flex flex-col gap-1.5 min-w-0 w-full"

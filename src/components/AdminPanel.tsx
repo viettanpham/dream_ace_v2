@@ -106,12 +106,14 @@ import {
   NationPoliciesBlock,
   NationRiskBlock,
   NationStorytellerAdminBlock,
+  SupplyConvoysAdminBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
   NationWpExchangeBlock,
   StarterGrantFactionFundsBlock,
 } from './admin/NationAdminBlocks';
 import { NationIntelMerchantAdminBlock } from './admin/NationIntelMerchantAdminBlock';
+import { FleetEventsAdminBlock } from './admin/FleetEventsAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -6620,6 +6622,22 @@ export function AdminPanel() {
                   description={t('admin.nationSection.storyteller.desc')}
                 >
                   <NationStorytellerAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-supply-convoys"
+                  title={t('admin.nationSection.supplyConvoys.title')}
+                  description={t('admin.nationSection.supplyConvoys.desc')}
+                >
+                  <SupplyConvoysAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-fleet-events"
+                  title={t('admin.nationSection.fleetEvents.title')}
+                  description={t('admin.nationSection.fleetEvents.desc')}
+                >
+                  <FleetEventsAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
 

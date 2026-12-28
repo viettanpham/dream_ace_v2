@@ -39,6 +39,7 @@ const VALID_GROUPS = new Set<IconCatalogGroupId>([
   'IMM',
   'EV',
   'RW',
+  'MS',
 ]);
 
 const VALID_KINDS = new Set<IconCatalogKind>(['normal', 'buff', 'debuff']);
@@ -60,6 +61,7 @@ export const ICON_CATALOG_GROUPS: readonly IconCatalogGroupInfo[] = [
   { id: 'IMM', nameVi: 'Miễn khống chế' },
   { id: 'EV', nameVi: 'Sự kiện & nhiệm vụ' },
   { id: 'RW', nameVi: 'Phần thưởng & kinh tế' },
+  { id: 'MS', nameVi: 'Tàu mẹ' },
 ] as const;
 
 function assertValidSymbol(symbol: unknown, rowId: string, ctx: string): string {

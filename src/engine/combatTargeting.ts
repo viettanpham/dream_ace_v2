@@ -675,6 +675,16 @@ export function applyDamageToUnit(
   if (!isOneHit && curTarget.isDefending) {
     finalDamage = Math.round(finalDamage * COMBAT_FORMULAS.defendDamageMultiplier);
   }
+  // EVENT2-C: Mothership MK I passive — escorts take -10% damage while their Mothership is alive
+  if (
+    !isOneHit &&
+    curTarget.isMothershipEscort &&
+    unitsContext.some(
+      (u) => u.side === curTarget.side && u.isMothership && u.alive && u.hp > 0
+    )
+  ) {
+    finalDamage = Math.round(finalDamage * 0.9);
+  }
   finalDamage = Math.max(6, finalDamage);
 
   // Shield ALWAYS absorbs first (Starbreaker ignores DEF only; SH2b applies shield mult on skill hits)

@@ -262,7 +262,8 @@ export type MarkerShapeKind =
   | 'ally-circle'
   | 'enemy-diamond'
   | 'boss-fortress'
-  | 'guardian';
+  | 'guardian'
+  | 'mothership';
 
 const STAR_DOTS = [
   { x: 12, y: 16, r: 1.1, delay: '0s' },
@@ -290,6 +291,7 @@ function getTeamHex(role: TeamColorRole): string {
 }
 
 export function getMarkerShape(unit: CombatUnit): MarkerShapeKind {
+  if (unit.isMothership) return 'mothership';
   if (unit.isGuardian) return 'guardian';
   if (unit.side === 'ally') {
     return unit.isPlayer ? 'player-hex' : 'ally-circle';
@@ -1007,7 +1009,8 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
     visualRadius,
     isMedium ? { compactSplitOnly: true } : undefined
   );
-  const useLiquidMarker = isMedium && shape !== 'guardian';
+  const useLiquidMarker =
+    isMedium && shape !== 'guardian' && shape !== 'mothership';
   const shapeRadius = useLiquidMarker
     ? Math.max(6, Number((visualRadius - 1.5).toFixed(1)))
     : isMedium
@@ -1056,10 +1059,11 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
       ? Math.min(6, Math.min(effectiveHitW, effectiveHitH) / 4)
       : hitSize / 2;
 
-  const effectiveShowNamePlate = Boolean(unit.isGuardian) || !isMedium || showNamePlate;
+  const effectiveShowNamePlate =
+    Boolean(unit.isGuardian || unit.isMothership) || !isMedium || showNamePlate;
   const effectiveShowMiniChips = !isMedium && showMiniChips;
   const namePlateOffsetY =
-    isMedium && laneBottom !== undefined && !unit.isGuardian
+    isMedium && laneBottom !== undefined && !unit.isGuardian && !unit.isMothership
       ? Math.min(ringOuterRadius + 4, Math.max(0, laneBottom - y - 12))
       : ringOuterRadius + 4;
 
@@ -1644,8 +1648,36 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
               </g>
             )}
 
+            {shape === 'mothership' && (
+              <g data-testid={`radar-mothership-blip-${unit.id}`}>
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={shapeRadius + 4}
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="2.2"
+                  strokeDasharray="4 2"
+                />
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={shapeRadius + 1}
+                  fill={unit.alive ? '#2a1215' : '#0b1019'}
+                  stroke={isActive ? '#fef08a' : '#f59e0b'}
+                  strokeWidth="2.4"
+                />
+                <circle
+                  cx="0"
+                  cy="0"
+                  r={Math.max(6, Number((shapeRadius * 0.62).toFixed(1)))}
+                  fill="#f59e0b"
+                />
+              </g>
+            )}
+
             {/* Center Role Icon / Guardian big dot or small dim Down X */}
-            {shape === 'guardian' && unit.alive ? (
+            {shape === 'mothership' && unit.alive ? null : shape === 'guardian' && unit.alive ? (
               <circle
                 data-testid={`radar-guardian-dot-${unit.id}`}
                 cx="0"
@@ -1764,7 +1796,32 @@ const RadarUnitMarker = memo(function RadarUnitMarker({
           (effectiveShowMiniChips && statusLayout.visible.length > 0)) && (
           <g transform={`translate(0, ${namePlateOffsetY})`}>
             {effectiveShowNamePlate &&
-              (shape === 'guardian' ? (
+              (shape === 'mothership' ? (
+                <>
+                  <title>{unit.name}</title>
+                  <rect
+                    x={-Math.max(48, barW / 2 + 12)}
+                    y="0"
+                    width={Math.max(96, barW + 24)}
+                    height="15"
+                    rx="3"
+                    fill="rgba(24, 10, 14, 0.94)"
+                    stroke="#f59e0b"
+                    strokeWidth="0.9"
+                  />
+                  <text
+                    data-testid={`radar-mothership-label-${unit.id}`}
+                    x="0"
+                    y="10.5"
+                    textAnchor="middle"
+                    fontSize="9.5"
+                    fontWeight="800"
+                    fill="#fef3c7"
+                  >
+                    {unit.name}
+                  </text>
+                </>
+              ) : shape === 'guardian' ? (
                 <>
                   <title>{unit.name}</title>
                   <rect

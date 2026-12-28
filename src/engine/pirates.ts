@@ -4,6 +4,7 @@ import type {
   AdminConfig,
   BaseLifeConfig,
   BattleSize,
+  FleetEventsConfig,
   PilotAccount,
   PirateIncident,
   PiratesConfig,
@@ -20,6 +21,7 @@ import {
   startAutoMissionRun,
 } from './autoMissions';
 import * as frontline from './frontline';
+import { getFleetEventPirateSpawnMult } from './fleetEvents';
 
 export const PIRATE_INCIDENT_ID_PREFIX = 'pir_' as const;
 
@@ -198,10 +200,11 @@ export function rollIncident(
     PilotAccount,
     'baseStates' | 'unlockedSectorIds' | 'pirateIncidents' | 'campaignMonth'
   > &
-    Partial<Pick<PilotAccount, 'tradeRoutes'>>,
+    Partial<Pick<PilotAccount, 'tradeRoutes' | 'fleetEvents'>>,
   cfg: Partial<PiratesConfig> = DEFAULT_PIRATES_CONFIG,
   rng: () => number = Math.random,
-  baseLifeCfg?: Partial<BaseLifeConfig> | null
+  baseLifeCfg?: Partial<BaseLifeConfig> | null,
+  fleetEventsCfg?: Partial<FleetEventsConfig> | null
 ): PirateIncident | null {
   const resolvedCfg = sanitizePiratesConfig(cfg);
   if (!resolvedCfg.enabled) return null;
@@ -243,6 +246,14 @@ export function rollIncident(
     let weight = 1;
     if (tradeCfg.enabled && activeAlliedRouteNodes.has(sec.id)) {
       weight *= routeWeightMult;
+    }
+    const fleetEventMult = getFleetEventPirateSpawnMult(
+      pilot,
+      sec.id,
+      fleetEventsCfg
+    );
+    if (fleetEventMult !== 1) {
+      weight *= Math.max(0, fleetEventMult);
     }
     return Math.max(0, weight);
   });
@@ -351,12 +362,28 @@ export function spawnOnMonth(
     resolvedCfg
   );
 
-  if (active.length < resolvedCfg.maxActive && rng() < resolvedCfg.spawnChancePerMonth) {
+  let maxEventPirateMult = 1;
+  for (const sec of SECTORS_CATALOG) {
+    if (frontline.getSectorFaction(workingPilot, sec.id) !== 'allied') continue;
+    const m = getFleetEventPirateSpawnMult(
+      workingPilot,
+      sec.id,
+      adminConfig?.fleetEvents
+    );
+    if (m > maxEventPirateMult) maxEventPirateMult = m;
+  }
+  const effectiveSpawnChance = Math.min(
+    1,
+    resolvedCfg.spawnChancePerMonth * maxEventPirateMult
+  );
+
+  if (active.length < resolvedCfg.maxActive && rng() < effectiveSpawnChance) {
     const spawned = rollIncident(
       { ...workingPilot, pirateIncidents: active },
       resolvedCfg,
       rng,
-      resolvedLifeCfg
+      resolvedLifeCfg,
+      adminConfig?.fleetEvents
     );
     if (spawned) {
       active.push(spawned);

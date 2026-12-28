@@ -23,6 +23,8 @@ import {
 } from './baseLifeConfig';
 import { neighbours } from './frontline';
 import { getActivePirateIncidentForNode } from './pirates';
+import { getFleetEventTradeMultPct } from './fleetEvents';
+import type { FleetEventsConfig, PilotFleetEventsState } from '../types/game';
 
 export type TradeRouteFaction = 'allied' | 'hostile';
 
@@ -52,8 +54,12 @@ export interface ComputeTradeRoutesOptions {
   getNeighbours?: (id: string) => string[];
   raidedSectorIds?: readonly string[];
   capturedSectorIds?: readonly string[];
-  pilotForPirates?: Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth'> | null;
+  pilotForPirates?: Pick<PilotAccount, 'pirateIncidents' | 'campaignMonth'> & {
+    fleetEvents?: PilotFleetEventsState;
+  } | null;
   piratesCfg?: Partial<PiratesConfig> | null;
+  fleetEvents?: PilotFleetEventsState | null;
+  fleetEventsCfg?: Partial<FleetEventsConfig> | null;
 }
 
 /**
@@ -282,7 +288,8 @@ function evaluateRoute(
   tradeCfg: BaseLifeTradeConfig,
   raidedSet: ReadonlySet<string>,
   capturedSet: ReadonlySet<string>,
-  activePirateNodes: ReadonlySet<string>
+  activePirateNodes: ReadonlySet<string>,
+  fleetEventTradeMultPct: number = 100
 ): TradeRouteSnapshotEntry {
   const hops = Math.max(1, path.length - 1);
   const sectorA = sectorById.get(aId);
@@ -360,22 +367,26 @@ function evaluateRoute(
   }
 
   const pirateMultPct = hasPirate ? tradeCfg.pirateOnPathPct : 100;
+  const fleetEventMultPct =
+    fleetEventTradeMultPct !== undefined ? fleetEventTradeMultPct : 100;
   const value = Math.max(
     0,
     Math.round(
       rawIncome *
         (endTypeMultPct / 100) *
         (worstBandMultPct / 100) *
-        (pirateMultPct / 100)
+        (pirateMultPct / 100) *
+        (fleetEventMultPct / 100)
     )
   );
 
-  const isReduced = worstBandMultPct < 100 || hasPirate;
+  const isReduced =
+    worstBandMultPct < 100 || hasPirate || fleetEventMultPct < 100;
   const status: TradeRouteStatus = isReduced ? 'reduced' : 'ok';
   const reason = isReduced
-    ? worstBandMultPct < 100 && hasPirate
+    ? worstBandMultPct < 100 && (hasPirate || fleetEventMultPct < 100)
       ? 'security_and_pirate'
-      : hasPirate
+      : hasPirate || fleetEventMultPct < 100
         ? 'pirate'
         : 'security'
     : undefined;
@@ -468,6 +479,15 @@ export function computeFactionTradeRoutes(
         tradeCfg.maxRouteHops
       );
       if (!path || path.length < 2) continue;
+      const fleetEventsState =
+        opts.fleetEvents ?? opts.pilotForPirates?.fleetEvents;
+      const fleetEventMultPct = fleetEventsState
+        ? getFleetEventTradeMultPct(
+            { fleetEvents: fleetEventsState },
+            path,
+            opts.fleetEventsCfg
+          )
+        : 100;
       const entry = evaluateRoute(
         hubA.id,
         hubB.id,
@@ -481,7 +501,8 @@ export function computeFactionTradeRoutes(
         tradeCfg,
         raidedSet,
         capturedSet,
-        activePirateNodes
+        activePirateNodes,
+        fleetEventMultPct
       );
       routes.push(entry);
       hubRouteCount.set(hubA.id, (hubRouteCount.get(hubA.id) ?? 0) + 1);
@@ -531,6 +552,15 @@ export function computeFactionTradeRoutes(
     const path = reconstructPath(base.id, bestHub.id, parent);
     if (path.length < 2) continue;
 
+    const fleetEventsState =
+      opts.fleetEvents ?? opts.pilotForPirates?.fleetEvents;
+    const fleetEventMultPct = fleetEventsState
+      ? getFleetEventTradeMultPct(
+          { fleetEvents: fleetEventsState },
+          path,
+          opts.fleetEventsCfg
+        )
+      : 100;
     const entry = evaluateRoute(
       base.id,
       bestHub.id,
@@ -544,7 +574,8 @@ export function computeFactionTradeRoutes(
       tradeCfg,
       raidedSet,
       capturedSet,
-      activePirateNodes
+      activePirateNodes,
+      fleetEventMultPct
     );
     routes.push(entry);
     hubRouteCount.set(bestHub.id, (hubRouteCount.get(bestHub.id) ?? 0) + 1);

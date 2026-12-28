@@ -34,6 +34,11 @@ import {
   sanitizeStorytellerConfig,
   STORYTELLER_POSTURE_POLICY_IDS,
 } from '../../engine/worldOps';
+import {
+  cloneSupplyConvoysConfig,
+  DEFAULT_SUPPLY_CONVOYS_CONFIG,
+  sanitizeSupplyConvoysConfig,
+} from '../../engine/supplyConvoys';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -65,6 +70,8 @@ import type {
   PolicyGroup,
   StorytellerConfig,
   StorytellerMode,
+  SupplyConvoyAmbushByBand,
+  SupplyConvoysConfig,
   WorldOpFaction,
   WorldOpKind,
   WorldOpRowConfig,
@@ -4958,6 +4965,91 @@ export function NationStorytellerAdminBlock({ onFlash }: NationBlockProps) {
                   </label>
                 </div>
               )}
+
+              {row.id === 'phan_cong' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800/70">
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.reactionChancePct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-reactionChancePct"
+                      value={p.reactionChancePct ?? 40}
+                      min={0}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, reactionChancePct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.reactionChancePctEx', {
+                        count: formatNum(
+                          Math.round((10 * (p.reactionChancePct ?? 40)) / 100),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.rewardMultPct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-rewardMultPct"
+                      value={p.rewardMultPct ?? 150}
+                      min={0}
+                      max={MAX_ADMIN_COUNT}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, rewardMultPct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.rewardMultPctEx', {
+                        cr: formatNum(
+                          Math.round((300 * (p.rewardMultPct ?? 150)) / 100),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+
+                  <label className="space-y-1 block min-w-0">
+                    <span className="text-[11px] font-medium text-slate-300 block">
+                      {t('admin.storyteller.param.siegeHpLossPct')}
+                    </span>
+                    <LiveNumberInput
+                      testId="admin-storyteller-param-siegeHpLossPct"
+                      value={p.siegeHpLossPct ?? 25}
+                      min={0}
+                      max={100}
+                      onCommit={(v) =>
+                        updateOpRow(row.id, (cur) => ({
+                          ...cur,
+                          params: { ...cur.params, siegeHpLossPct: v },
+                        }))
+                      }
+                    />
+                    <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                      {t('admin.storyteller.param.siegeHpLossPctEx', {
+                        dmg: formatNum(
+                          Math.round((1000 * (p.siegeHpLossPct ?? 25)) / 100),
+                          lang,
+                          0
+                        ),
+                      })}
+                    </span>
+                  </label>
+                </div>
+              )}
             </div>
           );
         })}
@@ -5025,6 +5117,269 @@ export function NationStorytellerAdminBlock({ onFlash }: NationBlockProps) {
           type="button"
           data-testid="admin-storyteller-reset"
           onClick={handleReset}
+          className="min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{t('admin.nation.enemyEconomy.resetBtn')}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const CONVOY_BAND_KEYS: readonly (keyof SupplyConvoyAmbushByBand)[] = [
+  'rat_an_toan',
+  'an_toan',
+  'trung_binh',
+  'nguy_hiem',
+  'nguy_hiem_cao',
+];
+
+export function SupplyConvoysAdminBlock({ onFlash }: NationBlockProps) {
+  const { t, lang } = useI18n();
+  const adminConfig = useGameStore((s) => s.adminConfig);
+  const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+
+  const cfg = sanitizeSupplyConvoysConfig(adminConfig.supplyConvoys);
+
+  const commit = (next: SupplyConvoysConfig, flashMsg?: string) => {
+    adminUpdateConfig({ supplyConvoys: sanitizeSupplyConvoysConfig(next) });
+    if (flashMsg && onFlash) onFlash(flashMsg);
+  };
+
+  return (
+    <div
+      data-testid="admin-supply-convoys-block"
+      className="space-y-3 min-w-0"
+    >
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60">
+        <label className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            data-testid="admin-supply-convoys-enabled"
+            checked={cfg.enabled}
+            onChange={(e) => commit({ ...cfg, enabled: e.target.checked })}
+            className="mt-0.5 h-4 w-4 accent-teal-500 cursor-pointer"
+          />
+          <span className="min-w-0">
+            <span className="text-xs font-semibold text-slate-100 block">
+              {t('admin.supplyConvoys.enabled')}
+            </span>
+            <span className="text-[11px] text-slate-400 block">
+              {t('admin.supplyConvoys.enabledDesc')}
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.triggerBelowSupply')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-triggerBelowSupply"
+            value={cfg.triggerBelowSupply}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => commit({ ...cfg, triggerBelowSupply: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.supplyConvoys.triggerBelowSupplyEx', {
+              val: formatNum(cfg.triggerBelowSupply, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.targetSupply')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-targetSupply"
+            value={cfg.targetSupply}
+            min={0}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => commit({ ...cfg, targetSupply: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.supplyConvoys.targetSupplyEx', {
+              cargo: formatNum(Math.max(0, cfg.targetSupply - 30), lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.daysPerHop')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-daysPerHop"
+            value={cfg.daysPerHop}
+            min={1}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => commit({ ...cfg, daysPerHop: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.supplyConvoys.daysPerHopEx', {
+              days: formatNum(cfg.daysPerHop * 3, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.pirateAmbushBonusPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-pirateAmbushBonusPct"
+            value={cfg.pirateAmbushBonusPct}
+            min={0}
+            max={100}
+            onCommit={(v) => commit({ ...cfg, pirateAmbushBonusPct: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+            {t('admin.supplyConvoys.pirateAmbushBonusPctEx', {
+              pct: formatNum(
+                Math.min(100, cfg.ambushByBand.trung_binh + cfg.pirateAmbushBonusPct),
+                lang,
+                0
+              ),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.ambushMissionDays')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-ambushMissionDays"
+            value={cfg.ambushMissionDays}
+            min={1}
+            max={MAX_ADMIN_COUNT}
+            onCommit={(v) => commit({ ...cfg, ambushMissionDays: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.supplyConvoys.ambushMissionDaysEx', {
+              day: formatNum(10 + cfg.ambushMissionDays, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.ambushLossCargoPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-ambushLossCargoPct"
+            value={cfg.ambushLossCargoPct}
+            min={0}
+            max={100}
+            onCommit={(v) => commit({ ...cfg, ambushLossCargoPct: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+            {t('admin.supplyConvoys.ambushLossCargoPctEx', {
+              left: formatNum(
+                Math.round(40 * (1 - cfg.ambushLossCargoPct / 100)),
+                lang,
+                0
+              ),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.interceptLossCargoPct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-interceptLossCargoPct"
+            value={cfg.interceptLossCargoPct}
+            min={0}
+            max={100}
+            onCommit={(v) => commit({ ...cfg, interceptLossCargoPct: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+            {t('admin.supplyConvoys.interceptLossCargoPctEx', {
+              left: formatNum(
+                Math.round(40 * (1 - cfg.interceptLossCargoPct / 100)),
+                lang,
+                0
+              ),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-200 block">
+            {t('admin.supplyConvoys.interceptCreditSharePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-supply-convoys-interceptCreditSharePct"
+            value={cfg.interceptCreditSharePct}
+            min={0}
+            max={100}
+            onCommit={(v) => commit({ ...cfg, interceptCreditSharePct: v })}
+          />
+          <span className="text-[10px] font-mono-nums text-teal-300 block leading-snug">
+            {t('admin.supplyConvoys.interceptCreditSharePctEx', {
+              cr: formatNum(
+                Math.round((1000 * cfg.interceptCreditSharePct) / 100),
+                lang,
+                0
+              ),
+            })}
+          </span>
+        </label>
+      </div>
+
+      <div className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-2 min-w-0">
+        <div className="text-xs font-semibold text-slate-100">
+          {t('admin.supplyConvoys.ambushByBandTitle')}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          {CONVOY_BAND_KEYS.map((bandKey) => {
+            const pct = cfg.ambushByBand[bandKey] ?? 0;
+            const anyIn6 = Math.round((1 - Math.pow(1 - pct / 100, 6)) * 100);
+            return (
+              <label key={bandKey} className="space-y-1 block min-w-0">
+                <span className="text-[11px] font-medium text-slate-200 block">
+                  {bandKey}
+                </span>
+                <LiveNumberInput
+                  testId={`admin-supply-convoys-band-${bandKey}`}
+                  value={pct}
+                  min={0}
+                  max={100}
+                  onCommit={(v) =>
+                    commit({
+                      ...cfg,
+                      ambushByBand: { ...cfg.ambushByBand, [bandKey]: v },
+                    })
+                  }
+                />
+                <span className="text-[10px] font-mono-nums text-amber-300 block leading-snug">
+                  {t('admin.supplyConvoys.ambushBandEx', {
+                    pct: formatNum(anyIn6, lang, 0),
+                  })}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          data-testid="admin-supply-convoys-reset"
+          onClick={() =>
+            commit(
+              cloneSupplyConvoysConfig(DEFAULT_SUPPLY_CONVOYS_CONFIG),
+              t('admin.supplyConvoys.resetDone')
+            )
+          }
           className="min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />

@@ -2031,6 +2031,16 @@ export function BattleScreen() {
         stageFxColor={stageFxRole === 'target' ? latestCardFxToneColor : null}
         stageFxKey={latestCardFx?.id ?? null}
         round={battle.round}
+        mothershipEscortsInBattle={
+          unit.isMothership
+            ? battle.units.filter(
+                (u) => u.side === unit.side && u.isMothershipEscort && u.alive
+              ).length
+            : undefined
+        }
+        mothershipPoolRemaining={
+          unit.isMothership ? (battle.fleetEventPoolRemaining ?? 0) : undefined
+        }
         onSelect={
           isEnemy
             ? () => {
@@ -2305,13 +2315,17 @@ export function BattleScreen() {
               </div>
             );
           })()
-        ) : rowUnits.some((u) => u.isGuardian) && !compact ? (
+        ) : rowUnits.some((u) => u.isGuardian || u.isMothership) ? (
           <div
             data-testid={`card-unit-grid-${side}-${row}`}
-            className="grid grid-cols-2 gap-1 min-w-0 items-stretch"
+            className="grid grid-cols-1 sm:grid-cols-2 gap-1 min-w-0 items-stretch"
           >
             {[...rowUnits]
-              .sort((a, b) => Number(Boolean(b.isGuardian)) - Number(Boolean(a.isGuardian)))
+              .sort(
+                (a, b) =>
+                  Number(Boolean(b.isMothership || b.isGuardian)) -
+                  Number(Boolean(a.isMothership || a.isGuardian))
+              )
               .map((u) => renderCardUnit(u, compact, laneStatusRows[row]))}
           </div>
         ) : (

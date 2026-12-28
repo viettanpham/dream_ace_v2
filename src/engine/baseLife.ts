@@ -150,6 +150,8 @@ import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
+import { runSupplyConvoysForDay } from './supplyConvoys';
+import { runFleetEventsForDay } from './fleetEvents';
 import { runDailyCruiseMissileAutoFire } from './cruiseMissile';
 import type { RaidStrikeResult } from './mapWorld';
 
@@ -161,6 +163,10 @@ const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'trinh_sat',
   'truy_quet',
   'chong_pha_hoai',
+  'phan_cong',
+  'chan_doan_dich',
+  'sao_huyet',
+  'tau_me',
 ]);
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
@@ -186,6 +192,9 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'trade',
   'world_op',
   'residents',
+  'cruise_missile',
+  'convoy',
+  'fleet_event',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -342,12 +351,36 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       typeof m.opId === 'string' && m.opId.trim().length > 0
         ? m.opId.trim()
         : undefined;
+    const convoyId =
+      typeof m.convoyId === 'string' && m.convoyId.trim().length > 0
+        ? m.convoyId.trim()
+        : undefined;
+    const fleetEventId =
+      typeof m.fleetEventId === 'string' && m.fleetEventId.trim().length > 0
+        ? m.fleetEventId.trim()
+        : undefined;
+    const forceCount =
+      typeof m.forceCount === 'number' &&
+      Number.isFinite(m.forceCount) &&
+      m.forceCount >= 0
+        ? Math.round(m.forceCount)
+        : undefined;
+    const rewardMult =
+      typeof m.rewardMult === 'number' &&
+      Number.isFinite(m.rewardMult) &&
+      m.rewardMult > 0
+        ? m.rewardMult
+        : undefined;
     seen.add(id);
     out.push({
       id,
       kind: m.kind as BaseMissionKind,
       ...(targetId !== undefined ? { targetId } : {}),
       ...(opId !== undefined ? { opId } : {}),
+      ...(convoyId !== undefined ? { convoyId } : {}),
+      ...(fleetEventId !== undefined ? { fleetEventId } : {}),
+      ...(forceCount !== undefined ? { forceCount } : {}),
+      ...(rewardMult !== undefined ? { rewardMult } : {}),
       expiresDay,
       ...(size !== undefined ? { size } : {}),
       rewardCredits,
@@ -3367,8 +3400,22 @@ export function runLifeUpdate(
     rng
   );
 
-  const autoRes = tickAutoMissionsForDay(
+  const convoyRes = runSupplyConvoysForDay(
     storyRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const fleetEventRes = runFleetEventsForDay(
+    convoyRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const autoRes = tickAutoMissionsForDay(
+    fleetEventRes.pilot,
     safeDay,
     autoAdminCfg,
     rng,
@@ -3421,8 +3468,15 @@ export function runLifeUpdate(
   const combinedDayNews =
     clashRes.news.length > 0 ||
     storyRes.news.length > 0 ||
+    convoyRes.news.length > 0 ||
     autoRes.news.length > 0
-      ? [...emittedNews, ...clashRes.news, ...storyRes.news, ...autoRes.news]
+      ? [
+          ...emittedNews,
+          ...clashRes.news,
+          ...storyRes.news,
+          ...convoyRes.news,
+          ...autoRes.news,
+        ]
       : emittedNews;
 
   return {

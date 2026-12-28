@@ -7,6 +7,11 @@ import {
   getVisibleWorldOps,
   sanitizeStorytellerConfig,
 } from '../../engine/worldOps';
+import { formatRomanMk } from '../../engine/fleetEvents';
+import { getActiveSupplyConvoys } from '../../engine/supplyConvoys';
+import { orderMove } from '../../engine/fleets';
+import { getSectorFaction, neighbours } from '../../engine/frontline';
+import { computeRoute } from '../../engine/travel';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type { NationInboxItem, WorldOp } from '../../types/game';
@@ -17,8 +22,10 @@ import {
   getWorldOpSubLabel,
   getWorldOpTimeText,
 } from '../../utils/worldOpDisplay';
+import { openEventMissionDialog } from '../EventMissionDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
+import { commitFleetPilotUpdate } from './fleetUiHelpers';
 
 export interface CouncilOpProposalCardProps {
   item: NationInboxItem;
@@ -123,10 +130,63 @@ export function WorldOpsOverviewBlock() {
     {}
   );
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [fleetPickerTarget, setFleetPickerTarget] = useState<{
+    key: string;
+    destSectorId: string;
+  } | null>(null);
 
   const storytellerCfg = sanitizeStorytellerConfig(adminConfig?.storyteller);
   const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const st = getPilotStorytellerState(pilot);
+
+  const activeFleetEvents = (pilot.fleetEvents?.active ?? []).filter(
+    (e) => e.status === 'active'
+  );
+  const activeConvoys = getActiveSupplyConvoys(pilot);
+  const vssFleets = pilot.fleets?.ally ?? [];
+
+  const resolveAlliedDestForSector = (sectorId: string): string => {
+    if (getSectorFaction(pilot, sectorId) === 'allied') return sectorId;
+    const adjAllied = neighbours(sectorId).find(
+      (nid) => getSectorFaction(pilot, nid) === 'allied'
+    );
+    return adjAllied ?? sectorId;
+  };
+
+  const handleSendVssFleet = (fleetId: string, destSectorId: string) => {
+    const fleet = vssFleets.find((f) => f.id === fleetId);
+    if (!fleet) return;
+    const res = orderMove(
+      pilot,
+      fleetId,
+      destSectorId,
+      'attack',
+      worldDay,
+      adminConfig?.fleets,
+      { adminConfig }
+    );
+    if (res.ok) {
+      commitFleetPilotUpdate(res.pilot);
+      const route = computeRoute(
+        pilot,
+        'ally',
+        fleet.locationId,
+        destSectorId,
+        fleet,
+        adminConfig
+      );
+      setFeedback(
+        t('worldOp.overview.fleetSent', {
+          fleet: fleet.name,
+          sector: safeGetSectorDisplayName(destSectorId, lang),
+          days: route?.totalDays ?? 0,
+        })
+      );
+      setFleetPickerTarget(null);
+    } else {
+      setFeedback(res.reason ?? 'error');
+    }
+  };
 
   const visibleOps = getVisibleWorldOps(pilot);
   const activeEnemyOps = visibleOps.filter(
@@ -182,16 +242,29 @@ export function WorldOpsOverviewBlock() {
     }
   };
 
+  const totalEventsAndConvoys = activeFleetEvents.length + activeConvoys.length;
+
   return (
     <div className="flex flex-col gap-3 min-w-0">
-      {/* Enemy operations block (ITEM 1) */}
+      {/* Combined Operations & Events block (EVENT2-D: renamed "Chiến dịch & sự kiện", keeps existing lines) */}
       <section
         data-testid="overview-enemy-ops-block"
         className="rounded-lg border border-rose-900/60 bg-slate-900/80 p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0"
       >
-        <div className="flex items-center gap-2 text-sm font-semibold text-rose-200 min-w-0">
-          <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span data-testid="overview-enemy-ops-title" className="break-words">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold text-rose-200 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span
+              data-testid="overview-combined-title"
+              className="break-words font-bold text-slate-100"
+            >
+              {t('worldOp.overview.combinedTitle')}
+            </span>
+          </div>
+          <span
+            data-testid="overview-enemy-ops-title"
+            className="text-xs font-mono-nums text-rose-200/90 break-words"
+          >
             {t('worldOp.enemy.title', { count: activeEnemyOps.length })}
           </span>
         </div>
@@ -239,6 +312,290 @@ export function WorldOpsOverviewBlock() {
               );
             })}
           </ul>
+        )}
+
+        {/* EVENT2-D: Active Fleet Events & Supply Convoys lines */}
+        {totalEventsAndConvoys > 0 && (
+          <div
+            data-testid="overview-events-convoys-section"
+            className="pt-2 border-t border-slate-800/80 flex flex-col gap-2 min-w-0"
+          >
+            <div className="text-xs font-semibold text-amber-200">
+              {t('worldOp.overview.eventsHeading', {
+                count: totalEventsAndConvoys,
+              })}
+            </div>
+            <ul className="flex flex-col gap-2 min-w-0">
+              {activeFleetEvents.map((ev) => {
+                const isMs = ev.leaderKind === 'mothership';
+                const daysLeft = Math.max(0, Math.ceil(ev.endDay - worldDay));
+                const pickerKey = `ev:${ev.id}`;
+                const destSectorId = resolveAlliedDestForSector(ev.centreSectorId);
+                return (
+                  <li
+                    key={ev.id}
+                    data-testid={`overview-fleet-event-${ev.id}`}
+                    className="rounded-md border border-amber-500/40 bg-slate-950/60 p-2.5 flex flex-col gap-2 min-w-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <div className="text-xs text-slate-100 flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                        <span className="font-bold text-amber-200 break-words">
+                          {isMs
+                            ? `${ev.name} MK ${formatRomanMk(ev.mk ?? 1)} · ${ev.leaderName}`
+                            : `${ev.name} · ${ev.leaderName}`}
+                        </span>
+                        <BaseLinkChip sectorId={ev.centreSectorId} />
+                        <span className="font-mono-nums text-slate-300">
+                          R{ev.pool} · {Math.round(ev.leaderHpPct)}% · {daysLeft}d
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`overview-event-join-${ev.id}`}
+                          onClick={() =>
+                            openEventMissionDialog({
+                              kind: 'fleetEvent',
+                              eventId: ev.id,
+                              baseSectorId: ev.centreSectorId,
+                            })
+                          }
+                          className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          {t('worldOp.overview.joinBtn')}
+                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            data-testid={`overview-event-dispatch-${ev.id}`}
+                            onClick={() =>
+                              setFleetPickerTarget((prev) =>
+                                prev?.key === pickerKey
+                                  ? null
+                                  : { key: pickerKey, destSectorId }
+                              )
+                            }
+                            className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md border border-sky-500/60 bg-sky-950/50 hover:bg-sky-900/50 text-sky-100 font-semibold text-xs cursor-pointer"
+                          >
+                            {t('worldOp.overview.dispatchFleetBtn')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {fleetPickerTarget?.key === pickerKey && (
+                      <div
+                        data-testid={`overview-fleet-picker-${ev.id}`}
+                        className="rounded border border-sky-700/50 bg-slate-900/90 p-2.5 flex flex-col gap-1.5 min-w-0"
+                      >
+                        <div className="text-xs font-semibold text-sky-200 break-words">
+                          {t('worldOp.overview.fleetPickerTitle', {
+                            sector: safeGetSectorDisplayName(destSectorId, lang),
+                          })}
+                        </div>
+                        {vssFleets.length === 0 ? (
+                          <p className="text-xs text-slate-400">
+                            {t('worldOp.overview.fleetPickerEmpty')}
+                          </p>
+                        ) : (
+                          vssFleets.map((fleet) => {
+                            const route = computeRoute(
+                              pilot,
+                              'ally',
+                              fleet.locationId,
+                              destSectorId,
+                              fleet,
+                              adminConfig
+                            );
+                            const atDest = fleet.locationId === destSectorId;
+                            const isFree =
+                              fleet.status === 'at_base' &&
+                              fleet.flagshipChangeUntil === undefined;
+                            const canSend = isFree && !atDest && route !== null;
+                            const statusLabel = atDest
+                              ? t('worldOp.overview.fleetHere')
+                              : !isFree
+                              ? t('worldOp.overview.fleetBusy', {
+                                  status: fleet.status,
+                                })
+                              : route === null
+                              ? t('worldOp.overview.fleetNoRoute')
+                              : t('worldOp.overview.fleetEta', {
+                                  days: route.totalDays,
+                                });
+                            return (
+                              <div
+                                key={fleet.id}
+                                data-testid={`overview-fleet-option-${fleet.id}`}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-800/70 pb-1.5 last:border-b-0 last:pb-0 min-w-0"
+                              >
+                                <div className="min-w-0 flex-1 break-words">
+                                  <span className="font-semibold text-slate-100">
+                                    {fleet.name}
+                                  </span>{' '}
+                                  <span className="font-mono-nums text-sky-200">
+                                    · {statusLabel}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid={`overview-fleet-send-${fleet.id}`}
+                                  disabled={!canSend}
+                                  onClick={() =>
+                                    handleSendVssFleet(fleet.id, destSectorId)
+                                  }
+                                  className="min-h-[44px] sm:min-h-[32px] px-3 rounded border border-emerald-500/60 bg-emerald-950/50 hover:bg-emerald-900/50 disabled:opacity-45 disabled:cursor-not-allowed text-emerald-100 font-semibold text-xs cursor-pointer shrink-0"
+                                >
+                                  {t('worldOp.overview.fleetSendBtn')}
+                                </button>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+
+              {activeConvoys.map((convoy) => {
+                const curSectorId =
+                  convoy.path[convoy.currentStepIndex] ?? convoy.toSectorId;
+                const daysLeft = Math.max(
+                  0,
+                  Math.ceil(convoy.arrivalDay - worldDay)
+                );
+                const pickerKey = `convoy:${convoy.id}`;
+                const destSectorId = resolveAlliedDestForSector(curSectorId);
+                return (
+                  <li
+                    key={convoy.id}
+                    data-testid={`overview-convoy-${convoy.id}`}
+                    className="rounded-md border border-sky-500/40 bg-slate-950/60 p-2.5 flex flex-col gap-2 min-w-0"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                      <div className="text-xs text-slate-100 flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                        <span className="font-semibold text-sky-200 break-words">
+                          {t('worldOp.overview.convoyLine', {
+                            faction: t(
+                              convoy.faction === 'allied'
+                                ? 'worldOp.overview.factionAllied'
+                                : 'worldOp.overview.factionHostile'
+                            ),
+                            cargo: convoy.cargo,
+                            days: daysLeft,
+                          })}
+                        </span>
+                        <BaseLinkChip sectorId={curSectorId} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`overview-convoy-join-${convoy.id}`}
+                          onClick={() =>
+                            openEventMissionDialog({
+                              kind: 'convoy',
+                              convoyId: convoy.id,
+                              baseSectorId: curSectorId,
+                            })
+                          }
+                          className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          {t('worldOp.overview.joinBtn')}
+                        </button>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            data-testid={`overview-convoy-dispatch-${convoy.id}`}
+                            onClick={() =>
+                              setFleetPickerTarget((prev) =>
+                                prev?.key === pickerKey
+                                  ? null
+                                  : { key: pickerKey, destSectorId }
+                              )
+                            }
+                            className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md border border-sky-500/60 bg-sky-950/50 hover:bg-sky-900/50 text-sky-100 font-semibold text-xs cursor-pointer"
+                          >
+                            {t('worldOp.overview.dispatchFleetBtn')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {fleetPickerTarget?.key === pickerKey && (
+                      <div
+                        data-testid={`overview-fleet-picker-${convoy.id}`}
+                        className="rounded border border-sky-700/50 bg-slate-900/90 p-2.5 flex flex-col gap-1.5 min-w-0"
+                      >
+                        <div className="text-xs font-semibold text-sky-200 break-words">
+                          {t('worldOp.overview.fleetPickerTitle', {
+                            sector: safeGetSectorDisplayName(destSectorId, lang),
+                          })}
+                        </div>
+                        {vssFleets.length === 0 ? (
+                          <p className="text-xs text-slate-400">
+                            {t('worldOp.overview.fleetPickerEmpty')}
+                          </p>
+                        ) : (
+                          vssFleets.map((fleet) => {
+                            const route = computeRoute(
+                              pilot,
+                              'ally',
+                              fleet.locationId,
+                              destSectorId,
+                              fleet,
+                              adminConfig
+                            );
+                            const atDest = fleet.locationId === destSectorId;
+                            const isFree =
+                              fleet.status === 'at_base' &&
+                              fleet.flagshipChangeUntil === undefined;
+                            const canSend = isFree && !atDest && route !== null;
+                            const statusLabel = atDest
+                              ? t('worldOp.overview.fleetHere')
+                              : !isFree
+                              ? t('worldOp.overview.fleetBusy', {
+                                  status: fleet.status,
+                                })
+                              : route === null
+                              ? t('worldOp.overview.fleetNoRoute')
+                              : t('worldOp.overview.fleetEta', {
+                                  days: route.totalDays,
+                                });
+                            return (
+                              <div
+                                key={fleet.id}
+                                className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-800/70 pb-1.5 last:border-b-0 last:pb-0 min-w-0"
+                              >
+                                <div className="min-w-0 flex-1 break-words">
+                                  <span className="font-semibold text-slate-100">
+                                    {fleet.name}
+                                  </span>{' '}
+                                  <span className="font-mono-nums text-sky-200">
+                                    · {statusLabel}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={!canSend}
+                                  onClick={() =>
+                                    handleSendVssFleet(fleet.id, destSectorId)
+                                  }
+                                  className="min-h-[44px] sm:min-h-[32px] px-3 rounded border border-emerald-500/60 bg-emerald-950/50 hover:bg-emerald-900/50 disabled:opacity-45 disabled:cursor-not-allowed text-emerald-100 font-semibold text-xs cursor-pointer shrink-0"
+                                >
+                                  {t('worldOp.overview.fleetSendBtn')}
+                                </button>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
 
         {enemyHistory.length > 0 && (

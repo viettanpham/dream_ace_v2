@@ -281,6 +281,10 @@ export interface SkillDefinition {
   openingCardId?: string;
   tier?: SkillTierKind;
   registryTag?: SkillRegistryTag;
+  /** EVENT2-C: Optional skill owner tag (e.g. 'mothership'). */
+  owner?: 'mothership' | string;
+  /** EVENT2-C: Required MK tier (1..10) when owner === 'mothership'. */
+  mothershipMk?: number;
 }
 
 export interface SkillModDefinition extends SkillDefinition {
@@ -466,14 +470,26 @@ export type BaseMissionKind =
   | 'ho_tong'
   | 'trinh_sat'
   | 'truy_quet'
-  | 'chong_pha_hoai';
+  | 'chong_pha_hoai'
+  | 'phan_cong'
+  | 'chan_doan_dich'
+  | 'sao_huyet'
+  | 'tau_me';
 
 export interface BaseMission {
   id: string;
   kind: BaseMissionKind;
   targetId?: string;
-  /** STORY-1a: Links a `chong_pha_hoai` counter mission to its WorldOp id. */
+  /** STORY-1a: Links a `chong_pha_hoai` or `phan_cong` mission to its WorldOp id. */
   opId?: string;
+  /** EVENT2-A: Links a `ho_tong` ambush or `chan_doan_dich` intercept mission to its SupplyConvoy id. */
+  convoyId?: string;
+  /** EVENT2-B/C: Links a `sao_huyet` or `tau_me` mission to its ActiveFleetEvent id. */
+  fleetEventId?: string;
+  /** EVENT2-A: Assembled force count for a `phan_cong` counter-attack mission. */
+  forceCount?: number;
+  /** EVENT2-A/B/C: Optional reward multiplier override (e.g. 1.5, 5, 10). */
+  rewardMult?: number;
   expiresDay: number;
   size?: BattleSize;
   rewardCredits: number;
@@ -885,7 +901,9 @@ export type WorldNewsKind =
   | 'trade'
   | 'world_op'
   | 'residents'
-  | 'cruise_missile';
+  | 'cruise_missile'
+  | 'convoy'
+  | 'fleet_event';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1255,8 +1273,10 @@ export interface BaseRuntimeState {
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
   raidDeadlineDay?: number;
-  /** STORY-1a: Raid spawned by a WorldOp (`tong_tan_cong`) does not count toward `computeRaidCap`. */
+  /** STORY-1a: Raid spawned by a WorldOp (`tong_tan_cong` / `phan_cong`) does not count toward `computeRaidCap`. */
   raidFromWorldOp?: boolean;
+  /** EVENT2-A: Assembled force count shown on enemy counter-attack (`phan_cong`) raids. */
+  raidForceCount?: number;
   siegeShield?: number;
   siegeHp?: number;
   siegeMaxSnapshot?: {
@@ -2111,6 +2131,10 @@ export interface PilotAccount {
   pirateIncidents?: PirateIncident[];
   tradeRoutes?: PilotTradeRoutesState;
   storyteller?: PilotStorytellerState;
+  /** EVENT2-A: Active & recent supply convoys (both factions). */
+  supplyConvoys?: SupplyConvoy[];
+  /** EVENT2-B/C: Active & recent fleet events (Pirate Season, Mothership, custom rows). */
+  fleetEvents?: PilotFleetEventsState;
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
   cards?: Record<string, number>;
@@ -3609,6 +3633,18 @@ export interface CombatUnit {
   forceGroup?: ForceCommitGroupId | 'royal' | 'fleet';
   /** BR-18a: id of the regular fleet that spawned this unit. */
   fleetId?: string;
+  /** EVENT2-B/C: Fleet event leader metadata (pirate boss or mothership). */
+  fleetEventId?: string;
+  isMothership?: boolean;
+  mothershipMk?: number;
+  mothershipSkillIds?: string[];
+  mothershipTurnCount?: number;
+  mothershipHealUsed?: boolean;
+  mothershipUltimateUsed?: boolean;
+  /** EVENT2-C: True for mothership escorts so MK I/II/IX passives and retreat checks identify them. */
+  isMothershipEscort?: boolean;
+  /** EVENT2-B/C: Rear row pinned flag (unit stays in back row). */
+  pinnedRearRow?: boolean;
   /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
   spare?: boolean;
   /** BR-16b: true for the Capital Guardian SHIP unit ("[Thủ hộ <tên quốc gia>]"). */
@@ -4103,6 +4139,18 @@ export interface BattleState {
   kind?: BattleKind;
   sourceId?: string | null;
   rewardMult?: number;
+  /** EVENT2-A: Counter-attack op id when player joins a `phan_cong` assault. */
+  counterAttackOpId?: string;
+  /** EVENT2-A: Counter-attack assembled force joined up to battle ceiling. */
+  counterAttackForceCount?: number;
+  /** EVENT2-B/C: Active fleet event linked to this battle (pirate season or mothership). */
+  fleetEventId?: string;
+  /** EVENT2-B: True when launched via All-In ("Toàn lực xuất kích"). */
+  isAllIn?: boolean;
+  /** EVENT2-C: Remaining escort pool at battle start / during battle (for UI + MK IV summon + retreat). */
+  fleetEventPoolRemaining?: number;
+  /** EVENT2-C: True when a mothership retreated early after all battle escorts fell with pool > 0. */
+  mothershipRetreated?: boolean;
   deployedGearId: MechClassId;
   squadSize: BattleSize;
   allySize?: number;
@@ -4266,7 +4314,8 @@ export type IconCatalogGroupId =
   | 'CC'
   | 'IMM'
   | 'EV'
-  | 'RW';
+  | 'RW'
+  | 'MS';
 
 export type IconCatalogTag = 'sys' | 'mods';
 
@@ -4609,6 +4658,8 @@ export interface AdminConfig {
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;
   storyteller?: StorytellerConfig;
+  supplyConvoys?: SupplyConvoysConfig;
+  fleetEvents?: FleetEventsConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -5194,7 +5245,11 @@ export interface PilotTradeRoutesState {
 
 export type StorytellerMode = 'deu_dan' | 'don_dap' | 'ngau_nhien';
 export type WorldOpFaction = 'hostile' | 'allied';
-export type WorldOpKind = 'tong_tan_cong' | 'pha_hoai';
+export type WorldOpKind =
+  | 'tong_tan_cong'
+  | 'pha_hoai'
+  | 'phan_cong'
+  | 'chan_doan_tiep_te';
 export type SabotageSubKind =
   | 'phong_toa_tiep_te'
   | 'gay_nhieu_radar'
@@ -5237,11 +5292,163 @@ export interface WorldOp {
   areaIds: string[];
   counterBaseId?: string;
   missionId?: string;
+  /** EVENT2-A: Base that triggered a counter-attack reaction or source base. */
+  sourceSectorId?: string;
+  /** EVENT2-A: Assembled force count for a `phan_cong` counter-attack op. */
+  forceCount?: number;
+  /** EVENT2-A: Target convoy id for a `chan_doan_tiep_te` op. */
+  convoyId?: string;
   startDay: number;
   activeFromDay: number;
   endDay: number;
   status: WorldOpStatus;
   params?: Record<string, number>;
+}
+
+export type SupplyConvoyStatus = 'in_transit' | 'ambushed' | 'arrived' | 'lost';
+
+export interface SupplyConvoyAmbushByBand {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface SupplyConvoy {
+  id: string;
+  faction: WorldOpFaction;
+  fromSectorId: string;
+  toSectorId: string;
+  path: string[];
+  currentStepIndex: number;
+  startDay: number;
+  arrivalDay: number;
+  totalDays: number;
+  cargo: number;
+  cargoInitial: number;
+  cargoValueCr: number;
+  status: SupplyConvoyStatus;
+  ambushMissionId?: string;
+  ambushBaseId?: string;
+  ambushExpiresDay?: number;
+  interceptMissionIds?: string[];
+  lastTickDay?: number;
+}
+
+export interface SupplyConvoysConfig {
+  enabled: boolean;
+  triggerBelowSupply: number;
+  targetSupply: number;
+  daysPerHop: number;
+  ambushByBand: SupplyConvoyAmbushByBand;
+  pirateAmbushBonusPct: number;
+  ambushMissionDays: number;
+  ambushLossCargoPct: number;
+  interceptLossCargoPct: number;
+  interceptCreditSharePct: number;
+}
+
+export type FleetEventLeaderKind = 'gear' | 'mothership';
+export type FleetEventLeaderAppears = 'final' | 'always';
+export type FleetEventLeaderRow = 'any' | 'rear';
+export type FleetEventFaction = 'pirate' | 'allied' | 'hostile';
+
+export interface FleetEventRowConfig {
+  id: string;
+  enabled: boolean;
+  name: string;
+  bannerTemplate: string;
+  leaderNames: string[];
+  fleetNames: string[];
+  leaderKind: FleetEventLeaderKind;
+  leaderAppears: FleetEventLeaderAppears;
+  leaderRow: FleetEventLeaderRow;
+  poolStartMin: number;
+  poolStartMax: number;
+  poolMaxMult: number;
+  battleMin: number;
+  battleMax: number;
+  battleCapMultOfBase: number;
+  poolLossOnWinPct: number;
+  poolGainOnLossPct: number;
+  finalAt: number;
+  growthAmount: number;
+  growthEveryDays: number;
+  defendWinBonus: number;
+  retreatBonus: number;
+  allowRetreat: boolean;
+  leaderLevelPlus: number;
+  leaderHpMult: number;
+  prizeMult: number;
+  escapePrizeMin: number;
+  escapePrizeMax: number;
+  stunStacks: number;
+  durationDays: number;
+  areaHops: number;
+  spawnChancePctPerDay: number;
+  pirateSpawnMult: number;
+  tradeMultPct: number;
+  convoyAmbushBonus: number;
+  pauseTangVien: boolean;
+  allowAllIn: boolean;
+  allInLabel: string;
+  /** EVENT2-C (mothership rows): world year gate, launch cost, max active per faction. */
+  minWorldYear?: number;
+  cost?: number;
+  maxPerFaction?: number;
+  /** EVENT2-C: Aura & defence & repair knobs (all editable in Admin). */
+  auraExtraGear?: number;
+  auraDmgPct?: number;
+  hostDefendJoinPct?: number;
+  hostDefendLowHpPct?: number;
+  repairHpPctPerDay?: number;
+  repairShieldPctPerDay?: number;
+  recentBattleDays?: number;
+  recentBattleRepairMultPct?: number;
+  deathShieldLossPct?: number;
+}
+
+export interface FleetEventsConfig {
+  enabled: boolean;
+  rows: FleetEventRowConfig[];
+}
+
+export interface ActiveFleetEvent {
+  id: string;
+  rowId: string;
+  faction: FleetEventFaction;
+  name: string;
+  leaderKind: FleetEventLeaderKind;
+  leaderName: string;
+  fleetName: string;
+  centreSectorId: string;
+  areaIds: string[];
+  startDay: number;
+  endDay: number;
+  pool: number;
+  poolStart: number;
+  poolMax: number;
+  /** Leader HP % carried over across attempts (1..100, 0 when killed). */
+  leaderHpPct: number;
+  /** Leader Shield % carried over (mothership, 0..100). */
+  leaderShieldPct?: number;
+  /** Mothership MK (1..10) when leaderKind === 'mothership'. */
+  mk?: number;
+  lastBattleDay?: number;
+  lastGrowthDay?: number;
+  finalMissionId?: string;
+  status: 'active' | 'ended';
+  endReason?: 'killed' | 'escaped' | 'expired';
+}
+
+export interface PilotFleetEventsState {
+  active: ActiveFleetEvent[];
+  history?: ActiveFleetEvent[];
+  mothershipMk?: {
+    allied: number;
+    hostile: number;
+  };
 }
 
 export interface StorytellerFactionState {

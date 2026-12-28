@@ -17,6 +17,7 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { onBaseFactionChanged } from './baseBuffs';
+import { relocateMothershipOnHostCaptured } from './fleetEvents';
 import { onNationBuffsBaseOwnerChange } from './nationBuffs';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseSiege, sanitizeBaseSiegeConfig } from './baseSiege';
@@ -560,6 +561,19 @@ export function applyBaseOwnerChange(
     opts?.nationCfg,
     opts?.nationBuffsCfg
   );
+
+  // EVENT2-C: If captured base was a Mothership host, relocate to nearest own frontline base (-20% pool)
+  if (prevFaction === 'allied' || prevFaction === 'hostile') {
+    nextPilot = relocateMothershipOnHostCaptured(
+      nextPilot,
+      sectorId,
+      prevFaction,
+      safeDay,
+      {
+        ...(opts?.baseLifeCfg ? { baseLife: opts.baseLifeCfg as never } : {}),
+      }
+    ).pilot;
+  }
 
   return {
     pilot: nextPilot,

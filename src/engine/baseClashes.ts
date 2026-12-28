@@ -41,6 +41,7 @@ import { allocateSparesAcrossGroups } from './gearRecovery';
 import type { RaidStrikeResult } from './mapWorld';
 import { sanitizeNationConfig } from './nationConfig';
 import { getPolicyEffectSum } from './nationPolicies';
+import { triggerCounterAttackReaction } from './worldOps';
 
 export interface FrontierPair {
   alliedId: string;
@@ -702,6 +703,7 @@ export function resolveClashesForDay(
     const {
       raidDeadlineDay: _expiredDeadline,
       raidFromWorldOp: _expiredWorldOp,
+      raidForceCount: expiredRaidForceCount,
       ...restBase
     } = cur;
     const updatedBase: BaseRuntimeState = {
@@ -754,6 +756,22 @@ export function resolveClashesForDay(
           ...(raidCmdrAttribution ?? {}),
         },
       });
+      if (attackerId) {
+        const counterRes = triggerCounterAttackReaction(
+          { ...workingPilot, baseStates: nextBaseStates },
+          'allied',
+          node.id,
+          attackerId,
+          safeDay,
+          adminConfig,
+          rng
+        );
+        if (counterRes.ok) {
+          workingPilot = counterRes.pilot;
+          Object.assign(nextBaseStates, counterRes.pilot.baseStates);
+          if (counterRes.news.length > 0) emittedNews.push(...counterRes.news);
+        }
+      }
     } else {
       const beforeRaid = getBaseSiege(
         updatedBase,
@@ -766,6 +784,7 @@ export function resolveClashesForDay(
       const raidAttackerCount =
         Math.max(
           1,
+          expiredRaidForceCount ?? 0,
           attackerState?.life?.garrison.ready ??
             attackerNode?.squadSize ??
             getBaseTypeRow(
