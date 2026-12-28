@@ -160,7 +160,7 @@ export function WorldOpsOverviewBlock() {
       pilot,
       fleetId,
       destSectorId,
-      'attack',
+      'assault',
       worldDay,
       adminConfig?.fleets,
       { adminConfig }
@@ -178,7 +178,7 @@ export function WorldOpsOverviewBlock() {
       setFeedback(
         t('worldOp.overview.fleetSent', {
           fleet: fleet.name,
-          sector: safeGetSectorDisplayName(destSectorId, lang),
+          sector: safeGetSectorDisplayName(lang, destSectorId),
           days: route?.totalDays ?? 0,
         })
       );
@@ -390,7 +390,7 @@ export function WorldOpsOverviewBlock() {
                       >
                         <div className="text-xs font-semibold text-sky-200 break-words">
                           {t('worldOp.overview.fleetPickerTitle', {
-                            sector: safeGetSectorDisplayName(destSectorId, lang),
+                            sector: safeGetSectorDisplayName(lang, destSectorId),
                           })}
                         </div>
                         {vssFleets.length === 0 ? (
@@ -409,7 +409,8 @@ export function WorldOpsOverviewBlock() {
                             );
                             const atDest = fleet.locationId === destSectorId;
                             const isFree =
-                              fleet.status === 'at_base' &&
+                              (fleet.status === 'at_base' ||
+                                fleet.status === 'capital') &&
                               fleet.flagshipChangeUntil === undefined;
                             const canSend = isFree && !atDest && route !== null;
                             const statusLabel = atDest
@@ -529,7 +530,7 @@ export function WorldOpsOverviewBlock() {
                       >
                         <div className="text-xs font-semibold text-sky-200 break-words">
                           {t('worldOp.overview.fleetPickerTitle', {
-                            sector: safeGetSectorDisplayName(destSectorId, lang),
+                            sector: safeGetSectorDisplayName(lang, destSectorId),
                           })}
                         </div>
                         {vssFleets.length === 0 ? (
@@ -548,7 +549,8 @@ export function WorldOpsOverviewBlock() {
                             );
                             const atDest = fleet.locationId === destSectorId;
                             const isFree =
-                              fleet.status === 'at_base' &&
+                              (fleet.status === 'at_base' ||
+                                fleet.status === 'capital') &&
                               fleet.flagshipChangeUntil === undefined;
                             const canSend = isFree && !atDest && route !== null;
                             const statusLabel = atDest

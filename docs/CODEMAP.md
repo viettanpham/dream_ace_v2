@@ -2581,3 +2581,39 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/baseSkillsB.test.ts` — P2K-ALL PART B 4 tests covering drones at tier V, repair threshold/cooldown, mines once, `#10` dedupe, and `#12` stun skip.
 - `src/engine/__tests__/cruiseMissile.test.ts` — P2K-ALL PART C 4 tests covering shield-then-HP math, L12 cooldown/NM/range checks, AA intercept & home floor, and enemy auto-fire news.
 - `src/components/__tests__/p2kUi.test.tsx` — P2K-ALL PART D 3 UI tests covering built/locked skill text, prestage intel 0 vs 1, and `[Phóng]` in-range target firing.
+
+- `src/engine/supplyConvoys.ts` — EVENT2-ALL PART A supply convoys (`doan_tiep_te`), nearest hub routing, daily security-band ambush, `ho_tong` / `chan_doan_dich` missions, arrival & loot.
+- `src/engine/worldOps.ts` — EVENT2-ALL PART A/C added `phan_cong` (op + 40% repelled reaction), `chan_doan_tiep_te` ambush op, and `tau_me` launch op (year >= 3, cost 800).
+- `src/engine/fleetEvents.ts` — EVENT2-ALL PART B/C shared Fleet Events engine: Mùa cướp biển, Tàu mẹ MK I–X (both factions), pool/carryover/retreat/repair, aura, host defence, and `allInAttack`.
+- `src/data/skills.json` — EVENT2-ALL PART C added 10 `owner: 'mothership'` skills (MK I–X).
+- `src/data/skills.ts` — EVENT2-ALL PART C added `mothership` skill owner support and lookup helper.
+- `src/data/iconCatalog.json` — EVENT2-ALL PART D added icon catalog row `MS01` (`Tàu mẹ`).
+- `src/types/game.ts` — EVENT2-ALL added optional types for `SupplyConvoy`, `FleetEventsConfig`, `ActiveFleetEvent`, `PilotFleetEventsState`, `BaseMission` (`phan_cong`/`ho_tong`/`chan_doan_dich`/`sao_huyet`/`tau_me`), and `CombatUnit.isMothership`.
+- `src/engine/combatInit.ts` — EVENT2-ALL wired `phan_cong` joining force, Pirate Season battle scaling, Mothership aura/rear-row/carryover HP/escort fill order, and host base defence join.
+- `src/engine/combatTargeting.ts` — EVENT2-ALL enforced rear-row pinning, mothership MK I–X skill hooks (I–X), and escort-wipe retreat check when pool > 0.
+- `src/engine/baseLife.ts` — EVENT2-ALL integrated daily convoy ticks, fleet event ticks/spawns/repair, counter-attack expiration, and repelled-raid reaction hooks.
+- `src/engine/baseMissions.ts` — EVENT2-ALL handled `phan_cong`, `ho_tong`, `chan_doan_dich`, `sao_huyet`, and `tau_me` mission creation and auto-resolve outcomes.
+- `src/engine/baseCapture.ts` — EVENT2-ALL relocated mothership to nearest own frontline base with `-20%` pool when its host base is captured.
+- `src/engine/pirates.ts` — EVENT2-ALL applied active fleet event pirate spawn multiplier (`x2`) in event areas.
+- `src/engine/tradeRoutes.ts` — EVENT2-ALL applied active fleet event trade income multiplier (`50%`) in event areas.
+- `src/engine/migration.ts` — EVENT2-ALL sanitized `adminConfig.supplyConvoys`/`fleetEvents` and `pilot.supplyConvoys`/`fleetEvents` (save version stays 16).
+- `src/store/useGameStore.ts` — EVENT2-ALL added `allInAttack`, `runCounterAttackAuto`, `runConvoyAmbushAuto`, `runConvoyInterceptAuto`, and post-battle fleet event/convoy/counter-attack settlement.
+- `src/utils/worldNewsFormat.ts` — EVENT2-ALL formatted counter-attack, supply convoy, and fleet event (start/retreat/kill/escape) news lines.
+- `src/components/admin/NationAdminBlocks.tsx` — EVENT2-ALL added Admin editors with live examples for `phan_cong`, `chan_doan_tiep_te`, and `Đoàn tiếp tế`.
+- `src/components/admin/FleetEventsAdminBlock.tsx` — EVENT2-ALL added shared "Sự kiện hạm đội" Admin form with `[Nhân bản]` and `[Xóa]` and live examples.
+- `src/components/AdminPanel.tsx` — EVENT2-ALL mounted `FleetEventsAdminBlock` in Admin panel.
+- `src/components/BattleUnitCard.tsx` — EVENT2-ALL rendered 2-slot Mothership battle frame (full phone width), carried HP/shield, escorts/pool `Rn`, and unlocked MK skill names.
+- `src/components/BattleScreen.tsx` — EVENT2-ALL passed mothership escort count & remaining pool to `BattleUnitCard` and arranged escort rows front-to-back.
+- `src/components/BattleRadarView.tsx` — EVENT2-ALL added `mothership` radar shape (`MS01`) with big blip and mothership name label.
+- `src/components/EventMissionDialog.tsx` — EVENT2-ALL added `EventMissionDialog` (works over active battle) and shared `EventMissionCard` with plain-text disabled reasons.
+- `src/components/CaptureBannerWatcher.tsx` — EVENT2-ALL made start/retreat/ambush/counter-attack banners clickable with `"Bấm để xem nhiệm vụ"` opening `EventMissionDialog`.
+- `src/components/base/BaseMissionsTab.tsx` — EVENT2-ALL rendered shared `EventMissionCard` on the base mission board for fleet event, convoy, and counter-attack missions.
+- `src/components/MapView.tsx` — EVENT2-ALL added map chips `"Tàu mẹ Rn"` / `"Cướp biển Rn"` and convoy marker `"Đoàn tiếp tế · N ngày"` opening `EventMissionDialog`.
+- `src/components/command/WorldOpsOverviewBlock.tsx` — EVENT2-ALL renamed block to `"Chiến dịch & sự kiện"`, kept existing lines, and added event/convoy `[Tham chiến]` + `[Điều hạm đội]` VSS fleet picker with arrival days.
+- `src/App.tsx` — EVENT2-ALL mounted global `<EventMissionDialog />` overlay above battle and hangar screens.
+- `src/i18n/vi.ts` — EVENT2-ALL added Vietnamese strings for counter-attacks, convoys, fleet events, mothership UI/skills, banners, map chips, and Command overview.
+- `src/i18n/en.ts` — EVENT2-ALL added English strings matching all new Vietnamese keys.
+- `src/engine/__tests__/event2a.test.ts` — EVENT2-ALL PART A 5 tests covering counter-attack, convoys, ambush, intercept, and Admin config.
+- `src/engine/__tests__/event2b1.test.ts` — EVENT2-ALL PART B 6 tests covering shared Fleet Events form, Pirate Season, pool math, `sao_huyet`, and `allInAttack`.
+- `src/engine/__tests__/event2b2.test.ts` — EVENT2-ALL PART C 6 tests covering Tàu mẹ MK I–X, aura, battle/retreat, host defence/relocation, repair, and 10 skills.
+- `src/components/__tests__/event2Ui.test.tsx` — EVENT2-ALL PART D 5 UI tests covering Mothership frame/MS01/radar, clickable banner + `EventMissionDialog`, base board card, map chips/convoy marker, and Command overview fleet picker.

@@ -270,7 +270,7 @@ export function EventMissionCard({
       )
     );
     const force =
-      counterOp?.counterForce ?? linkedBoard?.mission.counterForce ?? 0;
+      counterOp?.forceCount ?? linkedBoard?.mission.forceCount ?? 0;
     summaryLine = t('eventMission.card.counterSummary', {
       force,
       days: daysLeft,
@@ -285,7 +285,7 @@ export function EventMissionCard({
       Math.ceil(linkedBoard.mission.expiresDay - worldDay)
     );
     summaryLine = t('eventMission.card.poolDeadline', {
-      pool: linkedBoard.mission.counterForce ?? 0,
+      pool: linkedBoard.mission.forceCount ?? 0,
       days: daysLeft,
     });
   }
@@ -339,7 +339,7 @@ export function EventMissionCard({
       }
     } else if (!linkedBoard) {
       deployDisabledReason = t('eventMission.reason.noMission');
-      if (target.kind !== 'convoy' || !convoy?.ambushed) {
+      if (target.kind !== 'convoy' || convoy?.status !== 'ambushed') {
         autoDisabledReason = t('eventMission.reason.noMission');
       }
     }
@@ -389,9 +389,7 @@ export function EventMissionCard({
     if (autoDisabledReason || !launchBaseId) return;
     if (target.kind === 'counterAttack' && linkedBoard) {
       const res = runCounterAttackAuto(
-        counterOp?.id ?? linkedBoard.mission.id,
-        linkedBoard.baseId,
-        linkedBoard.mission.id
+        counterOp?.id ?? linkedBoard.mission.opId ?? linkedBoard.mission.id
       );
       setFeedback({
         ok: res.won,

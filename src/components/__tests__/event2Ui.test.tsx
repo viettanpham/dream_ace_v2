@@ -80,7 +80,7 @@ function setupFreshState(): {
   useGameStore.setState({
     pilot,
     adminConfig,
-    lang: 'vi',
+    language: 'vi',
     screen: 'HANGAR',
     battle: null,
   });
@@ -190,9 +190,10 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
             effectsDebugEnabled: false,
             showStatusLabels: true,
             playerWeaponId: null,
-            layoutMode: 'desktop',
+            layoutMode: 'pc',
             selectedUnitId: null,
-            onSelectUnit: () => {},
+            onSelectEnemy: () => {},
+            onSelectAlly: () => {},
             onInspectUnit: () => {},
           })
         )
@@ -343,7 +344,7 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
           targetId: ev.centreSectorId,
           fleetEventId: ev.id,
           expiresDay: 830,
-          size: 'large',
+          size: 10,
           rewardCredits: 5000,
           rewardWp: 400,
         },
@@ -351,9 +352,9 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
           id: 'bm_phan_cong_test',
           kind: 'phan_cong',
           targetId: ev.centreSectorId,
-          counterForce: 14,
+          forceCount: 14,
           expiresDay: 803,
-          size: 'medium',
+          size: 6,
           rewardCredits: 1200,
           rewardWp: 80,
         },
@@ -395,8 +396,13 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
     expect(msRes.ok).toBe(true);
     const msEv = msRes.event!;
 
-    // Spawn Pirate Season on a different node
-    const pirateCentre = nodes.find((n) => n.id !== msEv.centreSectorId)!;
+    // Spawn Pirate Season on a visible allied node different from msEv
+    const pirateCentre =
+      nodes.find(
+        (n) =>
+          n.id !== msEv.centreSectorId &&
+          getSectorFaction(msRes.pilot, n.id) === 'allied'
+      ) ?? nodes.find((n) => n.id !== msEv.centreSectorId)!;
     const psRes = spawnFleetEventFromRow(
       msRes.pilot,
       DEFAULT_PIRATE_SEASON_ROW,
@@ -467,16 +473,38 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
   it('5) renames Command Overview block to "Chiến dịch & sự kiện", keeps existing lines, and renders event/convoy [Tham chiến] + [Điều hạm đội] fleet picker with arrival days', () => {
     const { pilot, adminConfig } = setupFreshState();
     const nodes = getMapNodes();
-    const alliedBases = nodes.filter(
-      (n) => getSectorFaction(pilot, n.id) === 'allied'
-    );
-    const eventBase =
-      alliedBases.find((n) =>
-        neighbours(n.id).some((nid) => getSectorFaction(pilot, nid) === 'allied')
-      ) ?? alliedBases[0];
+    const alliedNode =
+      nodes.find((n) => getSectorFaction(pilot, n.id) === 'allied') ?? nodes[0];
+    const adjId = neighbours(alliedNode.id)[0] ?? alliedNode.id;
+    const baseStatesWithTwoAllied: PilotAccount['baseStates'] = {
+      ...pilot.baseStates,
+      [alliedNode.id]: {
+        ...pilot.baseStates[alliedNode.id],
+        faction: 'allied',
+      },
+      [adjId]: {
+        ...pilot.baseStates[adjId],
+        faction: 'allied',
+      },
+    };
+    const pilotWithFleets: PilotAccount = {
+      ...pilot,
+      baseStates: baseStatesWithTwoAllied,
+      fleets: pilot.fleets
+        ? {
+            ...pilot.fleets,
+            ally: pilot.fleets.ally.map((f, idx) => ({
+              ...f,
+              status: 'at_base',
+              locationId: idx === 0 ? adjId : alliedNode.id,
+            })),
+          }
+        : pilot.fleets,
+    };
+    const eventBase = alliedNode;
 
     const psRes = spawnFleetEventFromRow(
-      pilot,
+      pilotWithFleets,
       DEFAULT_PIRATE_SEASON_ROW,
       eventBase.id,
       800,
@@ -509,11 +537,10 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
 
     act(() => {
       root!.render(
-        createElement(
-          CommandReadOnlyProvider,
-          { readOnly: false },
-          createElement(WorldOpsOverviewBlock)
-        )
+        createElement(CommandReadOnlyProvider, {
+          readOnly: false,
+          children: createElement(WorldOpsOverviewBlock),
+        })
       );
     });
 
@@ -553,8 +580,6 @@ describe('EVENT2-D: Mothership UI, EventMissionDialog, Clickable Banners, Map Ch
     const vssFleets = nextPilot.fleets?.ally ?? [];
     expect(vssFleets.length).toBeGreaterThan(0);
     expect(picker?.textContent).toContain(vssFleets[0].name);
-    expect(
-      picker?.textContent?.includes('ngày') || picker?.textContent?.includes('Tại chỗ')
-    ).toBe(true);
+    expect(picker?.textContent ?? '').toMatch(/ngày|Tại chỗ/);
   });
 });
