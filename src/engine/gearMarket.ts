@@ -23,6 +23,10 @@ import type {
   WorldOpFaction,
 } from '../types/game';
 import { getBaseGarrisonCap } from './baseEconomy';
+import {
+  applyShoppingMonthDiscount,
+  getShoppingMonthDiscountPct,
+} from './baseEvents';
 import { getSecurityBand } from './baseLife';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
@@ -786,7 +790,11 @@ export function computeGearMarketUnitPrice(
     { level: safeLv, hp, shield: 0 },
     baseLifeCfg.production
   ).cr;
-  const saleMult = node ? getGearSaleMult(node) : 1;
+  const saleMult = node
+    ? getGearSaleMult(
+        life?.effectRows ? { ...node, effectRows: life.effectRows } : node
+      )
+    : 1;
 
   const stats =
     overrides?.stockOverride !== undefined && overrides?.gapOverride !== undefined
@@ -1922,31 +1930,57 @@ export function buyGear(
     return { ok: false, reason: quote.reason ?? 'invalid_quote', pilot, quote };
   }
 
-  const availableFunds = getBuyerFunds(pilot, buyer, toSectorId, quote.faction);
-  if (availableFunds < quote.invoiceTotalCr) {
-    return { ok: false, reason: 'insufficient_funds', pilot, quote };
-  }
-
   const safeDay = Math.max(
     0,
     Math.floor(opts?.day ?? pilot.worldClock?.worldDay ?? 0)
   );
+  const discountCheck = getShoppingMonthDiscountPct(
+    pilot,
+    fromSectorId,
+    buyer,
+    safeDay,
+    adminConfig,
+    { buyerSectorId: buyer === 'base' ? toSectorId : undefined }
+  );
+  const previewDiscountCr = discountCheck.eligible
+    ? Math.max(0, Math.round((quote.gearSubtotalCr * discountCheck.discountPct) / 100))
+    : 0;
+  const effectiveInvoiceCr = Math.max(0, quote.invoiceTotalCr - previewDiscountCr);
+
+  const availableFunds = getBuyerFunds(pilot, buyer, toSectorId, quote.faction);
+  if (availableFunds < effectiveInvoiceCr) {
+    return { ok: false, reason: 'insufficient_funds', pilot, quote };
+  }
+
   const nationCfg = sanitizeNationConfig(adminConfig?.nation);
   const baseLifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
   const gmCfg = sanitizeGearMarketConfig(adminConfig?.gearMarket);
   const daysPerMonth = Math.max(1, Math.floor(adminConfig?.worldTime?.daysPerMonth ?? 30));
   const safeMonth = Math.max(1, Math.floor(safeDay / daysPerMonth) + 1);
 
-  // 1. Deduct buyer funds
+  // 1. Deduct buyer funds (after Tháng mua sắm discount if eligible)
   let nextPilot = deductBuyerFunds(
     pilot,
     buyer,
     toSectorId,
     quote.faction,
-    quote.invoiceTotalCr,
+    effectiveInvoiceCr,
     safeDay,
     adminConfig
   );
+
+  if (previewDiscountCr > 0) {
+    const discApplied = applyShoppingMonthDiscount(
+      nextPilot,
+      fromSectorId,
+      buyer,
+      quote.gearSubtotalCr,
+      safeDay,
+      adminConfig,
+      { buyerSectorId: buyer === 'base' ? toSectorId : undefined }
+    );
+    nextPilot = discApplied.pilot;
+  }
 
   // 2. Deduct purchased GEAR from seller kho & patrol escorts from seller patrol row
   const sellerBs = nextPilot.baseStates[fromSectorId];

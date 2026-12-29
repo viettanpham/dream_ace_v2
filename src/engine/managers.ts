@@ -265,7 +265,9 @@ export function refreshManagerCandidates(
   managers: PilotManagersState | undefined,
   month: number,
   rawNationCfg?: Partial<NationConfig> | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  extraCandidates = 0,
+  candidateChanceBonusPct = 0
 ): PilotManagersState {
   const cfg = sanitizeNationConfig(rawNationCfg);
   const base = managers
@@ -277,7 +279,12 @@ export function refreshManagerCandidates(
       }
     : createEmptyManagersState(month);
 
-  const count = Math.max(0, Math.floor(cfg.managers.candidatesPerMonth));
+  const baseCount = Math.max(0, Math.floor(cfg.managers.candidatesPerMonth));
+  const totalPct = Math.max(0, candidateChanceBonusPct + extraCandidates);
+  const count = Math.max(
+    0,
+    Math.round(baseCount * (1 + totalPct / 100))
+  );
   const pool: string[] = [];
   for (const char of getVssManagers()) {
     const entry = base.byId[char.id];
@@ -1028,7 +1035,33 @@ export function runMonthlyManagersTick(
 
   // 3) Refresh monthly candidate pool when HR switch is ON
   if (cfg.switches.hr) {
-    managers = refreshManagerCandidates(managers, nextMonth, cfg, rng);
+    let extraCandidates = 0;
+    let candidateChanceBonusPct = 0;
+    const seenNationCandidateEvents = new Set<string>();
+    for (const node of getMapNodes()) {
+      if (getSectorFaction(pilot, node.id) !== 'allied') continue;
+      const rows = pilot.baseStates?.[node.id]?.life?.effectRows;
+      if (!Array.isArray(rows)) continue;
+      for (const row of rows) {
+        if (row.key === 'candidateCount' && Number.isFinite(row.value)) {
+          extraCandidates += row.value;
+        } else if (row.key === 'candidateChance' && Number.isFinite(row.value)) {
+          const dedupKey = row.src || 'event';
+          if (!seenNationCandidateEvents.has(dedupKey)) {
+            seenNationCandidateEvents.add(dedupKey);
+            candidateChanceBonusPct += row.value;
+          }
+        }
+      }
+    }
+    managers = refreshManagerCandidates(
+      managers,
+      nextMonth,
+      cfg,
+      rng,
+      extraCandidates,
+      candidateChanceBonusPct
+    );
   }
 
   // 4) Auto-assign empty seats greedily (highest total need first; reserve first, else hire candidate)

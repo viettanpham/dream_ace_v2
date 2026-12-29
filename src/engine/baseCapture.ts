@@ -17,6 +17,7 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { onBaseFactionChanged } from './baseBuffs';
+import { onBaseCapturedOrLostForEvents } from './event3';
 import { relocateMothershipOnHostCaptured } from './fleetEvents';
 import { onNationBuffsBaseOwnerChange } from './nationBuffs';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
@@ -573,6 +574,23 @@ export function applyBaseOwnerChange(
         ...(opts?.baseLifeCfg ? { baseLife: opts.baseLifeCfg as never } : {}),
       }
     ).pilot;
+  }
+
+  // EVENT3-ALL: Capture/loss nation events (Mừng chiến thắng, Quốc tang, Ủng hộ tiền tuyến)
+  const ev3Res = onBaseCapturedOrLostForEvents(
+    nextPilot,
+    sectorId,
+    newFaction,
+    prevFaction,
+    safeDay,
+    {
+      ...(opts?.baseLifeCfg ? { baseLife: opts.baseLifeCfg as never } : {}),
+      ...(opts?.nationCfg ? { nation: opts.nationCfg as never } : {}),
+    }
+  );
+  nextPilot = ev3Res.pilot;
+  if (ev3Res.news.length > 0) {
+    emittedNews.push(...ev3Res.news);
   }
 
   return {

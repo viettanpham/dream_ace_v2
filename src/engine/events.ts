@@ -1,11 +1,15 @@
 import {
   cloneDefaultEventCaps,
   cloneDefaultEvents,
+  cloneDefaultEventScales,
+  cloneDefaultEventSystemConfig,
   DEFAULT_EVENT_CAP_MAX_PCT,
   DEFAULT_EVENT_CAP_MIN_PCT,
   DEFAULT_EVENT_TIMEZONE,
   EVENT_ICON_ID_SET,
   EVENT_MODIFIER_TARGETS,
+  EVENT3_QUOC_KHANH_ID,
+  SYS_EVENT_NATIONAL_SUPPORT_ID,
 } from '../data/events';
 import type {
   AdminConfig,
@@ -13,23 +17,56 @@ import type {
   BattleRewardBonusLine,
   BattleRewardBonusTotals,
   CombatSide,
+  EventCalendarRule,
   EventCapRule,
   EventDuration,
+  EventFactionScope,
+  EventInstance,
+  EventLayer,
   EventModifier,
   EventModifierSide,
   EventModifierTarget,
+  EventScaleDef,
   EventScope,
+  EventSystemConfig,
+  EventTriggerKind,
   GameEvent,
   Language,
+  NationPolicyEffect,
   PilotAccount,
   PilotEventStateEntry,
+  WorldTimeConfig,
 } from '../types/game';
-import { buildStarterSupportEvent } from './starterSupport';
+import { buildStarterSupportEvent, SYS_STARTER_SUPPORT_EVENT_ID } from './starterSupport';
 import { getEffectiveStarterSupportWorldLevel } from './worldLevel';
 import { sanitizeWorldTimeConfig } from './migration';
 
 const VALID_TARGETS = new Set<string>(EVENT_MODIFIER_TARGETS);
 const VALID_SIDES = new Set<string>(['player', 'enemy', 'both']);
+const VALID_LAYERS = new Set<string>(['world', 'nation', 'base']);
+const VALID_FACTIONS = new Set<string>(['both', 'allied', 'hostile']);
+const VALID_TRIGGERS = new Set<string>([
+  'calendar',
+  'auto',
+  'random',
+  'paid',
+  'card',
+  'council',
+]);
+const FORBIDDEN_NATION_BASE_MOD_TARGETS = new Set<string>([
+  'damage',
+  'def',
+  'hp',
+  'shield',
+  'spRegen',
+  'critRate',
+]);
+const FORBIDDEN_NATION_BASE_EFFECT_KEYS = new Set<string>([
+  'atkPctAssault',
+  'defPctOwnBases',
+  'defPct',
+  'shieldPctBoth',
+]);
 const WEEK_MINUTES = 7 * 1440;
 
 export type EventQuerySide = 'player' | 'enemy';
@@ -44,17 +81,23 @@ export interface EventEvalContext {
         Partial<
           Pick<
             PilotAccount,
-            'baseStates' | 'worldClock' | 'gears' | 'activeGearId'
+            'baseStates' | 'worldClock' | 'gears' | 'activeGearId' | 'eventInstances'
           >
         >)
     | null;
   adminConfig?:
     | (Pick<AdminConfig, 'events' | 'eventCaps' | 'eventTimezone'> &
-        Partial<Pick<AdminConfig, 'threat' | 'worldTime' | 'starterSupport'>>)
+        Partial<
+          Pick<
+            AdminConfig,
+            'threat' | 'worldTime' | 'starterSupport' | 'eventScales' | 'eventSystem'
+          >
+        >)
     | null;
   battleKind?: BattleKind;
   sectorId?: string | null;
   regionId?: string | null;
+  faction?: 'allied' | 'hostile';
   nowMs?: number;
   worldDay?: number;
   won?: boolean;
@@ -287,6 +330,213 @@ function sanitizeEventModifier(raw: unknown): EventModifier | null {
   };
 }
 
+export function getEventLayer(ev: Pick<GameEvent, 'id' | 'layer'>): EventLayer {
+  if (ev.layer && VALID_LAYERS.has(ev.layer)) return ev.layer;
+  if (
+    ev.id === SYS_EVENT_NATIONAL_SUPPORT_ID ||
+    ev.id === SYS_STARTER_SUPPORT_EVENT_ID
+  ) {
+    return 'nation';
+  }
+  return 'world';
+}
+
+export function getEventFaction(
+  ev: Pick<GameEvent, 'faction'>
+): EventFactionScope {
+  if (ev.faction && VALID_FACTIONS.has(ev.faction)) return ev.faction;
+  return 'both';
+}
+
+export function getEventTrigger(
+  ev: Pick<GameEvent, 'trigger'>
+): EventTriggerKind {
+  if (ev.trigger && VALID_TRIGGERS.has(ev.trigger)) return ev.trigger;
+  return 'calendar';
+}
+
+export function sanitizeEventScales(raw: unknown): EventScaleDef[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return cloneDefaultEventScales();
+  }
+  const seen = new Set<string>();
+  const out: EventScaleDef[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const nameVi =
+      typeof rec.nameVi === 'string' && rec.nameVi.trim()
+        ? rec.nameVi.trim()
+        : id;
+    const nameEn =
+      typeof rec.nameEn === 'string' && rec.nameEn.trim()
+        ? rec.nameEn.trim()
+        : nameVi;
+    const effectMult =
+      typeof rec.effectMult === 'number' && Number.isFinite(rec.effectMult)
+        ? Math.max(0, rec.effectMult)
+        : 1;
+    const feeMult =
+      typeof rec.feeMult === 'number' && Number.isFinite(rec.feeMult)
+        ? Math.max(0, rec.feeMult)
+        : 1;
+    out.push({ id, nameVi, nameEn, effectMult, feeMult });
+  }
+  return out.length > 0 ? out : cloneDefaultEventScales();
+}
+
+export function sanitizeEventSystemConfig(raw: unknown): EventSystemConfig {
+  const def = cloneDefaultEventSystemConfig();
+  if (!raw || typeof raw !== 'object') return def;
+  const rec = raw as Record<string, unknown>;
+  const num = (v: unknown, fb: number, min = 0): number => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
+    return Math.max(min, v);
+  };
+  const int = (v: unknown, fb: number, min = 0): number => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
+    return Math.max(min, Math.floor(v));
+  };
+  return {
+    enabled: typeof rec.enabled === 'boolean' ? rec.enabled : def.enabled,
+    councilIntervalMonths: int(rec.councilIntervalMonths, def.councilIntervalMonths, 1),
+    councilScandalEndFundPct: num(rec.councilScandalEndFundPct, def.councilScandalEndFundPct, 0),
+    aiMaxScaleFundPct: num(rec.aiMaxScaleFundPct, def.aiMaxScaleFundPct, 0),
+    frontlineLossThreshold: int(rec.frontlineLossThreshold, def.frontlineLossThreshold, 1),
+    baseEventChancePct: num(rec.baseEventChancePct, def.baseEventChancePct, 0),
+    baseEventCardDeadlineDays: int(rec.baseEventCardDeadlineDays, def.baseEventCardDeadlineDays, 1),
+    baseAutoFundMonthsUpkeep: num(rec.baseAutoFundMonthsUpkeep, def.baseAutoFundMonthsUpkeep, 0),
+    festivalPeoplePerCr: num(rec.festivalPeoplePerCr, def.festivalPeoplePerCr, 1),
+    medicinePeoplePerCr: num(rec.medicinePeoplePerCr, def.medicinePeoplePerCr, 1),
+    spyExchangeCr: int(rec.spyExchangeCr, def.spyExchangeCr, 0),
+    spyInterrogateIntelLevel: int(rec.spyInterrogateIntelLevel, def.spyInterrogateIntelLevel, 1),
+    spyInterrogateDays: int(rec.spyInterrogateDays, def.spyInterrogateDays, 1),
+    securityMonthBaseFee: int(rec.securityMonthBaseFee, def.securityMonthBaseFee, 0),
+    securityMonthStationedFee: int(rec.securityMonthStationedFee, def.securityMonthStationedFee, 0),
+    securityMonthEliteFee: int(rec.securityMonthEliteFee, def.securityMonthEliteFee, 0),
+    securityMonthExtendDays: int(rec.securityMonthExtendDays, def.securityMonthExtendDays, 0),
+    shoppingMonthFundMinNormal: int(rec.shoppingMonthFundMinNormal, def.shoppingMonthFundMinNormal, 0),
+    shoppingMonthFundMinBig: int(rec.shoppingMonthFundMinBig, def.shoppingMonthFundMinBig, 0),
+    shoppingMonthFundMinHuge: int(rec.shoppingMonthFundMinHuge, def.shoppingMonthFundMinHuge, 0),
+    quocKhanhMonth: Math.max(1, Math.min(12, int(rec.quocKhanhMonth, def.quocKhanhMonth, 1))),
+  };
+}
+
+export function resolveEventScale(
+  scaleId: string | undefined,
+  scales?: readonly EventScaleDef[] | null
+): EventScaleDef {
+  const list =
+    Array.isArray(scales) && scales.length > 0
+      ? scales
+      : cloneDefaultEventScales();
+  if (scaleId) {
+    const found = list.find((s) => s.id === scaleId);
+    if (found) return found;
+  }
+  return list.find((s) => s.id === 'normal') ?? list[0];
+}
+
+/**
+ * AI picks the largest scale whose fee <= maxPct% of the paying fund, else normal.
+ */
+export function pickAiEventScale(
+  baseFeeCr: number,
+  payingFundCr: number,
+  scales?: readonly EventScaleDef[] | null,
+  maxPct = 10
+): EventScaleDef {
+  const list =
+    Array.isArray(scales) && scales.length > 0
+      ? scales
+      : cloneDefaultEventScales();
+  const safeBase = Math.max(0, Number.isFinite(baseFeeCr) ? baseFeeCr : 0);
+  const safeFund = Math.max(0, Number.isFinite(payingFundCr) ? payingFundCr : 0);
+  const budget = (safeFund * Math.max(0, maxPct)) / 100;
+  const sortedDesc = [...list].sort((a, b) => b.feeMult - a.feeMult);
+  for (const sc of sortedDesc) {
+    if (safeBase * sc.feeMult <= budget) {
+      return sc;
+    }
+  }
+  return list.find((s) => s.id === 'normal') ?? list[0];
+}
+
+/**
+ * Scales baseEffects by scale.effectMult.
+ * Duration and stationedExtendDays (+30) never scale; patrolFreqMult scales 1 + (v - 1) * mult (x2 -> x3 -> x4).
+ */
+export function scaleEventEffects(
+  baseEffects: readonly NationPolicyEffect[] | undefined,
+  scale?: EventScaleDef | null
+): NationPolicyEffect[] {
+  if (!Array.isArray(baseEffects) || baseEffects.length === 0) return [];
+  const mult = scale && Number.isFinite(scale.effectMult) ? scale.effectMult : 1;
+  return baseEffects.map((eff) => {
+    if (eff.key === 'stationedExtendDays') {
+      return { key: eff.key, value: eff.value };
+    }
+    if (eff.key === 'patrolFreqMult') {
+      const scaled = 1 + (eff.value - 1) * mult;
+      return { key: eff.key, value: Math.round(scaled * 1000) / 1000 };
+    }
+    const scaled = eff.value * mult;
+    return { key: eff.key, value: Math.round(scaled * 1000) / 1000 };
+  });
+}
+
+function sanitizeBaseEffectsList(
+  raw: unknown,
+  layer: EventLayer
+): NationPolicyEffect[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: NationPolicyEffect[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const key = typeof rec.key === 'string' ? rec.key.trim() : '';
+    const value =
+      typeof rec.value === 'number' && Number.isFinite(rec.value)
+        ? rec.value
+        : null;
+    if (!key || value === null) continue;
+    if (
+      (layer === 'nation' || layer === 'base') &&
+      FORBIDDEN_NATION_BASE_EFFECT_KEYS.has(key)
+    ) {
+      continue;
+    }
+    out.push({ key, value: Object.is(value, -0) ? 0 : value });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function sanitizeCalendarRule(raw: unknown): EventCalendarRule | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Record<string, unknown>;
+  const month =
+    typeof rec.month === 'number' && Number.isFinite(rec.month)
+      ? Math.max(1, Math.min(12, Math.floor(rec.month)))
+      : null;
+  if (month === null) return undefined;
+  const fromDay =
+    typeof rec.fromDay === 'number' && Number.isFinite(rec.fromDay)
+      ? Math.max(1, Math.floor(rec.fromDay))
+      : undefined;
+  const toDay =
+    typeof rec.toDay === 'number' && Number.isFinite(rec.toDay)
+      ? Math.max(1, Math.floor(rec.toDay))
+      : undefined;
+  return {
+    month,
+    ...(fromDay !== undefined ? { fromDay } : {}),
+    ...(toDay !== undefined ? { toDay } : {}),
+  };
+}
+
 export function sanitizeGameEvent(raw: unknown): GameEvent | null {
   if (!raw || typeof raw !== 'object') return null;
   const rec = raw as Record<string, unknown>;
@@ -306,11 +556,31 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     typeof rec.iconId === 'string' && EVENT_ICON_ID_SET.has(rec.iconId)
       ? rec.iconId
       : 'EV10';
-  const modifiers = Array.isArray(rec.modifiers)
+  const layer: EventLayer =
+    typeof rec.layer === 'string' && VALID_LAYERS.has(rec.layer)
+      ? (rec.layer as EventLayer)
+      : id === SYS_EVENT_NATIONAL_SUPPORT_ID || id === SYS_STARTER_SUPPORT_EVENT_ID
+        ? 'nation'
+        : 'world';
+  const faction: EventFactionScope =
+    typeof rec.faction === 'string' && VALID_FACTIONS.has(rec.faction)
+      ? (rec.faction as EventFactionScope)
+      : 'both';
+  const trigger: EventTriggerKind | undefined =
+    typeof rec.trigger === 'string' && VALID_TRIGGERS.has(rec.trigger)
+      ? (rec.trigger as EventTriggerKind)
+      : undefined;
+  const rawModifiers = Array.isArray(rec.modifiers)
     ? rec.modifiers
         .map(sanitizeEventModifier)
         .filter((m): m is EventModifier => m !== null)
     : [];
+  const modifiers =
+    layer === 'nation' || layer === 'base'
+      ? rawModifiers.filter((m) => !FORBIDDEN_NATION_BASE_MOD_TARGETS.has(m.target))
+      : rawModifiers;
+  const baseEffects = sanitizeBaseEffectsList(rec.baseEffects, layer);
+  const calendar = sanitizeCalendarRule(rec.calendar);
   const createdBy: 'sys' | 'mods' = rec.createdBy === 'sys' ? 'sys' : 'mods';
   const priority =
     typeof rec.priority === 'number' && Number.isFinite(rec.priority)
@@ -322,6 +592,35 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
       ? Math.max(0, Math.min(999_999_999, rec.startAfterMonths))
       : 0;
   const startAfterMonths = Object.is(rawStartAfter, -0) ? 0 : rawStartAfter;
+  const optNonNegNum = (v: unknown): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+    const c = Math.max(0, v);
+    return Object.is(c, -0) ? 0 : c;
+  };
+  const optNonNegInt = (v: unknown): number | undefined => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+    return Math.max(0, Math.floor(v));
+  };
+  const durationMonths = optNonNegNum(rec.durationMonths);
+  const durationDays = optNonNegInt(rec.durationDays);
+  const chancePerMonth = optNonNegNum(rec.chancePerMonth);
+  const chancePerYear = optNonNegNum(rec.chancePerYear);
+  const feeCr = optNonNegInt(rec.feeCr);
+  const cooldownMonths = optNonNegNum(rec.cooldownMonths);
+  const repeatPenaltyDays = optNonNegInt(rec.repeatPenaltyDays);
+  const weight = optNonNegNum(rec.weight);
+  const polarity: 'good' | 'bad' | 'neutral' | undefined =
+    rec.polarity === 'good' || rec.polarity === 'bad' || rec.polarity === 'neutral'
+      ? rec.polarity
+      : undefined;
+  const radiusHops = optNonNegInt(rec.radiusHops);
+  const frontOnly = rec.frontOnly === true ? true : undefined;
+  const needsBuildingId =
+    typeof rec.needsBuildingId === 'string' && rec.needsBuildingId.trim()
+      ? rec.needsBuildingId.trim()
+      : undefined;
+  const peoplePerCr = optNonNegNum(rec.peoplePerCr);
+
   return {
     id,
     nameVi,
@@ -340,6 +639,24 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     priority,
     winOnly: rec.winOnly === true,
     startAfterMonths,
+    layer,
+    faction,
+    ...(trigger !== undefined ? { trigger } : {}),
+    ...(baseEffects !== undefined ? { baseEffects } : {}),
+    ...(calendar !== undefined ? { calendar } : {}),
+    ...(durationMonths !== undefined ? { durationMonths } : {}),
+    ...(durationDays !== undefined ? { durationDays } : {}),
+    ...(chancePerMonth !== undefined ? { chancePerMonth } : {}),
+    ...(chancePerYear !== undefined ? { chancePerYear } : {}),
+    ...(feeCr !== undefined ? { feeCr } : {}),
+    ...(cooldownMonths !== undefined ? { cooldownMonths } : {}),
+    ...(repeatPenaltyDays !== undefined ? { repeatPenaltyDays } : {}),
+    ...(weight !== undefined ? { weight } : {}),
+    ...(polarity !== undefined ? { polarity } : {}),
+    ...(radiusHops !== undefined ? { radiusHops } : {}),
+    ...(frontOnly !== undefined ? { frontOnly } : {}),
+    ...(needsBuildingId !== undefined ? { needsBuildingId } : {}),
+    ...(peoplePerCr !== undefined ? { peoplePerCr } : {}),
   };
 }
 
@@ -356,6 +673,137 @@ export function sanitizeGameEvents(raw: unknown): GameEvent[] {
     out.push(clean);
   }
   return out;
+}
+
+export function sanitizeEventInstances(
+  raw: unknown
+): EventInstance[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: EventInstance[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const id = typeof rec.id === 'string' ? rec.id.trim() : '';
+    const rowId = typeof rec.rowId === 'string' ? rec.rowId.trim() : '';
+    const layer =
+      typeof rec.layer === 'string' && VALID_LAYERS.has(rec.layer)
+        ? (rec.layer as EventLayer)
+        : null;
+    const faction =
+      typeof rec.faction === 'string' && VALID_FACTIONS.has(rec.faction)
+        ? (rec.faction as EventFactionScope)
+        : 'both';
+    if (!id || !rowId || !layer || seen.has(id)) continue;
+    if (
+      typeof rec.startDay !== 'number' ||
+      !Number.isFinite(rec.startDay) ||
+      typeof rec.endDay !== 'number' ||
+      !Number.isFinite(rec.endDay)
+    ) {
+      continue;
+    }
+    seen.add(id);
+    const startDay = Math.max(0, Math.floor(rec.startDay));
+    const endDay = Math.max(startDay, Math.floor(rec.endDay));
+    const sectorId =
+      typeof rec.sectorId === 'string' && rec.sectorId.trim()
+        ? rec.sectorId.trim()
+        : undefined;
+    const affectedSectorIds = Array.isArray(rec.affectedSectorIds)
+      ? Array.from(
+          new Set(
+            rec.affectedSectorIds
+              .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+              .map((s) => s.trim())
+          )
+        )
+      : undefined;
+    const scale =
+      typeof rec.scale === 'string' && rec.scale.trim()
+        ? rec.scale.trim()
+        : undefined;
+    const choice =
+      typeof rec.choice === 'string' && rec.choice.trim()
+        ? rec.choice.trim()
+        : undefined;
+    const targetBuildingId =
+      typeof rec.targetBuildingId === 'string' && rec.targetBuildingId.trim()
+        ? rec.targetBuildingId.trim()
+        : undefined;
+    const extendedFleetIds = Array.isArray(rec.extendedFleetIds)
+      ? rec.extendedFleetIds
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          .map((s) => s.trim())
+      : undefined;
+    let meta: Record<string, number | string | boolean> | undefined;
+    if (rec.meta && typeof rec.meta === 'object' && !Array.isArray(rec.meta)) {
+      const m: Record<string, number | string | boolean> = {};
+      for (const [k, v] of Object.entries(rec.meta as Record<string, unknown>)) {
+        if (
+          typeof v === 'string' ||
+          typeof v === 'boolean' ||
+          (typeof v === 'number' && Number.isFinite(v))
+        ) {
+          m[k] = v;
+        }
+      }
+      if (Object.keys(m).length > 0) meta = m;
+    }
+    out.push({
+      id,
+      rowId,
+      layer,
+      faction,
+      ...(sectorId !== undefined ? { sectorId } : {}),
+      ...(affectedSectorIds && affectedSectorIds.length > 0
+        ? { affectedSectorIds }
+        : {}),
+      startDay,
+      endDay,
+      ...(scale !== undefined ? { scale } : {}),
+      ...(choice !== undefined ? { choice } : {}),
+      ...(targetBuildingId !== undefined ? { targetBuildingId } : {}),
+      ...(extendedFleetIds && extendedFleetIds.length > 0
+        ? { extendedFleetIds }
+        : {}),
+      ...(meta !== undefined ? { meta } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+export function sanitizeEventCooldowns(
+  raw: unknown
+): Record<string, number> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k.trim() || typeof v !== 'number' || !Number.isFinite(v)) continue;
+    out[k.trim()] = Math.max(0, Math.floor(v));
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+export function sanitizeEventMonthlyLosses(
+  raw: unknown
+): { month: number; allied: number; hostile: number } | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const rec = raw as Record<string, unknown>;
+  if (typeof rec.month !== 'number' || !Number.isFinite(rec.month)) {
+    return undefined;
+  }
+  return {
+    month: Math.max(0, Math.floor(rec.month)),
+    allied:
+      typeof rec.allied === 'number' && Number.isFinite(rec.allied)
+        ? Math.max(0, Math.floor(rec.allied))
+        : 0,
+    hostile:
+      typeof rec.hostile === 'number' && Number.isFinite(rec.hostile)
+        ? Math.max(0, Math.floor(rec.hostile))
+        : 0,
+  };
 }
 
 export function sanitizePilotEventState(
@@ -381,6 +829,107 @@ export function sanitizePilotEventState(
     if (clean.remainingCombats !== undefined || clean.skipped !== undefined) {
       out[id] = clean;
     }
+  }
+  return out;
+}
+
+/**
+ * Computes the [startDay, endDay) window for a calendar-rule event in the year containing `worldDay`.
+ */
+export function getCalendarEventWindowForYear(
+  ev: Pick<GameEvent, 'id' | 'calendar' | 'durationMonths' | 'durationDays'>,
+  yearIndex: number,
+  daysPerMonth: number,
+  eventSysCfg?: Partial<EventSystemConfig> | null
+): { startDay: number; endDay: number } | null {
+  if (!ev.calendar) return null;
+  const dpm =
+    typeof daysPerMonth === 'number' && Number.isFinite(daysPerMonth) && daysPerMonth > 0
+      ? Math.floor(daysPerMonth)
+      : 30;
+  const safeYear = Math.max(0, Math.floor(yearIndex));
+  const rawMonth =
+    ev.id === EVENT3_QUOC_KHANH_ID &&
+    typeof eventSysCfg?.quocKhanhMonth === 'number' &&
+    Number.isFinite(eventSysCfg.quocKhanhMonth)
+      ? eventSysCfg.quocKhanhMonth
+      : ev.calendar.month;
+  const month = Math.max(1, Math.min(12, Math.floor(rawMonth)));
+  const fromDay = Math.max(1, Math.min(dpm, Math.floor(ev.calendar.fromDay ?? 1)));
+  const yearStartDay = safeYear * 12 * dpm;
+  const startDay = yearStartDay + (month - 1) * dpm + (fromDay - 1);
+  let endDay: number;
+  if (ev.calendar.toDay !== undefined) {
+    const toDay = Math.max(fromDay, Math.min(dpm, Math.floor(ev.calendar.toDay)));
+    endDay = yearStartDay + (month - 1) * dpm + toDay;
+  } else if (ev.durationDays !== undefined && ev.durationDays > 0) {
+    endDay = startDay + Math.floor(ev.durationDays);
+  } else if (ev.durationMonths !== undefined && ev.durationMonths > 0) {
+    endDay = startDay + Math.max(1, Math.round(ev.durationMonths * dpm));
+  } else {
+    endDay = yearStartDay + month * dpm;
+  }
+  return { startDay, endDay };
+}
+
+export function isCalendarEventActiveOnDay(
+  ev: Pick<GameEvent, 'id' | 'calendar' | 'durationMonths' | 'durationDays'>,
+  worldDay: number,
+  daysPerMonth: number,
+  eventSysCfg?: Partial<EventSystemConfig> | null
+): boolean {
+  if (!ev.calendar) return false;
+  const dpm =
+    typeof daysPerMonth === 'number' && Number.isFinite(daysPerMonth) && daysPerMonth > 0
+      ? Math.floor(daysPerMonth)
+      : 30;
+  const safeDay =
+    typeof worldDay === 'number' && Number.isFinite(worldDay) ? Math.max(0, Math.floor(worldDay)) : 0;
+  const yearIndex = Math.floor(safeDay / (12 * dpm));
+  const win = getCalendarEventWindowForYear(ev, yearIndex, dpm, eventSysCfg);
+  if (!win) return false;
+  return safeDay >= win.startDay && safeDay < win.endDay;
+}
+
+/**
+ * Formats an event's exclusive endDay as inclusive end date like "15/01 Năm 4" (vi) / "15/01 Year 4" (en).
+ */
+export function formatEventEndDate(
+  endDay: number,
+  worldTimeCfg?: Partial<WorldTimeConfig> | null,
+  lang: Language = 'vi'
+): string {
+  const dpm = sanitizeWorldTimeConfig(worldTimeCfg).daysPerMonth || 30;
+  const inclusiveDay = Math.max(0, Math.floor(endDay) - 1);
+  const monthIdx = Math.floor(inclusiveDay / dpm);
+  const dayOfMonth = (inclusiveDay % dpm) + 1;
+  const monthOfYear = (monthIdx % 12) + 1;
+  const campaignYear = Math.floor(monthIdx / 12) + 1;
+  const dd = String(dayOfMonth).padStart(2, '0');
+  const mm = String(monthOfYear).padStart(2, '0');
+  return lang === 'en'
+    ? `${dd}/${mm} Year ${campaignYear}`
+    : `${dd}/${mm} Năm ${campaignYear}`;
+}
+
+export function formatEventDescription(
+  template: string,
+  params?: {
+    nationName?: string;
+    baseName?: string;
+    endDateText?: string;
+  }
+): string {
+  if (!template) return '';
+  let out = template;
+  if (params?.nationName !== undefined) {
+    out = out.replace(/<quốc gia>|<nation>/g, params.nationName);
+  }
+  if (params?.baseName !== undefined) {
+    out = out.replace(/<căn cứ>|<base>/g, params.baseName);
+  }
+  if (params?.endDateText !== undefined) {
+    out = out.replace(/<ngày kết thúc>|<end date>/g, params.endDateText);
   }
   return out;
 }
@@ -631,6 +1180,65 @@ export function isEventActive(
     return false;
   }
 
+  // Faction check when caller specifies faction (e.g. 'allied' vs 'hostile').
+  const evFaction = getEventFaction(event);
+  if (
+    state.faction &&
+    evFaction !== 'both' &&
+    evFaction !== state.faction
+  ) {
+    return false;
+  }
+
+  const worldDay =
+    typeof state.worldDay === 'number' && Number.isFinite(state.worldDay)
+      ? state.worldDay
+      : (state.pilot?.worldClock?.worldDay ?? 0);
+  const dpm = sanitizeWorldTimeConfig(
+    state.adminConfig?.worldTime
+  ).daysPerMonth;
+
+  // EVENT3-ALL: calendar-rule events (e.g. chuc_mung_nam_moi, hoa_dang, truong_sinh, quoc_khanh)
+  if (event.calendar) {
+    if (state.adminConfig?.eventSystem?.enabled === false) return false;
+    return isCalendarEventActiveOnDay(
+      event,
+      worldDay,
+      dpm,
+      state.adminConfig?.eventSystem
+    );
+  }
+
+  // EVENT3-ALL: random / auto / paid / card / council events activate only via pilot.eventInstances
+  const trigger = getEventTrigger(event);
+  if (
+    trigger === 'random' ||
+    trigger === 'paid' ||
+    trigger === 'card' ||
+    trigger === 'council' ||
+    (trigger === 'auto' && event.id !== 'sys_enemy_reinforce' && event.id !== SYS_STARTER_SUPPORT_EVENT_ID)
+  ) {
+    if (state.adminConfig?.eventSystem?.enabled === false) return false;
+    const instances = state.pilot?.eventInstances;
+    if (!Array.isArray(instances) || instances.length === 0) return false;
+    const safeDay = Math.max(0, Math.floor(worldDay));
+    return instances.some((inst) => {
+      if (inst.rowId !== event.id) return false;
+      if (safeDay < inst.startDay || safeDay >= inst.endDay) return false;
+      if (state.faction && inst.faction !== 'both' && inst.faction !== state.faction) {
+        return false;
+      }
+      if (inst.layer === 'base') {
+        if (!state.sectorId) return true;
+        return inst.sectorId === state.sectorId;
+      }
+      if (inst.affectedSectorIds && inst.affectedSectorIds.length > 0 && state.sectorId) {
+        return inst.affectedSectorIds.includes(state.sectorId);
+      }
+      return true;
+    });
+  }
+
   const dur = event.duration;
   if (
     dur.kind !== 'worldMonths' &&
@@ -638,13 +1246,6 @@ export function isEventActive(
     Number.isFinite(event.startAfterMonths) &&
     event.startAfterMonths > 0
   ) {
-    const worldDay =
-      typeof state.worldDay === 'number' && Number.isFinite(state.worldDay)
-        ? state.worldDay
-        : (state.pilot?.worldClock?.worldDay ?? 0);
-    const dpm = sanitizeWorldTimeConfig(
-      state.adminConfig?.worldTime
-    ).daysPerMonth;
     if (getEventStartGate(event, worldDay, dpm).waiting) {
       return false;
     }
@@ -677,13 +1278,6 @@ export function isEventActive(
       return remaining > 0;
     }
     case 'worldMonths': {
-      const worldDay =
-        typeof state.worldDay === 'number' && Number.isFinite(state.worldDay)
-          ? state.worldDay
-          : (state.pilot?.worldClock?.worldDay ?? 0);
-      const dpm = sanitizeWorldTimeConfig(
-        state.adminConfig?.worldTime
-      ).daysPerMonth;
       return getWorldMonthsPhase(dur, worldDay, dpm).active;
     }
     default:
@@ -762,11 +1356,36 @@ export function getActiveModifiers(
       contributions: [],
     };
   }
-  const activeEvents = getActiveEvents(ctx, ctx.nowMs);
+  const queryFaction: 'allied' | 'hostile' =
+    ctx.faction ?? (querySide === 'enemy' ? 'hostile' : 'allied');
+  const activeEvents = getActiveEvents({ ...ctx, faction: queryFaction }, ctx.nowMs);
   const contributions: EventModifierContribution[] = [];
   let rawPct = 0;
 
+  const battleKeyForTarget: Record<string, string | undefined> = {
+    exp: 'battleExpPct',
+    credits: 'battleCrPct',
+    wp: 'battleWpPct',
+  };
+  const battleEffectKey = battleKeyForTarget[target];
+  const worldDay =
+    typeof ctx.worldDay === 'number' && Number.isFinite(ctx.worldDay)
+      ? Math.max(0, Math.floor(ctx.worldDay))
+      : Math.max(0, Math.floor(ctx.pilot?.worldClock?.worldDay ?? 0));
+  const instances = ctx.pilot?.eventInstances ?? [];
+  const scales = ctx.adminConfig?.eventScales;
+
   for (const ev of activeEvents) {
+    const layer = getEventLayer(ev);
+    const evFaction = getEventFaction(ev);
+    if (evFaction !== 'both' && evFaction !== queryFaction) continue;
+    if (
+      (layer === 'nation' || layer === 'base') &&
+      FORBIDDEN_NATION_BASE_MOD_TARGETS.has(target)
+    ) {
+      continue;
+    }
+
     let evSum = 0;
     let matched = false;
     for (const mod of ev.modifiers) {
@@ -776,6 +1395,35 @@ export function getActiveModifiers(
       evSum += mod.percent;
       matched = true;
     }
+
+    // EVENT3-ALL: also read battleCrPct / battleWpPct / battleExpPct from baseEffects
+    if (battleEffectKey && Array.isArray(ev.baseEffects) && ev.baseEffects.length > 0) {
+      const trigger = getEventTrigger(ev);
+      if (ev.calendar || trigger === 'calendar') {
+        for (const eff of ev.baseEffects) {
+          if (eff.key !== battleEffectKey || !Number.isFinite(eff.value)) continue;
+          evSum += eff.value;
+          matched = true;
+        }
+      } else {
+        // Instance-driven (e.g. ngay_hoi_viec_lam at a base): apply matching active instances with scale
+        for (const inst of instances) {
+          if (inst.rowId !== ev.id) continue;
+          if (worldDay < inst.startDay || worldDay >= inst.endDay) continue;
+          if (inst.faction !== 'both' && inst.faction !== queryFaction) continue;
+          if (inst.layer === 'base') {
+            if (!ctx.sectorId || inst.sectorId !== ctx.sectorId) continue;
+          }
+          const sc = resolveEventScale(inst.scale, scales);
+          for (const eff of scaleEventEffects(ev.baseEffects, sc)) {
+            if (eff.key !== battleEffectKey || !Number.isFinite(eff.value)) continue;
+            evSum += eff.value;
+            matched = true;
+          }
+        }
+      }
+    }
+
     if (matched && evSum !== 0) {
       rawPct += evSum;
       contributions.push({

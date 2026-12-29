@@ -598,7 +598,40 @@ export function computeBaseLifeMonthlyWarPoints(
   const baseWp = Math.max(0, sector.monthlyWarPoints);
   const safeMult = typeof mult === 'number' && Number.isFinite(mult) ? Math.max(0, mult) : 0;
   if (baseWp <= 0 || safeMult <= 0) return 0;
-  const raw = baseWp * safeMult * computeBaseLifeIncomeScale(sector, state, cfg);
+  // EVENT3-ALL: read baseWpIncomePct from life.effectRows while avoiding double-counting event incomePct on WP
+  const effectRows = state.life?.effectRows;
+  let baseWpIncomePct = 0;
+  let eventIncomePct = 0;
+  if (Array.isArray(effectRows) && effectRows.length > 0) {
+    for (const r of effectRows) {
+      if (r.key === 'baseWpIncomePct' && Number.isFinite(r.value)) {
+        baseWpIncomePct += r.value;
+      } else if (
+        r.key === 'incomePct' &&
+        r.src.startsWith('event:') &&
+        Number.isFinite(r.value)
+      ) {
+        eventIncomePct += r.value;
+      }
+    }
+  }
+  const wpState =
+    eventIncomePct !== 0 && state.life?.effectRows
+      ? {
+          ...state,
+          life: {
+            ...state.life,
+            effectRows: state.life.effectRows.filter(
+              (r) => !(r.key === 'incomePct' && r.src.startsWith('event:'))
+            ),
+          },
+        }
+      : state;
+  const raw =
+    baseWp *
+    safeMult *
+    computeBaseLifeIncomeScale(sector, wpState, cfg) *
+    Math.max(0, 1 + baseWpIncomePct / 100);
   return Math.max(0, Math.round(raw));
 }
 
@@ -835,7 +868,21 @@ export function computeBaseMonthlyUpkeep(
     buildingUpkeep += Math.round(b.level * ((costL1 * 0.1) / 10));
   }
 
-  return Math.max(0, Math.round(garrisonUpkeep + supportUpkeep + buildingUpkeep));
+  // EVENT3-ALL: apply `upkeep` event effect (e.g. khung_hoang_nang_luong +20%), obeying applyReductionFloor when negative
+  let upkeepEventPct = 0;
+  if (Array.isArray(life.effectRows)) {
+    for (const r of life.effectRows) {
+      if (r.key === 'upkeep' && Number.isFinite(r.value)) {
+        upkeepEventPct += r.value;
+      }
+    }
+  }
+  const rawTotal = Math.max(0, Math.round(garrisonUpkeep + supportUpkeep + buildingUpkeep));
+  if (upkeepEventPct === 0) return rawTotal;
+  if (upkeepEventPct < 0) {
+    return Math.max(0, Math.round(applyReductionFloor(rawTotal, upkeepEventPct)));
+  }
+  return Math.max(0, Math.round(rawTotal * (1 + upkeepEventPct / 100)));
 }
 
 /**
@@ -920,11 +967,29 @@ export function applyMonthlyBaseEconomy(
       ? Math.max(0, Math.round(centralCfg.wp))
       : 0;
 
+  // EVENT3-ALL: apply nationIncome effect (e.g. be_boi_tai_chinh -10%) to nation fund income
+  let nationIncomePct = 0;
+  for (const sector of nodes) {
+    const pre = preTickBaseStates[sector.id];
+    if (pre?.faction !== 'allied' || !pre.life?.effectRows) continue;
+    for (const r of pre.life.effectRows) {
+      if (r.key === 'nationIncome' && Number.isFinite(r.value)) {
+        nationIncomePct += r.value;
+      }
+    }
+    break;
+  }
+  const rawNationEarned = split.nationFundEarned + centralBudgetCr;
+  const effectiveNationEarned =
+    nationIncomePct < 0
+      ? Math.max(0, Math.round(applyReductionFloor(rawNationEarned, nationIncomePct, rawNationBuffsCfg)))
+      : nationIncomePct > 0
+        ? Math.max(0, Math.round(rawNationEarned * (1 + nationIncomePct / 100)))
+        : rawNationEarned;
+
   let nationFund = Math.max(
     0,
-    Math.round(
-      (currentNationFund || 0) + split.nationFundEarned + centralBudgetCr
-    )
+    Math.round((currentNationFund || 0) + effectiveNationEarned)
   );
   const nationFundMonthStart = nationFund;
   let subsidyRemaining = Math.max(0, Math.floor(cfg.economy.subsidyCapPerMonth));

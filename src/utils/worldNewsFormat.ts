@@ -1079,6 +1079,14 @@ export function formatWorldNewsParts(
       }
       break;
     }
+    case 'event3': {
+      body = String(
+        lang === 'en'
+          ? (params.textEn ?? params.textVi ?? '')
+          : (params.textVi ?? params.textEn ?? '')
+      );
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

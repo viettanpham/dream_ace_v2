@@ -9,6 +9,7 @@
     "campaign": "#34d399",
     "baselife": "#2dd4bf",
     "nation": "#818cf8",
+    "events": "#f59e0b",
     "formation": "#818cf8",
     "system": "#94a3b8",
     "display": "#e879f9"
@@ -39,6 +40,7 @@
     "nation-policies": "#2dd4bf",
     "nation-enemy": "#fb7185",
     "nation-fund": "#34d399",
+    "events": "#f59e0b",
     "display": "#e879f9",
     "tools": "#fb923c",
     "system": "#94a3b8",

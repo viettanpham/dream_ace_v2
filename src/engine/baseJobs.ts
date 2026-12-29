@@ -733,6 +733,11 @@ export function getBaseJobsView(
       : moodDefaultMult;
   const taxOutputPct = mods.extra.taxOutputPct ?? 0;
   const industryBonus = mods.extra.industryOutputPct ?? 0;
+  const buildingOutputPct = mods.extra.buildingOutput ?? 0;
+  const buildingOutputMult =
+    buildingOutputPct < 0
+      ? Math.max(0.1, 1 + buildingOutputPct / 100)
+      : Math.max(0, 1 + buildingOutputPct / 100);
 
   const jobsByGroup: Record<BuildingJobGroup, number> = {
     mining: 0,
@@ -783,6 +788,7 @@ export function getBaseJobsView(
       ? (filledByGroup[g] / 1000) *
         jobsCfg.outputPer1000[g] *
         Math.max(0, 1 + groupBonus / 100) *
+        buildingOutputMult *
         outputMult
       : 0;
     const rawTax = output * (rate / 100);
@@ -806,13 +812,23 @@ export function getBaseJobsView(
     ? Math.max(0, Math.floor(rawTaxSum * Math.max(0, 1 + taxOutputPct / 100)))
     : 0;
 
-  const welfareLevelPct = clamp(
+  const eventWelfareOverride =
+    typeof mods.extra.welfareLevel === 'number' &&
+    Number.isFinite(mods.extra.welfareLevel) &&
+    mods.extra.welfareLevel > 0
+      ? mods.extra.welfareLevel
+      : undefined;
+  const baseWelfarePct =
     typeof safeLife.welfareLevelPct === 'number' &&
-      Number.isFinite(safeLife.welfareLevelPct)
+    Number.isFinite(safeLife.welfareLevelPct)
       ? safeLife.welfareLevelPct
-      : 100,
+      : 100;
+  const welfareLevelPct = clamp(
+    eventWelfareOverride !== undefined
+      ? Math.max(baseWelfarePct, eventWelfareOverride)
+      : baseWelfarePct,
     0,
-    jobsCfg.welfare.maxLevelPct
+    Math.max(jobsCfg.welfare.maxLevelPct, eventWelfareOverride ?? 0)
   );
   const welfareCost = alloc.enabled
     ? computeWelfareCost(alloc.unemployed, welfareLevelPct, cfg, 0).totalCost

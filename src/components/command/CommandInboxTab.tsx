@@ -36,8 +36,10 @@ import {
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
 import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
+import { EventInboxCard } from './EventInboxCard';
 import { CouncilOpProposalCard } from './WorldOpsOverviewBlock';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
+import { getEventsCatalog } from '../../engine/event3';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
   safe: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300',
@@ -422,6 +424,36 @@ export function CommandInboxTab({
                       setReasonsById((prev) => ({
                         ...prev,
                         [id]: res.reason!,
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
+
+            if (item.kind === 'base_event' || item.kind === 'nation_event') {
+              return (
+                <EventInboxCard
+                  key={item.id}
+                  item={item}
+                  remainingDays={remainingDays}
+                  isInteractive={isInteractiveDecisions}
+                  cardReason={cardReason}
+                  onResolve={(id, choice) => {
+                    const res = resolveInboxItem(id, choice);
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      const key =
+                        `command.inbox.reason.${res.reason}` as TranslationKey;
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: t(key),
                       }));
                     }
                   }}
@@ -970,6 +1002,39 @@ export function CommandInboxTab({
                   Number.isFinite(item.resolvedDay)
                     ? formatWorldDateFull(item.resolvedDay, worldTimeCfg, lang)
                     : '—';
+
+                if (item.kind === 'base_event' || item.kind === 'nation_event') {
+                  const rowId = String(item.payload?.rowId ?? '');
+                  const row = getEventsCatalog(adminConfig).find(
+                    (e) => e.id === rowId
+                  );
+                  const evName = row
+                    ? lang === 'en'
+                      ? row.nameEn
+                      : row.nameVi
+                    : rowId || item.kind;
+                  const sId = String(item.payload?.sectorId ?? item.sectorId ?? '');
+                  const place = sId
+                    ? ` · ${safeGetSectorDisplayName(lang, sId)}`
+                    : '';
+                  return (
+                    <li
+                      key={item.id}
+                      data-testid={`inbox-closed-row-${item.id}`}
+                      className="py-1.5 text-xs text-slate-300 min-w-0"
+                    >
+                      <div className="px-2 py-1.5 rounded flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="font-semibold text-slate-200 break-words">
+                          {evName}
+                          {place}
+                        </span>
+                        <span className="text-slate-400 font-mono-nums shrink-0">
+                          {statusText} · {resolvedByText} · {resolvedWhenText}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                }
 
                 if (item.kind === 'council_cmdr_share') {
                   const rawPayload =

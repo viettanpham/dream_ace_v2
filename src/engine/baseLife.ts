@@ -158,6 +158,11 @@ import {
   tickGearShipmentsForDay,
 } from './gearMarket';
 import { runDailyCruiseMissileAutoFire } from './cruiseMissile';
+import {
+  getEventSecurityPresenceForMonth,
+  tickMonthlyWorldAndNationEvents,
+} from './event3';
+import { tickBaseEventsForDay } from './baseEvents';
 import type { RaidStrikeResult } from './mapWorld';
 
 registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
@@ -1044,6 +1049,47 @@ export function sanitizeBaseLifeState(
     if (cleanedBusy.length > 0) busyFleets = cleanedBusy;
   }
 
+  const eventFund =
+    typeof src.eventFund === 'number' && Number.isFinite(src.eventFund)
+      ? Math.round(src.eventFund)
+      : undefined;
+  const shoppingDiscountUsedCr =
+    typeof src.shoppingDiscountUsedCr === 'number' &&
+    Number.isFinite(src.shoppingDiscountUsedCr) &&
+    src.shoppingDiscountUsedCr >= 0
+      ? Math.round(src.shoppingDiscountUsedCr)
+      : undefined;
+  let buildingPausedUntil: Record<string, number> | undefined;
+  if (
+    src.buildingPausedUntil &&
+    typeof src.buildingPausedUntil === 'object' &&
+    !Array.isArray(src.buildingPausedUntil)
+  ) {
+    const cleanedPaused: Record<string, number> = {};
+    for (const [k, v] of Object.entries(
+      src.buildingPausedUntil as Record<string, unknown>
+    )) {
+      if (k.trim() && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanedPaused[k.trim()] = Math.floor(v);
+      }
+    }
+    if (Object.keys(cleanedPaused).length > 0) {
+      buildingPausedUntil = cleanedPaused;
+    }
+  }
+  const welfareOverrideUntil =
+    typeof src.welfareOverrideUntil === 'number' &&
+    Number.isFinite(src.welfareOverrideUntil) &&
+    src.welfareOverrideUntil >= 0
+      ? Math.floor(src.welfareOverrideUntil)
+      : undefined;
+  const welfareOverridePct =
+    typeof src.welfareOverridePct === 'number' &&
+    Number.isFinite(src.welfareOverridePct) &&
+    src.welfareOverridePct >= 0
+      ? Math.round(src.welfareOverridePct)
+      : undefined;
+
   return {
     tier,
     pop,
@@ -1084,6 +1130,11 @@ export function sanitizeBaseLifeState(
     ...(socialFundTags !== undefined ? { socialFundTags } : {}),
     ...(busyFleets !== undefined ? { busyFleets } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
+    ...(eventFund !== undefined ? { eventFund } : {}),
+    ...(shoppingDiscountUsedCr !== undefined ? { shoppingDiscountUsedCr } : {}),
+    ...(buildingPausedUntil !== undefined ? { buildingPausedUntil } : {}),
+    ...(welfareOverrideUntil !== undefined ? { welfareOverrideUntil } : {}),
+    ...(welfareOverridePct !== undefined ? { welfareOverridePct } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
     ...(src.localSquad !== undefined
@@ -1430,6 +1481,8 @@ export interface SecurityExtraEffects {
   securityPresencePct?: number;
   pirateUnansweredPct?: number;
   pirateUnansweredPenaltyPct?: number;
+  /** EVENT3-ALL: securityPerDay x active days in the rolled month added directly to presence. */
+  securityEventPoints?: number;
 }
 
 export function isSecurityV2Enabled(
@@ -1616,7 +1669,12 @@ export function computeMonthlySecurityV2Step(params: {
     (extra?.presencePct ?? 0) +
     (extra?.securityPresencePct ?? 0);
   const presenceMult = Math.max(0, 1 + presenceBonusPct / 100);
-  const presence = rawPresence * presenceMult;
+  const eventSecurityPts =
+    typeof extra?.securityEventPoints === 'number' &&
+    Number.isFinite(extra.securityEventPoints)
+      ? extra.securityEventPoints
+      : 0;
+  const presence = rawPresence * presenceMult + eventSecurityPts;
 
   const offsetBonus = -(extra?.securityOffset ?? 0) * 1000;
   const adjacentEnemies = countAdjacentOpposingBases(pilot, sectorId, faction);
@@ -1759,11 +1817,15 @@ export function resolveVssSecurityScore(
 }
 
 function toCompletedBuildingInputs(
-  buildings: readonly BaseLifeBuildingState[]
+  buildings: readonly BaseLifeBuildingState[],
+  pausedUntil?: Record<string, number>
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
     if (b.level <= 0) continue;
+    if (pausedUntil && typeof pausedUntil[b.id] === 'number' && pausedUntil[b.id] > 0) {
+      continue;
+    }
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
   return out;
@@ -2533,7 +2595,8 @@ export function applyMonthlySecurityRollover(
   cfg: BaseLifeConfig,
   day: number,
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
-  explicitMonth?: number
+  explicitMonth?: number,
+  adminConfig?: Partial<AdminConfig> | null
 ): { pilot: PilotAccount; news: WorldNewsEntry[] } {
   if (!cfg.switches.life || !cfg.switches.security || !isSecurityV2Enabled(cfg)) {
     return { pilot, news: [] };
@@ -2585,6 +2648,14 @@ export function applyMonthlySecurityRollover(
         cfg
       );
       const oldBand = getSecurityBand(life.score, cfg);
+      const securityEventPoints = getEventSecurityPresenceForMonth(
+        workingPilot,
+        node.id,
+        faction,
+        (m - 1) * dpm,
+        m * dpm,
+        adminConfig ?? (worldTimeCfg ? { worldTime: worldTimeCfg as WorldTimeConfig } : undefined)
+      );
       const stepRes = computeMonthlySecurityV2Step({
         pilot: workingPilot,
         sectorId: node.id,
@@ -2592,7 +2663,10 @@ export function applyMonthlySecurityRollover(
         baseType: node.baseType,
         life,
         cfg,
-        extra: mods.extra,
+        extra: {
+          ...mods.extra,
+          securityEventPoints,
+        },
       });
       const newBand = getSecurityBand(stepRes.score, cfg);
 
@@ -3422,8 +3496,28 @@ export function runLifeUpdate(
     ...(forceCommitCfg ? { forceCommit: forceCommitCfg as AdminConfig['forceCommit'] } : {}),
   };
 
-  const storyRes = runStorytellerForDay(
+  const event3Res = tickMonthlyWorldAndNationEvents(
     clashRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+  if (event3Res.news.length > 0) {
+    emittedNews.push(...event3Res.news);
+  }
+
+  const baseEventRes = tickBaseEventsForDay(
+    event3Res.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+  if (baseEventRes.news.length > 0) {
+    emittedNews.push(...baseEventRes.news);
+  }
+
+  const storyRes = runStorytellerForDay(
+    baseEventRes.pilot,
     safeDay,
     autoAdminCfg,
     rng

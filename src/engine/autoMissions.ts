@@ -1086,9 +1086,13 @@ export function startAutoMissionRun(
   // 2) VSS Commander GEAR (posted + escort as getCommanderPickOptions; or explicit cmdrPick clamped to avail & total - lead)
   // 3) other fleets (or base first when explicit cmdrPick is given so base fills the rest)
   // 4) base tops up whatever is still missing up to fullBaseCount
+  const patrolGearBonus =
+    ref.kind === 'patrol'
+      ? Math.max(0, Math.round(mods.extra.patrolGearPlus ?? 0))
+      : 0;
   const targetTotal = Math.min(
     battleCeiling,
-    Math.max(fullBaseCount, enemyStart)
+    Math.max(fullBaseCount, enemyStart) + patrolGearBonus
   );
   const baseLeadCfg = Math.max(0, Math.floor(autoCfg.baseLeadGear ?? 1));
   const leadCount = Math.min(baseLeadCfg, fullBaseCount, targetTotal);
@@ -2521,10 +2525,20 @@ export function tickAutoMissionsForDay(
       const orders = sanitizeBaseAutoOrders(bs.autoOrders, autoCfg);
       if (!orders.patrol.on) continue;
 
+      let patrolFreqMult = 1;
+      if (Array.isArray(bs.life.effectRows)) {
+        for (const row of bs.life.effectRows) {
+          if (row.key === 'patrolFreqMult' && Number.isFinite(row.value) && row.value > 0) {
+            patrolFreqMult *= row.value;
+          }
+        }
+      }
+      const effEveryDays = Math.max(1, Math.round(everyDays / Math.max(0.1, patrolFreqMult)));
+
       const due =
         orders.lastAutoPatrolDay !== undefined
-          ? safeDay - orders.lastAutoPatrolDay >= everyDays
-          : safeDay % everyDays === 0;
+          ? safeDay - orders.lastAutoPatrolDay >= effEveryDays
+          : safeDay % effEveryDays === 0;
       if (!due) continue;
 
       const started = startAutoMissionRun(

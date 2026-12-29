@@ -323,6 +323,21 @@ import {
   type BuyGearOptions,
   type BuyGearResult,
 } from '../engine/gearMarket';
+import {
+  payToEndFinancialScandal,
+  startNationEvent,
+  type StartNationEventResult,
+} from '../engine/event3';
+import {
+  applyShoppingMonthDiscount,
+  depositToBaseEventFund,
+  getShoppingMonthDiscountPct,
+  resolveBaseEventCard,
+  startPaidBaseEvent,
+  transferBaseFundToEventFund,
+  type BaseEventCardChoiceId,
+  type StartPaidBaseEventResult,
+} from '../engine/baseEvents';
 import { applyPostBattleGarrisonConsequences } from '../engine/chiVien';
 import {
   FORCE_COMMIT_GROUPS,
@@ -1148,6 +1163,31 @@ interface GameStoreState {
     shipmentId: string,
     fromSectorId: string
   ) => { ok: boolean; reason?: string };
+  startNationEventAction: (
+    rowId: string,
+    scaleId?: string
+  ) => StartNationEventResult;
+  payEndFinancialScandalAction: () => { ok: boolean; costCr: number };
+  startPaidBaseEventAction: (
+    sectorId: string,
+    rowId: string,
+    scaleId?: string,
+    extendFleetIds?: string[]
+  ) => StartPaidBaseEventResult;
+  depositBaseEventFundAction: (
+    sectorId: string,
+    amountCr: number
+  ) => { ok: boolean; reason?: string };
+  transferBaseFundToEventFundAction: (
+    sectorId: string,
+    amountCr: number
+  ) => { ok: boolean; reason?: string };
+  resolveBaseEventCardAction: (
+    sectorId: string,
+    rowId: string,
+    choiceId: BaseEventCardChoiceId,
+    buildingId?: string
+  ) => { ok: boolean; costCr: number };
   allInAttack: (
     eventId: string,
     fromSectorId: string
@@ -5834,6 +5874,103 @@ export const useGameStore = create<GameStoreState>()(
         set({ pilot: nextPilot, hasSaveData: true });
       },
 
+      startNationEventAction: (rowId, scaleId = 'normal') => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = startNationEvent(
+          state.pilot,
+          rowId,
+          scaleId,
+          'allied',
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      payEndFinancialScandalAction: () => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = payToEndFinancialScandal(
+          state.pilot,
+          'allied',
+          worldDay,
+          state.adminConfig
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok, costCr: res.costCr };
+      },
+
+      startPaidBaseEventAction: (
+        sectorId,
+        rowId,
+        scaleId = 'normal',
+        extendFleetIds
+      ) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = startPaidBaseEvent(
+          state.pilot,
+          sectorId,
+          rowId,
+          scaleId,
+          worldDay,
+          state.adminConfig,
+          { extendFleetIds, initiatedBy: 'commander' }
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return res;
+      },
+
+      depositBaseEventFundAction: (sectorId, amountCr) => {
+        const state = get();
+        const res = depositToBaseEventFund(state.pilot, sectorId, amountCr);
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok, reason: res.reason };
+      },
+
+      transferBaseFundToEventFundAction: (sectorId, amountCr) => {
+        const state = get();
+        const res = transferBaseFundToEventFund(state.pilot, sectorId, amountCr);
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok, reason: res.reason };
+      },
+
+      resolveBaseEventCardAction: (sectorId, rowId, choiceId, buildingId) => {
+        const state = get();
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const res = resolveBaseEventCard(
+          state.pilot,
+          sectorId,
+          rowId,
+          choiceId,
+          worldDay,
+          state.adminConfig,
+          { buildingId }
+        );
+        if (res.ok) {
+          soundFx.playConfirm();
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok, costCr: res.costCr };
+      },
+
       setBaseGearPrice: (sectorId, overridePct) => {
         const state = get();
         const nextPilot = setBaseGearPriceOverride(
@@ -6933,7 +7070,21 @@ export const useGameStore = create<GameStoreState>()(
         if (state.pilot.inventory.length >= getBoxCapacity(state.adminConfig)) {
           return { ok: false };
         }
-        if (state.pilot.credits < listing.price) return { ok: false };
+        const worldDay = Math.floor(state.pilot.worldClock.worldDay);
+        const discCheck = getShoppingMonthDiscountPct(
+          state.pilot,
+          undefined,
+          'commander_shop',
+          worldDay,
+          state.adminConfig
+        );
+        const discountedPrice = discCheck.eligible
+          ? Math.max(
+              0,
+              listing.price - Math.round((listing.price * discCheck.discountPct) / 100)
+            )
+          : listing.price;
+        if (state.pilot.credits < discountedPrice) return { ok: false };
 
         // Mark listing as SOLD OUT instead of removing so shop never appears empty/0
         const nextStock = state.shopStock.map((it, i) =>
@@ -6946,15 +7097,27 @@ export const useGameStore = create<GameStoreState>()(
           obtainedAt: Date.now(),
         };
 
+        let nextPilot: PilotAccount = {
+          ...state.pilot,
+          credits: state.pilot.credits - discountedPrice,
+          inventory: [purchasedItem, ...state.pilot.inventory],
+        };
+        if (discCheck.eligible) {
+          nextPilot = applyShoppingMonthDiscount(
+            nextPilot,
+            undefined,
+            'commander_shop',
+            listing.price,
+            worldDay,
+            state.adminConfig
+          ).pilot;
+        }
+
         soundFx.playConfirm();
         set({
           pilot: applyPurchaseTax(
-            {
-              ...state.pilot,
-              credits: state.pilot.credits - listing.price,
-              inventory: [purchasedItem, ...state.pilot.inventory],
-            },
-            listing.price,
+            nextPilot,
+            discountedPrice,
             'commander_shop',
             state.adminConfig
           ).pilot,

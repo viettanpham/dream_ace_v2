@@ -125,6 +125,28 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'civilPromoteChancePct', labelVi: 'Tỉ lệ thăng cấp phi công dân sự', labelEn: 'Civil pilot promote chance', unit: '%', status: 'later' },
   { key: 'transportFleets', labelVi: 'Đoàn vận tải', labelEn: 'Transport fleets', unit: '', status: 'active' },
   { key: 'campCapacityPct', labelVi: 'Sức chứa trại tạm cư', labelEn: 'Temporary camp capacity', unit: '%', status: 'active' },
+  // EVENT3-ALL active + later keys
+  { key: 'battleCrPct', labelVi: 'Credit thắng trận', labelEn: 'Battle Credits', unit: '%', status: 'active' },
+  { key: 'battleWpPct', labelVi: 'WP thắng trận', labelEn: 'Battle WP', unit: '%', status: 'active' },
+  { key: 'battleExpPct', labelVi: 'EXP thắng trận', labelEn: 'Battle EXP', unit: '%', status: 'active' },
+  { key: 'baseWpIncomePct', labelVi: 'WP căn cứ hàng tháng', labelEn: 'Monthly base WP', unit: '%', status: 'active' },
+  { key: 'securityPerDay', labelVi: 'An ninh mỗi ngày', labelEn: 'Security per day', unit: 'điểm', status: 'active' },
+  { key: 'gearSale', labelVi: 'Giá bán GEAR', labelEn: 'GEAR sale price', unit: '%', status: 'active' },
+  { key: 'gearOutput', labelVi: 'Sản lượng GEAR', labelEn: 'GEAR output', unit: '%', status: 'active' },
+  { key: 'upkeep', labelVi: 'Chi phí duy trì', labelEn: 'Maintenance upkeep', unit: '%', status: 'active' },
+  { key: 'donationPct', labelVi: 'Quyên góp quỹ xã hội', labelEn: 'Social fund donations', unit: '%', status: 'active' },
+  { key: 'nationIncome', labelVi: 'Thu nhập quốc gia', labelEn: 'Nation income', unit: '%', status: 'active' },
+  { key: 'buildingOutput', labelVi: 'Sản lượng công trình', labelEn: 'Building output', unit: '%', status: 'active' },
+  { key: 'buyPrice', labelVi: 'Giá mua hàng', labelEn: 'Purchase price', unit: '%', status: 'active' },
+  { key: 'candidateChance', labelVi: 'Tỉ lệ ứng viên mới', labelEn: 'Candidate chance', unit: '%', status: 'active' },
+  { key: 'candidateCount', labelVi: 'Số ứng viên mới', labelEn: 'Candidate count', unit: '%', status: 'active' },
+  { key: 'patrolFreqMult', labelVi: 'Tần suất tuần tra', labelEn: 'Patrol frequency', unit: 'x', status: 'active' },
+  { key: 'patrolGearPlus', labelVi: 'GEAR tuần tra thêm', labelEn: 'Extra patrol GEAR', unit: '', status: 'active' },
+  { key: 'stationedExtendDays', labelVi: 'Gia hạn đồn trú', labelEn: 'Stationed extend', unit: 'ngày', status: 'active' },
+  { key: 'welfareLevel', labelVi: 'Mức an sinh xã hội', labelEn: 'Welfare level', unit: '%', status: 'active' },
+  { key: 'stationedArrival', labelVi: 'Tỉ lệ nhóm đồn trú ghé', labelEn: 'Stationed group arrival', unit: '%', status: 'later' },
+  { key: 'nationFleetChance', labelVi: 'Tỉ lệ hạm đội quốc gia ghé', labelEn: 'Nation fleet visit chance', unit: '%', status: 'later' },
+  { key: 'idleFreelancers', labelVi: 'Phi công tự do nhàn rỗi', labelEn: 'Idle freelancers', unit: '', status: 'later' },
 ];
 
 const EFFECT_KEY_MAP = new Map<string, EffectKeyMeta>(
@@ -234,6 +256,8 @@ export const LOWER_IS_BETTER_EFFECT_KEYS: ReadonlySet<string> = new Set([
   'marketTaxPct',
   'mineCostPct',
   'pirateMult',
+  'upkeep',
+  'buyPrice',
 ]);
 
 export function getEffectPolarity(

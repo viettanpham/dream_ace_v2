@@ -46,13 +46,22 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /**
- * P2-6a ITEM 1 hook: External event multiplier for social fund donations (1 now).
+ * P2-6a ITEM 1 / EVENT3-ALL hook: External event multiplier for social fund donations (1 + sum(donationPct)/100).
  */
 export function getDonationEventMult(
-  _pilot?: Pick<PilotAccount, 'baseStates'> | null,
-  _sectorId?: string
+  pilot?: Pick<PilotAccount, 'baseStates'> | null,
+  sectorId?: string
 ): number {
-  return 1;
+  if (!pilot || !sectorId) return 1;
+  const rows = pilot.baseStates?.[sectorId]?.life?.effectRows;
+  if (!Array.isArray(rows) || rows.length === 0) return 1;
+  let sum = 0;
+  for (const r of rows) {
+    if (r.key === 'donationPct' && Number.isFinite(r.value)) {
+      sum += r.value;
+    }
+  }
+  return Math.max(0, 1 + sum / 100);
 }
 
 export function getCampBuildingDef(

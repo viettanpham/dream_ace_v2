@@ -98,6 +98,7 @@ export type ResidentMoodLifeInput = Pick<
   | 'tax'
   | 'taxAuto'
   | 'welfareLevelPct'
+  | 'welfareOverridePct'
   | 'happiness'
   | 'settled'
   | 'cohorts'
@@ -390,11 +391,24 @@ export function getHappinessView(
   const taxTerm = -excessTax * mood.taxPerPoint;
 
   // Unemployment term * welfare penaltyMultiplier + welfare bonus
-  const welfareLevel =
+  const baseWelfareLevel =
     typeof safeLife.welfareLevelPct === 'number' &&
     Number.isFinite(safeLife.welfareLevelPct)
       ? safeLife.welfareLevelPct
       : 100;
+  const eventWelfareOverride =
+    typeof mods.extra.welfareLevel === 'number' &&
+    Number.isFinite(mods.extra.welfareLevel) &&
+    mods.extra.welfareLevel > 0
+      ? mods.extra.welfareLevel
+      : typeof safeLife.welfareOverridePct === 'number' &&
+          Number.isFinite(safeLife.welfareOverridePct)
+        ? safeLife.welfareOverridePct
+        : undefined;
+  const welfareLevel =
+    eventWelfareOverride !== undefined
+      ? Math.max(baseWelfareLevel, eventWelfareOverride)
+      : baseWelfareLevel;
   const welfareEff = computeWelfareEffect(
     welfareLevel,
     cfg,

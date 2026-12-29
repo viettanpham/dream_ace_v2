@@ -86,6 +86,7 @@ export type AdminThemeTabId =
   | 'campaign'
   | 'baselife'
   | 'nation'
+  | 'events'
   | 'formation'
   | 'system'
   | 'display';
@@ -116,6 +117,7 @@ export type AdminGroupId =
   | 'nation-policies'
   | 'nation-enemy'
   | 'nation-fund'
+  | 'events'
   | 'display'
   | 'tools'
   | 'system'
@@ -307,6 +309,7 @@ export const ADMIN_TAB_META: Record<AdminThemeTabId, AdminTabMetaEntry> = {
   campaign: { icon: Flag, color: getAdminTabColor('campaign') },
   baselife: { icon: Castle, color: getAdminTabColor('baselife') },
   nation: { icon: Landmark, color: getAdminTabColor('nation') },
+  events: { icon: PartyPopper, color: getAdminTabColor('events') },
   formation: { icon: LayoutGrid, color: getAdminTabColor('formation') },
   system: { icon: Wrench, color: getAdminTabColor('system') },
   display: { icon: WandSparkles, color: getAdminTabColor('display') },
@@ -384,6 +387,10 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'nation-fund': {
     color: getAdminGroupColor('nation-fund'),
     icon: Coins,
+  },
+  events: {
+    color: getAdminGroupColor('events'),
+    icon: PartyPopper,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -836,10 +843,38 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.campaignSection.month.title',
     descKey: 'admin.campaignSection.month.desc',
   },
+  'events-settings': {
+    icon: Sliders,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.settings.title',
+    descKey: 'admin.eventsSection.settings.desc',
+  },
+  'events-world': {
+    icon: Globe,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.world.title',
+    descKey: 'admin.eventsSection.world.desc',
+  },
+  'events-nation': {
+    icon: Landmark,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.nation.title',
+    descKey: 'admin.eventsSection.nation.desc',
+  },
+  'events-base': {
+    icon: Castle,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.base.title',
+    descKey: 'admin.eventsSection.base.desc',
+  },
   events: {
     icon: PartyPopper,
-    group: 'world',
-    tab: 'campaign',
+    group: 'events',
+    tab: 'events',
     titleKey: 'admin.events.sectionTitle',
     descKey: 'admin.events.sectionDesc',
   },

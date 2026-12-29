@@ -156,6 +156,9 @@ export function buildStarterSupportEvent(
     duration: { kind: 'untilOff' },
     createdBy: 'sys',
     priority: 90,
+    layer: 'nation',
+    faction: 'allied',
+    trigger: 'auto',
   };
 }
 

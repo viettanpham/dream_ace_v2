@@ -770,6 +770,16 @@ export interface BaseLifeState {
   gearMarketAuto?: boolean;
   /** GEAR-ECON-ALL: Manual % price override set by base government (0/undefined = auto). */
   gearPriceOverridePct?: number;
+  /** EVENT3-ALL: Separate per-base event fund ("Quỹ tổ chức sự kiện"); may go negative. */
+  eventFund?: number;
+  /** EVENT3-ALL: Cumulative discount CR paid from eventFund during active shopping month. */
+  shoppingDiscountUsedCr?: number;
+  /** EVENT3-ALL: World day until which a building is paused by su_co_cong_trinh self-fix. */
+  buildingPausedUntil?: Record<string, number>;
+  /** EVENT3-ALL: World day until which welfare is locked to override pct (dinh_cong). */
+  welfareOverrideUntil?: number;
+  /** EVENT3-ALL: Temporary welfare override % (e.g. 200 during dinh_cong). */
+  welfareOverridePct?: number;
 }
 
 /** P2-7a: Per-base monthly GEAR production summary (optional). */
@@ -913,7 +923,8 @@ export type WorldNewsKind =
   | 'cruise_missile'
   | 'convoy'
   | 'fleet_event'
-  | 'gear_shipment';
+  | 'gear_shipment'
+  | 'event3';
 
 export interface WorldNewsEntry {
   day: number;
@@ -2159,6 +2170,18 @@ export interface PilotAccount {
   activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
   starterEventGranted?: string[];
   eventState?: Record<string, PilotEventStateEntry>;
+  /** EVENT3-ALL: Active/recent 3-layer event instances (world / nation / base). */
+  eventInstances?: EventInstance[];
+  /** EVENT3-ALL: Cooldown tracker mapping key (e.g. faction:rowId or sectorId:rowId) -> last startDay. */
+  eventCooldowns?: Record<string, number>;
+  /** EVENT3-ALL: Bases lost in current world month per faction (for ung_ho_tien_tuyen). */
+  eventMonthlyLosses?: { month: number; allied: number; hostile: number };
+  /** EVENT3-ALL: Last world month index where random world/base events rolled. */
+  eventLastRollMonth?: number;
+  /** EVENT3-ALL: Last world year index where yearly nation events rolled. */
+  eventLastRollYear?: number;
+  /** EVENT3-ALL: Last world month index where council proposed a nation event. */
+  eventLastCouncilMonth?: number;
   nationFund?: number;
   nationWp?: number;
   nationInitApplied?: boolean;
@@ -2709,6 +2732,8 @@ export interface Fleet {
   selfStats?: FleetSelfFightStats;
   /** CMDR-SELF-1: Last campaign day this fleet started a self-fight patrol. */
   lastSelfPatrolDay?: number;
+  /** EVENT3-ALL: Extended stationing day granted by Tháng trị an. */
+  stationedExtendUntil?: number;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
@@ -3322,7 +3347,9 @@ export type NationLedgerKind =
   | 'welfare'
   | 'gear_subsidy'
   | 'gear_market_vat'
-  | 'gear_aid';
+  | 'gear_aid'
+  | 'khuyen_mai'
+  | 'nation_event';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -4735,6 +4762,9 @@ export interface AdminConfig {
   events?: GameEvent[];
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
+  eventScales?: EventScaleDef[];
+  eventSystem?: EventSystemConfig;
+  events3V1?: boolean;
   reinforcements?: ReinforcementsConfig;
   stun?: StunConfig;
   worldTime?: WorldTimeConfig;
@@ -5776,7 +5806,9 @@ export type NationInboxKind =
   | 'council_op'
   | 'council_cmdr_share'
   | 'cmdr_help'
-  | 'gear_aid';
+  | 'gear_aid'
+  | 'base_event'
+  | 'nation_event';
 
 export interface NationSwitchesConfig {
   managers: boolean;
@@ -6416,6 +6448,75 @@ export type EventDuration =
     }
   | { kind: 'untilOff' };
 
+export type EventLayer = 'world' | 'nation' | 'base';
+
+export type EventFactionScope = 'both' | 'allied' | 'hostile';
+
+export type EventTriggerKind =
+  | 'calendar'
+  | 'auto'
+  | 'random'
+  | 'paid'
+  | 'card'
+  | 'council';
+
+export interface EventCalendarRule {
+  /** 1..12 month of year */
+  month: number;
+  /** Optional 1..daysPerMonth inclusive start day (default 1) */
+  fromDay?: number;
+  /** Optional 1..daysPerMonth inclusive end day (default daysPerMonth) */
+  toDay?: number;
+}
+
+export interface EventScaleDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  effectMult: number;
+  feeMult: number;
+}
+
+export interface EventSystemConfig {
+  enabled: boolean;
+  councilIntervalMonths: number;
+  councilScandalEndFundPct: number;
+  aiMaxScaleFundPct: number;
+  frontlineLossThreshold: number;
+  baseEventChancePct: number;
+  baseEventCardDeadlineDays: number;
+  baseAutoFundMonthsUpkeep: number;
+  festivalPeoplePerCr: number;
+  medicinePeoplePerCr: number;
+  spyExchangeCr: number;
+  spyInterrogateIntelLevel: number;
+  spyInterrogateDays: number;
+  securityMonthBaseFee: number;
+  securityMonthStationedFee: number;
+  securityMonthEliteFee: number;
+  securityMonthExtendDays: number;
+  shoppingMonthFundMinNormal: number;
+  shoppingMonthFundMinBig: number;
+  shoppingMonthFundMinHuge: number;
+  quocKhanhMonth: number;
+}
+
+export interface EventInstance {
+  id: string;
+  rowId: string;
+  layer: EventLayer;
+  faction: EventFactionScope;
+  sectorId?: string;
+  affectedSectorIds?: string[];
+  startDay: number;
+  endDay: number;
+  scale?: string;
+  choice?: string;
+  targetBuildingId?: string;
+  extendedFleetIds?: string[];
+  meta?: Record<string, number | string | boolean>;
+}
+
 export interface GameEvent {
   id: string;
   nameVi: string;
@@ -6431,6 +6532,42 @@ export interface GameEvent {
   priority: number;
   winOnly?: boolean;
   startAfterMonths?: number;
+  /** EVENT3-ALL: Event layer (existing rows default 'world'; sys_national_support/starter default 'nation'). */
+  layer?: EventLayer;
+  /** EVENT3-ALL: Faction applicability ('both' | 'allied' | 'hostile'). */
+  faction?: EventFactionScope;
+  /** EVENT3-ALL: Trigger kind. */
+  trigger?: EventTriggerKind;
+  /** EVENT3-ALL: Base/nation/world effect rows routed through baseEffects provider 'event'. */
+  baseEffects?: NationPolicyEffect[];
+  /** EVENT3-ALL: Fixed annual calendar window (month 1..12, optional fromDay..toDay). */
+  calendar?: EventCalendarRule;
+  /** EVENT3-ALL: Duration in game months for random/auto/paid/council events. */
+  durationMonths?: number;
+  /** EVENT3-ALL: Duration in game days (overrides durationMonths when set, e.g. 15 or 30). */
+  durationDays?: number;
+  /** EVENT3-ALL: Monthly random trigger chance % (0..100). */
+  chancePerMonth?: number;
+  /** EVENT3-ALL: Yearly random trigger chance % (0..100). */
+  chancePerYear?: number;
+  /** EVENT3-ALL: Base opening fee in CR (before scale feeMult). */
+  feeCr?: number;
+  /** EVENT3-ALL: Cooldown in game months before same row can start again. */
+  cooldownMonths?: number;
+  /** EVENT3-ALL: Repeat penalty window in days (e.g. 90 days -> fee x2). */
+  repeatPenaltyDays?: number;
+  /** EVENT3-ALL: Selection weight for random base event roll (default 10). */
+  weight?: number;
+  /** EVENT3-ALL: Good/bad polarity for base event weight multipliers. */
+  polarity?: 'good' | 'bad' | 'neutral';
+  /** EVENT3-ALL: Hop radius around center sector (e.g. 2 for mua_thien_thach). */
+  radiusHops?: number;
+  /** EVENT3-ALL: True when baseEffects apply only to frontline bases (e.g. ung_ho_tien_tuyen). */
+  frontOnly?: boolean;
+  /** EVENT3-ALL: Building id required at base to open this paid event (e.g. xuong_che_tao). */
+  needsBuildingId?: string;
+  /** EVENT3-ALL: People per 1 CR for population-scaled fee (e.g. 100 for to_chuc_le_hoi). */
+  peoplePerCr?: number;
 }
 
 export interface EventCapRule {

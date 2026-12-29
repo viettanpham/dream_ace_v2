@@ -42,6 +42,8 @@ import {
 import {
   cloneDefaultEventCaps,
   cloneDefaultEvents,
+  cloneDefaultEventScales,
+  cloneDefaultEventSystemConfig,
   cloneGameEvent,
   DEFAULT_EVENT_TIMEZONE,
   SYS_EVENT_ENEMY_REINFORCE_ID,
@@ -54,6 +56,11 @@ import {
 } from '../data/events';
 import {
   sanitizeEventCaps,
+  sanitizeEventCooldowns,
+  sanitizeEventInstances,
+  sanitizeEventMonthlyLosses,
+  sanitizeEventScales,
+  sanitizeEventSystemConfig,
   sanitizeEventTimezone,
   sanitizeGameEvents,
   sanitizePilotEventState,
@@ -1298,6 +1305,9 @@ export function createDefaultAdminConfig(): AdminConfig {
     events: cloneDefaultEvents(),
     eventCaps: cloneDefaultEventCaps(),
     eventTimezone: DEFAULT_EVENT_TIMEZONE,
+    eventScales: cloneDefaultEventScales(),
+    eventSystem: cloneDefaultEventSystemConfig(),
+    events3V1: true,
     reinforcements: cloneReinforcementsConfig(DEFAULT_REINFORCEMENTS_CONFIG),
     stun: cloneStunConfig(DEFAULT_STUN_CONFIG),
     worldTime: cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG),
@@ -1721,6 +1731,28 @@ export function applyPoliciesV2Migration(
 
 export function sanitizeMerchantEventsV1(raw: unknown): boolean {
   return raw === true;
+}
+
+export function applyEvents3V1Migration(
+  adminConfig: AdminConfig
+): AdminConfig {
+  if (adminConfig.events3V1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const existingIds = new Set(baseEvents.map((ev) => ev.id));
+  const nextEvents = [...baseEvents];
+  for (const tpl of SYS_EVENT_TEMPLATES) {
+    if (existingIds.has(tpl.id)) continue;
+    nextEvents.push(cloneGameEvent(tpl));
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    eventScales: sanitizeEventScales(adminConfig.eventScales),
+    eventSystem: sanitizeEventSystemConfig(adminConfig.eventSystem),
+    events3V1: true,
+  };
 }
 
 export function applyMerchantEventsV1Migration(
@@ -2320,44 +2352,78 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyMerchantEventsV1Migration(
-    applyBannerDefaultsV1Migration(
-      applyEventsMonthV1Migration(
-        applyIntelDefaultsV2Migration(
-          applyIntelBagMigration(
-            applyDefaultSkillMaxV30(
-              applyDefaultSwitchesOn({
-                ...state.adminConfig,
-                events: nextEvents,
-                eventCaps: nextEventCaps,
-                eventTimezone: nextEventTimezone,
-                ui: sanitizeAdminUiConfig(rawAdmin.ui),
-                bannerDefaultsV1: sanitizeBannerDefaultsV1(
-                  rawAdmin.bannerDefaultsV1
-                ),
-                switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-                skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-                intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-                eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
-                merchantEventsV1: sanitizeMerchantEventsV1(
-                  rawAdmin.merchantEventsV1
-                ),
-                wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
-                  rawAdmin.wpWeekMonthsV1
-                ),
-              })
-            ),
-            rawAdmin.prestage
+  const nextAdminWithEvents = applyEvents3V1Migration(
+    applyMerchantEventsV1Migration(
+      applyBannerDefaultsV1Migration(
+        applyEventsMonthV1Migration(
+          applyIntelDefaultsV2Migration(
+            applyIntelBagMigration(
+              applyDefaultSkillMaxV30(
+                applyDefaultSwitchesOn({
+                  ...state.adminConfig,
+                  events: nextEvents,
+                  eventCaps: nextEventCaps,
+                  eventTimezone: nextEventTimezone,
+                  eventScales: sanitizeEventScales(
+                    rawAdmin.eventScales !== undefined
+                      ? rawAdmin.eventScales
+                      : state.adminConfig.eventScales
+                  ),
+                  eventSystem: sanitizeEventSystemConfig(
+                    rawAdmin.eventSystem !== undefined
+                      ? rawAdmin.eventSystem
+                      : state.adminConfig.eventSystem
+                  ),
+                  events3V1:
+                    rawAdmin.events3V1 === true || state.adminConfig.events3V1 === true,
+                  ui: sanitizeAdminUiConfig(rawAdmin.ui),
+                  bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                    rawAdmin.bannerDefaultsV1
+                  ),
+                  switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+                  skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+                  intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+                  eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+                  merchantEventsV1: sanitizeMerchantEventsV1(
+                    rawAdmin.merchantEventsV1
+                  ),
+                  wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
+                    rawAdmin.wpWeekMonthsV1
+                  ),
+                })
+              ),
+              rawAdmin.prestage
+            )
           )
         )
       )
     )
+  );
+  const nextEventInstances = sanitizeEventInstances(
+    rawPilot.eventInstances !== undefined
+      ? rawPilot.eventInstances
+      : state.pilot.eventInstances
+  );
+  const nextEventCooldowns = sanitizeEventCooldowns(
+    rawPilot.eventCooldowns !== undefined
+      ? rawPilot.eventCooldowns
+      : state.pilot.eventCooldowns
+  );
+  const nextEventMonthlyLosses = sanitizeEventMonthlyLosses(
+    rawPilot.eventMonthlyLosses !== undefined
+      ? rawPilot.eventMonthlyLosses
+      : state.pilot.eventMonthlyLosses
   );
   return {
     ...state,
     pilot: {
       ...state.pilot,
       eventState: nextEventState,
+      ...(nextEventInstances !== undefined ? { eventInstances: nextEventInstances } : {}),
+      ...(nextEventCooldowns !== undefined ? { eventCooldowns: nextEventCooldowns } : {}),
+      ...(nextEventMonthlyLosses !== undefined
+        ? { eventMonthlyLosses: nextEventMonthlyLosses }
+        : {}),
     },
     adminConfig: nextAdminWithEvents,
   };
@@ -2676,6 +2742,9 @@ export function sanitizeAdminConfig(
     })(),
     eventCaps: sanitizeEventCaps(rawAdmin.eventCaps),
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
+    eventScales: sanitizeEventScales(rawAdmin.eventScales),
+    eventSystem: sanitizeEventSystemConfig(rawAdmin.eventSystem),
+    events3V1: rawAdmin.events3V1 === true,
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
     stun: sanitizeStunConfig(rawAdmin.stun),
     worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
@@ -3704,6 +3773,34 @@ export function migrateSaveData(
         ? { enemyNationGearPriceOverridePct: sanitizedEnemyNationGearPriceOverridePct }
         : {}),
       eventState: sanitizePilotEventState(rawPilot.eventState),
+      ...(() => {
+        const inst = sanitizeEventInstances(rawPilot.eventInstances);
+        const cd = sanitizeEventCooldowns(rawPilot.eventCooldowns);
+        const ml = sanitizeEventMonthlyLosses(rawPilot.eventMonthlyLosses);
+        const lrm =
+          typeof rawPilot.eventLastRollMonth === 'number' &&
+          Number.isFinite(rawPilot.eventLastRollMonth)
+            ? Math.max(0, Math.floor(rawPilot.eventLastRollMonth))
+            : undefined;
+        const lry =
+          typeof rawPilot.eventLastRollYear === 'number' &&
+          Number.isFinite(rawPilot.eventLastRollYear)
+            ? Math.max(0, Math.floor(rawPilot.eventLastRollYear))
+            : undefined;
+        const lcm =
+          typeof rawPilot.eventLastCouncilMonth === 'number' &&
+          Number.isFinite(rawPilot.eventLastCouncilMonth)
+            ? Math.max(0, Math.floor(rawPilot.eventLastCouncilMonth))
+            : undefined;
+        return {
+          ...(inst !== undefined ? { eventInstances: inst } : {}),
+          ...(cd !== undefined ? { eventCooldowns: cd } : {}),
+          ...(ml !== undefined ? { eventMonthlyLosses: ml } : {}),
+          ...(lrm !== undefined ? { eventLastRollMonth: lrm } : {}),
+          ...(lry !== undefined ? { eventLastRollYear: lry } : {}),
+          ...(lcm !== undefined ? { eventLastCouncilMonth: lcm } : {}),
+        };
+      })(),
       ...(sanitizedNationFund !== undefined
         ? { nationFund: sanitizedNationFund }
         : {}),

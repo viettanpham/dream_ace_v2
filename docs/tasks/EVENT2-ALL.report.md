@@ -1,8 +1,0 @@
-# EVENT2-ALL Report
-- Parts done: ITEM 0 (cleaned docs/tasks), PART A (phan_cong + doan_tiep_te + Admin), PART B (fleetEvents.ts + Mùa cướp biển + allInAttack + Admin), PART C (Tàu mẹ MK I–X both factions + 10 skills), PART D (Mothership frame, MS01/radar, clickable banners + EventMissionDialog, base board card, map chips/convoy marker, Command "Chiến dịch & sự kiện" + fleet picker).
-- Files added: src/engine/supplyConvoys.ts, src/engine/fleetEvents.ts, src/components/admin/FleetEventsAdminBlock.tsx, src/components/EventMissionDialog.tsx, src/engine/__tests__/event2a.test.ts, event2b1.test.ts, event2b2.test.ts, src/components/__tests__/event2Ui.test.tsx.
-- Files changed (engine/data): src/types/game.ts, src/data/skills.json, src/data/skills.ts, src/data/iconCatalog.json, src/engine/worldOps.ts, baseLife.ts, baseMissions.ts, baseCapture.ts, combatInit.ts, combatTargeting.ts, pirates.ts, tradeRoutes.ts, migration.ts, src/store/useGameStore.ts, src/utils/worldNewsFormat.ts.
-- Files changed (UI/i18n/docs): src/App.tsx, src/components/AdminPanel.tsx, admin/NationAdminBlocks.tsx, BattleUnitCard.tsx, BattleScreen.tsx, BattleRadarView.tsx, CaptureBannerWatcher.tsx, base/BaseMissionsTab.tsx, MapView.tsx, command/WorldOpsOverviewBlock.tsx, src/i18n/vi.ts, en.ts, docs/CODEMAP.md.
-- Skipped: none (save version stayed 16 with optional fields; battleVfx.ts & BattleVfxOverlay.tsx untouched; Firebase untouched).
-- Tests: 9 files / 46 tests PASS (event2a 5, event2b1 6, event2b2 6, event2Ui 5, story1a 5, trade1a 5, stun1 4, tangvien1 5, pirates 5); `npx tsc --noEmit` PASS (0 errors).
-NOT checked in a real browser

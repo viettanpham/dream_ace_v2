@@ -38,6 +38,8 @@ import { StarterSupportAdminBlock } from './admin/StarterSupportAdminBlock';
 import { WorldLevelAdminBlock } from './admin/WorldLevelAdminBlock';
 import { RookieBoostAdminBlock } from './admin/RookieBoostAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
+import { EventSettingsAdminBlock } from './admin/EventSettingsAdminBlock';
+import { Event3CatalogAdminBlock } from './admin/Event3CatalogAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
@@ -310,6 +312,7 @@ type AdminTab =
   | 'campaign'
   | 'baselife'
   | 'nation'
+  | 'events'
   | 'formation'
   | 'system';
 
@@ -805,6 +808,12 @@ export function AdminPanel() {
       label: t('admin.tab.nation'),
       icon: ADMIN_TAB_META.nation.icon,
       color: getAdminTabColor('nation'),
+    },
+    {
+      id: 'events',
+      label: t('admin.tab.events'),
+      icon: ADMIN_TAB_META.events.icon,
+      color: getAdminTabColor('events'),
     },
     {
       id: 'formation',
@@ -6035,18 +6044,6 @@ export function AdminPanel() {
                 </AdminSection>
 
                 <AdminSection
-                  id="events"
-                  title={t('admin.events.sectionTitle')}
-                  description={t('admin.events.sectionDesc')}
-                >
-                  <EventsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                    onFlash={flash}
-                  />
-                </AdminSection>
-
-                <AdminSection
                   id="starter-support"
                   title={t('admin.starterSupport.sectionTitle')}
                   description={t('admin.starterSupport.sectionDesc')}
@@ -6716,6 +6713,81 @@ export function AdminPanel() {
                   description={t('admin.muster.desc')}
                 >
                   <MusterAdminBlock />
+                </AdminSection>
+              </AdminGroup>
+            </div>
+          )}
+
+          {/* 6b. EVENTS TAB */}
+          {tab === 'events' && (
+            <div className="space-y-3 min-w-0" data-testid="admin-tab-panel-events">
+              <AdminSectionsToolbar
+                collapseLabel={t('admin.collapseAll')}
+                expandLabel={t('admin.expandAll')}
+              />
+
+              <AdminGroup id="events">
+                <AdminSection
+                  id="events-settings"
+                  title={t('admin.eventsSection.settings.title')}
+                  description={t('admin.eventsSection.settings.desc')}
+                >
+                  <EventSettingsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-world"
+                  title={t('admin.eventsSection.world.title')}
+                  description={t('admin.eventsSection.world.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="world"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-nation"
+                  title={t('admin.eventsSection.nation.title')}
+                  description={t('admin.eventsSection.nation.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="nation"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-base"
+                  title={t('admin.eventsSection.base.title')}
+                  description={t('admin.eventsSection.base.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="base"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events"
+                  title={t('admin.events.sectionTitle')}
+                  description={t('admin.events.sectionDesc')}
+                >
+                  <EventsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
                 </AdminSection>
               </AdminGroup>
             </div>

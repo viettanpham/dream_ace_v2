@@ -5,6 +5,7 @@ import {
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
+  BaseEffectRow,
   BaseFaction,
   BaseLifeBuildingDef,
   BaseLifeConfig,
@@ -49,6 +50,7 @@ export interface ProductionNodeInput {
   id: string;
   baseType: BaseType;
   baseTypeVariant?: string;
+  effectRows?: BaseEffectRow[];
 }
 
 export interface ProductionLaneInput {
@@ -344,7 +346,9 @@ export function computePlannedGearProduction(
 ): number {
   const cfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const catalogMap = getBuildingCatalogMap(cfg);
-  const completedBuildings = (life.buildings ?? []).filter((b) => b.level > 0);
+  const completedBuildings = (life.buildings ?? []).filter(
+    (b) => b.level > 0 && !(life.buildingPausedUntil?.[b.id] && life.buildingPausedUntil[b.id] > 0)
+  );
 
   let staffedGearSum = 0;
   for (const b of completedBuildings) {
@@ -425,7 +429,9 @@ export function computePlannedGearProduction(
     );
     const industryBonusPct =
       (mods.extra.industryOutputPct ?? 0) +
-      (mods.extra['groupOutputPct.industry'] ?? 0);
+      (mods.extra['groupOutputPct.industry'] ?? 0) +
+      (mods.extra.gearOutput ?? 0) +
+      (mods.extra.buildingOutput ?? 0);
     outputMult = Math.max(0, moodMult * Math.max(0, 1 + industryBonusPct / 100));
   }
 
@@ -1066,9 +1072,14 @@ export function applyMonthlyBaseProduction(
       // Remaining surplus is sold
       sold = surplus;
       if (sold > 0) {
+        const saleNodeEffectRows = curPilot.baseStates?.[sectorId]?.life?.effectRows;
         const saleMult = hooks?.saleMult
           ? Math.max(0, hooks.saleMult(node))
-          : getGearSaleMult(node);
+          : getGearSaleMult(
+              saleNodeEffectRows
+                ? { ...node, effectRows: saleNodeEffectRows }
+                : node
+            );
         const unitSaleCr = Math.max(
           0,
           Math.round(((unitCr * prodCfg.saleMultPct) / 100) * saleMult)

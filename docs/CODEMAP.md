@@ -2648,3 +2648,43 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/gearMarketA.test.ts` — GEAR-ECON-ALL PART A 5 tests (warehouse migration/capacity, production routing, pricing/overrides/tax, board/2-hop, buyGear/auto-buy/gear_aid).
 - `src/engine/__tests__/gearMarketB.test.ts` — GEAR-ECON-ALL PART B 5 tests (transport wait/travel/arrival, escort combos/shortfall, VSS 26400/30360 & invoice 470888, daily ambush/`chan_doan_tiep_te`, 50% cargo loss/win).
 - `src/components/__tests__/gearMarketUi.test.tsx` — GEAR-ECON-ALL PART C 5 UI tests (Command Chợ GEAR, shipments/aid, GearBuyDialog, Base Kho GEAR allied/enemy intel, base chips in/out battle).
+
+- `src/types/game.ts` — EVENT3-ALL added optional 3-layer event fields (`EventLayer`, `EventFactionScope`, `EventTriggerKind`, `EventScaleDef`, `EventSystemConfig`, `EventInstance`, `BaseLifeState.eventFund`/`pausedBuildings`, `Fleet.stationedExtendUntil`, `NationInboxItem.kind` `'base_event'|'nation_event'`).
+- `src/data/events.ts` — EVENT3-ALL added default world, nation, and base event catalog rows, bilingual descriptions with `<quốc gia>/<căn cứ>/<ngày kết thúc>`, `DEFAULT_EVENT_SCALES`, and `DEFAULT_EVENT_SYSTEM_CONFIG`.
+- `src/engine/baseEffects.ts` — EVENT3-ALL registered new event effect keys (`battleCrPct`, `battleWpPct`, `battleExpPct`, `baseWpPct`, `securityPerDay`, `gearSale`, `gearOutput`, `upkeep`, `donationPct`, `nationIncome`, `buildingOutput`, `buyPrice`, `candidateChance`, `candidateCount`, `patrolFreqMult`, `patrolGearPlus`, `stationedExtendDays`, `welfareLevel`) and 3 `later` (`(chờ)`) keys (`idleFreelancers`, `stationedArrival`, `nationFleetChance`).
+- `src/engine/events.ts` — EVENT3-ALL added `sanitizeEventScales`, `sanitizeEventSystemConfig`, `getEventLayer`, `getEventFaction`, `getEventTrigger`, `pickAiEventScale`, calendar helpers, and `formatEventDescription`.
+- `src/engine/event3.ts` — EVENT3-ALL NEW 3-layer event runtime, base-effect provider `'event'`, world/nation rolls, capture hooks, council/player `startNationEvent`, scandal settlement, `getActiveEventEffects`, and `getEventCatalogScheduleView`.
+- `src/engine/baseEvents.ts` — EVENT3-ALL NEW per-base monthly rolls, 4 decision cards + inbox `'base_event'` auto/enemy resolver, 6 paid base events, `Quỹ tổ chức sự kiện` (deposit/transfer/debt), and shopping month discount/ledger `'khuyen_mai'`.
+- `src/engine/baseLife.ts` — EVENT3-ALL wired `tickBaseEventsForDay`, `securityPerDay` monthly presence, and paused building check.
+- `src/engine/baseEconomy.ts` — EVENT3-ALL wired event upkeep/income/tax/nationIncome hooks.
+- `src/engine/baseProduction.ts` — EVENT3-ALL wired event `gearOutput`/`gearSale` and paused building check.
+- `src/engine/baseCapture.ts` — EVENT3-ALL triggered `mung_chien_thang` / `quoc_tang` / frontline loss tracking on capture.
+- `src/engine/refugeeCamp.ts` — EVENT3-ALL routed `getDonationEventMult` through `donationPct` base effects.
+- `src/engine/gearMarket.ts` — EVENT3-ALL applied `applyShoppingMonthDiscount` to GEAR purchases excluding base government.
+- `src/engine/managers.ts` — EVENT3-ALL scaled candidate chance/count via event base effects.
+- `src/engine/autoMissions.ts` — EVENT3-ALL applied `patrolFreqMult` and `patrolGearPlus` to auto patrols.
+- `src/engine/residentMood.ts` — EVENT3-ALL clamped happiness at max and applied welfare event effects.
+- `src/engine/migration.ts` — EVENT3-ALL preserved optional `eventInstances`, `eventCooldowns`, `eventFund`, `pausedBuildings`, `eventSystem`, `eventScales` on save v16.
+- `src/engine/nationInbox.ts` — EVENT3-ALL supported `'base_event'` and `'nation_event'` inbox items with auto-expiry handler dispatch.
+- `src/engine/nationConfig.ts` — EVENT3-ALL exposed nation naming helpers for event logs/UI.
+- `src/engine/starterSupport.ts` — EVENT3-ALL tagged starter support row as `'nation'` layer.
+- `src/store/useGameStore.ts` — EVENT3-ALL added capital shopping month discount in `buyShopItem` and 6 event actions (`startNationEventAction`, `payEndFinancialScandalAction`, `startPaidBaseEventAction`, `depositBaseEventFundAction`, `transferBaseFundToEventFundAction`, `resolveBaseEventCardAction`).
+- `src/utils/worldNewsFormat.ts` — EVENT3-ALL formatted `'event3'` world/nation/base event news entries.
+- `src/utils/newsKindStyle.ts` — EVENT3-ALL added `'event3'` news badge style.
+- `src/components/command/CommandEventsTab.tsx` — EVENT3-ALL rebuilt Command "Sự kiện" tab with additive "Tổng cộng đang hưởng", "Mở sự kiện quốc gia", 3 layer tabs (Đang chạy/Sắp tới/Đã qua), enemy nation names, and intel >= 2 gating.
+- `src/components/TopHud.tsx` — EVENT3-ALL counted all active 3-layer events on top-bar chip and grouped desktop/mobile popovers by Thế giới / Quốc gia / Căn cứ.
+- `src/components/base/BaseEventsSection.tsx` — EVENT3-ALL NEW base event summary, totals, "Quỹ tổ chức sự kiện" (with "(nợ)", deposit/transfer), and "Tổ chức sự kiện" scale confirmation dialog.
+- `src/components/base/BaseScreen.tsx` — EVENT3-ALL mounted `BaseEventsSection` as open-by-default `events` section.
+- `src/components/command/EventInboxCard.tsx` — EVENT3-ALL NEW inbox decision card for `'base_event'` and `'nation_event'` with days left, option costs/effects, and auto-decision notice.
+- `src/components/command/CommandInboxTab.tsx` — EVENT3-ALL rendered `EventInboxCard` for open and closed `'base_event'`/`'nation_event'` items.
+- `src/components/admin/EventSettingsAdminBlock.tsx` — EVENT3-ALL NEW Admin editor for `eventSystem` and `eventScales` with live computed example per number.
+- `src/components/admin/Event3CatalogAdminBlock.tsx` — EVENT3-ALL NEW Admin 3-layer event tables (on/off, trigger, duration, effects, Sửa/Nhân bản/Xóa) and full event edit modal.
+- `src/components/admin/adminSectionMeta.ts` — EVENT3-ALL registered `'events'` tab/group and `events-settings`, `events-world`, `events-nation`, `events-base`, `events` sections for Admin search.
+- `src/data/adminTheme.json` — EVENT3-ALL added `'events'` tab and group theme color.
+- `src/components/AdminPanel.tsx` — EVENT3-ALL added dedicated Admin "Sự kiện" tab, moved `EventsAdminBlock` in, and mounted `EventSettingsAdminBlock` + 3 collapsed layer sections.
+- `src/i18n/vi.ts` — EVENT3-ALL added Vietnamese strings for 3-layer events UI, base fund, inbox cards, and Admin tab.
+- `src/i18n/en.ts` — EVENT3-ALL added matching English strings for 3-layer events UI, base fund, inbox cards, and Admin tab.
+- `src/engine/__tests__/event3a.test.ts` — EVENT3-ALL PART A 5 tests (New Year/EXP/happiness clamp, 15d security, hoa_dang/truong_sinh, capture/extend, huge nation fee/cooldown).
+- `src/engine/__tests__/event3b.test.ts` — EVENT3-ALL PART B 5 tests (seeded roll, medicine & timeout rule, festival scaling/cooldown, pause 10d, shopping month buyer exclusion & negative fund).
+- `src/components/__tests__/event3Ui.test.tsx` — EVENT3-ALL PART C 4 UI tests (CommandEventsTab totals/layers/intel, TopHud chip/popover, BaseEventsSection fund/dialog, CommandInboxTab base_event card).
+- `src/components/__tests__/event3Admin.test.tsx` — EVENT3-ALL PART D 3 Admin tests (3 collapsed sections & table, edit/dup/del & live examples, Admin search).

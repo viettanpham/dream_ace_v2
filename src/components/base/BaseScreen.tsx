@@ -25,6 +25,7 @@ import {
   getBaseTypeRow,
 } from '../../engine/baseTypes';
 import { getBaseGearWarehouseStatus } from '../../engine/gearMarket';
+import { getActiveEventEffects } from '../../engine/event3';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -40,6 +41,7 @@ import { NewsLineContent } from '../NewsLineContent';
 import { BaseActionsSection } from './BaseActionsSection';
 import { BaseBuffChip, BaseBuffList } from './BaseBuffList';
 import { BaseBuildingsTab } from './BaseBuildingsTab';
+import { BaseEventsSection } from './BaseEventsSection';
 import {
   BaseForcesSection,
   computeForcesPoolSummary,
@@ -76,6 +78,7 @@ export type BaseScreenSectionId =
   | 'manager'
   | 'history'
   | 'buffs'
+  | 'events'
   | 'fund'
   | 'overview_info'
   | 'residents'
@@ -123,6 +126,7 @@ function matchesBaseLogFilter(
 
 const DEFAULT_OPEN_SECTION_IDS: ReadonlySet<BaseScreenSectionId> = new Set([
   'active_ops',
+  'events',
   'forces',
   'actions',
 ]);
@@ -490,11 +494,24 @@ export function BaseScreen() {
   });
   const gearStockSummary = `${t('gearMarket.base.reservedLabel')}: ${gearWh.reservedTotal} · ${t('gearMarket.base.forSaleLabel')}: ${gearWh.offeredTotal}`;
 
+  const baseEventsPreview = getActiveEventEffects(pilot, adminConfig, {
+    worldDay: Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0)),
+    faction: 'allied',
+    sectorId: sector.id,
+    lang,
+    includeEnemy: false,
+  });
+  const baseEventsSummary =
+    baseEventsPreview.events.length > 0
+      ? baseEventsPreview.events.map((e) => e.name).join(' · ')
+      : t('event3.baseNone');
+
   const visibleSectionIds: BaseScreenSectionId[] = [
     ...(showActiveOpsSection ? (['active_ops'] as const) : []),
     'manager',
     'history',
     'buffs',
+    'events',
     'fund',
     'overview_info',
     'residents',
@@ -878,6 +895,21 @@ export function BaseScreen() {
                 testId="base-overview-buffs-list"
               />
             </div>
+          </BaseSection>
+
+          {/* 4b. Sự kiện tại căn cứ */}
+          <BaseSection
+            id="events"
+            title={t('event3.baseLineLabel').replace(/:$/, '')}
+            summary={baseEventsSummary}
+            isOpen={isSectionOpen('events')}
+            onToggle={() => handleToggleSection('events')}
+            tone={1}
+          >
+            <BaseEventsSection
+              sectorId={sector.id}
+              isAllied={baseState.faction === 'allied'}
+            />
           </BaseSection>
 
           {/* 5. Quỹ căn cứ */}
