@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type WheelEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Calendar,
@@ -28,6 +29,7 @@ import {
   Swords,
   UserPlus,
   Wrench,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -674,6 +676,12 @@ export function MapView() {
   const [hintFaded, setHintFaded] = useState(false);
   const [mapInfoOpen, setMapInfoOpen] = useState(false);
   const [mobileBriefingOpen, setMobileBriefingOpen] = useState(false);
+  const [dialogSectionsOpen, setDialogSectionsOpen] = useState<{
+    missions: boolean;
+    base: boolean;
+    intel: boolean;
+  }>({ missions: true, base: false, intel: false });
+  const [runningStripOpen, setRunningStripOpen] = useState(false);
   const [preBattleDetailsOpen, setPreBattleDetailsOpen] = useState(false);
   const [expandedOption, setExpandedOption] = useState<{
     sectorId: string;
@@ -1265,6 +1273,7 @@ export function MapView() {
     setForceTooltip(null);
     selectSector(sectorId);
     setPreBattleDetailsOpen(false);
+    setDialogSectionsOpen({ missions: true, base: false, intel: false });
     setMobileBriefingOpen(true);
   };
 
@@ -1274,7 +1283,23 @@ export function MapView() {
     selectSector(sectorId);
     requestMapFocus(sectorId);
     setPreBattleDetailsOpen(false);
+    setDialogSectionsOpen({ missions: true, base: false, intel: false });
+    setMobileBriefingOpen(true);
   };
+
+  useEffect(() => {
+    if (!mobileBriefingOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileBriefingOpen(false);
+        setAutoRunInfoKey(null);
+        setHoveredAutoRunInfoKey(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileBriefingOpen]);
 
   const applyZoomDelta = (delta: number) => {
     userInteractedRef.current = true;
@@ -1782,11 +1807,15 @@ export function MapView() {
       </>
     );
 
-    return (
-      <div className="space-y-4">
-        {deployAtTop && deployActionBlock}
-        {/* Title + Faction / Type / Status Badges */}
-        <div>
+    const closeBriefingDialog = () => {
+      setMobileBriefingOpen(false);
+      setAutoRunInfoKey(null);
+      setHoveredAutoRunInfoKey(null);
+    };
+
+    const briefingHeaderContent = (
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
             <span
               className={`px-2 py-0.5 rounded border font-semibold ${
@@ -1820,8 +1849,7 @@ export function MapView() {
                 : t(`map.status.${selectedBaseState.status}` as never)}
             </span>
           </div>
-
-          <h2 className="font-display text-2xl font-bold text-slate-50 leading-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 leading-tight truncate">
             {getSectorName(lang, selectedSector.id)}
           </h2>
           <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -1840,7 +1868,42 @@ export function MapView() {
           </div>
         </div>
 
-        {lifeEnabled && (() => {
+        <div className="flex items-center gap-1.5 shrink-0">
+          {lifeEnabled && isAllied && isBaseScreenRegistered() && (
+            <button
+              type="button"
+              data-testid="map-enter-base-btn"
+              onClick={() => {
+                closeBriefingDialog();
+                setPreBattleDetailsOpen(false);
+                setExpandedOption(null);
+                setIntelOpen(false);
+                openBaseScreen(selectedSector.id);
+              }}
+              className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {t('map.life.enterBaseBtn')}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="map-dialog-close-btn"
+            aria-label={t('map.dialog.close')}
+            onClick={closeBriefingDialog}
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    );
+
+    void deployAtTop;
+
+    const canEnterBaseInHeader =
+      lifeEnabled && isAllied && isBaseScreenRegistered();
+
+    const lifeBlockContent = lifeEnabled ? (() => {
           const info = baseLifeMapMemo.nodeVisuals.get(selectedSector.id);
           if (!info) return null;
           const isEnemyCapital =
@@ -1860,50 +1923,28 @@ export function MapView() {
                 score: info.score,
               });
           const numLocale = lang === 'vi' ? 'vi-VN' : 'en-US';
-          const canEnterBase = isAllied && isBaseScreenRegistered();
 
           return (
             <div
               data-testid="map-briefing-life-block"
               className="space-y-2 min-w-0"
             >
-              {(info.canShowSecurity || canEnterBase) && (
+              {info.canShowSecurity && (
                 <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                  {info.canShowSecurity && (
+                  <span
+                    data-testid="map-briefing-security-chip"
+                    style={{
+                      borderColor: info.band.colorHex,
+                      color: info.band.colorHex,
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-slate-950/90 text-xs font-semibold min-w-0"
+                  >
                     <span
-                      data-testid="map-briefing-security-chip"
-                      style={{
-                        borderColor: info.band.colorHex,
-                        color: info.band.colorHex,
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-slate-950/90 text-xs font-semibold min-w-0"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                        style={{ backgroundColor: info.band.colorHex }}
-                      />
-                      <span className="truncate">{chipLabel}</span>
-                    </span>
-                  )}
-
-                  {canEnterBase && (
-                    <button
-                      type="button"
-                      data-testid="map-enter-base-btn"
-                      onClick={() => {
-                        setMobileBriefingOpen(false);
-                        setAutoRunInfoKey(null);
-                        setHoveredAutoRunInfoKey(null);
-                        setPreBattleDetailsOpen(false);
-                        setExpandedOption(null);
-                        setIntelOpen(false);
-                        openBaseScreen(selectedSector.id);
-                      }}
-                      className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer shrink-0"
-                    >
-                      {t('map.life.enterBaseBtn')}
-                    </button>
-                  )}
+                      className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                      style={{ backgroundColor: info.band.colorHex }}
+                    />
+                    <span className="truncate">{chipLabel}</span>
+                  </span>
                 </div>
               )}
 
@@ -2093,9 +2134,10 @@ export function MapView() {
               })()}
             </div>
           );
-        })()}
+        })() : null;
+        void canEnterBaseInHeader;
 
-        {(() => {
+        const takeoverBlockContent = (() => {
           const canShowTakeover =
             isAllied ||
             canSeeIntel(
@@ -2112,9 +2154,9 @@ export function MapView() {
               testId="map-briefing-takeover-block"
             />
           );
-        })()}
+        })();
 
-        {(() => {
+        const scoutIntelLineContent = (() => {
           if (
             isAllied ||
             !baseLifeCfg.switches.missions ||
@@ -2149,9 +2191,9 @@ export function MapView() {
               {t('map.life.intelHostileLine', { ready, score, days })}
             </div>
           );
-        })()}
+        })();
 
-        {(() => {
+        const enemyFundLineContent = (() => {
           const nationCfg = sanitizeNationConfig(adminConfig.nation);
           if (
             selectedBaseState.faction !== 'hostile' ||
@@ -2204,9 +2246,9 @@ export function MapView() {
               {lineText}
             </div>
           );
-        })()}
+        })();
 
-        {(() => {
+        const managerLineContent = (() => {
           const nationCfg = sanitizeNationConfig(adminConfig.nation);
           if (isAllied && nationCfg.switches.managers) {
             const mgrIds = getBaseManagers(pilot, selectedSector.id);
@@ -2280,10 +2322,10 @@ export function MapView() {
           }
 
           return null;
-        })()}
+        })();
 
-        {(selectedBaseState.faction === 'hostile' ||
-          selectedBaseState.faction === 'neutral') && (() => {
+        const hostileIntelLinesContent = (selectedBaseState.faction === 'hostile' ||
+          selectedBaseState.faction === 'neutral') ? (() => {
           const enemyIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
           const lines = buildHostileBaseIntelLines(
             selectedBaseState,
@@ -2364,15 +2406,15 @@ export function MapView() {
               )}
             </div>
           );
-        })()}
+        })() : null;
 
-        {/* Base Siege Shield + Capture HP Block */}
-        {(selectedBaseState.faction !== 'hostile' ||
+        /* Base Siege Shield + Capture HP Block */
+        const siegeBlockContent = (selectedBaseState.faction !== 'hostile' ||
           canSeeIntel(
             'baseSiege',
             getEnemyIntelLevel(pilot, selectedSector.id),
             adminConfig
-          )) && (
+          )) ? (
         <div
           data-testid="map-briefing-siege-block"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2 min-w-0"
@@ -2511,9 +2553,11 @@ export function MapView() {
             </div>
           )}
         </div>
-        )}
+        ) : null;
 
-        {/* Under Attack Urgent Alert */}
+        /* Under Attack Urgent Alert */
+        const alertsAndTelemetryContent = (
+          <>
         {selectedBaseState.underAttack && (
           <div className="rounded-lg border border-red-500/60 bg-red-500/15 px-3 py-2 text-xs text-red-200 flex items-center gap-2 font-semibold">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
@@ -2531,8 +2575,11 @@ export function MapView() {
             <span>{t('map.bossWarning')}</span>
           </div>
         )}
+          </>
+        );
 
-        {/* Pre-battle intro: single short line + collapsible Details section */}
+        /* Pre-battle intro: single short line + collapsible Details section */
+        const prebattleIntroContent = (
         <div
           data-testid="prebattle-intro"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2"
@@ -2590,9 +2637,10 @@ export function MapView() {
             </p>
           )}
         </div>
+        );
 
-        {/* Base Forces (when hasBaseForcePool) or Legacy Stationed Fleet Icons */}
-        {baseHasForcePool ? (
+        /* Base Forces (when hasBaseForcePool) or Legacy Stationed Fleet Icons */
+        const forcesBoxContent = baseHasForcePool ? (
           <div
             data-testid="map-base-forces-box"
             className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5 min-w-0"
@@ -2705,10 +2753,10 @@ export function MapView() {
               ))}
             </div>
           </div>
-        )}
+        );
 
-        {/* Base Forces Overview (MAP-FORCES-1) */}
-        {isAllied &&
+        /* Base Forces Overview (MAP-FORCES-1) */
+        const forcesOverviewContent = isAllied ? (
           (() => {
             const fb = getBaseForceBadges(pilot, selectedSector.id, adminConfig);
             const outgoingMarches = getMarchLines(pilot).filter(
@@ -2799,9 +2847,11 @@ export function MapView() {
                 </div>
               </div>
             );
-          })()}
+          })()) : null;
 
-        {/* Monthly Income & Repair Status */}
+        /* Monthly Income & Repair Status */
+        const incomeAndServicesContent = (
+          <>
         <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-200 flex items-center gap-1.5">
@@ -2884,8 +2934,11 @@ export function MapView() {
             {selectedSector.npcs.map((npc) => renderNpcRow(npc))}
           </div>
         </div>
+          </>
+        );
 
-        {/* Combat Telemetry Summary */}
+        /* Combat Telemetry Summary */
+        const telemetrySummaryContent = (
         <div className="divide-y divide-slate-800/80 border-y border-slate-800/80 text-xs">
           <div className="py-2 flex items-center justify-between gap-2">
             <span className="text-slate-400">{t('map.enemyEstimate')}</span>
@@ -2914,9 +2967,10 @@ export function MapView() {
             </span>
           </div>
         </div>
+        );
 
-        {/* Available Battle Options ("Trận có thể đánh") */}
-        {(() => {
+        /* Available Battle Options ("Trận có thể đánh") */
+        const missionsSectionContent = (() => {
           const autoMissionsCfg = sanitizeAutoMissionsConfig(
             adminConfig.autoMissions
           );
@@ -3876,11 +3930,160 @@ export function MapView() {
         )}
             </>
           );
-        })()}
+        })();
 
-        {!deployAtTop && deployActionBlock}
-      </div>
-    );
+        const hasAnyIntelContent = Boolean(
+          scoutIntelLineContent ||
+            enemyFundLineContent ||
+            managerLineContent ||
+            hostileIntelLinesContent
+        );
+
+        const bodyContent = (
+          <div className="space-y-3 min-w-0">
+            {/* Section 1: Missions (default OPEN) */}
+            <section
+              data-testid="map-dialog-section-missions"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-missions"
+                aria-expanded={dialogSectionsOpen.missions}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    missions: !prev.missions,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-amber-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionMissions')}</span>
+                {dialogSectionsOpen.missions ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.missions && (
+                <div className="p-3 pt-1 space-y-3 border-t border-slate-800/70">
+                  {alertsAndTelemetryContent}
+                  {telemetrySummaryContent}
+                  {missionsSectionContent}
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Base (default CLOSED, siege HP/shield shown ONCE here) */}
+            <section
+              data-testid="map-dialog-section-base"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-base"
+                aria-expanded={dialogSectionsOpen.base}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    base: !prev.base,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-teal-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionBase')}</span>
+                {dialogSectionsOpen.base ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.base && (
+                <div className="p-3 pt-2 space-y-3 border-t border-slate-800/70">
+                  {lifeBlockContent}
+                  {takeoverBlockContent}
+                  {forcesBoxContent}
+                  {forcesOverviewContent}
+                  {siegeBlockContent}
+                  {incomeAndServicesContent}
+                </div>
+              )}
+            </section>
+
+            {/* Section 3: Intel (default CLOSED) */}
+            <section
+              data-testid="map-dialog-section-intel"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-intel"
+                aria-expanded={dialogSectionsOpen.intel}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    intel: !prev.intel,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-sky-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionIntel')}</span>
+                {dialogSectionsOpen.intel ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.intel && (
+                <div className="p-3 pt-2 space-y-2.5 border-t border-slate-800/70">
+                  {scoutIntelLineContent}
+                  {enemyFundLineContent}
+                  {managerLineContent}
+                  {hostileIntelLinesContent}
+                  {prebattleIntroContent}
+                  {!hasAnyIntelContent && (
+                    <p className="text-xs text-slate-400">
+                      {t('map.dialog.emptyIntel')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        );
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+            <div
+              className="absolute inset-0"
+              aria-hidden="true"
+              onClick={closeBriefingDialog}
+            />
+            <section
+              ref={detailPanelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={getSectorName(lang, selectedSector.id)}
+              data-testid="map-detail-panel"
+              className="relative z-10 w-full md:max-w-[720px] max-h-[88dvh] md:max-h-[85vh] rounded-t-2xl md:rounded-xl border border-slate-700/90 bg-[#0C121D] shadow-2xl flex flex-col overflow-hidden"
+            >
+              {/* Sticky header */}
+              <div className="shrink-0 border-b border-slate-800 bg-[#0A0F18] px-4 py-3">
+                {briefingHeaderContent}
+              </div>
+
+              {/* Scrollable body */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+                {bodyContent}
+              </div>
+
+              {/* Always-visible sticky footer */}
+              <div className="shrink-0 border-t border-slate-800 bg-[#0A0F18] px-4 py-3 space-y-1.5">
+                {deployActionBlock}
+              </div>
+            </section>
+          </div>
+        );
   };
 
   return (
@@ -4182,6 +4385,64 @@ export function MapView() {
         </div>
       )}
 
+      {/* Compact Collapsible Running Auto Missions Strip */}
+      {(() => {
+        const allRunningAuto = (pilot.autoRuns ?? []).filter(
+          (r) =>
+            r.round < r.rounds &&
+            r.ourLeft > 0 &&
+            r.enemyLeft > 0 &&
+            isVisible(pilot, r.sectorId)
+        );
+        if (allRunningAuto.length === 0) return null;
+        return (
+          <div
+            data-testid="map-running-autoruns-strip"
+            className="rounded-lg border border-amber-500/40 bg-[#0D131D]/95 overflow-hidden"
+          >
+            <button
+              type="button"
+              data-testid="map-running-autoruns-strip-toggle"
+              aria-expanded={runningStripOpen}
+              onClick={() => setRunningStripOpen((v) => !v)}
+              className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-amber-200 hover:bg-slate-800/40 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono-nums">
+                <Swords className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {t('map.autoRun.runningHeader', { n: allRunningAuto.length })}
+                </span>
+              </span>
+              {runningStripOpen ? (
+                <ChevronUp className="w-4 h-4 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 shrink-0" />
+              )}
+            </button>
+            {runningStripOpen && (
+              <div className="border-t border-slate-800/80 divide-y divide-slate-800/70">
+                {allRunningAuto.map((run) => (
+                  <button
+                    key={run.id}
+                    type="button"
+                    onClick={() => handleJumpToBannerSector(run.sectorId)}
+                    className="w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left text-xs text-slate-200 hover:bg-slate-800/50 cursor-pointer"
+                  >
+                    <span className="font-semibold text-slate-100">
+                      {getSectorName(lang, run.sectorId)}
+                    </span>
+                    <span className="font-mono-nums text-slate-300">
+                      {t(`map.autoRun.kind.${run.kind}` as TranslationKey)} · R
+                      {run.round}/{run.rounds}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Interactive Pan & Pinch-to-Zoom Star Chart + Legend */}
       <section className="rounded-lg border border-slate-800/90 bg-[#080C14] relative overflow-hidden">
         <div
@@ -4196,7 +4457,7 @@ export function MapView() {
           className={
             isPhone
               ? 'relative w-full touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
-              : 'relative w-full h-72 sm:h-80 touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
+              : 'relative w-full h-[calc(100vh-15rem)] min-h-[360px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
           }
         >
           <div
@@ -5610,14 +5871,10 @@ export function MapView() {
         };
 
         return (
-          <div
-            className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
-              isPhone ? 'pb-16' : ''
-            }`}
-          >
+          <div className={isPhone ? 'pb-16' : ''}>
             <div
               data-testid="map-base-list"
-              className="lg:col-span-7 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1"
+              className="w-full space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div
@@ -6143,15 +6400,6 @@ export function MapView() {
                 </div>
               )}
             </div>
-
-            {/* Desktop Inline Base Briefing Panel (>= lg) */}
-            <section
-              ref={detailPanelRef}
-              data-testid="map-detail-panel"
-              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:overflow-y-auto rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5"
-            >
-              {renderBriefingBody(true)}
-            </section>
           </div>
         );
       })()}
@@ -6243,25 +6491,10 @@ export function MapView() {
         }}
       />
 
-      {/* Mobile Base Panel BottomSheet (< lg) */}
-      <div className="lg:hidden">
-        <BottomSheet
-          open={mobileBriefingOpen}
-          onClose={() => {
-            setMobileBriefingOpen(false);
-            setAutoRunInfoKey(null);
-            setHoveredAutoRunInfoKey(null);
-          }}
-          title={getSectorName(lang, selectedSector.id)}
-          subtitle={`${getTypeDisplayLabel(selectedSector)} · Lv${
-            selectedBaseState.life
-              ? getBaseLevel(selectedBaseState.life)
-              : selectedSector.baseLevel
-          }`}
-        >
-          {renderBriefingBody()}
-        </BottomSheet>
-      </div>
+      {/* Unified Base Detail Dialog (PC centered max-w 720px max-h 85vh / phone bottom sheet) */}
+      {mobileBriefingOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(renderBriefingBody(true), document.body)}
 
       {/* Monthly Report Modal */}
       {monthReport && (

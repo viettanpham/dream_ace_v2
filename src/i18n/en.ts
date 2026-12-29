@@ -10736,6 +10736,22 @@ export const EN_TRANSLATIONS = {
   'civilForce.base.enemyIntelRange': 'Estimated civil force: {min}–{max} pilots',
   'civilForce.base.enemyIntelExact': 'Civil force: {contracted} contracted · {idle} idle · {onMission} on mission',
   'civilForce.base.enemyIntelLow': 'Intel level 2+ required to estimate civil force.',
+  'shop.tabBuyShort': 'Buy',
+  'shop.tabSellShort': 'Sell',
+  'shop.tabWpOnly': 'WP',
+  'shop.filterBtn': 'Filter: {label}',
+  'shop.filterSheetTitle': 'Shop Filters',
+  'shop.filterSlotGroup': 'Equipment Slot',
+  'shop.filterClassGroup': 'Class / Usability',
+  'shop.filterDone': 'Done',
+  'shop.filterDefaultLabel': 'All',
+  'tophud.wpWalletAria': 'War Points: {amount} WP',
+  'tophud.wpWalletTooltip': 'War Points: {amount} WP',
+  'map.dialog.sectionMissions': 'Missions',
+  'map.dialog.sectionBase': 'Base',
+  'map.dialog.sectionIntel': 'Intel',
+  'map.dialog.close': 'Close',
+  'map.dialog.emptyIntel': 'No additional intel available for this base.',
 } as const;
 
 

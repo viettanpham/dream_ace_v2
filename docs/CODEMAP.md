@@ -2734,3 +2734,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/civilForceC.test.ts` — FX-CV-FREE-ALL PART C 5 tests (migration/graduation, job board/wage/quit, forceCommit 300% + `civilFirst` + per-mission hire, `moveCivilForce` consent, `idleFreelancers` event).
 - `src/components/__tests__/civilForceUi.test.tsx` — FX-CV-FREE-ALL PART D 4 UI tests (Freelancer block totals/openings/rows, post opening action, transfer consent disabled, base section wage manual/auto).
 
+- `src/components/TopHud.tsx` — UI-PHONE-MAP added two-row phone top bar outside battle (`formatCompactHudNumber` CR/WP w/ tap-to-reveal popovers, full clock text wrapping, battle bar and `md+` unchanged).
+- `src/components/ShopScreen.tsx` — UI-PHONE-MAP added short full labels on 4 equal phone main tabs (`Mua`/`Bán`/`WP`/`Vật tư`) and collapsed phone slot/class filters into `"Lọc: <đang chọn>"` BottomSheet w/ `[Xong]` (`md+` unchanged).
+- `src/components/MapView.tsx` — UI-PHONE-MAP removed right column (`lg:grid-cols-12`) for full-width map + list, added unified base detail dialog (PC centered `720px`/`85vh`, phone bottom sheet) w/ sticky header/footer & 3 collapsible sections (Missions open, Base closed w/ siege once, Intel closed), banner jump opens dialog, compact collapsible running auto-missions strip.
+- `src/i18n/vi.ts` — UI-PHONE-MAP added Vietnamese strings for short shop tabs, filter sheet, WP popover, and map dialog sections.
+- `src/i18n/en.ts` — UI-PHONE-MAP added matching English strings for short shop tabs, filter sheet, WP popover, and map dialog sections.
+- `src/components/__tests__/uiPhoneMap.test.tsx` — UI-PHONE-MAP NEW 6 UI tests (phone top bar CR/WP/date + tap popovers, shop filter sheet, no right column, dialog deploy/sections/siege-once, blocked reason, close keeps map).
+- `src/components/__tests__/life9.test.tsx` — UI-PHONE-MAP updated tests 1–2 to open base dialog, expand Căn cứ section, and query portal `document.body`.
+- `src/components/__tests__/mapFrontlineF2.test.tsx` — UI-PHONE-MAP updated tests 4–5 to open base dialog and query portal `document.body`.
+

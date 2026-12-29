@@ -358,6 +358,26 @@ export function handleBrandLogoTap(opts: {
   opts.setScreen('TITLE');
 }
 
+function formatCompactHudNumber(value: number, locale: string): string {
+  const abs = Math.abs(value);
+  if (abs < 10_000) return value.toLocaleString(locale);
+  const sep = locale.startsWith('vi') ? ',' : '.';
+  if (abs >= 1_000_000) {
+    const num = value / 1_000_000;
+    const str =
+      abs >= 10_000_000
+        ? Math.round(num).toString()
+        : num.toFixed(1).replace(/\.0$/, '');
+    return `${str.replace('.', sep)}M`;
+  }
+  const num = value / 1_000;
+  const str =
+    abs >= 100_000
+      ? Math.round(num).toString()
+      : num.toFixed(1).replace(/\.0$/, '');
+  return `${str.replace('.', sep)}k`;
+}
+
 export function TopHud() {
   const { lang, t } = useI18n();
   const screen = useGameStore((s) => s.screen);
@@ -386,6 +406,7 @@ export function TopHud() {
   const [expPopoverOpen, setExpPopoverOpen] = useState(false);
   const [creditsClickOpen, setCreditsClickOpen] = useState(false);
   const [creditsHoverOpen, setCreditsHoverOpen] = useState(false);
+  const [wpClickOpen, setWpClickOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -393,6 +414,8 @@ export function TopHud() {
   const expPopoverRef = useRef<HTMLDivElement | null>(null);
   const creditsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const creditsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const wpTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wpPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
@@ -624,6 +647,32 @@ export function TopHud() {
     };
   }, [isCreditsInfoOpen]);
 
+  // Dismiss WP popover on outside click or Escape
+  useEffect(() => {
+    if (!wpClickOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        wpTriggerRef.current?.contains(target) ||
+        wpPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setWpClickOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWpClickOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [wpClickOpen]);
+
   // Dismiss leave-battle dialog on Escape
   useEffect(() => {
     if (!leaveConfirmDest) return;
@@ -763,6 +812,225 @@ export function TopHud() {
             >
               <Menu className="w-5 h-5" />
             </button>
+          </div>
+        </header>
+      ) : layoutMode === 'phone-portrait' && screen !== 'BATTLE' ? (
+        /* PHONE TWO-ROW TOP BAR (< md, outside battle) */
+        <header
+          data-testid="tophud-standard"
+          className="relative min-h-[52px] pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 py-1.5 flex flex-col gap-1.5"
+        >
+          {/* Row 1: avatar | pilot name, class + level, thin EXP bar | settings button */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span
+                data-testid="tophud-pilot-avatar"
+                aria-hidden="true"
+                className="w-8 h-8 rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-amber-200 font-display text-sm font-bold inline-flex items-center justify-center shrink-0 select-none"
+              >
+                {pilotInitial}
+              </span>
+              <div
+                ref={expPopoverRef}
+                className="relative flex flex-col justify-center min-w-0 flex-1"
+              >
+                <div className="flex items-center gap-1.5 min-w-0 leading-tight">
+                  <span className="font-semibold text-[13px] text-slate-100 truncate min-w-0">
+                    {pilotDisplayName}
+                  </span>
+                  <span className="font-mono-nums text-[11px] font-bold text-amber-400 whitespace-nowrap shrink-0">
+                    {getClassName(lang, activeGear.classId)}{' '}
+                    {t('common.levelShort')}
+                    {activeGear.level}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="tophud-exp-phone-btn"
+                  aria-label={expText}
+                  title={expText}
+                  aria-expanded={expPopoverOpen}
+                  onClick={() => setExpPopoverOpen((v) => !v)}
+                  className="w-full max-w-[160px] pt-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+                >
+                  <StatBar
+                    value={activeGear.exp}
+                    max={expNeeded}
+                    valueText=""
+                    fillClassName="bg-amber-400"
+                    trackClassName="bg-slate-800"
+                    heightClassName="h-1.5"
+                    showTrail={false}
+                    title={expText}
+                  />
+                </button>
+                {expPopoverOpen && (
+                  <div
+                    data-testid="tophud-exp-popover"
+                    role="status"
+                    className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+                  >
+                    {expText}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="tophud-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t('mobile.settings')}
+              title={t('mobile.settingsTitle')}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Row 2: CR | WP | date/clock (full text) | event chip | nation buff chip (wraps, never clips) */}
+          <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1.5 border-t border-slate-800/70 min-w-0">
+            <button
+              ref={creditsTriggerRef}
+              type="button"
+              data-testid="tophud-credits"
+              aria-expanded={isCreditsInfoOpen}
+              aria-label={t('tophud.creditsWalletAria', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              title={t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              onClick={() => {
+                setWpClickOpen(false);
+                setCreditsHoverOpen(false);
+                setCreditsClickOpen((v) => !v);
+              }}
+              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="font-mono-nums text-[12px] font-semibold text-amber-300">
+                {formatCompactHudNumber(pilot.credits, locale)}
+              </span>
+            </button>
+
+            <button
+              ref={wpTriggerRef}
+              type="button"
+              data-testid="tophud-war-points"
+              aria-expanded={wpClickOpen}
+              aria-label={t('tophud.wpWalletAria', {
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+              })}
+              title={t('tophud.wpWalletTooltip', {
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+              })}
+              onClick={() => {
+                setCreditsClickOpen(false);
+                setCreditsHoverOpen(false);
+                setWpClickOpen((v) => !v);
+              }}
+              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-400 rounded"
+            >
+              <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <span className="font-mono-nums text-[12px] font-semibold text-purple-300">
+                {formatCompactHudNumber(pilot.warPoints ?? 0, locale)}
+              </span>
+            </button>
+
+            <span
+              data-testid="tophud-world-clock"
+              title={
+                nextMonthText
+                  ? `${fullClockText} · ${nextMonthText} · ${t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })}`
+                  : `${fullClockText} · ${t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })}`
+              }
+              className="min-h-[32px] px-2 py-1 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center max-w-full break-words leading-snug"
+            >
+              {fullClockText}
+            </span>
+
+            {totalActiveEventCount > 0 && (
+              <div ref={eventPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-event-chip"
+                  onClick={() => {
+                    setNationBuffPanelOpen(false);
+                    setEventNowMs(Date.now());
+                    setEventPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={eventPanelOpen}
+                  aria-label={t('eventUi.chipText', {
+                    count: totalActiveEventCount,
+                  })}
+                  className="min-h-[44px] px-2.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="font-mono-nums font-bold">
+                    {totalActiveEventCount}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {nationBuffView.totalCount > 0 && (
+              <div ref={nationBuffPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-nation-buffs-chip"
+                  onClick={() => {
+                    setEventPanelOpen(false);
+                    setNationBuffPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={nationBuffPanelOpen}
+                  aria-label={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
+                  title={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
+                  className="min-h-[44px] px-2.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span className="font-mono-nums font-bold">
+                    {nationBuffView.totalCount}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {isCreditsInfoOpen && (
+              <div
+                ref={creditsPopoverRef}
+                data-testid="tophud-credits-popover"
+                role="status"
+                className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+              >
+                {t('tophud.creditsWalletTooltip', {
+                  amount: pilot.credits.toLocaleString(locale),
+                })}
+              </div>
+            )}
+
+            {wpClickOpen && (
+              <div
+                ref={wpPopoverRef}
+                data-testid="tophud-wp-popover"
+                role="status"
+                className="absolute left-12 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-purple-200 whitespace-nowrap"
+              >
+                {t('tophud.wpWalletTooltip', {
+                  amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+                })}
+              </div>
+            )}
           </div>
         </header>
       ) : (

@@ -10732,6 +10732,22 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'civilForce.base.enemyIntelRange': 'Ước lượng lực lượng dân sự: {min}–{max} phi công',
   'civilForce.base.enemyIntelExact': 'Lực lượng dân sự: {contracted} hợp đồng · {idle} nhàn rỗi · {onMission} đang nhiệm vụ',
   'civilForce.base.enemyIntelLow': 'Cần tình báo cấp 2 trở lên để ước lượng lực lượng dân sự.',
+  'shop.tabBuyShort': 'Mua',
+  'shop.tabSellShort': 'Bán',
+  'shop.tabWpOnly': 'WP',
+  'shop.filterBtn': 'Lọc: {label}',
+  'shop.filterSheetTitle': 'Bộ lọc cửa hàng',
+  'shop.filterSlotGroup': 'Vị trí trang bị',
+  'shop.filterClassGroup': 'Hệ giáp / Khả dụng',
+  'shop.filterDone': 'Xong',
+  'shop.filterDefaultLabel': 'Tất cả',
+  'tophud.wpWalletAria': 'Điểm Chiến Trận: {amount} WP',
+  'tophud.wpWalletTooltip': 'Điểm Chiến Trận: {amount} WP',
+  'map.dialog.sectionMissions': 'Nhiệm vụ',
+  'map.dialog.sectionBase': 'Căn cứ',
+  'map.dialog.sectionIntel': 'Tình báo',
+  'map.dialog.close': 'Đóng',
+  'map.dialog.emptyIntel': 'Chưa có dữ liệu tình báo bổ sung cho căn cứ này.',
 };
 
 
