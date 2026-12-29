@@ -43,6 +43,7 @@ import { Event3CatalogAdminBlock } from './admin/Event3CatalogAdminBlock';
 import { WorldFxAdminBlock } from './admin/WorldFxAdminBlock';
 import { BaseReinforceAdminBlock } from './admin/BaseReinforceAdminBlock';
 import { CivilForceAdminBlock } from './admin/CivilForceAdminBlock';
+import { SecretariesAdminBlock } from './admin/SecretariesAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
@@ -6575,6 +6576,18 @@ export function AdminPanel() {
                   description={t('civilForce.admin.sectionDesc')}
                 >
                   <CivilForceAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-secretaries"
+                  title={t('sec.admin.sectionTitle')}
+                  description={t('sec.admin.sectionDesc')}
+                >
+                  <SecretariesAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

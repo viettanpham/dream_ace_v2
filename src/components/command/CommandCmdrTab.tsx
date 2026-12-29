@@ -1,4 +1,5 @@
 import {
+  Award,
   Gauge,
   List,
   Navigation,
@@ -16,7 +17,9 @@ import {
 } from '../../engine/commanderFleets';
 import {
   getCapitalSectorIdForFaction,
+  isFleetLeaderInTransit,
   sanitizeCommanderFleetsConfig,
+  sanitizeFleetRanksConfig,
   sanitizeFleetsConfig,
 } from '../../engine/fleets';
 import {
@@ -24,6 +27,11 @@ import {
   type FleetSelfFightView,
 } from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
+import {
+  getFleetTravelEtaInfo,
+  getSecretariesOverview,
+  getSecretaryLevelDisplayName,
+} from '../../engine/secretaries';
 import { computeRoute } from '../../engine/travel';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
@@ -47,6 +55,7 @@ import { buildCmdrBaseGroups } from './cmdrPlaces';
 import { CommandCmdrBattleLog } from './CommandCmdrBattleLog';
 import { CommandCmdrFleetDetail } from './CommandCmdrFleetDetail';
 import { CommandCmdrFundingBox } from './CommandCmdrFundingBox';
+import { CommandCmdrOfficerDialog } from './CommandCmdrOfficerDialog';
 
 export function CommandCmdrTab() {
   const { lang, t } = useI18n();
@@ -77,6 +86,7 @@ export function CommandCmdrTab() {
     seq: number;
     fleetId: string;
   } | null>(null);
+  const [viewingSecretaryId, setViewingSecretaryId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!pendingTaskForceDraft) return;
@@ -305,10 +315,17 @@ export function CommandCmdrTab() {
       );
     }
     if (row.group === 'moving') {
+      const fleetObj = pilot.fleets?.ally.find((f) => f.id === row.id);
+      const etaInfo = fleetObj ? getFleetTravelEtaInfo(fleetObj, worldDay) : null;
       return (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-amber-200 min-w-0">
           <span className="font-mono-nums">
-            {t('command.cmdr.status.movingDays', { days: row.daysLeft ?? 0 })}
+            {etaInfo?.isSecretaryHours
+              ? t('sec.travel.arriveHoursSaved', {
+                  hours: etaInfo.remainingHours,
+                  saved: etaInfo.savedHours,
+                })
+              : t('command.cmdr.status.movingDays', { days: row.daysLeft ?? 0 })}
           </span>
           {row.targetId && (
             <>
@@ -499,6 +516,114 @@ export function CommandCmdrTab() {
             worldDay={worldDay}
             onFeedback={setRecallFeedback}
           />
+
+          {/* SEC-ALL B3: Secretaries ("Thư ký") overview block */}
+          {(() => {
+            const secOverview = getSecretariesOverview(pilot, adminConfig);
+            if (!secOverview.switchOn) return null;
+            return (
+              <section
+                data-testid="cmdr-secretaries-block"
+                className="rounded-lg border border-cyan-500/30 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5">
+                    <Award
+                      className="w-4 h-4 shrink-0 text-cyan-300"
+                      aria-hidden="true"
+                    />
+                    <span>{t('sec.title')}</span>
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {secOverview.levels.map(({ level, used, max }) => (
+                      <span
+                        key={level.id}
+                        data-testid={`cmdr-sec-usage-${level.id}`}
+                        className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950/70 px-2 py-0.5 text-[11px] text-slate-200 font-mono-nums"
+                      >
+                        <span>{getSecretaryLevelDisplayName(level, lang)}:</span>
+                        <span className="font-bold text-cyan-200">
+                          {t('sec.usageCount', { used, max })}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {secOverview.rows.length === 0 ? (
+                  <p
+                    data-testid="cmdr-sec-empty"
+                    className="text-xs text-slate-400 break-words"
+                  >
+                    {t('sec.block.empty')}
+                  </p>
+                ) : (
+                  <ul className="space-y-2 min-w-0">
+                    {secOverview.rows.map((secRow) => {
+                      const adm = resolveAdmiralById(
+                        pilot,
+                        secRow.assignment.admiralId,
+                        adminConfig.admirals
+                      );
+                      const admName = adm
+                        ? formatAdmiralDisplayName(adm, lang)
+                        : secRow.assignment.admiralId;
+                      return (
+                        <li
+                          key={secRow.assignment.admiralId}
+                          data-testid={`cmdr-sec-row-${secRow.assignment.admiralId}`}
+                          className="rounded border border-slate-800 bg-slate-950/60 px-3 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-slate-100 break-words">
+                                {admName}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-950/40 px-1.5 py-0.5 text-[11px] font-semibold text-cyan-100">
+                                <Award
+                                  className="w-3 h-3 shrink-0 text-cyan-300"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {getSecretaryLevelDisplayName(secRow.level, lang)}
+                                </span>
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-300 min-w-0">
+                              <span>
+                                {t('sec.block.fleetLabel', {
+                                  fleet: secRow.seat.fleet.name,
+                                })}
+                              </span>
+                              <span aria-hidden="true" className="text-slate-600">
+                                ·
+                              </span>
+                              <span className="text-amber-200">
+                                {t(
+                                  `sec.posting.${secRow.assignment.posting}` as 'sec.posting.with_fleet'
+                                )}
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-testid={`cmdr-sec-view-${secRow.assignment.admiralId}`}
+                            onClick={() =>
+                              setViewingSecretaryId(secRow.assignment.admiralId)
+                            }
+                            className="min-h-[44px] px-3 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-100 cursor-pointer shrink-0"
+                          >
+                            {t('sec.block.viewBtn')}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            );
+          })()}
 
           {/* Single Unified Fleet List: [Theo hạm đội | Theo căn cứ] */}
           <section
@@ -692,6 +817,55 @@ export function CommandCmdrTab() {
           onClose={() => setBuyGearOpen(false)}
         />
       )}
+
+      {viewingSecretaryId && (() => {
+        const overview = getSecretariesOverview(pilot, adminConfig);
+        const match = overview.rows.find(
+          (r) => r.assignment.admiralId === viewingSecretaryId
+        );
+        if (!match) return null;
+        const resolvedAdm = resolveAdmiralById(
+          pilot,
+          match.assignment.admiralId,
+          adminConfig.admirals
+        );
+        if (!resolvedAdm) return null;
+        const ranksCfg = sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks);
+        const rankLabel =
+          match.seat.rank === 'captain'
+            ? t('command.fleet.rank.captain')
+            : match.seat.rank === 'vice'
+            ? t('command.fleet.rank.vice')
+            : t('command.fleet.rank.officer');
+        const rankPct =
+          match.seat.rank === 'captain'
+            ? ranksCfg.captainPct
+            : match.seat.rank === 'vice'
+            ? ranksCfg.vicePct
+            : ranksCfg.officerPct;
+        return (
+          <CommandCmdrOfficerDialog
+            resolved={resolvedAdm}
+            rankLabel={rankLabel}
+            rankPct={rankPct}
+            isOfficerSeat={match.seat.rank === 'officer'}
+            inactiveOfficerOnMain={
+              match.seat.rank === 'officer' && !match.seat.fleet.detachedFrom
+            }
+            inTransit={isFleetLeaderInTransit(
+              match.seat.fleet,
+              match.assignment.admiralId,
+              worldDay
+            )}
+            pilot={pilot}
+            adminConfig={adminConfig}
+            fleet={match.seat.fleet}
+            seatRank={match.seat.rank}
+            seatIndex={match.seat.seatIndex}
+            onClose={() => setViewingSecretaryId(null)}
+          />
+        );
+      })()}
     </div>
   );
 }

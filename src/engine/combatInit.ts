@@ -25,6 +25,7 @@ import type {
   CombatRow,
   CombatUnit,
   EnemyArchetype,
+  Fleet,
   ForceCommitRowId,
   FormationConfig,
   MechClassId,
@@ -104,8 +105,18 @@ import {
   applyBattleAdmiralEffectsToUnit,
   computeBattleAdmiralPlan,
   getScaledEffectValue,
+  resolveAdmiralById,
   resolveFleetAdmiral,
+  sanitizeAdmiralsConfig,
 } from './admirals';
+import {
+  applySecretaryStatBonusToUnit,
+  getFleetSeatedOfficerIds,
+  getSecretaryAssignment,
+  getSecretaryLevelDef,
+  getWithCommanderSecretaries,
+  sanitizeSecretariesConfig,
+} from './secretaries';
 import { sumGearEquipmentStats, sumGearSpecialTraits } from './equipment';
 import {
   computeFixedSizeAllyCap,
@@ -2139,6 +2150,36 @@ export function createInitialBattleState(
       }
     }
 
+    const secCfgForBattle = sanitizeSecretariesConfig(adminConfig?.secretaries);
+    const admCfgForBattle = sanitizeAdmiralsConfig(adminConfig?.admirals);
+    const currentDayForBattle = pilot.worldClock?.worldDay;
+    const fleetPresentOfficersCache = new Map<string, string[]>();
+    const fleetOfficerCursor = new Map<string, number>();
+    const getPresentOfficersForFleet = (fleetRec: Fleet): string[] => {
+      const cached = fleetPresentOfficersCache.get(fleetRec.id);
+      if (cached) return cached;
+      const seated = getFleetSeatedOfficerIds(fleetRec);
+      const present = seated.filter((admId) => {
+        const transit = fleetRec.command?.transit;
+        if (Array.isArray(transit) && currentDayForBattle !== undefined) {
+          const entry = transit.find((t) => t.admiralId === admId);
+          if (entry && Math.floor(currentDayForBattle) < entry.arriveDay) {
+            return false;
+          }
+        }
+        const secAssign = getSecretaryAssignment(pilot, admId);
+        if (
+          secAssign &&
+          (secAssign.posting === 'at_hq' || secAssign.posting === 'with_commander')
+        ) {
+          return false;
+        }
+        return true;
+      });
+      fleetPresentOfficersCache.set(fleetRec.id, present);
+      return present;
+    };
+
     if (extraSpawnSpecs.length > 0) {
       const expandedAllyFormationCfg = scaleFormationConfigForSideSize(
         formationConfig,
@@ -2315,6 +2356,30 @@ export function createInitialBattleState(
               };
             })()
           : spareDerived;
+        // SEC-ALL A4: Deterministic officer -> GEAR mapping for ally fleets
+        // Unit index i of a participating fleet maps to the i-th present seated officer (captain -> vices -> officers).
+        let mappedOfficerId: string | undefined;
+        let mappedSecLevelId: import('../types/game').SecretaryLevelId | undefined;
+        let mappedSecStatPct: number | undefined;
+        if (isFleetSpec && fleetRec && fleetRec.faction === 'ally') {
+          const presentOfficers = getPresentOfficersForFleet(fleetRec);
+          const cursor = fleetOfficerCursor.get(fleetRec.id) ?? 0;
+          fleetOfficerCursor.set(fleetRec.id, cursor + 1);
+          if (cursor < presentOfficers.length) {
+            mappedOfficerId = presentOfficers[cursor];
+            if (secCfgForBattle.switchOn) {
+              const secAssign = getSecretaryAssignment(pilot, mappedOfficerId);
+              if (secAssign && secAssign.posting === 'with_fleet') {
+                const secLevel = getSecretaryLevelDef(
+                  secAssign.levelId,
+                  secCfgForBattle
+                );
+                mappedSecLevelId = secLevel.id;
+                mappedSecStatPct = secLevel.statPct;
+              }
+            }
+          }
+        }
         const baseTagged: CombatUnit = {
           ...built,
           derived: finalDerived,
@@ -2328,6 +2393,11 @@ export function createInitialBattleState(
           ...(spec.forceGroup ? { forceGroup: spec.forceGroup } : {}),
           ...(isFleetSpec && spec.fleetId ? { fleetId: spec.fleetId } : {}),
           ...(spec.spare ? { spare: true } : {}),
+          ...(mappedOfficerId ? { officerAdmiralId: mappedOfficerId } : {}),
+          ...(mappedSecLevelId ? { secretaryLevelId: mappedSecLevelId } : {}),
+          ...(mappedSecStatPct !== undefined && mappedSecStatPct > 0
+            ? { secretaryStatPct: mappedSecStatPct }
+            : {}),
         };
         const taggedUnit: CombatUnit = pilot.engineerShieldBoost
           ? {
@@ -2343,6 +2413,132 @@ export function createInitialBattleState(
         addedAllies.push(taggedUnit);
       }
       allyUnits = assignFormationColumns([...allyUnits, ...addedAllies]);
+      allySize = Math.min(battleCeiling, allyUnits.length) as BattleSize;
+    }
+  }
+
+  // SEC-ALL A2: Secretaries posted 'with_commander' fight beside the chỉ huy in their own GEAR with statPct.
+  const secCfgForWithCmd = sanitizeSecretariesConfig(adminConfig?.secretaries);
+  if (secCfgForWithCmd.switchOn && allyUnits.some((u) => u.isPlayer)) {
+    const withCmdSecs = getWithCommanderSecretaries(pilot, adminConfig);
+    if (withCmdSecs.length > 0) {
+      const admCfgForWithCmd = sanitizeAdmiralsConfig(adminConfig?.admirals);
+      const existingOfficerIds = new Set(
+        allyUnits
+          .map((u) => u.officerAdmiralId)
+          .filter((id): id is string => Boolean(id))
+      );
+      const eliteCfg = sanitizeCommanderFleetsConfig(
+        adminConfig?.fleets?.commander
+      ).elite;
+      const secGearLevel = Math.max(1, getPilotHighestGearLevel(pilot));
+      let workingAllies = [...allyUnits];
+      for (let sIdx = 0; sIdx < withCmdSecs.length; sIdx += 1) {
+        const item = withCmdSecs[sIdx];
+        if (existingOfficerIds.has(item.assignment.admiralId)) continue;
+        if (workingAllies.length >= battleCeiling) {
+          // Make room beside the chỉ huy by replacing the last generic non-player non-secretary ally
+          let dropIdx = -1;
+          for (let j = workingAllies.length - 1; j >= 0; j -= 1) {
+            if (!workingAllies[j].isPlayer && !workingAllies[j].secretaryWithCommander) {
+              dropIdx = j;
+              break;
+            }
+          }
+          if (dropIdx === -1) break;
+          workingAllies.splice(dropIdx, 1);
+        }
+        existingOfficerIds.add(item.assignment.admiralId);
+        const resolvedAdm = resolveAdmiralById(
+          pilot,
+          item.assignment.admiralId,
+          admCfgForWithCmd
+        );
+        const unitClass =
+          classIds[workingAllies.length % classIds.length];
+        const expandedCfg = scaleFormationConfigForSideSize(
+          formationConfig,
+          workingAllies.length + 1
+        );
+        const rowCounts = getRowCounts(workingAllies);
+        const unitRow = pickRowForClass(unitClass, rowCounts, expandedCfg);
+        const builtSec = buildCombatUnit({
+          id: `ally_secretary_${item.assignment.admiralId}`,
+          name: resolvedAdm?.name ?? `Secretary-${sIdx + 1}`,
+          callsign: `SEC-${sIdx + 1}`,
+          side: 'ally',
+          row: unitRow,
+          formationCol: 0,
+          isPlayer: false,
+          classId: unitClass,
+          level: secGearLevel,
+          allocatedPoints: generateNpcAllocations(unitClass, secGearLevel, rng),
+          adminConfig,
+          eventMods: allyEventMods,
+        });
+        const fsCfg = getFlagshipConfig(
+          item.fleet.flagship ?? 'cruiser',
+          adminConfig?.fleets
+        );
+        const afterFs = {
+          ...builtSec.derived,
+          maxHp: Math.max(
+            1,
+            Math.round(
+              builtSec.derived.maxHp * Math.max(0.1, 1 + fsCfg.hpPct / 100)
+            )
+          ),
+          defenseRating: Math.max(
+            0,
+            Math.round(
+              builtSec.derived.defenseRating *
+                Math.max(0.1, 1 + fsCfg.defPct / 100)
+            )
+          ),
+        };
+        const afterElite = {
+          ...afterFs,
+          maxHp: Math.max(
+            1,
+            Math.round(
+              afterFs.maxHp * Math.max(0.1, 1 + eliteCfg.hpPct / 100)
+            )
+          ),
+          attackPower: Math.max(
+            1,
+            Math.round(
+              afterFs.attackPower * Math.max(0.1, 1 + eliteCfg.atkPct / 100)
+            )
+          ),
+          defenseRating: Math.max(
+            0,
+            Math.round(
+              afterFs.defenseRating * Math.max(0.1, 1 + eliteCfg.defPct / 100)
+            )
+          ),
+        };
+        const secUnit: CombatUnit = {
+          ...builtSec,
+          derived: pilot.engineerShieldBoost
+            ? {
+                ...afterElite,
+                maxShield: Math.round(afterElite.maxShield * 1.25),
+              }
+            : afterElite,
+          hp: afterElite.maxHp,
+          shield: pilot.engineerShieldBoost
+            ? Math.round(afterElite.maxShield * 1.25)
+            : afterElite.maxShield,
+          officerAdmiralId: item.assignment.admiralId,
+          secretaryLevelId: item.levelDef.id,
+          ...(item.levelDef.statPct > 0
+            ? { secretaryStatPct: item.levelDef.statPct }
+            : {}),
+          secretaryWithCommander: true,
+        };
+        workingAllies.push(secUnit);
+      }
+      allyUnits = assignFormationColumns(workingAllies);
       allySize = Math.min(battleCeiling, allyUnits.length) as BattleSize;
     }
   }
@@ -3110,9 +3306,10 @@ export function createInitialBattleState(
     enemyFleetIds: participatingEnemyFleetIds,
     adminConfig,
   });
-  const rawUnits = [...allyUnits, ...enemyUnits].map((u) =>
-    applyBattleAdmiralEffectsToUnit(u, battleAdmiralPlan)
-  );
+  const rawUnits = [...allyUnits, ...enemyUnits].map((u) => {
+    const afterAdmiral = applyBattleAdmiralEffectsToUnit(u, battleAdmiralPlan);
+    return applySecretaryStatBonusToUnit(afterAdmiral);
+  });
   const prestageCfg = sanitizePrestageConfig(adminConfig?.prestage);
   const prestageResult = prestageCfg.enabled
     ? applyPrestageBuffs(rawUnits, adminConfig)

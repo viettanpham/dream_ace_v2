@@ -253,6 +253,7 @@ export function createDetachment(
     currentDay?: number;
     adminConfig?: Partial<AdminConfig> | null;
     rng?: () => number;
+    secretaryOverride?: import('../types/game').SecretaryLevelDef | null;
   }
 ): DetachmentActionResult {
   if (!pilot.fleets) return { ok: false, reason: 'not_found', pilot };
@@ -476,7 +477,12 @@ export function createDetachment(
       role,
       safeDay,
       fleetsCfg,
-      { adminConfig: effectiveAdmin }
+      {
+        adminConfig: effectiveAdmin,
+        ...(opts?.secretaryOverride !== undefined
+          ? { secretaryOverride: opts.secretaryOverride }
+          : {}),
+      }
     );
     if (!moveRes.ok) {
       return { ok: false, reason: 'no_route', pilot };

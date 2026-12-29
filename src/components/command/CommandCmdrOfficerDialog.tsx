@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, BookOpen, RefreshCw, Repeat, UserMinus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Award, BookOpen, RefreshCw, Repeat, UserMinus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DOMAIN_COLOR, getRosterById } from '../../data/characterRoster';
@@ -14,6 +14,18 @@ import {
   getFleetCommandSeatInfo,
   sanitizeFleetRanksConfig,
 } from '../../engine/fleets';
+import {
+  appointSecretary,
+  dismissSecretary,
+  getSecretaryAssignment,
+  getSecretaryLevelDef,
+  getSecretaryLevelDisplayName,
+  getSecretaryUsageByLevel,
+  isEligibleForSecretary,
+  sanitizeSecretariesConfig,
+  SECRETARY_POSTINGS,
+  setSecretaryPosting,
+} from '../../engine/secretaries';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
 import type {
@@ -22,6 +34,8 @@ import type {
   Fleet,
   FleetRank,
   PilotAccount,
+  SecretaryLevelId,
+  SecretaryPosting,
 } from '../../types/game';
 import {
   PilotThumbImage,
@@ -117,6 +131,7 @@ export interface CommandCmdrOfficerDialogProps {
 }
 
 type OfficerActionMode = 'none' | 'replace' | 'move' | 'remove';
+type SecretaryActionMode = 'none' | 'appoint' | 'posting';
 
 export function CommandCmdrOfficerDialog({
   resolved,
@@ -136,9 +151,90 @@ export function CommandCmdrOfficerDialog({
   const openLibraryEntry = useGameStore((s) => s.openLibraryEntry);
   const lookupThumb = useRosterThumbLookup();
   const [actionMode, setActionMode] = useState<OfficerActionMode>('none');
+  const [secMode, setSecMode] = useState<SecretaryActionMode>('none');
+  const [secErr, setSecErr] = useState<string | null>(null);
   const [targetFleetId, setTargetFleetId] = useState<string>('');
   const [targetSeatKey, setTargetSeatKey] = useState<string>('vice:0');
   const [actionErr, setActionErr] = useState<string | null>(null);
+
+  const secCfg = useMemo(
+    () => sanitizeSecretariesConfig(adminConfig?.secretaries),
+    [adminConfig?.secretaries]
+  );
+  const currentSec = useMemo(
+    () => (pilot ? getSecretaryAssignment(pilot, resolved.id) : null),
+    [pilot, resolved.id]
+  );
+  const currentSecLevel = useMemo(
+    () => (currentSec ? getSecretaryLevelDef(currentSec.levelId, secCfg) : null),
+    [currentSec, secCfg]
+  );
+  const secUsage = useMemo(
+    () => (pilot ? getSecretaryUsageByLevel(pilot, secCfg) : null),
+    [pilot, secCfg]
+  );
+  const canBeSecretary = useMemo(
+    () => Boolean(pilot && isEligibleForSecretary(pilot, resolved.id)),
+    [pilot, resolved.id]
+  );
+
+  const handleAppointSecretary = (levelId: SecretaryLevelId) => {
+    if (!pilot) return;
+    setSecErr(null);
+    const res = appointSecretary(pilot, resolved.id, levelId, adminConfig);
+    if (!res.ok) {
+      if (res.reason === 'max_reached') {
+        const lvl = getSecretaryLevelDef(levelId, secCfg);
+        const u = getSecretaryUsageByLevel(pilot, secCfg)[levelId];
+        setSecErr(
+          t('sec.err.max_reached', {
+            used: u.used,
+            max: u.max,
+            level: getSecretaryLevelDisplayName(lvl, lang),
+          })
+        );
+      } else if (res.reason === 'disabled') {
+        setSecErr(t('sec.err.disabled'));
+      } else if (res.reason === 'not_eligible') {
+        setSecErr(t('sec.err.not_eligible'));
+      } else {
+        setSecErr(t('sec.err.invalid_level'));
+      }
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+    setSecMode('none');
+  };
+
+  const handleSetPosting = (posting: SecretaryPosting) => {
+    if (!pilot) return;
+    setSecErr(null);
+    const res = setSecretaryPosting(pilot, resolved.id, posting, adminConfig);
+    if (!res.ok) {
+      setSecErr(
+        res.reason === 'disabled'
+          ? t('sec.err.disabled')
+          : res.reason === 'not_secretary'
+          ? t('sec.err.not_secretary')
+          : t('sec.err.invalid_posting')
+      );
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+    setSecMode('none');
+  };
+
+  const handleDismissSecretary = () => {
+    if (!pilot) return;
+    setSecErr(null);
+    const res = dismissSecretary(pilot, resolved.id);
+    if (!res.ok) {
+      setSecErr(t('sec.err.not_secretary'));
+      return;
+    }
+    commitFleetPilotUpdate(res.pilot);
+    setSecMode('none');
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -475,6 +571,198 @@ export function CommandCmdrOfficerDialog({
               </ul>
             )}
           </section>
+
+          {/* SEC-ALL B1 — Extra role ("Chức kiêm" / Secretary) */}
+          {pilot && (
+            <section
+              data-testid="cmdr-officer-secretary-section"
+              className="rounded-lg border border-cyan-500/30 bg-slate-950/70 p-3 space-y-2.5 min-w-0"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <h3 className="text-xs font-bold text-cyan-200 flex items-center gap-1.5">
+                  <Award className="w-4 h-4 shrink-0 text-cyan-300" aria-hidden="true" />
+                  <span>{t('sec.extraRoleLabel')}</span>
+                </h3>
+                <span
+                  data-testid="sec-officer-current-role"
+                  className="text-xs font-semibold text-slate-100 break-words"
+                >
+                  {currentSec && currentSecLevel
+                    ? `${getSecretaryLevelDisplayName(currentSecLevel, lang)} · ${t(
+                        `sec.posting.${currentSec.posting}` as 'sec.posting.with_fleet'
+                      )}`
+                    : t('sec.none')}
+                </span>
+              </div>
+
+              {currentSec && currentSecLevel && (
+                <p className="text-xs text-slate-300 break-words">
+                  {t('sec.levelEffects', {
+                    speedPct: currentSecLevel.speedPct,
+                    minSavedHours: currentSecLevel.minSavedHours,
+                    statPct: currentSecLevel.statPct,
+                    buffEffectPct: currentSecLevel.buffEffectPct,
+                  })}
+                </p>
+              )}
+
+              {!secCfg.switchOn && (
+                <p data-testid="sec-officer-disabled-reason" className="text-xs text-amber-300">
+                  {t('sec.err.disabled')}
+                </p>
+              )}
+
+              {secCfg.switchOn && !canBeSecretary && (
+                <p data-testid="sec-officer-ineligible-reason" className="text-xs text-amber-300">
+                  {t('sec.err.not_eligible')}
+                </p>
+              )}
+
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="sec-officer-appoint-btn"
+                  disabled={!secCfg.switchOn || !canBeSecretary}
+                  onClick={() => {
+                    setSecErr(null);
+                    setSecMode(secMode === 'appoint' ? 'none' : 'appoint');
+                  }}
+                  className="min-h-[44px] flex-1 px-3 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-cyan-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Award className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {currentSec ? t('sec.changeLevelBtn') : t('sec.appointBtn')}
+                  </span>
+                </button>
+
+                {currentSec && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="sec-officer-posting-btn"
+                      disabled={!secCfg.switchOn}
+                      onClick={() => {
+                        setSecErr(null);
+                        setSecMode(secMode === 'posting' ? 'none' : 'posting');
+                      }}
+                      className="min-h-[44px] flex-1 px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-amber-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{t('sec.changePostingBtn')}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="sec-officer-dismiss-btn"
+                      onClick={handleDismissSecretary}
+                      className="min-h-[44px] flex-1 px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{t('sec.dismissBtn')}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {secErr && (
+                <p
+                  role="alert"
+                  data-testid="sec-officer-err"
+                  className="text-xs text-rose-300 break-words"
+                >
+                  {secErr}
+                </p>
+              )}
+
+              {secMode === 'appoint' && secUsage && (
+                <div
+                  data-testid="sec-officer-level-picker"
+                  className="pt-2 border-t border-slate-800 space-y-1.5"
+                >
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('sec.pickLevelTitle')}
+                  </div>
+                  {secCfg.levels.map((lvl) => {
+                    const usage = secUsage[lvl.id];
+                    const isCurrent = currentSec?.levelId === lvl.id;
+                    const lvlName = getSecretaryLevelDisplayName(lvl, lang);
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        data-testid={`sec-pick-level-${lvl.id}`}
+                        onClick={() => handleAppointSecretary(lvl.id)}
+                        className={`w-full min-h-[44px] text-left rounded border px-2.5 py-2 flex flex-col gap-0.5 cursor-pointer transition-colors ${
+                          isCurrent
+                            ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-50'
+                            : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Award className="w-3.5 h-3.5 shrink-0 text-cyan-300" aria-hidden="true" />
+                            <span>{lvlName}</span>
+                          </span>
+                          <span
+                            data-testid={`sec-level-usage-${lvl.id}`}
+                            className="font-mono-nums text-cyan-200"
+                          >
+                            {t('sec.usageCount', {
+                              used: usage.used,
+                              max: usage.max,
+                            })}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-300 break-words">
+                          {t('sec.levelEffects', {
+                            speedPct: lvl.speedPct,
+                            minSavedHours: lvl.minSavedHours,
+                            statPct: lvl.statPct,
+                            buffEffectPct: lvl.buffEffectPct,
+                          })}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {secMode === 'posting' && currentSec && currentSecLevel && (
+                <div
+                  data-testid="sec-officer-posting-picker"
+                  className="pt-2 border-t border-slate-800 space-y-1.5"
+                >
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('sec.pickPostingTitle')}
+                  </div>
+                  {SECRETARY_POSTINGS.map((posting) => {
+                    const isCurrent = currentSec.posting === posting;
+                    return (
+                      <button
+                        key={posting}
+                        type="button"
+                        data-testid={`sec-pick-posting-${posting}`}
+                        onClick={() => handleSetPosting(posting)}
+                        className={`w-full min-h-[44px] text-left rounded border px-2.5 py-2 flex flex-col gap-0.5 cursor-pointer transition-colors ${
+                          isCurrent
+                            ? 'border-amber-400/70 bg-amber-500/20 text-amber-50'
+                            : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
+                        }`}
+                      >
+                        <span className="text-xs font-semibold">
+                          {t(`sec.posting.${posting}` as 'sec.posting.with_fleet')}
+                        </span>
+                        <span className="text-[11px] text-slate-300 break-words">
+                          {t(
+                            `sec.postingDesc.${posting}` as 'sec.postingDesc.with_fleet',
+                            { statPct: currentSecLevel.statPct }
+                          )}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* ITEM 1 — Management actions: Replace / Move / Remove */}
           {canManage && (

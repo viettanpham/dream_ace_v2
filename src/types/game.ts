@@ -2228,6 +2228,8 @@ export interface PilotAccount {
   gearTransfers?: BaseGearTransfer[];
   /** BR-20: Fleet admirals (20 legendary VSS slots + recruit pool + Phản công loss stacks + Huấn luyện month tracker). */
   admirals?: PilotAdmiralsState;
+  /** SEC-ALL: Optional appointed secretaries (extra role on seated VSS Commander fleet officers). */
+  secretaries?: SecretaryAssignment[];
   /** BR-20: Last/next sector fought by the chỉ huy (used by Cận vệ / Kai Arden personality). */
   lastBattleSectorId?: string;
   /** AUTO-BUILD-1f: Monthly allied base government summary (last 12 months). */
@@ -2749,6 +2751,38 @@ export interface Fleet {
   lastSelfPatrolDay?: number;
   /** EVENT3-ALL: Extended stationing day granted by Tháng trị an. */
   stationedExtendUntil?: number;
+  /** SEC-ALL: Optional travel-hour metadata when moving with an active secretary (other trips unchanged). */
+  travelTotalHours?: number;
+  travelSavedHours?: number;
+  travelStartWorldDay?: number;
+  etaWorldDay?: number;
+}
+
+export type SecretaryLevelId = 'L3' | 'L2' | 'L1';
+
+export type SecretaryPosting = 'with_fleet' | 'with_commander' | 'at_hq';
+
+export interface SecretaryLevelDef {
+  id: SecretaryLevelId;
+  nameVi: string;
+  nameEn: string;
+  speedPct: number;
+  minSavedHours: number;
+  statPct: number;
+  buffEffectPct: number;
+  max: number;
+}
+
+export interface SecretariesConfig {
+  switchOn: boolean;
+  levels: SecretaryLevelDef[];
+}
+
+export interface SecretaryAssignment {
+  admiralId: string;
+  levelId: SecretaryLevelId;
+  posting: SecretaryPosting;
+  appointedDay?: number;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
@@ -3720,6 +3754,14 @@ export interface CombatUnit {
   admiralEffects?: ActiveBattleAdmiralEffect[];
   /** BR-20: base maxShield before round-dependent shield cap shifts (e.g. Lá chắn năng lượng rounds 1-50 vs 51+). */
   baseMaxShieldBeforeRoundMod?: number;
+  /** SEC-ALL: Officer id mapped to this specific GEAR unit in battle (if any). */
+  officerAdmiralId?: string;
+  /** SEC-ALL: Active secretary level on this officer's own GEAR. */
+  secretaryLevelId?: SecretaryLevelId;
+  /** SEC-ALL: Secretary stat multiplier (%) applied to all final combat stats of HER OWN GEAR only. */
+  secretaryStatPct?: number;
+  /** SEC-ALL: True when this GEAR is a 'with_commander' secretary fighting beside the chỉ huy. */
+  secretaryWithCommander?: boolean;
   animState: UnitAnimState;
 }
 
@@ -4718,6 +4760,7 @@ export interface AdminConfig {
   fleets?: FleetsConfig;
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;
+  secretaries?: SecretariesConfig;
   storyteller?: StorytellerConfig;
   baseReinforce?: BaseReinforceConfig;
   civilForce?: CivilForceConfig;
