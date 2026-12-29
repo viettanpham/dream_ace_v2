@@ -19,6 +19,7 @@ import type {
   WorldOp,
   WorldOpFaction,
   WorldOpKind,
+  WorldOpOrWorldFaction,
   WorldOpRowConfig,
   WorldOpSize,
   WorldOpStatus,
@@ -66,6 +67,10 @@ import {
   launchMothershipForFaction,
   sanitizeFleetEventsConfig,
 } from './fleetEvents';
+import {
+  getWorldFxBaseEffectRows,
+  getWorldFxBattleModsForSector,
+} from './worldFx';
 
 export const STORYTELLER_MAX_NUMBER = 999_999_999;
 export const WORLD_OP_ID_PREFIX = 'op_' as const;
@@ -432,7 +437,7 @@ export function createEmptyPilotStoryteller(): PilotStorytellerState {
 
 function sanitizeWorldOp(
   raw: unknown,
-  fallbackFaction: WorldOpFaction = 'hostile'
+  fallbackFaction: WorldOpOrWorldFaction = 'hostile'
 ): WorldOp | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Partial<WorldOp>;
@@ -444,10 +449,14 @@ function sanitizeWorldOp(
       ? obj.targetId.trim()
       : '';
   if (!id || !kind || !targetId) return null;
-  const faction: WorldOpFaction =
-    obj.faction === 'allied' || obj.faction === 'hostile'
+  const faction: WorldOpOrWorldFaction =
+    obj.faction === 'allied' ||
+    obj.faction === 'hostile' ||
+    obj.faction === 'world'
       ? obj.faction
-      : fallbackFaction;
+      : kind === 'world_fx'
+        ? 'world'
+        : fallbackFaction;
   const status: WorldOpStatus =
     typeof obj.status === 'string' &&
     VALID_STATUSES.has(obj.status as WorldOpStatus)
@@ -497,6 +506,9 @@ function sanitizeWorldOp(
     faction,
     kind,
     ...(subKind ? { subKind } : {}),
+    ...(typeof obj.fxId === 'string' && obj.fxId.trim()
+      ? { fxId: obj.fxId.trim() }
+      : {}),
     targetId,
     areaIds,
     ...(typeof obj.counterBaseId === 'string' && obj.counterBaseId.trim()
@@ -533,7 +545,7 @@ function sanitizeFactionState(
   const ops = Array.isArray(obj.ops)
     ? obj.ops
         .map((o) => sanitizeWorldOp(o, faction))
-        .filter((o): o is WorldOp => o !== null)
+        .filter((o): o is WorldOp => o !== null && o.kind !== 'world_fx')
     : [];
   const history = Array.isArray(obj.history)
     ? obj.history
@@ -553,7 +565,8 @@ export function syncPilotStorytellerState(
   byFaction: {
     hostile: StorytellerFactionState;
     allied: StorytellerFactionState;
-  }
+  },
+  worldFxOps?: WorldOp[]
 ): PilotStorytellerState {
   const hostile: StorytellerFactionState = {
     points: round2(Math.max(0, byFaction.hostile.points)),
@@ -567,14 +580,18 @@ export function syncPilotStorytellerState(
     ops: [...byFaction.allied.ops],
     history: byFaction.allied.history.slice(-WORLD_OP_HISTORY_MAX),
   };
+  const cleanWorldFx = Array.isArray(worldFxOps)
+    ? worldFxOps.filter((o) => o && o.kind === 'world_fx')
+    : [];
   const combinedHistory = [...hostile.history, ...allied.history]
     .sort((a, b) => a.startDay - b.startDay || a.id.localeCompare(b.id))
     .slice(-WORLD_OP_HISTORY_MAX);
   return {
     points: hostile.points,
     quietUntilDay: hostile.quietUntilDay,
-    ops: [...hostile.ops, ...allied.ops],
+    ops: [...hostile.ops, ...allied.ops, ...cleanWorldFx],
     history: combinedHistory,
+    ...(cleanWorldFx.length > 0 ? { worldFxOps: cleanWorldFx } : {}),
     byFaction: { hostile, allied },
   };
 }
@@ -586,10 +603,19 @@ export function sanitizePilotStoryteller(
     return undefined;
   }
   const obj = raw as Partial<PilotStorytellerState>;
+  const rawWorldFx = Array.isArray(obj.worldFxOps)
+    ? obj.worldFxOps
+    : Array.isArray(obj.ops)
+      ? obj.ops.filter((o) => o && (o as Partial<WorldOp>).kind === 'world_fx')
+      : [];
+  const worldFxOps = rawWorldFx
+    .map((o) => sanitizeWorldOp(o, 'world'))
+    .filter((o): o is WorldOp => o !== null && o.kind === 'world_fx');
+
   if (obj.byFaction && typeof obj.byFaction === 'object') {
     const hostile = sanitizeFactionState(obj.byFaction.hostile, 'hostile');
     const allied = sanitizeFactionState(obj.byFaction.allied, 'allied');
-    return syncPilotStorytellerState({ hostile, allied });
+    return syncPilotStorytellerState({ hostile, allied }, worldFxOps);
   }
   // Legacy / flat shape support
   const flatOps = Array.isArray(obj.ops)
@@ -606,16 +632,16 @@ export function sanitizePilotStoryteller(
   const hostile: StorytellerFactionState = {
     points: safeFloat(obj.points, 0, 0, STORYTELLER_MAX_NUMBER),
     quietUntilDay: safeInt(obj.quietUntilDay, 0, 0, STORYTELLER_MAX_NUMBER),
-    ops: flatOps.filter((o) => o.faction !== 'allied'),
+    ops: flatOps.filter((o) => o.faction !== 'allied' && o.kind !== 'world_fx'),
     history: flatHistory.filter((o) => o.faction !== 'allied'),
   };
   const allied: StorytellerFactionState = {
     points: 0,
     quietUntilDay: 0,
-    ops: flatOps.filter((o) => o.faction === 'allied'),
+    ops: flatOps.filter((o) => o.faction === 'allied' && o.kind !== 'world_fx'),
     history: flatHistory.filter((o) => o.faction === 'allied'),
   };
-  return syncPilotStorytellerState({ hostile, allied });
+  return syncPilotStorytellerState({ hostile, allied }, worldFxOps);
 }
 
 export function getPilotStorytellerState(
@@ -1263,14 +1289,17 @@ export function resolveCounterSabotageMissionWin(
   const counteredOp: WorldOp = { ...op, status: 'countered' };
   const nextOps = fState.ops.filter((_, i) => i !== idx);
   const nextHistory = [...fState.history, counteredOp].slice(-WORLD_OP_HISTORY_MAX);
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    [faction]: {
-      ...fState,
-      ops: nextOps,
-      history: nextHistory,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        ops: nextOps,
+        history: nextHistory,
+      },
     },
-  });
+    st.worldFxOps
+  );
 
   const newsEntry = makeWorldOpNews(day, counteredOp, 'counter');
   let nextPilot = removeCounterSabotageMission(pilot, op);
@@ -1326,13 +1355,16 @@ export function runCounterSabotageAutoNow(
   const nextOps = st.byFaction.hostile.ops.map((o, i) =>
     i === idx ? activeOp : o
   );
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    hostile: {
-      ...st.byFaction.hostile,
-      ops: nextOps,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      hostile: {
+        ...st.byFaction.hostile,
+        ops: nextOps,
+      },
     },
-  });
+    st.worldFxOps
+  );
   const newsEntry = makeWorldOpNews(day, activeOp, 'activate');
   let nextPilot = removeCounterSabotageMission(pilot, op);
   const nextWorldNews = appendNewsCapped(
@@ -1594,10 +1626,12 @@ export function resolveCounterAttackAutoComparison(
   const attackerState = pilot.baseStates?.[attackerBaseId];
   const targetState = pilot.baseStates?.[op.targetId];
   const targetNode = getMapNodeById(op.targetId);
+  const opFaction: WorldOpFaction =
+    op.faction === 'allied' ? 'allied' : 'hostile';
   const forceCount = Math.max(
     0,
     op.forceCount ??
-      computeCounterAttackForce(pilot, op.faction, op.targetId, day, adminConfig)
+      computeCounterAttackForce(pilot, opFaction, op.targetId, day, adminConfig)
         .totalForce
   );
 
@@ -1605,7 +1639,7 @@ export function resolveCounterAttackAutoComparison(
     ? computeAutoCommittedPower(
         attackerBaseId,
         attackerState.life,
-        op.faction,
+        opFaction,
         forceCount,
         lifeCfg,
         adminConfig
@@ -1613,7 +1647,7 @@ export function resolveCounterAttackAutoComparison(
     : forceCount * 10 + (forceCount > 0 ? 5 : 0);
 
   const defenderFaction: WorldOpFaction =
-    op.faction === 'allied' ? 'hostile' : 'allied';
+    opFaction === 'allied' ? 'hostile' : 'allied';
   const defCount = Math.max(
     1,
     targetState?.life?.garrison.ready ?? targetNode?.squadSize ?? 4
@@ -1685,14 +1719,17 @@ export function resolveCounterAttackMissionWin(
   const endedOp: WorldOp = { ...op, status: 'ended' };
   const nextOps = fState.ops.filter((_, i) => i !== idx);
   const nextHistory = [...fState.history, endedOp].slice(-WORLD_OP_HISTORY_MAX);
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    [faction]: {
-      ...fState,
-      ops: nextOps,
-      history: nextHistory,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        ops: nextOps,
+        history: nextHistory,
+      },
     },
-  });
+    st.worldFxOps
+  );
   const newsEntry = makeWorldOpNews(day, endedOp, 'end');
   const nextWorldNews = appendNewsCapped(
     nextPilot.worldNews,
@@ -1749,14 +1786,17 @@ export function runCounterAttackAutoNow(
   const nextHistory = [...st.byFaction.allied.history, endedOp].slice(
     -WORLD_OP_HISTORY_MAX
   );
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    allied: {
-      ...st.byFaction.allied,
-      ops: nextOps,
-      history: nextHistory,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      allied: {
+        ...st.byFaction.allied,
+        ops: nextOps,
+        history: nextHistory,
+      },
     },
-  });
+    st.worldFxOps
+  );
   let nextPilot = removeCounterSabotageMission(pilot, op);
   const newsEntry = makeWorldOpNews(day, endedOp, 'end');
   const nextWorldNews = appendNewsCapped(
@@ -2002,15 +2042,18 @@ export function launchWorldOpForFaction(
     ? fState.quietUntilDay
     : Math.max(fState.quietUntilDay, safeDay + quietDays);
 
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    [faction]: {
-      ...fState,
-      points: nextPoints,
-      quietUntilDay: nextQuietUntil,
-      ops: [...fState.ops, op],
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        points: nextPoints,
+        quietUntilDay: nextQuietUntil,
+        ops: [...fState.ops, op],
+      },
     },
-  });
+    st.worldFxOps
+  );
 
   const nextWorldNews = appendNewsCapped(
     nextPilot.worldNews,
@@ -2217,7 +2260,7 @@ export function runStorytellerForDay(
     );
   }
 
-  st = syncPilotStorytellerState(nextByFaction);
+  st = syncPilotStorytellerState(nextByFaction, st.worldFxOps);
   workingPilot = {
     ...workingPilot,
     storyteller: st,
@@ -2285,13 +2328,16 @@ export function runStorytellerForDay(
                 { rowId: msRow.id }
               );
               if (msRes.ok) {
-                const nextStMs = syncPilotStorytellerState({
-                  ...curSt.byFaction,
-                  hostile: {
-                    ...fState,
-                    points: Math.max(0, fState.points - msCost),
+                const nextStMs = syncPilotStorytellerState(
+                  {
+                    ...curSt.byFaction,
+                    hostile: {
+                      ...fState,
+                      points: Math.max(0, fState.points - msCost),
+                    },
                   },
-                });
+                  curSt.worldFxOps
+                );
                 workingPilot = {
                   ...msRes.pilot,
                   storyteller: nextStMs,
@@ -2370,13 +2416,16 @@ export function runStorytellerForDay(
         const quietDays = boughtBig
           ? cfg.quietDaysAfterBig
           : cfg.quietDaysAfterSmall;
-        const nextSt = syncPilotStorytellerState({
-          ...curSt.byFaction,
-          hostile: {
-            ...curSt.byFaction.hostile,
-            quietUntilDay: safeDay + quietDays,
+        const nextSt = syncPilotStorytellerState(
+          {
+            ...curSt.byFaction,
+            hostile: {
+              ...curSt.byFaction.hostile,
+              quietUntilDay: safeDay + quietDays,
+            },
           },
-        });
+          curSt.worldFxOps
+        );
         workingPilot = {
           ...workingPilot,
           storyteller: nextSt,
@@ -2473,7 +2522,7 @@ export interface WorldOpBattleModsResult {
  * ITEM 4: Computes battle modifiers and header tags from active WorldOps affecting `sectorId`.
  */
 export function getWorldOpBattleMods(
-  pilot: Pick<PilotAccount, 'storyteller'>,
+  pilot: Pick<PilotAccount, 'storyteller' | 'worldFxOps'>,
   sectorId: string
 ): WorldOpBattleModsResult {
   const ally: BattleUnitEventModifiers = { ...ZERO_BATTLE_UNIT_EVENT_MODIFIERS };
@@ -2537,6 +2586,36 @@ export function getWorldOpBattleMods(
     }
   }
 
+  // PART A (FX-CV-FREE-ALL): World area effects apply identically to both sides
+  const worldFxRes = getWorldFxBattleModsForSector(pilot, sectorId);
+  if (worldFxRes.ops.length > 0) {
+    const m = worldFxRes.mods;
+    ally.damagePct += m.damagePct;
+    enemy.damagePct += m.damagePct;
+    ally.shieldPct += m.shieldPct;
+    enemy.shieldPct += m.shieldPct;
+    ally.spRegenPct += m.spRegenPct;
+    enemy.spRegenPct += m.spRegenPct;
+    ally.critRatePct += m.critRatePct;
+    enemy.critRatePct += m.critRatePct;
+    ally.evaPct = (ally.evaPct ?? 0) + (m.evaPct ?? 0);
+    enemy.evaPct = (enemy.evaPct ?? 0) + (m.evaPct ?? 0);
+    ally.shieldRegenPct = (ally.shieldRegenPct ?? 0) + (m.shieldRegenPct ?? 0);
+    enemy.shieldRegenPct = (enemy.shieldRegenPct ?? 0) + (m.shieldRegenPct ?? 0);
+    ally.startHpPct = (ally.startHpPct ?? 0) + (m.startHpPct ?? 0);
+    enemy.startHpPct = (enemy.startHpPct ?? 0) + (m.startHpPct ?? 0);
+    ally.stealthEvaPct = (ally.stealthEvaPct ?? 0) + (m.stealthEvaPct ?? 0);
+    enemy.stealthEvaPct = (enemy.stealthEvaPct ?? 0) + (m.stealthEvaPct ?? 0);
+    for (const fxOp of worldFxRes.ops) {
+      worldOps.push({
+        id: fxOp.id,
+        kind: 'world_fx',
+        ...(fxOp.fxId ? { fxId: fxOp.fxId } : {}),
+        faction: 'world',
+      });
+    }
+  }
+
   return {
     ally,
     enemy,
@@ -2549,7 +2628,8 @@ export function getWorldOpBattleMods(
 }
 
 /**
- * ITEM 4: Base-effect provider `'world_op'` for supply blockade (`phong_toa_tiep_te`).
+ * ITEM 4: Base-effect provider `'world_op'` for supply blockade (`phong_toa_tiep_te`)
+ * and PART A world area effects (`world_fx`).
  */
 export function worldOpBaseEffectProvider(
   pilot: PilotAccount,
@@ -2575,6 +2655,7 @@ export function worldOpBaseEffectProvider(
       }
     );
   }
+  rows.push(...getWorldFxBaseEffectRows(pilot, sectorId));
   return rows;
 }
 

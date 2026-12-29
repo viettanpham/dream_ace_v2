@@ -82,6 +82,7 @@ export interface BaseJobsLifeInput {
   welfareLevelPct?: number;
   welfareManual?: boolean;
   happiness?: number;
+  freelancers?: BaseLifeState['freelancers'];
 }
 
 export interface BuildingJobAllocation {
@@ -583,9 +584,14 @@ export function computeBuildingJobAllocations(
     }
   }
 
-  const unemployed = Math.max(0, workforce - totalFilled);
+  const idleFreelancers = Math.max(
+    0,
+    Math.floor(safeLife.freelancers?.idle ?? 0)
+  );
+  const unemployed = Math.max(0, workforce - totalFilled) + idleFreelancers;
+  const unempDenom = workforce + idleFreelancers;
   const unemploymentPct =
-    workforce > 0 ? round2((unemployed / workforce) * 100) : 0;
+    unempDenom > 0 ? round2((unemployed / unempDenom) * 100) : 0;
   const staffingRatio =
     totalJobs > 0 ? Math.min(1, totalFilled / totalJobs) : 1;
 

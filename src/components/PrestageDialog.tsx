@@ -45,6 +45,7 @@ import {
   isBattleKindInEnemyFloor,
   sanitizeWorldLevelConfig,
 } from '../engine/worldLevel';
+import { getAreaEffectsAt } from '../engine/worldFx';
 import { getClassName, getSectorName, getStatusLabel } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
@@ -1031,12 +1032,47 @@ export function PrestageDialog({
   const formatTangVienRange = (range: [number, number]): string =>
     range[0] === range[1] ? String(range[0]) : `${range[0]}-${range[1]}`;
 
+  const areaEffectsAtBattle = useMemo(
+    () =>
+      pilotForEvents
+        ? getAreaEffectsAt(pilotForEvents, battle.sectorId, adminConfig, lang)
+        : [],
+    [pilotForEvents, battle.sectorId, adminConfig, lang]
+  );
+
   const prestageBaseBuffsBlock =
-    baseBuffRows.length > 0 || enemyTangVienInfo || allyTangVienInfo ? (
+    baseBuffRows.length > 0 ||
+    enemyTangVienInfo ||
+    allyTangVienInfo ||
+    areaEffectsAtBattle.length > 0 ? (
       <div
         data-testid="prestage-base-buffs-block"
         className="pt-1 border-t border-slate-800/70 space-y-1 min-w-0"
       >
+        {areaEffectsAtBattle.length > 0 && (
+          <div
+            data-testid="prestage-world-fx-lines"
+            className="space-y-0.5 min-w-0"
+          >
+            {areaEffectsAtBattle.map((fx) => (
+              <div
+                key={fx.id}
+                data-testid={`prestage-world-fx-${fx.fxId}`}
+                className="flex items-start gap-1.5 text-xs font-medium text-cyan-200 break-words min-w-0"
+              >
+                <span
+                  className="material-symbols-outlined text-[14px] leading-none text-cyan-300 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                >
+                  cyclone
+                </span>
+                <span className="min-w-0 break-words">
+                  {t('worldFx.prestage.label')} {fx.summaryLine}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {baseBuffRows.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
             <span

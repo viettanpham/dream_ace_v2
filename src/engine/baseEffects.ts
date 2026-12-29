@@ -146,7 +146,7 @@ export const EFFECT_KEYS: readonly EffectKeyMeta[] = [
   { key: 'welfareLevel', labelVi: 'Mức an sinh xã hội', labelEn: 'Welfare level', unit: '%', status: 'active' },
   { key: 'stationedArrival', labelVi: 'Tỉ lệ nhóm đồn trú ghé', labelEn: 'Stationed group arrival', unit: '%', status: 'later' },
   { key: 'nationFleetChance', labelVi: 'Tỉ lệ hạm đội quốc gia ghé', labelEn: 'Nation fleet visit chance', unit: '%', status: 'later' },
-  { key: 'idleFreelancers', labelVi: 'Phi công tự do nhàn rỗi', labelEn: 'Idle freelancers', unit: '', status: 'later' },
+  { key: 'idleFreelancers', labelVi: 'Phi công tự do nhàn rỗi', labelEn: 'Idle freelancers', unit: '', status: 'active' },
 ];
 
 const EFFECT_KEY_MAP = new Map<string, EffectKeyMeta>(

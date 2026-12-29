@@ -35,6 +35,7 @@ const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'gear_aid',
   'base_event',
   'nation_event',
+  'reinforce_request',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(

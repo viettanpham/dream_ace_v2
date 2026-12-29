@@ -173,6 +173,15 @@ import {
   recordSecurityEvent,
 } from '../engine/baseLife';
 import {
+  cancelCivilOpening as cancelCivilOpeningEngine,
+  moveCivilForce as moveCivilForceEngine,
+  postCivilOpening as postCivilOpeningEngine,
+  raiseCivilOpeningWage as raiseCivilOpeningWageEngine,
+  setBaseCivilAutoRecruit as setBaseCivilAutoRecruitEngine,
+  setBaseCivilWage as setBaseCivilWageEngine,
+} from '../engine/civilForce';
+import { setBaseCivilForceCommitRow as setBaseCivilForceCommitRowEngine } from '../engine/forceCommit';
+import {
   getBaseEffectivePopCap,
   getCapitalMkFloor,
 } from '../engine/capitalScale';
@@ -1067,6 +1076,28 @@ interface GameStoreState {
     sectorId: string,
     rows: Partial<Record<ForceCommitRowId, ForceCommitRow>> | null
   ) => void;
+  setBaseCivilForceCommitRow: (sectorId: string, row: ForceCommitRow) => void;
+  postCivilOpening: (
+    sectorId: string,
+    needCount: number,
+    wageMonth: number
+  ) => { ok: boolean; reason?: string };
+  raiseCivilOpeningWage: (
+    openingId: string,
+    newWageMonth: number
+  ) => { ok: boolean };
+  cancelCivilOpening: (openingId: string) => { ok: boolean };
+  moveCivilForce: (
+    fromSectorId: string,
+    toSectorId: string,
+    count: number
+  ) => { ok: boolean };
+  setBaseCivilWage: (
+    sectorId: string,
+    wageMode: 'auto' | 'manual',
+    manualWage?: number
+  ) => void;
+  setBaseCivilAutoRecruit: (sectorId: string, autoRecruit: boolean) => void;
   transferCommanderToNation: (
     amount: number
   ) => Omit<BaseEconomyActionResult, 'pilot'>;
@@ -5004,6 +5035,99 @@ export const useGameStore = create<GameStoreState>()(
           },
           hasSaveData: true,
         });
+      },
+
+      setBaseCivilForceCommitRow: (sectorId, row) => {
+        const state = get();
+        const baseState = state.pilot.baseStates?.[sectorId];
+        if (!baseState || baseState.faction !== 'allied' || !baseState.life) {
+          return;
+        }
+        const nextPilot = setBaseCivilForceCommitRowEngine(
+          state.pilot,
+          sectorId,
+          row,
+          'commander'
+        );
+        set({ pilot: nextPilot, hasSaveData: true });
+      },
+
+      postCivilOpening: (sectorId, needCount, wageMonth) => {
+        const state = get();
+        const day = Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0));
+        const res = postCivilOpeningEngine(
+          state.pilot,
+          sectorId,
+          needCount,
+          wageMonth,
+          day,
+          { postedBy: 'commander' },
+          state.adminConfig
+        );
+        if (res.ok) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok, reason: res.reason };
+      },
+
+      raiseCivilOpeningWage: (openingId, newWageMonth) => {
+        const state = get();
+        const res = raiseCivilOpeningWageEngine(
+          state.pilot,
+          openingId,
+          newWageMonth
+        );
+        if (res.ok) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok };
+      },
+
+      cancelCivilOpening: (openingId) => {
+        const state = get();
+        const res = cancelCivilOpeningEngine(state.pilot, openingId);
+        if (res.ok) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok };
+      },
+
+      moveCivilForce: (fromSectorId, toSectorId, count) => {
+        const state = get();
+        const day = Math.max(0, Math.floor(state.pilot.worldClock?.worldDay ?? 0));
+        const res = moveCivilForceEngine(
+          state.pilot,
+          fromSectorId,
+          toSectorId,
+          count,
+          day,
+          state.adminConfig
+        );
+        if (res.ok) {
+          set({ pilot: res.pilot, hasSaveData: true });
+        }
+        return { ok: res.ok };
+      },
+
+      setBaseCivilWage: (sectorId, wageMode, manualWage) => {
+        const state = get();
+        const nextPilot = setBaseCivilWageEngine(
+          state.pilot,
+          sectorId,
+          wageMode,
+          manualWage
+        );
+        set({ pilot: nextPilot, hasSaveData: true });
+      },
+
+      setBaseCivilAutoRecruit: (sectorId, autoRecruit) => {
+        const state = get();
+        const nextPilot = setBaseCivilAutoRecruitEngine(
+          state.pilot,
+          sectorId,
+          autoRecruit
+        );
+        set({ pilot: nextPilot, hasSaveData: true });
       },
 
       transferCommanderToNation: (amount) => {

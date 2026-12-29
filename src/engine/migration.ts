@@ -190,6 +190,24 @@ import {
   sanitizeStorytellerConfig,
 } from './worldOps';
 import {
+  cloneWorldFxConfig,
+  DEFAULT_WORLD_FX_CONFIG,
+  sanitizePilotWorldFxOps,
+  sanitizeWorldFxConfig,
+} from './worldFx';
+import {
+  cloneBaseReinforceConfig,
+  DEFAULT_BASE_REINFORCE_CONFIG,
+  sanitizeBaseReinforceConfig,
+  sanitizePilotBaseReinforcements,
+} from './baseReinforce';
+import {
+  cloneCivilForceConfig,
+  DEFAULT_CIVIL_FORCE_CONFIG,
+  sanitizeCivilForceConfig,
+  sanitizePilotCivilForceState,
+} from './civilForce';
+import {
   cloneSupplyConvoysConfig,
   DEFAULT_SUPPLY_CONVOYS_CONFIG,
   sanitizePilotSupplyConvoys,
@@ -1280,6 +1298,9 @@ export function createDefaultAdminConfig(): AdminConfig {
     gearRecovery: cloneGearRecoveryConfig(DEFAULT_GEAR_RECOVERY_CONFIG),
     autoMissions: cloneAutoMissionsConfig(DEFAULT_AUTO_MISSIONS_CONFIG),
     storyteller: cloneStorytellerConfig(DEFAULT_STORYTELLER_CONFIG),
+    worldFx: cloneWorldFxConfig(DEFAULT_WORLD_FX_CONFIG),
+    baseReinforce: cloneBaseReinforceConfig(DEFAULT_BASE_REINFORCE_CONFIG),
+    civilForce: cloneCivilForceConfig(DEFAULT_CIVIL_FORCE_CONFIG),
     supplyConvoys: cloneSupplyConvoysConfig(DEFAULT_SUPPLY_CONVOYS_CONFIG),
     fleetEvents: cloneFleetEventsConfig(DEFAULT_FLEET_EVENTS_CONFIG),
     gearMarket: cloneGearMarketConfig(DEFAULT_GEAR_MARKET_CONFIG),
@@ -2689,6 +2710,9 @@ export function sanitizeAdminConfig(
     gearRecovery: sanitizeGearRecoveryConfig(rawAdmin.gearRecovery),
     autoMissions: sanitizeAutoMissionsConfig(rawAdmin.autoMissions),
     storyteller: sanitizeStorytellerConfig(rawAdmin.storyteller),
+    worldFx: sanitizeWorldFxConfig(rawAdmin.worldFx),
+    baseReinforce: sanitizeBaseReinforceConfig(rawAdmin.baseReinforce),
+    civilForce: sanitizeCivilForceConfig(rawAdmin.civilForce),
     supplyConvoys: sanitizeSupplyConvoysConfig(rawAdmin.supplyConvoys),
     fleetEvents: sanitizeFleetEventsConfig(rawAdmin.fleetEvents),
     gearMarket: sanitizeGearMarketConfig(rawAdmin.gearMarket),
@@ -3439,6 +3463,13 @@ export function migrateSaveData(
     );
     const sanitizedTradeRoutes = sanitizePilotTradeRoutes(rawPilot.tradeRoutes);
     const sanitizedStoryteller = sanitizePilotStoryteller(rawPilot.storyteller);
+    const sanitizedWorldFxOps = sanitizePilotWorldFxOps(rawPilot.worldFxOps);
+    const sanitizedBaseReinforcements = sanitizePilotBaseReinforcements(
+      rawPilot.baseReinforcements
+    );
+    const sanitizedCivilForce = sanitizePilotCivilForceState(
+      rawPilot.civilForce
+    );
     const sanitizedSupplyConvoys = sanitizePilotSupplyConvoys(
       rawPilot.supplyConvoys
     );
@@ -3756,6 +3787,16 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedStoryteller !== undefined
         ? { storyteller: sanitizedStoryteller }
+        : {}),
+      ...(sanitizedWorldFxOps !== undefined && sanitizedWorldFxOps.length > 0
+        ? { worldFxOps: sanitizedWorldFxOps }
+        : {}),
+      ...(sanitizedBaseReinforcements !== undefined &&
+      sanitizedBaseReinforcements.length > 0
+        ? { baseReinforcements: sanitizedBaseReinforcements }
+        : {}),
+      ...(sanitizedCivilForce !== undefined
+        ? { civilForce: sanitizedCivilForce }
         : {}),
       ...(sanitizedSupplyConvoys !== undefined
         ? { supplyConvoys: sanitizedSupplyConvoys }

@@ -35,6 +35,7 @@ import {
 } from './baseEffects';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getAdmiralIntelBonusForSector } from './admirals';
+import { getWorldFxIntelDelta } from './worldFx';
 import {
   getSectorFaction,
   isHiddenIntelRevealed,
@@ -1129,7 +1130,13 @@ export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
   Partial<
     Pick<
       PilotAccount,
-      'unlockedSectorIds' | 'worldClock' | 'enemyFaction' | 'fleets' | 'admirals'
+      | 'unlockedSectorIds'
+      | 'worldClock'
+      | 'enemyFaction'
+      | 'fleets'
+      | 'admirals'
+      | 'storyteller'
+      | 'worldFxOps'
     >
   >;
 
@@ -1142,6 +1149,7 @@ export type EnemyIntelPilotSlice = Pick<PilotAccount, 'baseStates'> &
  * - 2 = visible and (`life.intelLv2Until >= worldDay` OR at least one allied neighbour).
  * - 3 = covered by an allied base's `revealHidden` range (`isHiddenIntelRevealed`).
  * - BR-20 Trinh sát admiral posted at an allied base adds +2 (adjacent) / +1 (2 hops), clamped to 3.
+ * - PART A world_fx (e.g. `tinh_van`) adjusts non-allied intel level by `intelLevelDelta` (-1), clamped 0..3.
  */
 export function getEnemyIntelLevel(
   pilot: EnemyIntelPilotSlice,
@@ -1151,6 +1159,14 @@ export function getEnemyIntelLevel(
     return 3;
   }
 
+  const applyFxDelta = (lvl: number): EnemyIntelLevel => {
+    const fxDelta = getWorldFxIntelDelta(
+      { worldFxOps: pilot.worldFxOps, storyteller: pilot.storyteller },
+      sectorId
+    );
+    return Math.max(0, Math.min(3, Math.floor(lvl + fxDelta))) as EnemyIntelLevel;
+  };
+
   const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
   const life = pilot.baseStates?.[sectorId]?.life;
   const intelUntil = life?.intelUntil;
@@ -1159,7 +1175,7 @@ export function getEnemyIntelLevel(
     Number.isFinite(intelUntil) &&
     intelUntil >= worldDay
   ) {
-    return 3;
+    return applyFxDelta(3);
   }
 
   const frontlinePilot = {
@@ -1172,7 +1188,7 @@ export function getEnemyIntelLevel(
   if (!isVisible(frontlinePilot, sectorId)) {
     baseLevel = 0;
   } else if (isHiddenIntelRevealed(pilot, sectorId)) {
-    return 3;
+    return applyFxDelta(3);
   } else {
     const intelLv2Until = life?.intelLv2Until;
     if (
@@ -1189,10 +1205,10 @@ export function getEnemyIntelLevel(
 
   const admiralBonus = getAdmiralIntelBonusForSector(pilot, sectorId);
   if (admiralBonus > 0) {
-    return Math.min(3, baseLevel + admiralBonus) as EnemyIntelLevel;
+    return applyFxDelta(Math.min(3, baseLevel + admiralBonus));
   }
 
-  return baseLevel;
+  return applyFxDelta(baseLevel);
 }
 
 /**

@@ -150,6 +150,13 @@ import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
+import { tickWorldFxForDay } from './worldFx';
+import { tickBaseReinforcementsForDay } from './baseReinforce';
+import {
+  sanitizeBaseFreelancersState,
+  tickCivilForceForDay,
+  tickCivilForceForMonth,
+} from './civilForce';
 import { runSupplyConvoysForDay } from './supplyConvoys';
 import { runFleetEventsForDay } from './fleetEvents';
 import {
@@ -1131,6 +1138,9 @@ export function sanitizeBaseLifeState(
     ...(busyFleets !== undefined ? { busyFleets } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
     ...(eventFund !== undefined ? { eventFund } : {}),
+    ...(src.freelancers !== undefined
+      ? { freelancers: sanitizeBaseFreelancersState(src.freelancers, 0) }
+      : {}),
     ...(shoppingDiscountUsedCr !== undefined ? { shoppingDiscountUsedCr } : {}),
     ...(buildingPausedUntil !== undefined ? { buildingPausedUntil } : {}),
     ...(welfareOverrideUntil !== undefined ? { welfareOverrideUntil } : {}),
@@ -3523,8 +3533,31 @@ export function runLifeUpdate(
     rng
   );
 
-  const convoyRes = runSupplyConvoysForDay(
+  const worldFxRes = tickWorldFxForDay(
     storyRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const reinforceRes = tickBaseReinforcementsForDay(
+    worldFxRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+
+  const civilDayRes = tickCivilForceForDay(
+    reinforceRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+  const civilPilotAfterMonth =
+    safeDay > 0 && safeDay % daysPerMonth === 0
+      ? tickCivilForceForMonth(civilDayRes.pilot, safeDay, autoAdminCfg, rng).pilot
+      : civilDayRes.pilot;
+
+  const convoyRes = runSupplyConvoysForDay(
+    civilPilotAfterMonth,
     safeDay,
     autoAdminCfg,
     rng

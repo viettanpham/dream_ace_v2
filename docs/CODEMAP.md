@@ -2688,3 +2688,49 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/event3b.test.ts` — EVENT3-ALL PART B 5 tests (seeded roll, medicine & timeout rule, festival scaling/cooldown, pause 10d, shopping month buyer exclusion & negative fund).
 - `src/components/__tests__/event3Ui.test.tsx` — EVENT3-ALL PART C 4 UI tests (CommandEventsTab totals/layers/intel, TopHud chip/popover, BaseEventsSection fund/dialog, CommandInboxTab base_event card).
 - `src/components/__tests__/event3Admin.test.tsx` — EVENT3-ALL PART D 3 Admin tests (3 collapsed sections & table, edit/dup/del & live examples, Admin search).
+
+- `src/types/game.ts` — FX-CV-FREE-ALL added optional types/fields for `WorldFxConfig`/`WorldFxDef`/`WorldOpKind` `'world_fx'`, `BaseReinforceConfig`/`BaseReinforceEntry`/`NationInboxItem.kind` `'reinforce_request'`, `BaseFreelancersState`/`CivilForceConfig`/`PilotCivilForceState`/`ForceCommitConfig.civilRow`, and `'world_fx'|'reinforce'|'freelancer'` news kinds (save v16).
+- `src/engine/worldFx.ts` — FX-CV-FREE-ALL NEW PART A world area effects engine (6 catalog rows, daily roll, active `world_fx` ops, `getAreaEffectsAt`, battle/base/intel modifiers, news).
+- `src/engine/baseReinforce.ts` — FX-CV-FREE-ALL NEW PART B base reinforcement engine (daily triggers, 2-hop neighbour reserve/tense refusal, travel/stay/return w/ persistent losses, capital inbox `reinforce_request`, enemy AI).
+- `src/engine/civilForce.ts` — FX-CV-FREE-ALL NEW PART C civil force engine (lossless `support.ready` migration, graduation, job board scoring/travel/wage/quit, `allocateMissionForceWithCivil` w/ `civilFirst` & per-mission hire, two-base consent `moveCivilForce`, nation bonus opening, UI summary helpers).
+- `src/data/baseBuildings.ts` — FX-CV-FREE-ALL renamed `doanh_trai` display to "Trung tâm Freelancer" / "Freelancer Center".
+- `src/engine/baseEffects.ts` — FX-CV-FREE-ALL activated `idleFreelancers` effect key (`stationedArrival`/`nationFleetChance` remain `later`).
+- `src/engine/baseJobs.ts` — FX-CV-FREE-ALL included idle freelancers in `unemployed` and unemployment denominator.
+- `src/engine/baseEvents.ts` — FX-CV-FREE-ALL wired `idleFreelancers` event effect key into base idle pool.
+- `src/engine/events.ts` — FX-CV-FREE-ALL exposed `world_fx` modifiers/hooks for area effects.
+- `src/engine/combatStats.ts` — FX-CV-FREE-ALL applied area effect hit/dmg modifiers in combat stats.
+- `src/engine/combatInit.ts` — FX-CV-FREE-ALL applied area effect modifiers at battle init.
+- `src/engine/worldOps.ts` — FX-CV-FREE-ALL removed `bao_ion` from faction ops and supported `'world_fx'` world ops.
+- `src/engine/enemyFaction.ts` — FX-CV-FREE-ALL wired enemy AI handling for `world_fx` and reinforcement requests.
+- `src/engine/nationConfig.ts` — FX-CV-FREE-ALL added `baseReinforce` config defaults and sanitizer.
+- `src/engine/nationInbox.ts` — FX-CV-FREE-ALL added `'reinforce_request'` inbox item support and expiry handling.
+- `src/engine/forceCommit.ts` — FX-CV-FREE-ALL added `civilRow` (`civilRowBudget = 300`, `maxCell = 90`, default `70/50/90/90`), `setBaseCivilForceCommitRow`, and manager auto-shift support.
+- `src/engine/baseLife.ts` — FX-CV-FREE-ALL wired daily/monthly hooks for `worldFx`, `baseReinforce`, `civilForce`, and sanitized `life.freelancers`.
+- `src/engine/migration.ts` — FX-CV-FREE-ALL preserved optional `worldFx`, `baseReinforce`, `civilForce`, `pilot.baseReinforce`, `pilot.civilForce`, and `life.freelancers` on save v16.
+- `src/store/useGameStore.ts` — FX-CV-FREE-ALL added civil force store actions (`setBaseCivilForceCommitRow`, `postCivilOpening`, `raiseCivilOpeningWage`, `cancelCivilOpening`, `moveCivilForce`, `setBaseCivilWage`, `setBaseCivilAutoRecruit`).
+- `src/utils/newsKindStyle.ts` — FX-CV-FREE-ALL added badge styles for `'world_fx'`, `'reinforce'`, and `'freelancer'`.
+- `src/utils/worldNewsFormat.ts` — FX-CV-FREE-ALL formatted world news entries for `'world_fx'`, `'reinforce'`, and `'freelancer'`.
+- `src/components/base/BaseBuffList.tsx` — FX-CV-FREE-ALL displayed active area effects (`getAreaEffectsAt`) on base buff list.
+- `src/components/base/BaseOverviewTab.tsx` — FX-CV-FREE-ALL passed sector area effects into overview buff display.
+- `src/components/PrestageDialog.tsx` — FX-CV-FREE-ALL displayed active area effects banner in prestage dialog.
+- `src/components/command/CommandIntelTab.tsx` — FX-CV-FREE-ALL rendered active "Hiện tượng vũ trụ" (`world_fx`) list in Command Intel.
+- `src/components/command/CommandInboxTab.tsx` — FX-CV-FREE-ALL rendered `'reinforce_request'` inbox cards with approve/reject actions.
+- `src/components/command/CommandFreelancerBlock.tsx` — FX-CV-FREE-ALL NEW collapsible "Freelancer" block in Command > Căn cứ (totals, 5+ history w/ 6 filters, openings + post dialog, per-base table/cards, transfer dialog w/ two-base consent, `BaseLinkChip`).
+- `src/components/command/CommandBasesTab.tsx` — FX-CV-FREE-ALL mounted `CommandFreelancerBlock` without adding a new top tab.
+- `src/components/command/CommandLogTab.tsx` — FX-CV-FREE-ALL added `'freelancer'` ("Freelancer") filter over shared `pilot.worldNews`.
+- `src/components/base/BaseCivilForceSection.tsx` — FX-CV-FREE-ALL NEW "Lực lượng dân sự" base section (allied wage auto/manual slider, sources, openings, auto-recruit switch; enemy intel 2 range / intel 3 exact read-only).
+- `src/components/base/BaseScreen.tsx` — FX-CV-FREE-ALL mounted `civil_force` (`BaseCivilForceSection`) and passed area effects.
+- `src/components/command/BaseInfoDialog.tsx` — FX-CV-FREE-ALL mounted read-only `BaseCivilForceSection` for hostile bases (intel 2/3).
+- `src/components/base/BaseForcesSection.tsx` — FX-CV-FREE-ALL added active reinforcement line and civil force commit row ("Lực lượng dân sự", "Tổng 300%") in desktop table & phone cards.
+- `src/components/admin/WorldFxAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `worldFx` config and 6-row catalog w/ live examples.
+- `src/components/admin/BaseReinforceAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `baseReinforce` rules w/ live examples.
+- `src/components/admin/CivilForceAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `civilForce` rules & security factors w/ live examples.
+- `src/components/admin/adminSectionMeta.ts` — FX-CV-FREE-ALL registered `events-world-fx`, `nation-base-reinforce`, and `nation-civil-force` in Admin search metadata.
+- `src/components/AdminPanel.tsx` — FX-CV-FREE-ALL mounted `WorldFxAdminBlock`, `BaseReinforceAdminBlock`, and `CivilForceAdminBlock`.
+- `src/i18n/vi.ts` — FX-CV-FREE-ALL added Vietnamese strings for world area effects, base reinforcement requests, and civil force engine/UI/Admin.
+- `src/i18n/en.ts` — FX-CV-FREE-ALL added matching English strings for world area effects, base reinforcement requests, and civil force engine/UI/Admin.
+- `src/engine/__tests__/worldFxA.test.ts` — FX-CV-FREE-ALL PART A 4 tests (roll/overlap/catalog, `bao_ion` removed, battle/base/intel hooks, `getAreaEffectsAt`).
+- `src/engine/__tests__/baseReinforceB.test.ts` — FX-CV-FREE-ALL PART B 4 tests (triggers/neighbours/reserve, tense refusal, travel/stay/return losses, capital inbox & enemy AI).
+- `src/engine/__tests__/civilForceC.test.ts` — FX-CV-FREE-ALL PART C 5 tests (migration/graduation, job board/wage/quit, forceCommit 300% + `civilFirst` + per-mission hire, `moveCivilForce` consent, `idleFreelancers` event).
+- `src/components/__tests__/civilForceUi.test.tsx` — FX-CV-FREE-ALL PART D 4 UI tests (Freelancer block totals/openings/rows, post opening action, transfer consent disabled, base section wage manual/auto).
+

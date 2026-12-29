@@ -45,6 +45,7 @@ import {
 import { getEffectiveBattleCeiling, rollBattleSize } from './battleSize';
 import { getPolicyCommitModifiers } from './nationPolicies';
 import { getSectorFaction, neighbours } from './frontline';
+import { getStationedReinforcementCountAt } from './baseReinforce';
 import {
   getCommanderPickOptions,
   getCommanderPosition,
@@ -112,6 +113,15 @@ export const DEFAULT_FORCE_COMMIT_MUSTER_CONFIG: ForceCommitMusterConfig = {
   applyToEnemyAttack: true,
 };
 
+export const DEFAULT_CIVIL_FORCE_COMMIT_BUDGET = 300;
+export const DEFAULT_CIVIL_FORCE_COMMIT_MAX_CELL = 90;
+export const DEFAULT_CIVIL_FORCE_COMMIT_ROW: ForceCommitRow = {
+  defend: 70,
+  assault: 50,
+  patrol: 90,
+  pirate: 90,
+};
+
 export const DEFAULT_FORCE_COMMIT_CONFIG: ForceCommitConfig = {
   switchOn: true,
   rowBudget: 180,
@@ -130,6 +140,8 @@ export const DEFAULT_FORCE_COMMIT_CONFIG: ForceCommitConfig = {
     ...DEFAULT_FORCE_COMMIT_MUSTER_CONFIG,
     bigBaseTypes: [...DEFAULT_FORCE_COMMIT_MUSTER_CONFIG.bigBaseTypes],
   },
+  civilRowBudget: DEFAULT_CIVIL_FORCE_COMMIT_BUDGET,
+  civilRow: { ...DEFAULT_CIVIL_FORCE_COMMIT_ROW },
 };
 
 const VALID_GROUP_SET = new Set<string>(FORCE_COMMIT_GROUPS);
@@ -251,6 +263,23 @@ function sanitizeForceCommitRow(
   };
 }
 
+export function sanitizeCivilForceCommitRow(
+  raw: unknown,
+  fallback: ForceCommitRow = DEFAULT_CIVIL_FORCE_COMMIT_ROW,
+  maxCell = DEFAULT_CIVIL_FORCE_COMMIT_MAX_CELL
+): ForceCommitRow {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...fallback };
+  }
+  const src = raw as Partial<ForceCommitRow>;
+  return {
+    defend: clampInt(src.defend, fallback.defend, 0, maxCell),
+    assault: clampInt(src.assault, fallback.assault, 0, maxCell),
+    patrol: clampInt(src.patrol, fallback.patrol, 0, maxCell),
+    pirate: clampInt(src.pirate, fallback.pirate, 0, maxCell),
+  };
+}
+
 export function sanitizeForceCommitFillOrder(
   raw: unknown,
   fallback: readonly ForceCommitRowId[] = DEFAULT_FORCE_COMMIT_FILL_ORDER
@@ -357,6 +386,8 @@ export function cloneForceCommitConfig(
       DEFAULT_FORCE_COMMIT_CONFIG.fixedSizeAllyPct ??
       150,
     muster,
+    civilRowBudget: cfg.civilRowBudget ?? DEFAULT_CIVIL_FORCE_COMMIT_BUDGET,
+    civilRow: { ...(cfg.civilRow ?? DEFAULT_CIVIL_FORCE_COMMIT_ROW) },
   };
 }
 
@@ -437,6 +468,16 @@ export function sanitizeForceCommitConfig(
     100
   );
   const muster = sanitizeForceCommitMusterConfig(src.muster);
+  const civilRowBudget = clampInt(
+    src.civilRowBudget,
+    DEFAULT_CIVIL_FORCE_COMMIT_BUDGET,
+    0,
+    360
+  );
+  const civilRow = sanitizeCivilForceCommitRow(
+    src.civilRow,
+    DEFAULT_CIVIL_FORCE_COMMIT_ROW
+  );
   return {
     switchOn,
     rowBudget,
@@ -448,6 +489,8 @@ export function sanitizeForceCommitConfig(
     patrolPerMk,
     fixedSizeAllyPct,
     muster,
+    civilRowBudget,
+    civilRow,
   };
 }
 
@@ -473,9 +516,17 @@ export function sanitizeNationForceCommit(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const src = raw as Partial<NationForceCommitOverride>;
   const rows = sanitizePartialForceCommitRows(src.rows);
-  if (!rows) return undefined;
+  const civilRow =
+    src.civilRow && typeof src.civilRow === 'object' && !Array.isArray(src.civilRow)
+      ? sanitizeCivilForceCommitRow(src.civilRow, DEFAULT_CIVIL_FORCE_COMMIT_ROW)
+      : undefined;
+  if (!rows && !civilRow) return undefined;
   const setBy = src.setBy === 'commander' ? 'commander' : 'council';
-  return { rows, setBy };
+  return {
+    ...(rows ? { rows } : {}),
+    ...(civilRow ? { civilRow } : {}),
+    setBy,
+  };
 }
 
 export function sanitizeBaseForceCommit(
@@ -534,8 +585,14 @@ export function sanitizeBaseForceCommit(
     }
   }
 
+  const civilRow =
+    src.civilRow && typeof src.civilRow === 'object' && !Array.isArray(src.civilRow)
+      ? sanitizeCivilForceCommitRow(src.civilRow, DEFAULT_CIVIL_FORCE_COMMIT_ROW)
+      : undefined;
+
   if (
     !rows &&
+    !civilRow &&
     !setBy &&
     managerShiftActive === undefined &&
     !managerAuto &&
@@ -546,6 +603,7 @@ export function sanitizeBaseForceCommit(
   }
   return {
     ...(rows ? { rows } : {}),
+    ...(civilRow ? { civilRow } : {}),
     ...(setBy ? { setBy } : {}),
     ...(managerShiftActive !== undefined ? { managerShiftActive } : {}),
     ...(managerAuto ? { managerAuto } : {}),
@@ -983,6 +1041,74 @@ export function getEffectiveForceCommitPct(
   };
 }
 
+export function getEffectiveCivilForceCommitRow(
+  pilot: Pick<PilotAccount, 'baseStates' | 'nationForceCommit'>,
+  sectorId: string,
+  rawCfg?: Partial<ForceCommitConfig> | null
+): { row: ForceCommitRow; layer: ForceCommitLayerSource; budget: number } {
+  const cfg = sanitizeForceCommitConfig(rawCfg);
+  const budget = cfg.civilRowBudget ?? DEFAULT_CIVIL_FORCE_COMMIT_BUDGET;
+  const bs = pilot.baseStates?.[sectorId];
+  const faction = getSectorFaction(pilot, sectorId);
+  if (bs?.forceCommit?.civilRow) {
+    return {
+      row: sanitizeCivilForceCommitRow(
+        bs.forceCommit.civilRow,
+        DEFAULT_CIVIL_FORCE_COMMIT_ROW
+      ),
+      layer: bs.forceCommit.setBy === 'commander' ? 'commander' : 'base',
+      budget,
+    };
+  }
+  if (faction === 'allied' && pilot.nationForceCommit?.civilRow) {
+    return {
+      row: sanitizeCivilForceCommitRow(
+        pilot.nationForceCommit.civilRow,
+        DEFAULT_CIVIL_FORCE_COMMIT_ROW
+      ),
+      layer: pilot.nationForceCommit.setBy === 'commander' ? 'commander' : 'nation',
+      budget,
+    };
+  }
+  return {
+    row: sanitizeCivilForceCommitRow(
+      cfg.civilRow,
+      DEFAULT_CIVIL_FORCE_COMMIT_ROW
+    ),
+    layer: 'admin',
+    budget,
+  };
+}
+
+export function setBaseCivilForceCommitRow(
+  pilot: PilotAccount,
+  sectorId: string,
+  civilRow: ForceCommitRow,
+  setBy: 'manager' | 'commander' = 'commander'
+): PilotAccount {
+  const bs = pilot.baseStates?.[sectorId];
+  if (!bs) return pilot;
+  const cleanRow = sanitizeCivilForceCommitRow(
+    civilRow,
+    DEFAULT_CIVIL_FORCE_COMMIT_ROW
+  );
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...bs,
+        forceCommit: {
+          ...(bs.forceCommit ?? {}),
+          civilRow: cleanRow,
+          setBy,
+          ...(setBy === 'commander' ? { managerShiftActive: false } : {}),
+        },
+      },
+    },
+  };
+}
+
 export interface ForceCommitManagerTickOptions {
   forceCommitCfg?: Partial<ForceCommitConfig> | null;
   baseSiegeCfg?: Partial<BaseSiegeConfig> | null;
@@ -1063,9 +1189,27 @@ export function tickForceCommitManagerAutoForDay(
           assault: Math.max(0, Math.round(parentRow.assault) - move),
         };
       }
+      const parentCivil =
+        (faction === 'allied' ? pilot.nationForceCommit?.civilRow : undefined) ??
+        cfg.civilRow ??
+        DEFAULT_CIVIL_FORCE_COMMIT_ROW;
+      const civilMove = Math.min(
+        Math.max(0, Math.round(parentCivil.assault)),
+        Math.max(0, Math.round(autoCfg.shiftPoints)),
+        Math.max(0, DEFAULT_CIVIL_FORCE_COMMIT_MAX_CELL - Math.round(parentCivil.defend))
+      );
+      const shiftedCivilRow: ForceCommitRow = {
+        ...parentCivil,
+        defend: Math.min(
+          DEFAULT_CIVIL_FORCE_COMMIT_MAX_CELL,
+          Math.round(parentCivil.defend) + civilMove
+        ),
+        assault: Math.max(0, Math.round(parentCivil.assault) - civilMove),
+      };
       const nextFc: BaseForceCommitOverride = {
         ...(bs.forceCommit ?? {}),
         rows: shiftedRows,
+        civilRow: shiftedCivilRow,
         setBy: 'manager',
         managerShiftActive: true,
       };
@@ -1087,6 +1231,7 @@ export function tickForceCommitManagerAutoForDay(
     } else if (wasActive) {
       const rest: BaseForceCommitOverride = { ...(bs.forceCommit ?? {}) };
       delete rest.rows;
+      delete rest.civilRow;
       delete rest.setBy;
       delete rest.managerShiftActive;
       const hasOtherOverrides =
@@ -1387,10 +1532,19 @@ function collectBaseCandidateBuckets(
         : null;
 
       for (const group of FORCE_COMMIT_GROUPS) {
-        const normalReady = Math.max(
+        const baseReady = Math.max(
           0,
           Math.floor(getBaseGroupPool(life, group).ready)
         );
+        const stationedReinforce =
+          group === 'garrison'
+            ? getStationedReinforcementCountAt(
+                pilot,
+                role.sectorId,
+                faction === 'ally' ? 'allied' : 'hostile'
+              )
+            : 0;
+        const normalReady = baseReady + stationedReinforce;
         const spareReady = spareAlloc ? spareAlloc.spareFlyingByGroup[group] : 0;
         const effectiveReady = normalReady + spareReady;
         if (effectiveReady <= 0) continue;

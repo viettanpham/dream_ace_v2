@@ -29,7 +29,7 @@ import type {
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { formatWorldDateFull } from '../../utils/worldDateFormat';
-import { safeGetSectorDisplayName } from './BaseLinkChip';
+import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import {
   BaseSituationDialog,
   dispatchInboxDecision,
@@ -458,6 +458,78 @@ export function CommandInboxTab({
                     }
                   }}
                 />
+              );
+            }
+
+            if (item.kind === 'reinforce_request') {
+              const payload = (item.payload ?? {}) as Record<string, unknown>;
+              const need = Math.max(1, Math.floor(Number(payload.need ?? item.amount ?? 1)));
+              const capAvail = Math.max(0, Math.floor(Number(payload.capitalAvailable ?? 0)));
+              const fleetAvail = Math.max(0, Math.floor(Number(payload.fleetAvailable ?? 0)));
+              const autoNote =
+                item.councilPick === 'approve'
+                  ? t('baseReinforce.inbox.autoApprove')
+                  : t('baseReinforce.inbox.autoReject');
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`inbox-reinforce-${item.id}`}
+                  className="rounded-lg border border-cyan-500/40 bg-slate-900/90 p-3.5 space-y-2.5 min-w-0"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-cyan-200 min-w-0">
+                      {item.sectorId && <BaseLinkChip sectorId={item.sectorId} />}
+                      <span>{t('baseReinforce.inbox.title', { need })}</span>
+                    </div>
+                    <span className="text-xs font-mono-nums text-slate-400">
+                      {t('event3.inbox.daysLeft', { days: remainingDays })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 break-words">
+                    {t('baseReinforce.inbox.availLine', {
+                      cap: capAvail,
+                      fleet: fleetAvail,
+                    })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 break-words">
+                    {autoNote}
+                  </p>
+                  {cardReason && (
+                    <p className="text-xs text-rose-300 break-words">
+                      {cardReason}
+                    </p>
+                  )}
+                  {isInteractiveDecisions && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        data-testid={`inbox-reinforce-approve-${item.id}`}
+                        onClick={() => {
+                          const res = resolveInboxItem(item.id, 'approve');
+                          if (!res.ok && res.reason) {
+                            setReasonsById((prev) => ({
+                              ...prev,
+                              [item.id]: res.reason!,
+                            }));
+                          }
+                        }}
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-semibold cursor-pointer"
+                      >
+                        {t('baseReinforce.inbox.approveBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`inbox-reinforce-reject-${item.id}`}
+                        onClick={() => {
+                          resolveInboxItem(item.id, 'reject');
+                        }}
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+                      >
+                        {t('baseReinforce.inbox.rejectBtn')}
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             }
 

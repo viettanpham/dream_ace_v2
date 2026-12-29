@@ -132,6 +132,9 @@ export function getEffectiveUnitDodge(unit: CombatUnit, round = 1): number {
   if (admMods.evaAdd !== 0) {
     baseRaw += admMods.evaAdd;
   }
+  if (unit.eventStealthEvaPct && hasStatus(unit, 'stealth')) {
+    baseRaw += unit.eventStealthEvaPct;
+  }
   const evaUp = getStatus(unit, 'eva_up');
   if (evaUp) {
     baseRaw += Math.round((evaUp.magnitude ?? 0.25) * 40);
@@ -522,8 +525,14 @@ export function buildCombatUnit(params: {
     usedOnceSkills: [],
     stats,
     derived,
-    hp: derived.maxHp,
+    hp:
+      evMods && evMods.startHpPct && evMods.startHpPct !== 0
+        ? Math.max(1, Math.round(derived.maxHp * (1 + evMods.startHpPct / 100)))
+        : derived.maxHp,
     shield: derived.maxShield,
+    ...(evMods && evMods.stealthEvaPct && evMods.stealthEvaPct !== 0
+      ? { eventStealthEvaPct: evMods.stealthEvaPct }
+      : {}),
     sp: derived.maxSp,
     isDefending: false,
     alive: true,

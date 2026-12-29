@@ -44,6 +44,7 @@ import {
   getEventsCatalog,
   upsertEventInstance,
 } from './event3';
+import { addIdleFreelancersToBase } from './civilForce';
 import {
   formatEventEndDate,
   getEventLayer,
@@ -942,6 +943,14 @@ export function rollBaseEventForSector(
     durationDays,
   });
   cur = up.pilot;
+  // FX-CV-FREE-ALL C5: apply one-time 'idleFreelancers' event effect (e.g. phi_cong_tre)
+  if (Array.isArray(picked.baseEffects)) {
+    for (const eff of picked.baseEffects) {
+      if (eff && eff.key === 'idleFreelancers' && eff.value > 0) {
+        cur = addIdleFreelancersToBase(cur, sectorId, eff.value);
+      }
+    }
+  }
   const endDateVi = formatEventEndDate(up.instance.endDay, adminConfig?.worldTime, 'vi');
   const endDateEn = formatEventEndDate(up.instance.endDay, adminConfig?.worldTime, 'en');
   news.push(

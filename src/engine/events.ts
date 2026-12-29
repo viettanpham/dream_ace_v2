@@ -139,6 +139,8 @@ export interface BattleUnitEventModifiers {
   critAddPct?: number;
   accDeltaPct?: number;
   dmgVsStealthFastPct?: number;
+  startHpPct?: number;
+  stealthEvaPct?: number;
 }
 
 export const ZERO_BATTLE_UNIT_EVENT_MODIFIERS: BattleUnitEventModifiers = {

@@ -110,6 +110,7 @@ const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'gear_aid',
   'base_event',
   'nation_event',
+  'reinforce_request',
 ];
 
 const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
@@ -224,6 +225,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       gear_aid: 3,
       base_event: 30,
       nation_event: 7,
+      reinforce_request: 3,
     },
     riskByAction: {
       subsidy_over_cap: 'safe',

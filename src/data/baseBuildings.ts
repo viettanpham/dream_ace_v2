@@ -170,8 +170,8 @@ export const DEFAULT_BASE_BUILDINGS: readonly BaseLifeBuildingDef[] = [
   },
   {
     id: 'doanh_trai',
-    nameVi: 'Doanh trại tự do',
-    nameEn: 'Free Barracks',
+    nameVi: 'Trung tâm Freelancer',
+    nameEn: 'Freelancer Center',
     category: 'military',
     jobGroup: 'military',
     maxLevel: 15,

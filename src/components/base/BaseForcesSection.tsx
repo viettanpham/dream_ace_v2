@@ -10,17 +10,20 @@ import {
 import {
   FORCE_COMMIT_COLUMNS,
   FORCE_COMMIT_GROUPS,
+  getEffectiveCivilForceCommitRow,
   getEffectiveForceCommitPct,
   getReservedBaseGearCount,
   rescaleForceCommitRow,
   sanitizeForceCommitConfig,
   sumForceCommitRow,
 } from '../../engine/forceCommit';
+import { getBaseFreelancers } from '../../engine/civilForce';
 import {
   allocateSparesAcrossGroups,
   getGroupReadiness,
 } from '../../engine/gearRecovery';
-import { useI18n } from '../../i18n';
+import { getBaseReinforcementsView } from '../../engine/baseReinforce';
+import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type {
@@ -188,6 +191,12 @@ export function BaseForcesSection({
   );
   const fcCfg = sanitizeForceCommitConfig(adminConfig.forceCommit);
   const rowBudget = fcCfg.rowBudget;
+  const civilCommit = getEffectiveCivilForceCommitRow(
+    pilot,
+    sector.id,
+    adminConfig.forceCommit
+  );
+  const civilReady = getBaseFreelancers(life).contracted;
 
   const poolSummary = useMemo(
     () => computeForcesPoolSummary(sector, life, currentWorldDay, adminConfig),
@@ -329,6 +338,70 @@ export function BaseForcesSection({
             </span>
           ))}
         </div>
+
+        {(() => {
+          const rfView = getBaseReinforcementsView(pilot, sector.id);
+          if (rfView.incomingTotal === 0 && rfView.stationedTotal === 0) {
+            return null;
+          }
+          const worldDayNow = Math.max(
+            0,
+            Math.floor(pilot.worldClock?.worldDay ?? 0)
+          );
+          return (
+            <div
+              data-testid="base-reinforce-status-line"
+              className="pt-2 border-t border-slate-800/80 space-y-1 text-xs min-w-0"
+            >
+              <div className="font-medium text-cyan-200 break-words">
+                {t('baseReinforce.baseLine', {
+                  incoming: rfView.incomingTotal,
+                  stationed: rfView.stationedTotal,
+                })}
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-w-0">
+                {rfView.stationed.map((lot) => {
+                  const senderName =
+                    lot.sourceKind === 'fleet' && lot.sourceFleetName
+                      ? lot.sourceFleetName
+                      : getSectorName(lang, lot.fromSectorId);
+                  const daysLeft = Math.max(0, lot.departDay - worldDayNow);
+                  return (
+                    <span
+                      key={lot.id}
+                      className="inline-flex items-center px-2 py-0.5 rounded border border-emerald-700/60 bg-emerald-950/40 text-emerald-200 text-[11px] font-mono-nums"
+                    >
+                      {t('baseReinforce.stationedChip', {
+                        sender: senderName,
+                        count: lot.count,
+                        days: daysLeft,
+                      })}
+                    </span>
+                  );
+                })}
+                {rfView.incoming.map((lot) => {
+                  const senderName =
+                    lot.sourceKind === 'fleet' && lot.sourceFleetName
+                      ? lot.sourceFleetName
+                      : getSectorName(lang, lot.fromSectorId);
+                  const etaDays = Math.max(1, lot.arriveDay - worldDayNow);
+                  return (
+                    <span
+                      key={lot.id}
+                      className="inline-flex items-center px-2 py-0.5 rounded border border-amber-700/60 bg-amber-950/40 text-amber-200 text-[11px] font-mono-nums"
+                    >
+                      {t('baseReinforce.incomingChip', {
+                        sender: senderName,
+                        count: lot.count,
+                        days: etaDays,
+                      })}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* 2. Force Commit Table + Base-Layer Editor */}
@@ -521,6 +594,40 @@ export function BaseForcesSection({
                 );
               })}
 
+              {/* D4: Civil force row (own budget 300%, max 90% per cell) */}
+              <tr data-testid="forces-commit-row-civil">
+                <td className="py-2.5 pr-3">
+                  <div className="font-semibold text-emerald-200">
+                    {t('civilForce.commitRowLabel')} ({civilReady})
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {t('civilForce.commitTotalShort', {
+                      budget: civilCommit.budget,
+                    })}
+                  </div>
+                </td>
+                {FORCE_COMMIT_COLUMNS.map((colId) => {
+                  const pct = civilCommit.row[colId] ?? 0;
+                  const count = computeCellCount(civilReady, pct);
+                  return (
+                    <td
+                      key={colId}
+                      data-testid={`forces-commit-cell-civil-${colId}`}
+                      className="py-2.5 px-2 font-mono-nums"
+                    >
+                      <div className="font-semibold text-slate-100">
+                        {t('baseScreen.v2.forces.cellValue', { pct, count })}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {t('baseScreen.v2.forces.theoLabel', {
+                          layer: mapLayerLabel(civilCommit.layer, t),
+                        })}
+                      </div>
+                    </td>
+                  );
+                })}
+              </tr>
+
               {postedFleets.map(({ fleet, count, admiralName, roleLabel, flagshipLabel }) => (
                 <tr
                   key={fleet.id}
@@ -626,6 +733,47 @@ export function BaseForcesSection({
               </div>
             );
           })}
+
+          {/* D4 phone card: Civil force row (Tổng 300%) */}
+          <div
+            data-testid="forces-commit-card-civil"
+            className="rounded border border-emerald-800/60 bg-slate-950/75 p-2.5 space-y-2 min-w-0"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-200 break-words">
+              <span>
+                {t('civilForce.commitRowLabel')} ({civilReady})
+              </span>
+              <span className="text-[11px] font-normal text-slate-400">
+                {t('civilForce.commitTotalShort', {
+                  budget: civilCommit.budget,
+                })}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 min-w-0">
+              {FORCE_COMMIT_COLUMNS.map((colId) => {
+                const pct = civilCommit.row[colId] ?? 0;
+                const count = computeCellCount(civilReady, pct);
+                return (
+                  <div
+                    key={colId}
+                    className="rounded border border-slate-800/80 bg-[#080C15] px-2 py-1.5 text-[11px] font-mono-nums min-w-0"
+                  >
+                    <div className="text-slate-400 truncate">
+                      {t(`baseScreen.v2.forces.col.${colId}` as TranslationKey)}
+                    </div>
+                    <div className="font-semibold text-slate-100">
+                      {t('baseScreen.v2.forces.cellValue', { pct, count })}
+                    </div>
+                    <div className="text-slate-400">
+                      {t('baseScreen.v2.forces.theoLabel', {
+                        layer: mapLayerLabel(civilCommit.layer, t),
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
           {postedFleets.map(({ fleet, count, admiralName, roleLabel, flagshipLabel }) => (
             <div

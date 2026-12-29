@@ -857,6 +857,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.eventsSection.world.title',
     descKey: 'admin.eventsSection.world.desc',
   },
+  'events-world-fx': {
+    icon: Globe,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'worldFx.admin.sectionTitle',
+    descKey: 'worldFx.admin.sectionDesc',
+  },
   'events-nation': {
     icon: Landmark,
     group: 'events',
@@ -1195,6 +1202,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.withdraw.title',
     descKey: 'admin.nationSection.withdraw.desc',
+  },
+  'nation-base-reinforce': {
+    icon: ShieldAlert,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'baseReinforce.admin.sectionTitle',
+    descKey: 'baseReinforce.admin.sectionDesc',
+  },
+  'nation-civil-force': {
+    icon: Users,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'civilForce.admin.sectionTitle',
+    descKey: 'civilForce.admin.sectionDesc',
   },
 
   // nation / nation-policies

@@ -40,6 +40,9 @@ import { RookieBoostAdminBlock } from './admin/RookieBoostAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
 import { EventSettingsAdminBlock } from './admin/EventSettingsAdminBlock';
 import { Event3CatalogAdminBlock } from './admin/Event3CatalogAdminBlock';
+import { WorldFxAdminBlock } from './admin/WorldFxAdminBlock';
+import { BaseReinforceAdminBlock } from './admin/BaseReinforceAdminBlock';
+import { CivilForceAdminBlock } from './admin/CivilForceAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
@@ -6553,6 +6556,30 @@ export function AdminPanel() {
                 >
                   <NationWithdrawBlock onFlash={flash} />
                 </AdminSection>
+
+                <AdminSection
+                  id="nation-base-reinforce"
+                  title={t('baseReinforce.admin.sectionTitle')}
+                  description={t('baseReinforce.admin.sectionDesc')}
+                >
+                  <BaseReinforceAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-civil-force"
+                  title={t('civilForce.admin.sectionTitle')}
+                  description={t('civilForce.admin.sectionDesc')}
+                >
+                  <CivilForceAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
               </AdminGroup>
 
               <AdminGroup id="nation-policies">
@@ -6733,6 +6760,18 @@ export function AdminPanel() {
                   description={t('admin.eventsSection.settings.desc')}
                 >
                   <EventSettingsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-world-fx"
+                  title={t('worldFx.admin.sectionTitle')}
+                  description={t('worldFx.admin.sectionDesc')}
+                >
+                  <WorldFxAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     onFlash={flash}

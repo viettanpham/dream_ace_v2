@@ -1087,6 +1087,107 @@ export function formatWorldNewsParts(
       );
       break;
     }
+    case 'world_fx': {
+      const fxId = String(params.fxId ?? '');
+      const phase = String(params.phase ?? 'start');
+      const fxNameMap: Record<string, TranslationKey> = {
+        bao_ion: 'worldFx.names.bao_ion',
+        mua_thien_thach_vt: 'worldFx.names.mua_thien_thach_vt',
+        tinh_van: 'worldFx.names.tinh_van',
+        gio_mat_troi: 'worldFx.names.gio_mat_troi',
+        trong_luc: 'worldFx.names.trong_luc',
+        lang_song: 'worldFx.names.lang_song',
+      };
+      const fxName = fxNameMap[fxId] ? t(fxNameMap[fxId]) : fxId;
+      if (phase === 'end') {
+        body = t('worldNews.world_fx_end', { name: fxName, sector });
+      } else {
+        const days = Math.max(1, Math.floor(Number(params.durationDays ?? 1)));
+        const areaCount = Math.max(1, Math.floor(Number(params.areaCount ?? 1)));
+        body = t('worldNews.world_fx_start', {
+          name: fxName,
+          sector,
+          days,
+          areaCount,
+        });
+      }
+      break;
+    }
+    case 'base_reinforce': {
+      const count = Math.max(0, Math.floor(Number(params.count ?? 0)));
+      const days = Math.max(1, Math.floor(Number(params.days ?? 1)));
+      const sourceKind = String(params.sourceKind ?? 'base');
+      const fromId =
+        typeof params.fromSectorId === 'string' ? params.fromSectorId.trim() : '';
+      const sender =
+        sourceKind === 'fleet' &&
+        typeof params.fleetName === 'string' &&
+        params.fleetName.trim()
+          ? params.fleetName.trim()
+          : fromId
+            ? getSectorName(lang, fromId)
+            : other;
+      body = t('worldNews.base_reinforce_sent', {
+        target: sector,
+        sender,
+        count: count.toLocaleString(locale),
+        days,
+      });
+      break;
+    }
+    case 'freelancer': {
+      const cat = String(params.category ?? 'tuyen');
+      const count = Math.max(0, Math.floor(Number(params.count ?? 0)));
+      const fromId =
+        typeof params.fromSectorId === 'string' ? params.fromSectorId.trim() : '';
+      const fromName = fromId ? getSectorName(lang, fromId) : sector;
+      if (cat === 'tuyen') {
+        body = t('worldNews.freelancer_tuyen', {
+          sector,
+          from: fromName,
+          count: count.toLocaleString(locale),
+          wage: Math.max(0, Math.round(Number(params.wage ?? 0))).toLocaleString(locale),
+        });
+      } else if (cat === 'nghi_viec') {
+        body = t('worldNews.freelancer_nghi_viec', {
+          sector,
+          count: count.toLocaleString(locale),
+        });
+      } else if (cat === 'dieu_chuyen') {
+        const phase = String(params.phase ?? 'sent');
+        const days = Math.max(1, Math.floor(Number(params.days ?? 1)));
+        body = t(
+          phase === 'arrived'
+            ? 'worldNews.freelancer_dieu_chuyen_arrived'
+            : 'worldNews.freelancer_dieu_chuyen_sent',
+          {
+            from: fromName,
+            to: sector,
+            count: count.toLocaleString(locale),
+            days,
+          }
+        );
+      } else if (cat === 'tot_nghiep') {
+        const regularFilled = Math.max(
+          0,
+          Math.floor(Number(params.regularFilled ?? 0))
+        );
+        const toIdle = Math.max(0, Math.floor(Number(params.toIdle ?? 0)));
+        body = t('worldNews.freelancer_tot_nghiep', {
+          sector,
+          regular: regularFilled.toLocaleString(locale),
+          idle: toIdle.toLocaleString(locale),
+        });
+      } else {
+        const fee = Math.max(0, Math.round(Number(params.fee ?? 0)));
+        body = t('worldNews.freelancer_thue_nhiem_vu', {
+          sector,
+          count: count.toLocaleString(locale),
+          fee: fee.toLocaleString(locale),
+        });
+      }
+      break;
+    }
     default:
       body = t('map.life.intelFallback', { sector, kind: entry.kind });
       break;

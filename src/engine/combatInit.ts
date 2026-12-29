@@ -394,7 +394,11 @@ function mergeWorldOpIntoEventMods(
     bonus.hpPct === 0 &&
     bonus.shieldPct === 0 &&
     bonus.spRegenPct === 0 &&
-    bonus.critRatePct === 0
+    bonus.critRatePct === 0 &&
+    (bonus.evaPct ?? 0) === 0 &&
+    (bonus.shieldRegenPct ?? 0) === 0 &&
+    (bonus.startHpPct ?? 0) === 0 &&
+    (bonus.stealthEvaPct ?? 0) === 0
   ) {
     return baseMods;
   }
@@ -407,6 +411,24 @@ function mergeWorldOpIntoEventMods(
     shieldPct: prev.shieldPct + bonus.shieldPct,
     spRegenPct: prev.spRegenPct + bonus.spRegenPct,
     critRatePct: prev.critRatePct + bonus.critRatePct,
+    ...((bonus.evaPct ?? 0) !== 0 || prev.evaPct
+      ? { evaPct: (prev.evaPct ?? 0) + (bonus.evaPct ?? 0) }
+      : {}),
+    ...((bonus.shieldRegenPct ?? 0) !== 0 || prev.shieldRegenPct
+      ? {
+          shieldRegenPct:
+            (prev.shieldRegenPct ?? 0) + (bonus.shieldRegenPct ?? 0),
+        }
+      : {}),
+    ...((bonus.startHpPct ?? 0) !== 0 || prev.startHpPct
+      ? { startHpPct: (prev.startHpPct ?? 0) + (bonus.startHpPct ?? 0) }
+      : {}),
+    ...((bonus.stealthEvaPct ?? 0) !== 0 || prev.stealthEvaPct
+      ? {
+          stealthEvaPct:
+            (prev.stealthEvaPct ?? 0) + (bonus.stealthEvaPct ?? 0),
+        }
+      : {}),
   };
 }
 

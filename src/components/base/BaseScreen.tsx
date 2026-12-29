@@ -26,6 +26,7 @@ import {
 } from '../../engine/baseTypes';
 import { getBaseGearWarehouseStatus } from '../../engine/gearMarket';
 import { getActiveEventEffects } from '../../engine/event3';
+import { getAreaEffectsAt } from '../../engine/worldFx';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -46,6 +47,8 @@ import {
   BaseForcesSection,
   computeForcesPoolSummary,
 } from './BaseForcesSection';
+import { BaseCivilForceSection } from './BaseCivilForceSection';
+import { getBaseFreelancers } from '../../engine/civilForce';
 import { BaseGearWarehouseSection } from './BaseGearWarehouseSection';
 import {
   BaseHistoryChart,
@@ -83,6 +86,7 @@ export type BaseScreenSectionId =
   | 'overview_info'
   | 'residents'
   | 'forces'
+  | 'civil_force'
   | 'gear_stock'
   | 'buildings'
   | 'actions'
@@ -889,6 +893,7 @@ export function BaseScreen() {
             <div data-testid="base-overview-buffs" className="min-w-0">
               <BaseBuffList
                 rows={buffRows}
+                areaEffects={getAreaEffectsAt(pilot, sector.id, adminConfig, lang)}
                 showReason={true}
                 compact
                 emptyLabel={true}
@@ -983,6 +988,18 @@ export function BaseScreen() {
               pilot={pilot}
               adminConfig={adminConfig}
             />
+          </BaseSection>
+
+          {/* 7a. Lực lượng dân sự */}
+          <BaseSection
+            id="civil_force"
+            title={t('civilForce.base.title')}
+            summary={`${getBaseFreelancers(life).contracted} · ${getBaseFreelancers(life).idle}`}
+            isOpen={isSectionOpen('civil_force')}
+            onToggle={() => handleToggleSection('civil_force')}
+            tone={1}
+          >
+            <BaseCivilForceSection sectorId={sector.id} />
           </BaseSection>
 
           {/* 7b. Kho GEAR — used/cap */}

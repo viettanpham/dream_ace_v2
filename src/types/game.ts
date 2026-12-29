@@ -772,6 +772,8 @@ export interface BaseLifeState {
   gearPriceOverridePct?: number;
   /** EVENT3-ALL: Separate per-base event fund ("Quỹ tổ chức sự kiện"); may go negative. */
   eventFund?: number;
+  /** FX-CV-FREE-ALL PART C: Civil force (freelancers) per-base state (optional). */
+  freelancers?: BaseFreelancersState;
   /** EVENT3-ALL: Cumulative discount CR paid from eventFund during active shopping month. */
   shoppingDiscountUsedCr?: number;
   /** EVENT3-ALL: World day until which a building is paused by su_co_cong_trinh self-fix. */
@@ -924,7 +926,10 @@ export type WorldNewsKind =
   | 'convoy'
   | 'fleet_event'
   | 'gear_shipment'
-  | 'event3';
+  | 'event3'
+  | 'world_fx'
+  | 'base_reinforce'
+  | 'freelancer';
 
 export interface WorldNewsEntry {
   day: number;
@@ -1131,6 +1136,9 @@ export interface ForceCommitConfig {
   patrolPerMk: number;
   fixedSizeAllyPct?: number;
   muster?: ForceCommitMusterConfig;
+  /** FX-CV-FREE-ALL PART C: Civil force row (own budget 300%, each cell 0-90). */
+  civilRowBudget?: number;
+  civilRow?: ForceCommitRow;
 }
 
 export interface GearRecoveryConfig {
@@ -1245,6 +1253,7 @@ export interface AutoJoinBattleOverride {
 
 export interface NationForceCommitOverride {
   rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  civilRow?: ForceCommitRow;
   setBy: 'council' | 'commander';
 }
 
@@ -1256,6 +1265,7 @@ export interface BaseForceCommitManagerAutoOverride {
 
 export interface BaseForceCommitOverride {
   rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  civilRow?: ForceCommitRow;
   setBy?: 'manager' | 'commander';
   managerShiftActive?: boolean;
   managerAuto?: BaseForceCommitManagerAutoOverride;
@@ -2152,6 +2162,11 @@ export interface PilotAccount {
   pirateIncidents?: PirateIncident[];
   tradeRoutes?: PilotTradeRoutesState;
   storyteller?: PilotStorytellerState;
+  worldFxOps?: WorldOp[];
+  /** FX-CV-FREE-ALL PART B: Active base reinforcement transfers & stationed lots (both factions). */
+  baseReinforcements?: BaseReinforcementLot[];
+  /** FX-CV-FREE-ALL PART C: Civil force job board openings & transit lots (both factions). */
+  civilForce?: PilotCivilForceState;
   /** EVENT2-A: Active & recent supply convoys (both factions). */
   supplyConvoys?: SupplyConvoy[];
   /** EVENT2-B/C: Active & recent fleet events (Pirate Season, Mothership, custom rows). */
@@ -3660,6 +3675,7 @@ export interface CombatUnit {
   derived: DerivedStats;
   hp: number;
   shield: number;
+  eventStealthEvaPct?: number;
   sp: number;
   isDefending: boolean;
   alive: boolean;
@@ -4703,6 +4719,8 @@ export interface AdminConfig {
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;
   storyteller?: StorytellerConfig;
+  baseReinforce?: BaseReinforceConfig;
+  civilForce?: CivilForceConfig;
   supplyConvoys?: SupplyConvoysConfig;
   fleetEvents?: FleetEventsConfig;
   gearMarket?: GearMarketConfig;
@@ -4765,6 +4783,7 @@ export interface AdminConfig {
   eventScales?: EventScaleDef[];
   eventSystem?: EventSystemConfig;
   events3V1?: boolean;
+  worldFx?: WorldFxConfig;
   reinforcements?: ReinforcementsConfig;
   stun?: StunConfig;
   worldTime?: WorldTimeConfig;
@@ -5294,17 +5313,55 @@ export interface PilotTradeRoutesState {
 
 export type StorytellerMode = 'deu_dan' | 'don_dap' | 'ngau_nhien';
 export type WorldOpFaction = 'hostile' | 'allied';
+export type WorldOpOrWorldFaction = WorldOpFaction | 'world';
 export type WorldOpKind =
   | 'tong_tan_cong'
   | 'pha_hoai'
   | 'phan_cong'
-  | 'chan_doan_tiep_te';
+  | 'chan_doan_tiep_te'
+  | 'world_fx';
 export type SabotageSubKind =
   | 'phong_toa_tiep_te'
   | 'gay_nhieu_radar'
   | 'tang_vien_tien_tuyen';
 export type WorldOpSize = 'small' | 'big';
 export type WorldOpStatus = 'countdown' | 'active' | 'countered' | 'ended';
+
+export interface WorldFxEffects {
+  maxShieldPct?: number;
+  spRegenPct?: number;
+  battleStartHpPct?: number;
+  baseSiegeHpPerDayPct?: number;
+  nmOutputPct?: number;
+  critRatePct?: number;
+  stealthEvaPct?: number;
+  intelLevelDelta?: number;
+  shieldRegenPct?: number;
+  damagePct?: number;
+  evaPct?: number;
+  supplyDecayPct?: number;
+  pirateChancePct?: number;
+}
+
+export interface WorldFxRowConfig {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  iconId: string;
+  enabled: boolean;
+  weight: number;
+  durationDays: number;
+  radiusHops: number;
+  effects: WorldFxEffects;
+}
+
+export interface WorldFxConfig {
+  enabled: boolean;
+  chancePctPerDay: number;
+  /** 0 = no limit */
+  maxActive: number;
+  rows: WorldFxRowConfig[];
+}
 
 export interface WorldOpRowConfig {
   id: WorldOpKind | string;
@@ -5334,9 +5391,11 @@ export interface StorytellerConfig {
 
 export interface WorldOp {
   id: string;
-  faction: WorldOpFaction;
+  faction: WorldOpOrWorldFaction;
   kind: WorldOpKind | string;
   subKind?: SabotageSubKind;
+  /** FX-CV-FREE-ALL PART A: WorldFx row id when kind === 'world_fx'. */
+  fxId?: string;
   targetId: string;
   areaIds: string[];
   counterBaseId?: string;
@@ -5512,6 +5571,7 @@ export interface PilotStorytellerState {
   quietUntilDay: number;
   ops: WorldOp[];
   history: WorldOp[];
+  worldFxOps?: WorldOp[];
   byFaction: {
     hostile: StorytellerFactionState;
     allied: StorytellerFactionState;
@@ -5522,7 +5582,8 @@ export interface BattleWorldOpTag {
   id: string;
   kind: WorldOpKind | string;
   subKind?: SabotageSubKind;
-  faction?: WorldOpFaction;
+  fxId?: string;
+  faction?: WorldOpOrWorldFaction;
 }
 
 
@@ -5808,7 +5869,35 @@ export type NationInboxKind =
   | 'cmdr_help'
   | 'gear_aid'
   | 'base_event'
-  | 'nation_event';
+  | 'nation_event'
+  | 'reinforce_request';
+
+export interface BaseReinforceConfig {
+  enabled: boolean;
+  triggerReadyBelowPct: number;
+  targetComfortPct: number;
+  maxHops: number;
+  stayDays: number;
+  daysPerHop: number;
+}
+
+export type BaseReinforcementSourceKind = 'base' | 'capital_pool' | 'fleet';
+
+export interface BaseReinforcementLot {
+  id: string;
+  fromSectorId: string;
+  toSectorId: string;
+  faction: 'allied' | 'hostile';
+  sourceKind: BaseReinforcementSourceKind;
+  sourceFleetId?: string;
+  sourceFleetName?: string;
+  count: number;
+  originalCount: number;
+  sentDay: number;
+  arriveDay: number;
+  departDay: number;
+  status: 'in_transit' | 'stationed';
+}
 
 export interface NationSwitchesConfig {
   managers: boolean;
@@ -6740,6 +6829,86 @@ export interface GearShipment {
   ambushBaseId?: string;
   ambushExpiresDay?: number;
   lastTickDay?: number;
+}
+
+// ---- FX-CV-FREE-ALL PART C: Civil Force (Freelancers) ----
+
+export type CivilHistoryCategory =
+  | 'tuyen'
+  | 'nghi_viec'
+  | 'dieu_chuyen'
+  | 'tot_nghiep'
+  | 'thue_nhiem_vu';
+
+export interface BaseFreelancersState {
+  idle: number;
+  contracted: number;
+  onMission: number;
+  wageMode?: 'auto' | 'manual';
+  manualWage?: number;
+  /** Default true: "Chính quyền tự tuyển dân sự" */
+  autoRecruit?: boolean;
+  /** Per-mission hires this month */
+  monthlyMissionHires?: number;
+  /** Consecutive unpaid wage months */
+  unpaidMonths?: number;
+  /** Monthly graduation counters for Base screen sources readout */
+  lastMonthAcademyGrad?: number;
+  lastMonthCivilGrad?: number;
+  /** Marks one-time migration from legacy life.support.ready completed */
+  migratedFromSupport?: boolean;
+}
+
+export interface CivilSecurityFactors {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface CivilForceConfig {
+  enabled: boolean;
+  civilFirst: boolean;
+  graduatesPerLevelMonth: number;
+  civilGraduatesPerLevelMonth: number;
+  civilPromoteChancePct: number;
+  civilTargetPct: number;
+  civilLevelOffset: number;
+  missionFeePerGear: number;
+  securityFactors: CivilSecurityFactors;
+  hopPenalty: number;
+  daysPerHop: number;
+  nationBonusPct: number;
+}
+
+export interface CivilOpening {
+  id: string;
+  sectorId: string;
+  faction: 'allied' | 'hostile';
+  needCount: number;
+  wageMonth: number;
+  postedBy: 'government' | 'commander' | 'nation';
+  nationBonusPerPilot?: number;
+  createdDay: number;
+}
+
+export interface CivilTransitLot {
+  id: string;
+  kind: 'hire' | 'transfer';
+  fromSectorId: string;
+  toSectorId: string;
+  faction: 'allied' | 'hostile';
+  count: number;
+  wageMonth: number;
+  nationBonusPerPilot?: number;
+  sentDay: number;
+  arriveDay: number;
+}
+
+export interface PilotCivilForceState {
+  openings: CivilOpening[];
+  transit: CivilTransitLot[];
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';
