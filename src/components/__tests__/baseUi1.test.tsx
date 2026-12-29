@@ -18,6 +18,7 @@ import type { BaseLifeState } from '../../types/game';
 import { BaseMissionsTab } from '../base/BaseMissionsTab';
 import { BaseScreen } from '../base/BaseScreen';
 import { MapView, registerBaseScreen } from '../MapView';
+import { updateMapForcesPrefs } from '../../utils/statusDisplayPrefs';
 
 (
   globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -145,6 +146,14 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     act(() => {
       root.render(createElement(BaseScreen));
     });
+    const overviewInfoToggle = container.querySelector<HTMLButtonElement>(
+      '[data-testid="base-section-toggle-overview_info"]'
+    );
+    if (overviewInfoToggle?.getAttribute('aria-expanded') === 'false') {
+      act(() => {
+        overviewInfoToggle.click();
+      });
+    }
 
     const card = container.querySelector(
       '[data-testid="base-overview-location-card"]'
@@ -211,6 +220,14 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     act(() => {
       root.render(createElement(BaseScreen));
     });
+    const overviewInfoToggle = container.querySelector<HTMLButtonElement>(
+      '[data-testid="base-section-toggle-overview_info"]'
+    );
+    if (overviewInfoToggle?.getAttribute('aria-expanded') === 'false') {
+      act(() => {
+        overviewInfoToggle.click();
+      });
+    }
 
     const forcesLine = container.querySelector(
       '[data-testid="base-overview-summary-forces"]'
@@ -513,6 +530,7 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
 
   it('(6) [Vào căn cứ] closes mobile briefing modal before opening BaseScreen', () => {
     setViewportWidth(360);
+    updateMapForcesPrefs({ legendSeen: true });
     useGameStore.setState((st) => ({
       selectedSectorId: 'aegis_relay',
       openBaseScreenId: null,

@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type WheelEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Calendar,
@@ -18,14 +19,17 @@ import {
   Lock,
   Maximize2,
   Rocket,
+  Route,
   ScrollText,
   Shield,
+  ShieldAlert,
   ShoppingBag,
   Skull,
   Star,
   Swords,
   UserPlus,
   Wrench,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -74,6 +78,22 @@ import {
   MapForcesLegend,
 } from './MapForcesLegend';
 import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
+import { openEventMissionDialog } from './EventMissionDialog';
+import {
+  getWorldOpDaysLeft,
+  getWorldOpKindLabel,
+  getWorldOpSubLabel,
+  isSectorInWorldOp,
+} from '../utils/worldOpDisplay';
+import {
+  getAlliedTradeRoutes,
+  readMapTradeRoutesPref,
+  TradeRouteDetailDialog,
+  writeMapTradeRoutesPref,
+} from './command/TradeRoutesBlock';
+import type { TradeRouteSnapshotEntry } from '../types/game';
 import {
   computeBaseRepairAmount,
   computeBaseRepairCost,
@@ -113,14 +133,19 @@ import {
   getEnemyIntelLevel,
   getHostileBaseManagers,
 } from '../engine/enemyFaction';
+import { getEffectiveBattleCeiling } from '../engine/battleSize';
 import {
+  getCommanderPickOptions,
+  getCommanderPosition,
   isCommanderFleet,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
 } from '../engine/fleets';
 import {
   getForceCommitView,
+  getMusterView,
   hasBaseForcePool,
+  sanitizeForceCommitMusterConfig,
 } from '../engine/forceCommit';
 import { getBaseBuffView } from '../engine/baseBuffs';
 import { buildHostileBaseIntelLines } from '../engine/enemyBaseIntel';
@@ -145,6 +170,7 @@ import { TakeoverStatusLine } from './base/TakeoverStatusLine';
 import {
   formatEnemyForceByIntel,
 } from './ForceCommitPanel';
+import { MusterDialog } from './MusterDialog';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -560,6 +586,31 @@ export function MapView() {
   const selectedSectorId = useGameStore((s) => s.selectedSectorId);
   const selectSector = useGameStore((s) => s.selectSector);
   const startBattle = useGameStore((s) => s.startBattle);
+  const [pendingMuster, setPendingMuster] = useState<{
+    sectorId: string;
+    opts?: Parameters<typeof startBattle>[1];
+  } | null>(null);
+  const launchOrOpenMuster = (
+    sectorId: string,
+    opts?: Parameters<typeof startBattle>[1],
+    effectiveKind?: string | null
+  ) => {
+    const kind = opts?.kind ?? effectiveKind;
+    const fcOn = Boolean(adminConfig.forceCommit?.switchOn);
+    const musterCfg = sanitizeForceCommitMusterConfig(
+      adminConfig.forceCommit?.muster
+    );
+    if (
+      kind === 'assault' &&
+      fcOn &&
+      musterCfg.dialogOn &&
+      getMusterView(pilot, sectorId, adminConfig).ok
+    ) {
+      setPendingMuster({ sectorId, opts });
+      return;
+    }
+    startBattle(sectorId, opts);
+  };
   const startAutoRun = useGameStore((s) => s.startAutoRun);
   const joinAutoRun = useGameStore((s) => s.joinAutoRun);
   const setActiveTab = useGameStore((s) => s.setActiveTab);
@@ -625,6 +676,12 @@ export function MapView() {
   const [hintFaded, setHintFaded] = useState(false);
   const [mapInfoOpen, setMapInfoOpen] = useState(false);
   const [mobileBriefingOpen, setMobileBriefingOpen] = useState(false);
+  const [dialogSectionsOpen, setDialogSectionsOpen] = useState<{
+    missions: boolean;
+    base: boolean;
+    intel: boolean;
+  }>({ missions: true, base: false, intel: false });
+  const [runningStripOpen, setRunningStripOpen] = useState(false);
   const [preBattleDetailsOpen, setPreBattleDetailsOpen] = useState(false);
   const [expandedOption, setExpandedOption] = useState<{
     sectorId: string;
@@ -647,6 +704,9 @@ export function MapView() {
   const [escortOverrideByKey, setEscortOverrideByKey] = useState<
     Record<string, number>
   >({});
+  const [escortInputDraftByKey, setEscortInputDraftByKey] = useState<
+    Record<string, string>
+  >({});
   const escortReadyTotal = useMemo(() => {
     const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
     const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
@@ -665,6 +725,18 @@ export function MapView() {
     markLegendSeen,
   } = useMapForcesPrefs();
   const showMapForces = mapForcesPrefs.showMapForces;
+  const [showTradeRoutes, setShowTradeRoutes] = useState<boolean>(() =>
+    readMapTradeRoutesPref()
+  );
+  const [selectedTradeRoute, setSelectedTradeRoute] =
+    useState<TradeRouteSnapshotEntry | null>(null);
+  const toggleShowTradeRoutes = () => {
+    setShowTradeRoutes((prev) => {
+      const next = !prev;
+      writeMapTradeRoutesPref(next);
+      return next;
+    });
+  };
   const [forcesLegendOpen, setForcesLegendOpen] = useState(false);
   const [forceTooltip, setForceTooltip] = useState<string | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
@@ -1201,6 +1273,7 @@ export function MapView() {
     setForceTooltip(null);
     selectSector(sectorId);
     setPreBattleDetailsOpen(false);
+    setDialogSectionsOpen({ missions: true, base: false, intel: false });
     setMobileBriefingOpen(true);
   };
 
@@ -1210,7 +1283,23 @@ export function MapView() {
     selectSector(sectorId);
     requestMapFocus(sectorId);
     setPreBattleDetailsOpen(false);
+    setDialogSectionsOpen({ missions: true, base: false, intel: false });
+    setMobileBriefingOpen(true);
   };
+
+  useEffect(() => {
+    if (!mobileBriefingOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMobileBriefingOpen(false);
+        setAutoRunInfoKey(null);
+        setHoveredAutoRunInfoKey(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileBriefingOpen]);
 
   const applyZoomDelta = (delta: number) => {
     userInteractedRef.current = true;
@@ -1694,7 +1783,7 @@ export function MapView() {
           onClick={() => {
             if (!defaultBattleKind) return;
             setMobileBriefingOpen(false);
-            startBattle(selectedSector.id);
+            launchOrOpenMuster(selectedSector.id, undefined, defaultBattleKind);
           }}
           className={`w-full min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
             !canDeploy
@@ -1718,11 +1807,15 @@ export function MapView() {
       </>
     );
 
-    return (
-      <div className="space-y-4">
-        {deployAtTop && deployActionBlock}
-        {/* Title + Faction / Type / Status Badges */}
-        <div>
+    const closeBriefingDialog = () => {
+      setMobileBriefingOpen(false);
+      setAutoRunInfoKey(null);
+      setHoveredAutoRunInfoKey(null);
+    };
+
+    const briefingHeaderContent = (
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
             <span
               className={`px-2 py-0.5 rounded border font-semibold ${
@@ -1756,8 +1849,7 @@ export function MapView() {
                 : t(`map.status.${selectedBaseState.status}` as never)}
             </span>
           </div>
-
-          <h2 className="font-display text-2xl font-bold text-slate-50 leading-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 leading-tight truncate">
             {getSectorName(lang, selectedSector.id)}
           </h2>
           <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -1776,7 +1868,42 @@ export function MapView() {
           </div>
         </div>
 
-        {lifeEnabled && (() => {
+        <div className="flex items-center gap-1.5 shrink-0">
+          {lifeEnabled && isAllied && isBaseScreenRegistered() && (
+            <button
+              type="button"
+              data-testid="map-enter-base-btn"
+              onClick={() => {
+                closeBriefingDialog();
+                setPreBattleDetailsOpen(false);
+                setExpandedOption(null);
+                setIntelOpen(false);
+                openBaseScreen(selectedSector.id);
+              }}
+              className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              {t('map.life.enterBaseBtn')}
+            </button>
+          )}
+          <button
+            type="button"
+            data-testid="map-dialog-close-btn"
+            aria-label={t('map.dialog.close')}
+            onClick={closeBriefingDialog}
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    );
+
+    void deployAtTop;
+
+    const canEnterBaseInHeader =
+      lifeEnabled && isAllied && isBaseScreenRegistered();
+
+    const lifeBlockContent = lifeEnabled ? (() => {
           const info = baseLifeMapMemo.nodeVisuals.get(selectedSector.id);
           if (!info) return null;
           const isEnemyCapital =
@@ -1796,52 +1923,133 @@ export function MapView() {
                 score: info.score,
               });
           const numLocale = lang === 'vi' ? 'vi-VN' : 'en-US';
-          const canEnterBase = isAllied && isBaseScreenRegistered();
 
           return (
             <div
               data-testid="map-briefing-life-block"
               className="space-y-2 min-w-0"
             >
-              {(info.canShowSecurity || canEnterBase) && (
+              {info.canShowSecurity && (
                 <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-                  {info.canShowSecurity && (
+                  <span
+                    data-testid="map-briefing-security-chip"
+                    style={{
+                      borderColor: info.band.colorHex,
+                      color: info.band.colorHex,
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-slate-950/90 text-xs font-semibold min-w-0"
+                  >
                     <span
-                      data-testid="map-briefing-security-chip"
-                      style={{
-                        borderColor: info.band.colorHex,
-                        color: info.band.colorHex,
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border bg-slate-950/90 text-xs font-semibold min-w-0"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
-                        style={{ backgroundColor: info.band.colorHex }}
-                      />
-                      <span className="truncate">{chipLabel}</span>
-                    </span>
-                  )}
-
-                  {canEnterBase && (
-                    <button
-                      type="button"
-                      data-testid="map-enter-base-btn"
-                      onClick={() => {
-                        setMobileBriefingOpen(false);
-                        setAutoRunInfoKey(null);
-                        setHoveredAutoRunInfoKey(null);
-                        setPreBattleDetailsOpen(false);
-                        setExpandedOption(null);
-                        setIntelOpen(false);
-                        openBaseScreen(selectedSector.id);
-                      }}
-                      className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer shrink-0"
-                    >
-                      {t('map.life.enterBaseBtn')}
-                    </button>
-                  )}
+                      className="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                      style={{ backgroundColor: info.band.colorHex }}
+                    />
+                    <span className="truncate">{chipLabel}</span>
+                  </span>
                 </div>
               )}
+
+              {(() => {
+                const worldDayNow = Math.max(
+                  0,
+                  Math.floor(pilot.worldClock?.worldDay ?? 0)
+                );
+                const sectorOps = getVisibleWorldOps(pilot).filter(
+                  (op) =>
+                    op.faction === 'hostile' &&
+                    (op.status === 'countdown' || op.status === 'active') &&
+                    isSectorInWorldOp(op, selectedSector.id)
+                );
+                const sectorTradeRoutes = isAllied
+                  ? getAlliedTradeRoutes(pilot).filter(
+                      (r) =>
+                        r.a === selectedSector.id ||
+                        r.b === selectedSector.id ||
+                        r.path.includes(selectedSector.id)
+                    )
+                  : [];
+                const sectorTradeCr = sectorTradeRoutes
+                  .filter((r) => r.status !== 'blocked')
+                  .reduce((sum, r) => sum + Math.round(r.value), 0);
+
+                if (sectorOps.length === 0 && sectorTradeRoutes.length === 0) {
+                  return null;
+                }
+                return (
+                  <div className="space-y-1.5 min-w-0">
+                    {sectorOps.map((op) => {
+                      const days = getWorldOpDaysLeft(op, worldDayNow);
+                      const kindText = getWorldOpKindLabel(
+                        op.kind,
+                        t,
+                        adminConfig?.storyteller,
+                        lang
+                      );
+                      const subText = getWorldOpSubLabel(op.subKind, t);
+                      const lineText =
+                        op.status === 'countdown'
+                          ? t('map.briefing.worldOpCountdown', {
+                              kind: kindText,
+                              sub: subText,
+                              days,
+                            })
+                          : t('map.briefing.worldOpActive', {
+                              kind: kindText,
+                              sub: subText,
+                              days,
+                            });
+                      const counterBaseId = op.counterBaseId;
+                      return (
+                        <div
+                          key={op.id}
+                          data-testid={`map-briefing-worldop-${op.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-rose-500/40 bg-rose-950/30 px-2.5 py-1.5 text-xs text-rose-100"
+                        >
+                          <span className="inline-flex items-center gap-1.5 min-w-0 break-words">
+                            <ShieldAlert
+                              className="w-3.5 h-3.5 text-rose-300 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{lineText}</span>
+                          </span>
+                          {counterBaseId &&
+                            pilot.baseStates?.[counterBaseId]?.faction ===
+                              'allied' &&
+                            isBaseScreenRegistered() && (
+                              <button
+                                type="button"
+                                data-testid={`map-briefing-worldop-mission-${op.id}`}
+                                onClick={() => {
+                                  setMobileBriefingOpen(false);
+                                  openBaseScreen(counterBaseId);
+                                }}
+                                className="min-h-[44px] md:min-h-[28px] px-2 rounded border border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                              >
+                                {t('map.briefing.worldOpViewMission')}
+                              </button>
+                            )}
+                        </div>
+                      );
+                    })}
+                    {sectorTradeRoutes.length > 0 && (
+                      <div
+                        data-testid="map-briefing-trade-line"
+                        className="flex items-center gap-1.5 text-xs text-emerald-200 break-words"
+                      >
+                        <Route
+                          className="w-3.5 h-3.5 text-emerald-300 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {t('map.tradeRoutes.briefingLine', {
+                            count: sectorTradeRoutes.length,
+                            cr: sectorTradeCr.toLocaleString(numLocale),
+                          })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {isAllied && (() => {
                 const autoCfg = sanitizeAutoMissionsConfig(
@@ -1926,9 +2134,10 @@ export function MapView() {
               })()}
             </div>
           );
-        })()}
+        })() : null;
+        void canEnterBaseInHeader;
 
-        {(() => {
+        const takeoverBlockContent = (() => {
           const canShowTakeover =
             isAllied ||
             canSeeIntel(
@@ -1945,9 +2154,9 @@ export function MapView() {
               testId="map-briefing-takeover-block"
             />
           );
-        })()}
+        })();
 
-        {(() => {
+        const scoutIntelLineContent = (() => {
           if (
             isAllied ||
             !baseLifeCfg.switches.missions ||
@@ -1982,9 +2191,9 @@ export function MapView() {
               {t('map.life.intelHostileLine', { ready, score, days })}
             </div>
           );
-        })()}
+        })();
 
-        {(() => {
+        const enemyFundLineContent = (() => {
           const nationCfg = sanitizeNationConfig(adminConfig.nation);
           if (
             selectedBaseState.faction !== 'hostile' ||
@@ -2037,9 +2246,9 @@ export function MapView() {
               {lineText}
             </div>
           );
-        })()}
+        })();
 
-        {(() => {
+        const managerLineContent = (() => {
           const nationCfg = sanitizeNationConfig(adminConfig.nation);
           if (isAllied && nationCfg.switches.managers) {
             const mgrIds = getBaseManagers(pilot, selectedSector.id);
@@ -2113,10 +2322,10 @@ export function MapView() {
           }
 
           return null;
-        })()}
+        })();
 
-        {(selectedBaseState.faction === 'hostile' ||
-          selectedBaseState.faction === 'neutral') && (() => {
+        const hostileIntelLinesContent = (selectedBaseState.faction === 'hostile' ||
+          selectedBaseState.faction === 'neutral') ? (() => {
           const enemyIntelLevel = getEnemyIntelLevel(pilot, selectedSector.id);
           const lines = buildHostileBaseIntelLines(
             selectedBaseState,
@@ -2197,15 +2406,15 @@ export function MapView() {
               )}
             </div>
           );
-        })()}
+        })() : null;
 
-        {/* Base Siege Shield + Capture HP Block */}
-        {(selectedBaseState.faction !== 'hostile' ||
+        /* Base Siege Shield + Capture HP Block */
+        const siegeBlockContent = (selectedBaseState.faction !== 'hostile' ||
           canSeeIntel(
             'baseSiege',
             getEnemyIntelLevel(pilot, selectedSector.id),
             adminConfig
-          )) && (
+          )) ? (
         <div
           data-testid="map-briefing-siege-block"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2 min-w-0"
@@ -2344,9 +2553,11 @@ export function MapView() {
             </div>
           )}
         </div>
-        )}
+        ) : null;
 
-        {/* Under Attack Urgent Alert */}
+        /* Under Attack Urgent Alert */
+        const alertsAndTelemetryContent = (
+          <>
         {selectedBaseState.underAttack && (
           <div className="rounded-lg border border-red-500/60 bg-red-500/15 px-3 py-2 text-xs text-red-200 flex items-center gap-2 font-semibold">
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
@@ -2364,8 +2575,11 @@ export function MapView() {
             <span>{t('map.bossWarning')}</span>
           </div>
         )}
+          </>
+        );
 
-        {/* Pre-battle intro: single short line + collapsible Details section */}
+        /* Pre-battle intro: single short line + collapsible Details section */
+        const prebattleIntroContent = (
         <div
           data-testid="prebattle-intro"
           className="rounded-lg border border-slate-800/90 bg-[#080C15] p-2.5 space-y-2"
@@ -2423,9 +2637,10 @@ export function MapView() {
             </p>
           )}
         </div>
+        );
 
-        {/* Base Forces (when hasBaseForcePool) or Legacy Stationed Fleet Icons */}
-        {baseHasForcePool ? (
+        /* Base Forces (when hasBaseForcePool) or Legacy Stationed Fleet Icons */
+        const forcesBoxContent = baseHasForcePool ? (
           <div
             data-testid="map-base-forces-box"
             className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-1.5 min-w-0"
@@ -2538,10 +2753,10 @@ export function MapView() {
               ))}
             </div>
           </div>
-        )}
+        );
 
-        {/* Base Forces Overview (MAP-FORCES-1) */}
-        {isAllied &&
+        /* Base Forces Overview (MAP-FORCES-1) */
+        const forcesOverviewContent = isAllied ? (
           (() => {
             const fb = getBaseForceBadges(pilot, selectedSector.id, adminConfig);
             const outgoingMarches = getMarchLines(pilot).filter(
@@ -2632,9 +2847,11 @@ export function MapView() {
                 </div>
               </div>
             );
-          })()}
+          })()) : null;
 
-        {/* Monthly Income & Repair Status */}
+        /* Monthly Income & Repair Status */
+        const incomeAndServicesContent = (
+          <>
         <div className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-slate-200 flex items-center gap-1.5">
@@ -2717,8 +2934,11 @@ export function MapView() {
             {selectedSector.npcs.map((npc) => renderNpcRow(npc))}
           </div>
         </div>
+          </>
+        );
 
-        {/* Combat Telemetry Summary */}
+        /* Combat Telemetry Summary */
+        const telemetrySummaryContent = (
         <div className="divide-y divide-slate-800/80 border-y border-slate-800/80 text-xs">
           <div className="py-2 flex items-center justify-between gap-2">
             <span className="text-slate-400">{t('map.enemyEstimate')}</span>
@@ -2747,9 +2967,10 @@ export function MapView() {
             </span>
           </div>
         </div>
+        );
 
-        {/* Available Battle Options ("Trận có thể đánh") */}
-        {(() => {
+        /* Available Battle Options ("Trận có thể đánh") */
+        const missionsSectionContent = (() => {
           const autoMissionsCfg = sanitizeAutoMissionsConfig(
             adminConfig.autoMissions
           );
@@ -3001,15 +3222,34 @@ export function MapView() {
                               adminConfig
                             ).reduce((acc, g) => acc + g.total, 0)
                           : 0;
+                      const cmdrPickOpts = getCommanderPickOptions(
+                        pilot,
+                        selectedSector.id,
+                        adminConfig
+                      );
+                      const commanderPosId = getCommanderPosition(
+                        pilot,
+                        adminConfig
+                      );
+                      const cmdrManualAvail =
+                        cmdrPickOpts.posted + escortReadyTotal;
+                      const cmdrAutoAvail = cmdrPickOpts.max;
+                      const hasAnyCmdrFleet =
+                        cmdrManualAvail > 0 || cmdrAutoAvail > 0;
                       const autoNoReadyGear =
                         !matchingAutoRun &&
                         supportsAuto &&
                         Boolean(autoMissionRef) &&
-                        autoReadyCount <= 0;
+                        autoReadyCount <= 0 &&
+                        cmdrAutoAvail <= 0;
 
                       const escortStateKey = `${selectedSector.id}:${opt.kind}:${opt.sourceId ?? 'default'}`;
                       const showEscortStepper =
-                        !matchingAutoRun && escortReadyTotal > 0;
+                        !matchingAutoRun && hasAnyCmdrFleet;
+                      const baseLeadGear = Math.max(
+                        0,
+                        Math.floor(autoMissionsCfg.baseLeadGear ?? 1)
+                      );
                       const defaultEscortPlan = showEscortStepper
                         ? getForceCommitView(
                             pilot,
@@ -3020,39 +3260,86 @@ export function MapView() {
                             opt.sizeOverride ?? adminConfig.battleSizeOverride
                           )
                         : null;
-                      const defaultEscortCount = defaultEscortPlan
-                        ? defaultEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? Math.max(0, r.count) : 0),
-                            0
-                          )
+                      const manualCeiling = defaultEscortPlan
+                        ? defaultEscortPlan.ally.battleCeiling
                         : 0;
-                      const maxEscortCount = defaultEscortPlan
-                        ? Math.min(
-                            escortReadyTotal,
-                            Math.max(
-                              0,
-                              defaultEscortPlan.ally.battleCeiling -
-                                defaultEscortPlan.ally.nonBaseCount
+                      const cmdrSquadCount = defaultEscortPlan
+                        ? defaultEscortPlan.ally.nonBaseCount
+                        : 1;
+                      const manualFreePlaces = Math.max(
+                        0,
+                        manualCeiling - cmdrSquadCount
+                      );
+                      const baseReadyForLead = supportsAuto
+                        ? autoReadyCount
+                        : defaultEscortPlan?.ally.hasCommittingBase
+                          ? Math.max(0, defaultEscortPlan.ally.totalRequested)
+                          : 0;
+                      const manualLeadGear = Math.min(
+                        baseLeadGear,
+                        baseReadyForLead,
+                        manualFreePlaces
+                      );
+                      const manualMax = Math.min(
+                        cmdrManualAvail,
+                        Math.max(0, manualFreePlaces - manualLeadGear)
+                      );
+                      const battleCeilingGlobal =
+                        getEffectiveBattleCeiling(adminConfig);
+                      const autoTotalEst =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              battleCeilingGlobal,
+                              Math.max(autoReadyCount, optionSize)
                             )
-                          )
-                        : 0;
+                          : 0;
+                      const autoLeadGear = Math.min(
+                        baseLeadGear,
+                        autoReadyCount,
+                        autoTotalEst
+                      );
+                      const autoMax =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              cmdrAutoAvail,
+                              Math.max(0, autoTotalEst - autoLeadGear)
+                            )
+                          : 0;
+                      const rowMax =
+                        supportsAuto && autoMissionRef
+                          ? Math.max(manualMax, autoMax)
+                          : manualMax;
                       const hasManualEscort =
                         showEscortStepper &&
                         Object.prototype.hasOwnProperty.call(
                           escortOverrideByKey,
                           escortStateKey
                         );
-                      const effectiveEscortCount = hasManualEscort
+                      const defaultDisplayCount =
+                        manualFreePlaces > 0 ? manualMax : autoMax;
+                      const effectiveRowCount = hasManualEscort
+                        ? Math.max(
+                            0,
+                            Math.min(rowMax, escortOverrideByKey[escortStateKey])
+                          )
+                        : defaultDisplayCount;
+                      const effectiveManualCount = hasManualEscort
                         ? Math.max(
                             0,
                             Math.min(
-                              maxEscortCount,
+                              manualMax,
                               escortOverrideByKey[escortStateKey]
                             )
                           )
-                        : Math.max(0, Math.min(maxEscortCount, defaultEscortCount));
+                        : manualMax;
+                      const effectiveAutoCount = hasManualEscort
+                        ? Math.max(
+                            0,
+                            Math.min(autoMax, escortOverrideByKey[escortStateKey])
+                          )
+                        : autoMax;
                       const liveEscortPlan =
-                        showEscortStepper && hasManualEscort
+                        showEscortStepper && manualFreePlaces > 0
                           ? getForceCommitView(
                               pilot,
                               selectedSector.id,
@@ -3060,29 +3347,80 @@ export function MapView() {
                               adminConfig,
                               opt.sourceId ?? null,
                               opt.sizeOverride ?? adminConfig.battleSizeOverride,
-                              effectiveEscortCount
+                              effectiveManualCount,
+                              effectiveManualCount
                             )
                           : defaultEscortPlan;
-                      const liveEscortJoined = liveEscortPlan
-                        ? liveEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? Math.max(0, r.count) : 0),
-                            0
-                          )
-                        : 0;
                       const liveBaseJoined = liveEscortPlan
                         ? liveEscortPlan.ally.rows.reduce(
-                            (sum, r) => sum + (r.escort ? 0 : Math.max(0, r.count)),
+                            (sum, r) =>
+                              sum + (r.escort ? 0 : Math.max(0, r.count)),
                             0
                           )
                         : 0;
-                      const liveOwnCount = liveEscortPlan
-                        ? liveEscortPlan.ally.nonBaseCount
-                        : 1;
-                      const liveTotalAlly =
-                        liveOwnCount + liveBaseJoined + liveEscortJoined;
-                      const liveStayHome = liveEscortPlan
-                        ? liveEscortPlan.ally.stayedHome
-                        : 0;
+                      const autoBaseEst =
+                        supportsAuto && autoMissionRef
+                          ? Math.min(
+                              autoReadyCount,
+                              Math.max(0, autoTotalEst - effectiveAutoCount)
+                            )
+                          : 0;
+                      const hasInputDraft = Object.prototype.hasOwnProperty.call(
+                        escortInputDraftByKey,
+                        escortStateKey
+                      );
+                      const inputValueStr = hasInputDraft
+                        ? escortInputDraftByKey[escortStateKey]
+                        : String(effectiveRowCount);
+                      const setEscortNumber = (nextVal: number) => {
+                        const clamped = Math.max(
+                          0,
+                          Math.min(rowMax, Math.floor(nextVal))
+                        );
+                        setEscortOverrideByKey((prev) => ({
+                          ...prev,
+                          [escortStateKey]: clamped,
+                        }));
+                        setEscortInputDraftByKey((prev) => {
+                          if (
+                            !Object.prototype.hasOwnProperty.call(
+                              prev,
+                              escortStateKey
+                            )
+                          ) {
+                            return prev;
+                          }
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                      };
+                      const commitEscortInput = () => {
+                        const raw = escortInputDraftByKey[escortStateKey];
+                        if (raw === undefined) return;
+                        const parsed = parseInt(raw.trim(), 10);
+                        if (Number.isFinite(parsed)) {
+                          setEscortNumber(parsed);
+                        } else {
+                          setEscortInputDraftByKey((prev) => {
+                            const next = { ...prev };
+                            delete next[escortStateKey];
+                            return next;
+                          });
+                        }
+                      };
+                      const resetEscortToDefault = () => {
+                        setEscortOverrideByKey((prev) => {
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                        setEscortInputDraftByKey((prev) => {
+                          const next = { ...prev };
+                          delete next[escortStateKey];
+                          return next;
+                        });
+                      };
 
                       return (
                         <div key={optionKey}>
@@ -3129,11 +3467,14 @@ export function MapView() {
                                   if (matchingAutoRun) {
                                     joinAutoRun(matchingAutoRun.id);
                                   } else {
-                                    startBattle(selectedSector.id, {
+                                    launchOrOpenMuster(selectedSector.id, {
                                       kind: opt.kind,
                                       sourceId: opt.sourceId ?? null,
-                                      ...(hasManualEscort
-                                        ? { escortCount: effectiveEscortCount }
+                                      ...(showEscortStepper
+                                        ? {
+                                            escortCount: effectiveManualCount,
+                                            cmdrPick: effectiveManualCount,
+                                          }
                                         : {}),
                                     });
                                   }
@@ -3173,7 +3514,12 @@ export function MapView() {
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         if (autoNoReadyGear) return;
-                                        const res = startAutoRun(autoMissionRef);
+                                        const res = startAutoRun(
+                                          autoMissionRef,
+                                          hasManualEscort
+                                            ? { cmdrPick: effectiveAutoCount }
+                                            : undefined
+                                        );
                                         if (res.ok) {
                                           setAutoRunFeedback(null);
                                         } else {
@@ -3227,30 +3573,33 @@ export function MapView() {
                               {t('map.autoRun.noReadyGearDisabled')}
                             </p>
                           )}
-                          {showEscortStepper && maxEscortCount > 0 && (
+                          {showEscortStepper && (
                             <div
                               data-testid={`map-option-escort-row-${opt.kind}`}
                               onClick={(e) => e.stopPropagation()}
                               className="mt-1 rounded border border-amber-500/25 bg-slate-950/70 px-2.5 py-1.5 flex flex-col gap-1 min-w-0"
                             >
                               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                <span className="text-xs font-semibold text-amber-200 whitespace-nowrap">
-                                  {t('battle.escortRowLabel')}
+                                <span className="text-xs font-semibold text-amber-200 break-words">
+                                  {t('battle.cmdrOptionRowLabel')}
                                 </span>
-                                <div className="inline-flex items-center gap-1">
+                                <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                  <button
+                                    type="button"
+                                    data-testid={`map-option-escort-min-${opt.kind}`}
+                                    disabled={effectiveRowCount <= 0}
+                                    onClick={() => setEscortNumber(0)}
+                                    className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[36px] px-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    {t('prestage.escortJoinMin')}
+                                  </button>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-dec-${opt.kind}`}
                                     aria-label={t('battle.escortDecAria')}
-                                    disabled={effectiveEscortCount <= 0}
+                                    disabled={effectiveRowCount <= 0}
                                     onClick={() =>
-                                      setEscortOverrideByKey((prev) => ({
-                                        ...prev,
-                                        [escortStateKey]: Math.max(
-                                          0,
-                                          effectiveEscortCount - 1
-                                        ),
-                                      }))
+                                      setEscortNumber(effectiveRowCount - 1)
                                     }
                                     className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                                   >
@@ -3258,63 +3607,139 @@ export function MapView() {
                                   </button>
                                   <span
                                     data-testid={`map-option-escort-val-${opt.kind}`}
-                                    className="min-w-[2ch] text-center font-mono-nums text-xs font-bold text-slate-100"
+                                    className="sr-only"
                                   >
-                                    {effectiveEscortCount}
+                                    {effectiveRowCount}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    data-testid={`map-option-escort-input-${opt.kind}`}
+                                    aria-label={t('prestage.escortJoinInput')}
+                                    value={inputValueStr}
+                                    onChange={(e) => {
+                                      const raw = e.target.value;
+                                      setEscortInputDraftByKey((prev) => ({
+                                        ...prev,
+                                        [escortStateKey]: raw,
+                                      }));
+                                      const parsed = parseInt(raw.trim(), 10);
+                                      if (Number.isFinite(parsed)) {
+                                        setEscortOverrideByKey((prev) => ({
+                                          ...prev,
+                                          [escortStateKey]: Math.max(
+                                            0,
+                                            Math.min(rowMax, parsed)
+                                          ),
+                                        }));
+                                      }
+                                    }}
+                                    onBlur={commitEscortInput}
+                                    onKeyDown={(e) => {
+                                      e.stopPropagation();
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        commitEscortInput();
+                                      }
+                                    }}
+                                    className="w-12 min-h-[44px] sm:min-h-[28px] px-1.5 rounded border border-slate-700 bg-slate-900 text-center font-mono-nums text-xs font-bold text-slate-100 focus:outline-none focus:border-amber-400"
+                                  />
+                                  <span className="text-[11px] font-mono-nums text-slate-400 shrink-0">
+                                    {t('battle.escortMaxUnit', {
+                                      max: rowMax,
+                                    })}
                                   </span>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-inc-${opt.kind}`}
                                     aria-label={t('battle.escortIncAria')}
-                                    disabled={effectiveEscortCount >= maxEscortCount}
+                                    disabled={effectiveRowCount >= rowMax}
                                     onClick={() =>
-                                      setEscortOverrideByKey((prev) => ({
-                                        ...prev,
-                                        [escortStateKey]: Math.min(
-                                          maxEscortCount,
-                                          effectiveEscortCount + 1
-                                        ),
-                                      }))
+                                      setEscortNumber(effectiveRowCount + 1)
                                     }
                                     className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[28px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold inline-flex items-center justify-center cursor-pointer"
                                   >
                                     +
                                   </button>
-                                  <span className="text-[11px] font-mono-nums text-slate-400">
-                                    {t('battle.escortMaxUnit', {
-                                      max: maxEscortCount,
-                                    })}
-                                  </span>
-                                </div>
-                                {hasManualEscort && (
+                                  <button
+                                    type="button"
+                                    data-testid={`map-option-escort-max-${opt.kind}`}
+                                    disabled={effectiveRowCount >= rowMax}
+                                    onClick={() => setEscortNumber(rowMax)}
+                                    className="min-h-[44px] min-w-[44px] sm:min-h-[28px] sm:min-w-[36px] px-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-[11px] font-semibold inline-flex items-center justify-center cursor-pointer"
+                                  >
+                                    {t('prestage.escortJoinMax')}
+                                  </button>
                                   <button
                                     type="button"
                                     data-testid={`map-option-escort-default-${opt.kind}`}
-                                    onClick={() =>
-                                      setEscortOverrideByKey((prev) => {
-                                        const next = { ...prev };
-                                        delete next[escortStateKey];
-                                        return next;
-                                      })
-                                    }
+                                    onClick={resetEscortToDefault}
                                     className="min-h-[44px] sm:min-h-[28px] px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] font-semibold text-sky-300 cursor-pointer whitespace-nowrap"
                                   >
                                     {t('battle.escortDefaultBtn')}
                                   </button>
+                                </div>
+                              </div>
+                              <div
+                                data-testid={`map-option-escort-live-${opt.kind}`}
+                                className="flex flex-col gap-0.5 text-[11px] font-mono-nums text-slate-300 break-words whitespace-normal min-w-0 max-w-full"
+                              >
+                                <p
+                                  data-testid={`map-option-escort-live-manual-${opt.kind}`}
+                                  className="break-words whitespace-normal"
+                                >
+                                  {manualFreePlaces <= 0
+                                    ? t('battle.cmdrOptionManualFull', {
+                                        cmdr: cmdrSquadCount,
+                                        max: manualCeiling,
+                                      })
+                                    : t('battle.cmdrOptionLineManual', {
+                                        base: liveBaseJoined,
+                                        fleet: effectiveManualCount,
+                                        cmdr: cmdrSquadCount,
+                                      })}
+                                </p>
+                                {supportsAuto && autoMissionRef && (
+                                  <>
+                                    <p
+                                      data-testid={`map-option-escort-live-auto-${opt.kind}`}
+                                      className="break-words whitespace-normal"
+                                    >
+                                      {t('battle.cmdrOptionLineAuto', {
+                                        base: autoBaseEst,
+                                        fleet: effectiveAutoCount,
+                                      })}
+                                    </p>
+                                    {effectiveAutoCount === 0 && autoMax === 0 && (
+                                      <p
+                                        data-testid={`map-option-escort-auto-reason-${opt.kind}`}
+                                        className="text-[11px] text-amber-300/90 break-words whitespace-normal"
+                                      >
+                                        {Math.max(0, autoTotalEst - autoLeadGear) <= 0
+                                          ? t('battle.cmdrOptionAutoNoPlace')
+                                          : cmdrAutoAvail <= 0 &&
+                                            escortReadyTotal > 0 &&
+                                            commanderPosId &&
+                                            commanderPosId !== selectedSector.id &&
+                                            cmdrPickOpts.posted <= 0
+                                          ? t('battle.cmdrOptionAutoElsewhere', {
+                                              currentBase: getSectorName(
+                                                lang,
+                                                commanderPosId
+                                              ),
+                                              thisBase: getSectorName(
+                                                lang,
+                                                selectedSector.id
+                                              ),
+                                              n: escortReadyTotal,
+                                            })
+                                          : t('battle.cmdrOptionAutoNoReady')}
+                                      </p>
+                                    )}
+                                  </>
                                 )}
                               </div>
-                              <p
-                                data-testid={`map-option-escort-live-${opt.kind}`}
-                                className="text-[11px] font-mono-nums text-slate-300 break-words"
-                              >
-                                {t('battle.escortLiveLine', {
-                                  total: liveTotalAlly,
-                                  own: liveOwnCount,
-                                  base: liveBaseJoined,
-                                  escort: liveEscortJoined,
-                                  stay: liveStayHome,
-                                })}
-                              </p>
                             </div>
                           )}
                           {!matchingAutoRun &&
@@ -3505,11 +3930,160 @@ export function MapView() {
         )}
             </>
           );
-        })()}
+        })();
 
-        {!deployAtTop && deployActionBlock}
-      </div>
-    );
+        const hasAnyIntelContent = Boolean(
+          scoutIntelLineContent ||
+            enemyFundLineContent ||
+            managerLineContent ||
+            hostileIntelLinesContent
+        );
+
+        const bodyContent = (
+          <div className="space-y-3 min-w-0">
+            {/* Section 1: Missions (default OPEN) */}
+            <section
+              data-testid="map-dialog-section-missions"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-missions"
+                aria-expanded={dialogSectionsOpen.missions}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    missions: !prev.missions,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-amber-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionMissions')}</span>
+                {dialogSectionsOpen.missions ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.missions && (
+                <div className="p-3 pt-1 space-y-3 border-t border-slate-800/70">
+                  {alertsAndTelemetryContent}
+                  {telemetrySummaryContent}
+                  {missionsSectionContent}
+                </div>
+              )}
+            </section>
+
+            {/* Section 2: Base (default CLOSED, siege HP/shield shown ONCE here) */}
+            <section
+              data-testid="map-dialog-section-base"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-base"
+                aria-expanded={dialogSectionsOpen.base}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    base: !prev.base,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-teal-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionBase')}</span>
+                {dialogSectionsOpen.base ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.base && (
+                <div className="p-3 pt-2 space-y-3 border-t border-slate-800/70">
+                  {lifeBlockContent}
+                  {takeoverBlockContent}
+                  {forcesBoxContent}
+                  {forcesOverviewContent}
+                  {siegeBlockContent}
+                  {incomeAndServicesContent}
+                </div>
+              )}
+            </section>
+
+            {/* Section 3: Intel (default CLOSED) */}
+            <section
+              data-testid="map-dialog-section-intel"
+              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="map-dialog-toggle-intel"
+                aria-expanded={dialogSectionsOpen.intel}
+                onClick={() =>
+                  setDialogSectionsOpen((prev) => ({
+                    ...prev,
+                    intel: !prev.intel,
+                  }))
+                }
+                className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-sky-200 hover:bg-slate-800/40 cursor-pointer"
+              >
+                <span>{t('map.dialog.sectionIntel')}</span>
+                {dialogSectionsOpen.intel ? (
+                  <ChevronUp className="w-4 h-4 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 shrink-0" />
+                )}
+              </button>
+              {dialogSectionsOpen.intel && (
+                <div className="p-3 pt-2 space-y-2.5 border-t border-slate-800/70">
+                  {scoutIntelLineContent}
+                  {enemyFundLineContent}
+                  {managerLineContent}
+                  {hostileIntelLinesContent}
+                  {prebattleIntroContent}
+                  {!hasAnyIntelContent && (
+                    <p className="text-xs text-slate-400">
+                      {t('map.dialog.emptyIntel')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        );
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/75 flex items-end md:items-center justify-center p-0 md:p-4">
+            <div
+              className="absolute inset-0"
+              aria-hidden="true"
+              onClick={closeBriefingDialog}
+            />
+            <section
+              ref={detailPanelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={getSectorName(lang, selectedSector.id)}
+              data-testid="map-detail-panel"
+              className="relative z-10 w-full md:max-w-[720px] max-h-[88dvh] md:max-h-[85vh] rounded-t-2xl md:rounded-xl border border-slate-700/90 bg-[#0C121D] shadow-2xl flex flex-col overflow-hidden"
+            >
+              {/* Sticky header */}
+              <div className="shrink-0 border-b border-slate-800 bg-[#0A0F18] px-4 py-3">
+                {briefingHeaderContent}
+              </div>
+
+              {/* Scrollable body */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
+                {bodyContent}
+              </div>
+
+              {/* Always-visible sticky footer */}
+              <div className="shrink-0 border-t border-slate-800 bg-[#0A0F18] px-4 py-3 space-y-1.5">
+                {deployActionBlock}
+              </div>
+            </section>
+          </div>
+        );
   };
 
   return (
@@ -3572,6 +4146,19 @@ export function MapView() {
               >
                 <Info className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                data-testid="map-trade-routes-toggle"
+                aria-pressed={showTradeRoutes}
+                onClick={toggleShowTradeRoutes}
+                className={`px-2 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  showTradeRoutes
+                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-400'
+                }`}
+              >
+                {t('map.tradeRoutes.toggle')}
+              </button>
             </div>
           </div>
         </div>
@@ -3614,6 +4201,19 @@ export function MapView() {
                 >
                   <Info className="w-3.5 h-3.5" />
                 </button>
+                <button
+                  type="button"
+                  data-testid="map-trade-routes-toggle"
+                  aria-pressed={showTradeRoutes}
+                  onClick={toggleShowTradeRoutes}
+                  className={`px-2.5 py-0.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    showTradeRoutes
+                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                      : 'border-slate-700 bg-slate-900 text-slate-400'
+                  }`}
+                >
+                  {t('map.tradeRoutes.toggle')}
+                </button>
               </div>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -3639,7 +4239,11 @@ export function MapView() {
               title={selectedBlockedReasonText}
               onClick={() => {
                 if (!selectedDefaultBattleKind) return;
-                startBattle(selectedSector.id);
+                launchOrOpenMuster(
+                  selectedSector.id,
+                  undefined,
+                  selectedDefaultBattleKind
+                );
               }}
               className="flex-1 sm:flex-none min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -3781,6 +4385,64 @@ export function MapView() {
         </div>
       )}
 
+      {/* Compact Collapsible Running Auto Missions Strip */}
+      {(() => {
+        const allRunningAuto = (pilot.autoRuns ?? []).filter(
+          (r) =>
+            r.round < r.rounds &&
+            r.ourLeft > 0 &&
+            r.enemyLeft > 0 &&
+            isVisible(pilot, r.sectorId)
+        );
+        if (allRunningAuto.length === 0) return null;
+        return (
+          <div
+            data-testid="map-running-autoruns-strip"
+            className="rounded-lg border border-amber-500/40 bg-[#0D131D]/95 overflow-hidden"
+          >
+            <button
+              type="button"
+              data-testid="map-running-autoruns-strip-toggle"
+              aria-expanded={runningStripOpen}
+              onClick={() => setRunningStripOpen((v) => !v)}
+              className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-amber-200 hover:bg-slate-800/40 cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 font-mono-nums">
+                <Swords className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {t('map.autoRun.runningHeader', { n: allRunningAuto.length })}
+                </span>
+              </span>
+              {runningStripOpen ? (
+                <ChevronUp className="w-4 h-4 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 shrink-0" />
+              )}
+            </button>
+            {runningStripOpen && (
+              <div className="border-t border-slate-800/80 divide-y divide-slate-800/70">
+                {allRunningAuto.map((run) => (
+                  <button
+                    key={run.id}
+                    type="button"
+                    onClick={() => handleJumpToBannerSector(run.sectorId)}
+                    className="w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left text-xs text-slate-200 hover:bg-slate-800/50 cursor-pointer"
+                  >
+                    <span className="font-semibold text-slate-100">
+                      {getSectorName(lang, run.sectorId)}
+                    </span>
+                    <span className="font-mono-nums text-slate-300">
+                      {t(`map.autoRun.kind.${run.kind}` as TranslationKey)} · R
+                      {run.round}/{run.rounds}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Interactive Pan & Pinch-to-Zoom Star Chart + Legend */}
       <section className="rounded-lg border border-slate-800/90 bg-[#080C14] relative overflow-hidden">
         <div
@@ -3795,7 +4457,7 @@ export function MapView() {
           className={
             isPhone
               ? 'relative w-full touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
-              : 'relative w-full h-72 sm:h-80 touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
+              : 'relative w-full h-[calc(100vh-15rem)] min-h-[360px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
           }
         >
           <div
@@ -4006,6 +4668,78 @@ export function MapView() {
                 </g>
               );
             })}
+
+            {/* Allied Trade Routes dashed overlay (UI-PACK-3 ITEM 4) */}
+            {showTradeRoutes &&
+              getAlliedTradeRoutes(pilot).map((route, idx) => {
+                const sA = getSectorById(route.a);
+                const sB = getSectorById(route.b);
+                if (!sA || !sB) return null;
+                const x1 = sA.mapPos.x;
+                const y1 = sA.mapPos.y;
+                const x2 = sB.mapPos.x;
+                const y2 = sB.mapPos.y;
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+                const strokeColor =
+                  route.status === 'blocked'
+                    ? '#F43F5E'
+                    : route.status === 'reduced'
+                      ? '#F59E0B'
+                      : '#34D399';
+                const labelText =
+                  route.status === 'blocked'
+                    ? t('map.tradeRoutes.blocked')
+                    : route.status === 'reduced'
+                      ? t('map.tradeRoutes.reduced')
+                      : `+${Math.round(route.value).toLocaleString(
+                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                        )}`;
+                return (
+                  <g
+                    key={`trade-${route.a}-${route.b}-${idx}`}
+                    data-testid={`map-trade-route-${route.a}-${route.b}`}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedTradeRoute(route);
+                    }}
+                  >
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={strokeColor}
+                      strokeWidth="2.2"
+                      strokeDasharray="6 4"
+                      opacity="0.88"
+                    />
+                    <g transform={`translate(${mx}, ${my})`}>
+                      <rect
+                        x="-28"
+                        y="-9"
+                        width="56"
+                        height="18"
+                        rx="4"
+                        fill="#0B1220"
+                        stroke={strokeColor}
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="3.5"
+                        textAnchor="middle"
+                        fill={strokeColor}
+                        fontSize="9"
+                        fontWeight="700"
+                      >
+                        {labelText}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
 
             {/* Marching Fleet / Detachment Lines (MAP-FORCES-1) */}
             {showMapForces &&
@@ -4428,6 +5162,160 @@ export function MapView() {
                       </text>
                     </g>
                   )}
+
+                  {/* World Op Badge (icon + days left as text, UI-PACK-3 ITEM 1) */}
+                  {(() => {
+                    const worldOpBadge = statusBadges.find(
+                      (b) => b.kind === 'worldOp'
+                    );
+                    if (!worldOpBadge) return null;
+                    const daysText = t('map.statusBadge.worldOpDays', {
+                      days: worldOpBadge.worldOpDaysLeft ?? 0,
+                    });
+                    return (
+                      <g
+                        data-testid={`map-node-worldop-${sector.id}`}
+                        transform={`translate(${pos.x - 18}, ${pos.y + 18})`}
+                      >
+                        <rect
+                          x="-18"
+                          y="-8"
+                          width="36"
+                          height="16"
+                          rx="4"
+                          fill="#881337"
+                          stroke="#FDA4AF"
+                          strokeWidth="1.1"
+                        />
+                        <text
+                          x="0"
+                          y="3"
+                          textAnchor="middle"
+                          fill="#FFE4E6"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          OP {daysText}
+                        </text>
+                      </g>
+                    );
+                  })()}
+
+                  {/* EVENT2-D: Fleet Event map chips ("Tàu mẹ Rn" / "Cướp biển Rn") */}
+                  {(() => {
+                    const activeEv = (pilot.fleetEvents?.active ?? []).find(
+                      (e) => e.status === 'active' && e.centreSectorId === sector.id
+                    );
+                    if (!activeEv) return null;
+                    const isMs = activeEv.leaderKind === 'mothership';
+                    const chipLabel = isMs
+                      ? t('map.chip.mothership', { pool: activeEv.pool })
+                      : t('map.chip.pirateSeason', { pool: activeEv.pool });
+                    return (
+                      <g
+                        data-testid={
+                          isMs
+                            ? `map-chip-mothership-${sector.id}`
+                            : `map-chip-pirate-${sector.id}`
+                        }
+                        transform={`translate(${pos.x}, ${pos.y - 31})`}
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEventMissionDialog({
+                            kind: 'fleetEvent',
+                            eventId: activeEv.id,
+                            baseSectorId: sector.id,
+                          });
+                        }}
+                      >
+                        <rect
+                          x="-44"
+                          y="-9"
+                          width="88"
+                          height="18"
+                          rx="4"
+                          fill={isMs ? '#7C2D12' : '#581C87'}
+                          stroke={isMs ? '#FBBF24' : '#E879F9'}
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#FFFBEB"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          {chipLabel}
+                        </text>
+                      </g>
+                    );
+                  })()}
+
+                  {/* EVENT2-D: Supply Convoy marker ("Đoàn tiếp tế · N ngày") */}
+                  {(() => {
+                    const convoyHere = getActiveSupplyConvoys(pilot).find(
+                      (c) =>
+                        (c.path[c.currentStepIndex] ?? c.toSectorId) === sector.id
+                    );
+                    if (!convoyHere) return null;
+                    const worldDayNow = Math.max(
+                      0,
+                      Math.floor(pilot.worldClock?.worldDay ?? 0)
+                    );
+                    const daysLeft = Math.max(
+                      0,
+                      Math.ceil(convoyHere.arrivalDay - worldDayNow)
+                    );
+                    const markerLabel = t('map.marker.convoy', {
+                      days: daysLeft,
+                    });
+                    return (
+                      <g
+                        data-testid={`map-marker-convoy-${convoyHere.id}`}
+                        transform={`translate(${pos.x}, ${pos.y + 34})`}
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEventMissionDialog({
+                            kind: 'convoy',
+                            convoyId: convoyHere.id,
+                            baseSectorId: sector.id,
+                          });
+                        }}
+                      >
+                        <rect
+                          x="-56"
+                          y="-9"
+                          width="112"
+                          height="18"
+                          rx="4"
+                          fill={
+                            convoyHere.faction === 'allied'
+                              ? '#0C4A6E'
+                              : '#7F1D1D'
+                          }
+                          stroke={
+                            convoyHere.faction === 'allied'
+                              ? '#38BDF8'
+                              : '#FCA5A5'
+                          }
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x="0"
+                          y="3.5"
+                          textAnchor="middle"
+                          fill="#F0F9FF"
+                          fontSize="8.5"
+                          fontWeight="800"
+                        >
+                          {markerLabel}
+                        </text>
+                      </g>
+                    );
+                  })()}
 
                   {/* Damaged / Repairing Mini Badge (Top-Left) */}
                   {baseState.faction === 'allied' &&
@@ -4983,14 +5871,10 @@ export function MapView() {
         };
 
         return (
-          <div
-            className={`grid grid-cols-1 lg:grid-cols-12 gap-4 items-start ${
-              isPhone ? 'pb-16' : ''
-            }`}
-          >
+          <div className={isPhone ? 'pb-16' : ''}>
             <div
               data-testid="map-base-list"
-              className="lg:col-span-7 space-y-3 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1"
+              className="w-full space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div
@@ -5271,6 +6155,26 @@ export function MapView() {
                                     </span>
                                   );
                                 }
+                                if (badge.kind === 'worldOp') {
+                                  return (
+                                    <span
+                                      key={badge.kind}
+                                      data-testid={`map-card-worldop-${sector.id}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-950/90 border border-rose-400/60 text-rose-100 font-semibold"
+                                    >
+                                      <ShieldAlert
+                                        className="w-3 h-3 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>
+                                        {t(badge.labelKey)}{' '}
+                                        {t('map.statusBadge.worldOpDays', {
+                                          days: badge.worldOpDaysLeft ?? 0,
+                                        })}
+                                      </span>
+                                    </span>
+                                  );
+                                }
                                 return (
                                   <span
                                     key={badge.kind}
@@ -5496,15 +6400,6 @@ export function MapView() {
                 </div>
               )}
             </div>
-
-            {/* Desktop Inline Base Briefing Panel (>= lg) */}
-            <section
-              ref={detailPanelRef}
-              data-testid="map-detail-panel"
-              className="hidden lg:block lg:col-span-5 lg:sticky lg:top-2 lg:max-h-[calc(100vh-1rem)] lg:overflow-y-auto rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-5"
-            >
-              {renderBriefingBody(true)}
-            </section>
           </div>
         );
       })()}
@@ -5539,7 +6434,11 @@ export function MapView() {
             }
             onClick={() => {
               if (!selectedDefaultBattleKind) return;
-              startBattle(selectedSector.id);
+              launchOrOpenMuster(
+                selectedSector.id,
+                undefined,
+                selectedDefaultBattleKind
+              );
             }}
             className={`flex-1 min-w-0 min-h-[44px] h-[44px] px-2.5 inline-flex flex-col items-center justify-center leading-tight rounded-lg font-semibold transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
               selectedCanDeploy
@@ -5592,25 +6491,10 @@ export function MapView() {
         }}
       />
 
-      {/* Mobile Base Panel BottomSheet (< lg) */}
-      <div className="lg:hidden">
-        <BottomSheet
-          open={mobileBriefingOpen}
-          onClose={() => {
-            setMobileBriefingOpen(false);
-            setAutoRunInfoKey(null);
-            setHoveredAutoRunInfoKey(null);
-          }}
-          title={getSectorName(lang, selectedSector.id)}
-          subtitle={`${getTypeDisplayLabel(selectedSector)} · Lv${
-            selectedBaseState.life
-              ? getBaseLevel(selectedBaseState.life)
-              : selectedSector.baseLevel
-          }`}
-        >
-          {renderBriefingBody()}
-        </BottomSheet>
-      </div>
+      {/* Unified Base Detail Dialog (PC centered max-w 720px max-h 85vh / phone bottom sheet) */}
+      {mobileBriefingOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(renderBriefingBody(true), document.body)}
 
       {/* Monthly Report Modal */}
       {monthReport && (
@@ -5756,6 +6640,27 @@ export function MapView() {
           </div>
         </div>
       )}
+
+      <MusterDialog
+        open={pendingMuster !== null}
+        targetSectorId={pendingMuster?.sectorId ?? null}
+        onCancel={() => setPendingMuster(null)}
+        onConfirm={(muster) => {
+          const target = pendingMuster;
+          setPendingMuster(null);
+          if (!target) return;
+          startBattle(target.sectorId, {
+            ...target.opts,
+            kind: 'assault',
+            muster,
+          });
+        }}
+      />
+
+      <TradeRouteDetailDialog
+        route={selectedTradeRoute}
+        onClose={() => setSelectedTradeRoute(null)}
+      />
     </div>
   );
 }

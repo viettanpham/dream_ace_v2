@@ -32,6 +32,8 @@ import type {
   FleetRole,
   PilotAccount,
   TaskForce,
+  TaskForceMission,
+  TaskForceRouteRef,
 } from '../../types/game';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
@@ -219,7 +221,16 @@ export function CommandCmdrActiveTaskForces({
                   >
                     {tf.name}
                   </span>
-                  <BaseLinkChip sectorId={tf.targetSectorId} />
+                  {tf.mission === 'border' || tf.mission === 'trade' ? (
+                    <span
+                      data-testid={`cmdr-tf-active-mission-${tf.id}`}
+                      className="inline-flex items-center px-2 py-0.5 rounded border border-sky-500/60 bg-sky-500/15 text-sky-100 text-[11px] font-semibold shrink-0"
+                    >
+                      {t(`command.cmdr.taskForce.mission.${tf.mission}` as TranslationKey)}
+                    </span>
+                  ) : (
+                    tf.targetSectorId && <BaseLinkChip sectorId={tf.targetSectorId} />
+                  )}
                   <span
                     data-testid={`cmdr-tf-active-status-${tf.id}`}
                     className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold shrink-0 ${
@@ -269,6 +280,66 @@ export function CommandCmdrActiveTaskForces({
                     name: formatLeader(tf.leaderId),
                   })}
                 </p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-300 min-w-0">
+                  <span data-testid={`cmdr-tf-active-assigned-by-${tf.id}`}>
+                    {t('command.cmdr.taskForce.assignedByLabel', {
+                      who: t(
+                        `command.cmdr.taskForce.assignedBy.${tf.assignedBy ?? 'commander'}` as TranslationKey
+                      ),
+                    })}
+                  </span>
+                  <span
+                    data-testid={`cmdr-tf-active-days-${tf.id}`}
+                    className="font-mono-nums"
+                  >
+                    {tf.days === null
+                      ? t('command.cmdr.taskForce.daysUnlimited')
+                      : t('command.cmdr.taskForce.daysLeft', {
+                          days: Math.max(
+                            0,
+                            (tf.activeDay ?? tf.createdDay) + tf.days - worldDay
+                          ),
+                        })}
+                  </span>
+                </div>
+                {tf.mission === 'border' && (
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="text-slate-400">
+                      {t('command.cmdr.taskForce.assignedBasesLabel')}:
+                    </span>
+                    {tf.assignedBases && tf.assignedBases.length > 0 ? (
+                      tf.assignedBases.map((bid) => (
+                        <BaseLinkChip key={bid} sectorId={bid} />
+                      ))
+                    ) : (
+                      <span className="text-slate-200">
+                        {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {tf.mission === 'trade' && (
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="text-slate-400">
+                      {t('command.cmdr.taskForce.assignedRoutesLabel')}:
+                    </span>
+                    {tf.assignedRoutes && tf.assignedRoutes.length > 0 ? (
+                      tf.assignedRoutes.map((r) => (
+                        <span
+                          key={`${r.a}|${r.b}`}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[11px]"
+                        >
+                          {safeGetSectorDisplayName(lang, r.a)} –{' '}
+                          {safeGetSectorDisplayName(lang, r.b)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-slate-200">
+                        {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   <span className="text-slate-400">
                     {t('cmdr.tf.ui.activeMembers')}
@@ -276,7 +347,14 @@ export function CommandCmdrActiveTaskForces({
                   {tf.memberFleetIds.map((fid) => {
                     const mf = fleetById.get(fid);
                     const ready = mf ? Math.max(0, Math.floor(mf.pool.ready)) : 0;
-                    const label = mf ? `${mf.name} (${ready})` : fid;
+                    const place = mf?.locationId
+                      ? safeGetSectorDisplayName(lang, mf.locationId)
+                      : null;
+                    const label = mf
+                      ? place
+                        ? `${mf.name} (${ready}) · ${place}`
+                        : `${mf.name} (${ready})`
+                      : fid;
                     return (
                       <span
                         key={fid}
@@ -378,14 +456,32 @@ export function CommandCmdrActiveTaskForces({
 // ITEM 1, 2, 3 — Two-step Task Force Dispatch Builder
 // ---------------------------------------------------------------------------
 
+export interface TaskForceDispatchDraft {
+  mission?: TaskForceMission | null;
+  targetSectorId?: string;
+  assignedBases?: string[];
+  assignedRoutes?: TaskForceRouteRef[];
+  members?: Array<{ fleetId: string; gear: number; whenBusy?: TaskForceWhenBusy }>;
+  leaderId?: string | null;
+  days?: number | null;
+  name?: string;
+  role?: FleetRole;
+  replaceTaskForceId?: string;
+}
+
 export interface CommandCmdrDispatchProps {
   pilot: PilotAccount;
   adminConfig: AdminConfig;
   worldDay: number;
   sortedDispatchBases: DispatchBaseOption[];
   initialTargetId: string;
+  initialDraft?: TaskForceDispatchDraft | null;
   onClose: () => void;
   onDispatched: (taskForceName: string) => void;
+}
+
+function routeRefKey(r: { a: string; b: string }): string {
+  return r.a < r.b ? `${r.a}|${r.b}` : `${r.b}|${r.a}`;
 }
 
 export function CommandCmdrDispatch({
@@ -394,36 +490,102 @@ export function CommandCmdrDispatch({
   worldDay,
   sortedDispatchBases,
   initialTargetId,
+  initialDraft,
   onClose,
   onDispatched,
 }: CommandCmdrDispatchProps) {
   const { lang, t } = useI18n();
   const [step, setStep] = useState<1 | 2>(1);
-  const [targetId, setTargetId] = useState(initialTargetId);
+  const [mission, setMission] = useState<TaskForceMission | null>(
+    initialDraft?.mission === 'border' || initialDraft?.mission === 'trade'
+      ? initialDraft.mission
+      : null
+  );
+  const [targetId, setTargetId] = useState(
+    initialDraft?.targetSectorId || initialTargetId
+  );
+  const [selectedBases, setSelectedBases] = useState<string[]>(() =>
+    initialDraft?.assignedBases ? [...initialDraft.assignedBases] : []
+  );
+  const [selectedRoutes, setSelectedRoutes] = useState<TaskForceRouteRef[]>(() =>
+    initialDraft?.assignedRoutes
+      ? initialDraft.assignedRoutes.map((r) => ({ a: r.a, b: r.b }))
+      : []
+  );
   const [selectedByFleetId, setSelectedByFleetId] = useState<
     Record<string, boolean>
-  >({});
-  const [gearByFleetId, setGearByFleetId] = useState<Record<string, number>>({});
+  >(() => {
+    const map: Record<string, boolean> = {};
+    for (const m of initialDraft?.members ?? []) {
+      map[m.fleetId] = true;
+    }
+    return map;
+  });
+  const [gearByFleetId, setGearByFleetId] = useState<Record<string, number>>(() => {
+    const map: Record<string, number> = {};
+    for (const m of initialDraft?.members ?? []) {
+      map[m.fleetId] = m.gear;
+    }
+    return map;
+  });
   const [whenBusyByFleetId, setWhenBusyByFleetId] = useState<
     Record<string, TaskForceWhenBusy>
-  >({});
-  const [groupName, setGroupName] = useState('');
-  const [groupNameDirty, setGroupNameDirty] = useState(false);
-  const [leaderId, setLeaderId] = useState('');
-  const [role, setRole] = useState<FleetRole>('defend');
-  const [daysInput, setDaysInput] = useState('');
+  >(() => {
+    const map: Record<string, TaskForceWhenBusy> = {};
+    for (const m of initialDraft?.members ?? []) {
+      if (m.whenBusy === 'now' || m.whenBusy === 'after') {
+        map[m.fleetId] = m.whenBusy;
+      }
+    }
+    return map;
+  });
+  const [groupName, setGroupName] = useState(initialDraft?.name ?? '');
+  const [groupNameDirty, setGroupNameDirty] = useState(
+    Boolean(initialDraft?.name?.trim())
+  );
+  const [leaderId, setLeaderId] = useState(initialDraft?.leaderId ?? '');
+  const [role, setRole] = useState<FleetRole>(initialDraft?.role ?? 'defend');
+  const [daysInput, setDaysInput] = useState(() =>
+    typeof initialDraft?.days === 'number' && initialDraft.days > 0
+      ? String(Math.floor(initialDraft.days))
+      : ''
+  );
   const [engageEarly, setEngageEarly] = useState(false);
   const [submitError, setSubmitError] = useState<{
     fleetId?: string;
     reason: TaskForceRefusalReason;
   } | null>(null);
 
+  const isMissionMode = mission === 'border' || mission === 'trade';
+
+  const availableTradeRoutes = useMemo<TaskForceRouteRef[]>(() => {
+    const seen = new Set<string>();
+    const out: TaskForceRouteRef[] = [];
+    for (const r of pilot.tradeRoutes?.routes ?? []) {
+      const a = typeof r.a === 'string' ? r.a.trim() : '';
+      const b = typeof r.b === 'string' ? r.b.trim() : '';
+      if (!a || !b || a === b) continue;
+      const key = routeRefKey({ a, b });
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ a, b });
+    }
+    for (const r of selectedRoutes) {
+      const key = routeRefKey(r);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ a: r.a, b: r.b });
+    }
+    return out;
+  }, [pilot.tradeRoutes?.routes, selectedRoutes]);
+
   const effectiveTarget = useMemo(() => {
+    if (isMissionMode) return '';
     if (targetId && sortedDispatchBases.some((b) => b.id === targetId)) {
       return targetId;
     }
     return sortedDispatchBases[0]?.id ?? targetId ?? '';
-  }, [targetId, sortedDispatchBases]);
+  }, [isMissionMode, targetId, sortedDispatchBases]);
 
   const parsedDays = useMemo(() => parseDaysInput(daysInput), [daysInput]);
 
@@ -435,11 +597,23 @@ export function CommandCmdrDispatch({
     [pilot, effectiveTarget, adminConfig]
   );
 
+  const previewPilot = useMemo<PilotAccount>(() => {
+    const replaceId = initialDraft?.replaceTaskForceId;
+    if (!replaceId) return pilot;
+    const exists = (pilot.taskForces ?? []).some((tf) => tf.id === replaceId);
+    if (!exists) return pilot;
+    const recalled = recallTaskForce(pilot, replaceId, {
+      currentDay: worldDay,
+      adminConfig,
+    });
+    return recalled.ok ? recalled.pilot : pilot;
+  }, [pilot, initialDraft?.replaceTaskForceId, worldDay, adminConfig]);
+
   const candidateFleets = useMemo<Fleet[]>(() => {
-    return (pilot.fleets?.ally ?? []).filter(
+    return (previewPilot.fleets?.ally ?? []).filter(
       (f) => isCommanderFleet(f) && !f.detachedFrom
     );
-  }, [pilot.fleets?.ally]);
+  }, [previewPilot.fleets?.ally]);
 
   const fleetById = useMemo(() => {
     const m = new Map<string, Fleet>();
@@ -472,18 +646,29 @@ export function CommandCmdrDispatch({
           effectiveTarget,
           worldDay
         );
-        const singlePreview = effectiveTarget
-          ? previewTaskForce(
-              pilot,
-              {
-                members: [{ fleetId: fleet.id, gear: sendGear, whenBusy }],
-                targetSectorId: effectiveTarget,
-                role,
-                days: parsedDays,
-              },
-              { currentDay: worldDay, adminConfig }
-            )
-          : null;
+        const singlePreview =
+          isMissionMode || effectiveTarget
+            ? previewTaskForce(
+                previewPilot,
+                {
+                  members: [{ fleetId: fleet.id, gear: sendGear, whenBusy }],
+                  ...(isMissionMode
+                    ? {
+                        mission: mission!,
+                        ...(mission === 'border' && selectedBases.length > 0
+                          ? { assignedBases: selectedBases }
+                          : {}),
+                        ...(mission === 'trade' && selectedRoutes.length > 0
+                          ? { assignedRoutes: selectedRoutes }
+                          : {}),
+                      }
+                    : { targetSectorId: effectiveTarget }),
+                  role,
+                  days: parsedDays,
+                },
+                { currentDay: worldDay, adminConfig }
+              )
+            : null;
         const memberPreview = singlePreview?.members[0] ?? null;
         return {
           fleet,
@@ -510,6 +695,11 @@ export function CommandCmdrDispatch({
     gearByFleetId,
     whenBusyByFleetId,
     pilot,
+    previewPilot,
+    isMissionMode,
+    mission,
+    selectedBases,
+    selectedRoutes,
     effectiveTarget,
     role,
     parsedDays,
@@ -528,18 +718,42 @@ export function CommandCmdrDispatch({
   }, [rowSnapshots, selectedByFleetId]);
 
   const selectedPreview = useMemo(() => {
-    if (!effectiveTarget || selectedMembers.length === 0) return null;
+    if ((!isMissionMode && !effectiveTarget) || selectedMembers.length === 0) {
+      return null;
+    }
     return previewTaskForce(
-      pilot,
+      previewPilot,
       {
         members: selectedMembers,
-        targetSectorId: effectiveTarget,
+        ...(isMissionMode
+          ? {
+              mission: mission!,
+              ...(mission === 'border' && selectedBases.length > 0
+                ? { assignedBases: selectedBases }
+                : {}),
+              ...(mission === 'trade' && selectedRoutes.length > 0
+                ? { assignedRoutes: selectedRoutes }
+                : {}),
+            }
+          : { targetSectorId: effectiveTarget }),
         role,
         days: parsedDays,
       },
       { currentDay: worldDay, adminConfig }
     );
-  }, [pilot, selectedMembers, effectiveTarget, role, parsedDays, worldDay, adminConfig]);
+  }, [
+    previewPilot,
+    selectedMembers,
+    isMissionMode,
+    mission,
+    selectedBases,
+    selectedRoutes,
+    effectiveTarget,
+    role,
+    parsedDays,
+    worldDay,
+    adminConfig,
+  ]);
 
   const selectedPreviewByFleetId = useMemo(() => {
     const m = new Map<string, NonNullable<typeof selectedPreview>['members'][number]>();
@@ -594,15 +808,47 @@ export function CommandCmdrDispatch({
     setWhenBusyByFleetId((prev) => ({ ...prev, [fleetId]: value }));
   };
 
+  const handleToggleBase = (baseId: string) => {
+    setSubmitError(null);
+    setGroupNameDirty(false);
+    setSelectedBases((prev) =>
+      prev.includes(baseId) ? prev.filter((id) => id !== baseId) : [...prev, baseId]
+    );
+  };
+
+  const handleToggleRoute = (route: TaskForceRouteRef) => {
+    setSubmitError(null);
+    setGroupNameDirty(false);
+    const key = routeRefKey(route);
+    setSelectedRoutes((prev) =>
+      prev.some((r) => routeRefKey(r) === key)
+        ? prev.filter((r) => routeRefKey(r) !== key)
+        : [...prev, { a: route.a, b: route.b }]
+    );
+  };
+
   const handleSubmit = () => {
-    if (!effectiveTarget || selectedMembers.length === 0) return;
+    if ((!isMissionMode && !effectiveTarget) || selectedMembers.length === 0) {
+      return;
+    }
     setSubmitError(null);
     const trimmedName = effectiveGroupName.trim();
     const res = createTaskForce(
-      pilot,
+      previewPilot,
       {
         members: selectedMembers,
-        targetSectorId: effectiveTarget,
+        ...(isMissionMode
+          ? {
+              mission: mission!,
+              ...(mission === 'border' && selectedBases.length > 0
+                ? { assignedBases: selectedBases }
+                : {}),
+              ...(mission === 'trade' && selectedRoutes.length > 0
+                ? { assignedRoutes: selectedRoutes }
+                : {}),
+              assignedBy: 'commander',
+            }
+          : { targetSectorId: effectiveTarget }),
         role,
         days: parsedDays,
         ...(trimmedName ? { name: trimmedName } : {}),
@@ -665,38 +911,174 @@ export function CommandCmdrDispatch({
 
       {step === 1 ? (
         <div data-testid="cmdr-tf-step1" className="space-y-3 min-w-0">
-          {/* Target base picker */}
+          {/* Mission picker */}
           <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-              <label
-                htmlFor="cmdr-tf-target-select"
-                className="text-xs font-medium text-slate-300"
-              >
-                {t('cmdr.tf.ui.targetLabel')}
-              </label>
-              {effectiveTarget && <BaseLinkChip sectorId={effectiveTarget} />}
-            </div>
-            <select
-              id="cmdr-tf-target-select"
-              data-testid="cmdr-dispatch-base-select"
-              value={effectiveTarget}
-              onChange={(e) => {
-                setTargetId(e.target.value);
-                setGroupNameDirty(false);
-                setSubmitError(null);
-              }}
-              className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+            <span className="block text-xs font-medium text-slate-300">
+              {t('command.cmdr.taskForce.missionLabel')}
+            </span>
+            <div
+              role="group"
+              aria-label={t('command.cmdr.taskForce.missionLabel')}
+              className="flex flex-wrap gap-1.5 min-w-0"
             >
-              {sortedDispatchBases.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {renderBaseOptionLabel(b)}
-                </option>
-              ))}
-            </select>
+              {(
+                [
+                  { id: 'classic', value: null, labelKey: 'command.cmdr.taskForce.mission.classic' },
+                  { id: 'border', value: 'border', labelKey: 'command.cmdr.taskForce.mission.border' },
+                  { id: 'trade', value: 'trade', labelKey: 'command.cmdr.taskForce.mission.trade' },
+                ] as const
+              ).map((opt) => {
+                const active = mission === opt.value;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`cmdr-tf-mission-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      setMission(opt.value);
+                      setGroupNameDirty(false);
+                      setSubmitError(null);
+                    }}
+                    className={`min-h-[44px] md:min-h-[34px] px-3 rounded border text-xs font-semibold cursor-pointer break-words transition-colors ${
+                      active
+                        ? 'border-amber-400/80 bg-amber-500/20 text-amber-100'
+                        : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                    }`}
+                  >
+                    {t(opt.labelKey as TranslationKey)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
+          {!isMissionMode ? (
+            /* Target base picker (classic) */
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <label
+                  htmlFor="cmdr-tf-target-select"
+                  className="text-xs font-medium text-slate-300"
+                >
+                  {t('cmdr.tf.ui.targetLabel')}
+                </label>
+                {effectiveTarget && <BaseLinkChip sectorId={effectiveTarget} />}
+              </div>
+              <select
+                id="cmdr-tf-target-select"
+                data-testid="cmdr-dispatch-base-select"
+                value={effectiveTarget}
+                onChange={(e) => {
+                  setTargetId(e.target.value);
+                  setGroupNameDirty(false);
+                  setSubmitError(null);
+                }}
+                className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100"
+              >
+                {sortedDispatchBases.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {renderBaseOptionLabel(b)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : mission === 'border' ? (
+            /* Optional multi-select bases for Border mission */
+            <div
+              data-testid="cmdr-tf-border-list"
+              className="rounded-lg border border-slate-700/80 bg-slate-900/60 p-2.5 space-y-2 min-w-0"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span className="text-xs font-medium text-slate-200">
+                  {t('command.cmdr.taskForce.assignedBasesLabel')}
+                </span>
+                <span className="text-[11px] text-sky-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto min-w-0">
+                {sortedDispatchBases.map((b) => {
+                  const checked = selectedBases.includes(b.id);
+                  return (
+                    <label
+                      key={b.id}
+                      className={`flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded border text-xs cursor-pointer min-w-0 ${
+                        checked
+                          ? 'border-sky-400/70 bg-sky-500/15 text-sky-100'
+                          : 'border-slate-700/80 bg-slate-950/60 text-slate-200 hover:bg-slate-800/70'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        data-testid={`cmdr-tf-base-check-${b.id}`}
+                        checked={checked}
+                        onChange={() => handleToggleBase(b.id)}
+                        className="w-4 h-4 accent-sky-400 shrink-0 cursor-pointer"
+                      />
+                      <span className="min-w-0 break-words">
+                        {safeGetSectorDisplayName(lang, b.id)}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            /* Optional multi-select routes for Trade mission */
+            <div
+              data-testid="cmdr-tf-trade-list"
+              className="rounded-lg border border-slate-700/80 bg-slate-900/60 p-2.5 space-y-2 min-w-0"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span className="text-xs font-medium text-slate-200">
+                  {t('command.cmdr.taskForce.assignedRoutesLabel')}
+                </span>
+                <span className="text-[11px] text-sky-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              </div>
+              {availableTradeRoutes.length === 0 ? (
+                <p className="text-xs text-slate-400 break-words">
+                  {t('command.cmdr.taskForce.noTradeRoutes')}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto min-w-0">
+                  {availableTradeRoutes.map((r) => {
+                    const key = routeRefKey(r);
+                    const checked = selectedRoutes.some(
+                      (sr) => routeRefKey(sr) === key
+                    );
+                    return (
+                      <label
+                        key={key}
+                        className={`flex items-center gap-2 min-h-[44px] md:min-h-[34px] px-2.5 rounded border text-xs cursor-pointer min-w-0 ${
+                          checked
+                            ? 'border-sky-400/70 bg-sky-500/15 text-sky-100'
+                            : 'border-slate-700/80 bg-slate-950/60 text-slate-200 hover:bg-slate-800/70'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          data-testid={`cmdr-tf-route-check-${r.a}-${r.b}`}
+                          checked={checked}
+                          onChange={() => handleToggleRoute(r)}
+                          className="w-4 h-4 accent-sky-400 shrink-0 cursor-pointer"
+                        />
+                        <span className="min-w-0 break-words">
+                          {safeGetSectorDisplayName(lang, r.a)} –{' '}
+                          {safeGetSectorDisplayName(lang, r.b)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Status frame from getBaseDispatchStatus */}
-          {baseStatus && (
+          {!isMissionMode && baseStatus && (
             <div
               data-testid="cmdr-tf-status-frame"
               data-kind={baseStatus.kind}
@@ -974,10 +1356,52 @@ export function CommandCmdrDispatch({
 
             <div className="space-y-1 min-w-0">
               <span className="block text-xs font-medium text-slate-300">
-                {t('cmdr.tf.ui.targetLabel')}
+                {isMissionMode
+                  ? t('command.cmdr.taskForce.missionLabel')
+                  : t('cmdr.tf.ui.targetLabel')}
               </span>
-              <div className="min-h-[44px] md:min-h-[36px] flex items-center">
-                {effectiveTarget && <BaseLinkChip sectorId={effectiveTarget} />}
+              <div className="min-h-[44px] md:min-h-[36px] flex flex-wrap items-center gap-1.5 text-xs text-slate-100">
+                {!isMissionMode ? (
+                  effectiveTarget && <BaseLinkChip sectorId={effectiveTarget} />
+                ) : mission === 'border' ? (
+                  <>
+                    <span className="font-semibold text-sky-200">
+                      {t('command.cmdr.taskForce.mission.border')}
+                    </span>
+                    <span className="text-slate-500">·</span>
+                    {selectedBases.length > 0 ? (
+                      selectedBases.map((bid) => (
+                        <BaseLinkChip key={bid} sectorId={bid} />
+                      ))
+                    ) : (
+                      <span className="text-slate-300">
+                        {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className="font-semibold text-sky-200">
+                      {t('command.cmdr.taskForce.mission.trade')}
+                    </span>
+                    <span className="text-slate-500">·</span>
+                    {selectedRoutes.length > 0 ? (
+                      selectedRoutes.map((r) => (
+                        <span
+                          key={routeRefKey(r)}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[11px]"
+                        >
+                          {safeGetSectorDisplayName(lang, r.a)} –{' '}
+                          {safeGetSectorDisplayName(lang, r.b)}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-slate-300">
+                        {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                      </span>
+                    )}
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1103,6 +1527,36 @@ export function CommandCmdrDispatch({
                 className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-600 bg-slate-900 text-xs font-mono-nums text-slate-100"
               />
             </label>
+          </div>
+
+          {/* Quick-pick days */}
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            {(
+              [
+                { id: '30', val: '30', labelKey: 'command.cmdr.taskForce.quickDays.1m' },
+                { id: '90', val: '90', labelKey: 'command.cmdr.taskForce.quickDays.3m' },
+                { id: '180', val: '180', labelKey: 'command.cmdr.taskForce.quickDays.6m' },
+                { id: 'unlimited', val: '', labelKey: 'command.cmdr.taskForce.quickDays.unlimited' },
+              ] as const
+            ).map((opt) => {
+              const active = daysInput.trim() === opt.val;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`cmdr-tf-days-quick-${opt.id}`}
+                  aria-pressed={active}
+                  onClick={() => setDaysInput(opt.val)}
+                  className={`min-h-[44px] md:min-h-[32px] px-2.5 rounded border text-xs font-semibold cursor-pointer transition-colors ${
+                    active
+                      ? 'border-sky-400/75 bg-sky-500/20 text-sky-100'
+                      : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                  }`}
+                >
+                  {t(opt.labelKey as TranslationKey)}
+                </button>
+              );
+            })}
           </div>
 
           {/* Engage early toggle (default OFF) */}

@@ -17,6 +17,8 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import { onBaseFactionChanged } from './baseBuffs';
+import { onBaseCapturedOrLostForEvents } from './event3';
+import { relocateMothershipOnHostCaptured } from './fleetEvents';
 import { onNationBuffsBaseOwnerChange } from './nationBuffs';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseSiege, sanitizeBaseSiegeConfig } from './baseSiege';
@@ -24,6 +26,8 @@ import { getBaseLevel, getBaseMk } from './baseTypes';
 import { initEnemyFactionState } from './enemyFaction';
 import { sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
+import { applyCaptureResidentUnrest } from './residentMood';
+import { cancelSocialFundCampaignOnLoss } from './socialFundCampaign';
 
 const MAX_ADMIN_NUMBER = 999_999_999;
 
@@ -389,6 +393,15 @@ export function applyBaseOwnerChange(
     }
   }
 
+  // P2-4 ITEM 6: Capture resident unrest (after existing takeover pop losses)
+  let cancelledCampaignNews: WorldNewsEntry | null = null;
+  if (nextLife) {
+    nextLife = applyCaptureResidentUnrest(nextLife, lifeCfg);
+    const cancelRes = cancelSocialFundCampaignOnLoss(nextLife, sectorId, safeDay);
+    nextLife = cancelRes.life;
+    cancelledCampaignNews = cancelRes.news;
+  }
+
   // (c) Level & MK recomputed by BR-3a helpers from updated buildings
   const newLevel = nextLife ? getBaseLevel(nextLife) : 1;
   const newMk = nextLife ? getBaseMk(nextLife, sector.baseType) : 0;
@@ -465,6 +478,9 @@ export function applyBaseOwnerChange(
 
   // (g) News: 'capture' + takeover start ('takeover', scope: 'nation')
   const emittedNews: WorldNewsEntry[] = [];
+  if (cancelledCampaignNews) {
+    emittedNews.push(cancelledCampaignNews);
+  }
   if (cfg.switchOn) {
     emittedNews.push({
       day: safeDay,
@@ -546,6 +562,36 @@ export function applyBaseOwnerChange(
     opts?.nationCfg,
     opts?.nationBuffsCfg
   );
+
+  // EVENT2-C: If captured base was a Mothership host, relocate to nearest own frontline base (-20% pool)
+  if (prevFaction === 'allied' || prevFaction === 'hostile') {
+    nextPilot = relocateMothershipOnHostCaptured(
+      nextPilot,
+      sectorId,
+      prevFaction,
+      safeDay,
+      {
+        ...(opts?.baseLifeCfg ? { baseLife: opts.baseLifeCfg as never } : {}),
+      }
+    ).pilot;
+  }
+
+  // EVENT3-ALL: Capture/loss nation events (Mừng chiến thắng, Quốc tang, Ủng hộ tiền tuyến)
+  const ev3Res = onBaseCapturedOrLostForEvents(
+    nextPilot,
+    sectorId,
+    newFaction,
+    prevFaction,
+    safeDay,
+    {
+      ...(opts?.baseLifeCfg ? { baseLife: opts.baseLifeCfg as never } : {}),
+      ...(opts?.nationCfg ? { nation: opts.nationCfg as never } : {}),
+    }
+  );
+  nextPilot = ev3Res.pilot;
+  if (ev3Res.news.length > 0) {
+    emittedNews.push(...ev3Res.news);
+  }
 
   return {
     pilot: nextPilot,

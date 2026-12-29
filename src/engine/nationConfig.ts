@@ -18,6 +18,7 @@ import type {
   NationEnemyEconomyConfig,
   NationEnemyEconomyReservePct,
   NationEnemyWeightsConfig,
+  NationGearSubsidyConfig,
   NationInboxActionKey,
   NationInboxConfig,
   NationInboxKind,
@@ -106,6 +107,10 @@ const NATION_INBOX_KINDS: readonly NationInboxKind[] = [
   'council_op',
   'council_cmdr_share',
   'cmdr_help',
+  'gear_aid',
+  'base_event',
+  'nation_event',
+  'reinforce_request',
 ];
 
 const NATION_INBOX_ACTION_KEYS: readonly NationInboxActionKey[] = [
@@ -217,6 +222,10 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       council_op: 3,
       council_cmdr_share: 7,
       cmdr_help: 3,
+      gear_aid: 3,
+      base_event: 30,
+      nation_event: 7,
+      reinforce_request: 3,
     },
     riskByAction: {
       subsidy_over_cap: 'safe',
@@ -389,6 +398,19 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
           { key: 'supplyDecayPct', value: 10 },
         ],
       },
+      {
+        id: 'an_sinh_xa_hoi',
+        nameVi: 'An sinh xã hội',
+        nameEn: 'Social Welfare',
+        group: 'domestic',
+        conflictsWith: [],
+        downsideVi: 'Quỹ quốc gia chịu 50% chi phí an sinh căn cứ',
+        downsideEn: 'Nation fund pays 50% of base welfare costs',
+        effects: [
+          { key: 'welfareNationPayPct', value: 50 },
+          { key: 'welfareCancelPct', value: 100 },
+        ],
+      },
     ],
   },
   council: {
@@ -403,7 +425,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       ],
       economy: ['phat_trien_hoa_binh', 'uu_tien_kinh_te'],
       logistics: ['phong_thu_chieu_sau', 'tang_cuong_tuan_tra'],
-      civil: ['phat_trien_hoa_binh', 'mo_cua_nhap_cu'],
+      civil: ['phat_trien_hoa_binh', 'mo_cua_nhap_cu', 'an_sinh_xa_hoi'],
       intel: ['canh_gioi_bien_phong', 'tang_cuong_tuan_tra'],
     },
   },
@@ -513,6 +535,11 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
     ...DEFAULT_NATION_INIT_CONFIG,
     baseSeedCrByTier: [...DEFAULT_NATION_INIT_CONFIG.baseSeedCrByTier],
     centralBudget: { ...DEFAULT_NATION_INIT_CONFIG.centralBudget },
+  },
+  gearSubsidy: {
+    enabled: true,
+    pct: 30,
+    budgetPerMonth: 0,
   },
 };
 
@@ -655,6 +682,7 @@ export function cloneNationConfig(
     intelBaseBuffRowsAdded: cfg.intelBaseBuffRowsAdded,
     intelMerchant: cloneIntelMerchantConfig(cfg.intelMerchant),
     init: cloneNationInitConfig(cfg.init),
+    gearSubsidy: sanitizeNationGearSubsidyConfig(cfg.gearSubsidy),
   };
 }
 
@@ -856,7 +884,24 @@ function sanitizePolicies(raw: unknown): NationPoliciesConfig {
       effects,
     });
   }
-  return { postureSlots, domesticSlots, slots, autoOffensiveAvgPct, list };
+  if (r.welfarePolicyApplied !== true && !seen.has('an_sinh_xa_hoi')) {
+    const defWelfare = defById.get('an_sinh_xa_hoi');
+    if (defWelfare) {
+      list.push({
+        ...defWelfare,
+        conflictsWith: [...(defWelfare.conflictsWith ?? [])],
+        effects: defWelfare.effects.map((e) => ({ ...e })),
+      });
+    }
+  }
+  return {
+    postureSlots,
+    domesticSlots,
+    slots,
+    autoOffensiveAvgPct,
+    welfarePolicyApplied: true,
+    list,
+  };
 }
 
 export const DEFAULT_NATION_ENEMY_ECONOMY: NationEnemyEconomyConfig = {
@@ -1521,5 +1566,33 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     intelBaseBuffRowsAdded: true,
     intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
     init: sanitizeNationInitConfig(obj.init),
+    gearSubsidy: sanitizeNationGearSubsidyConfig(obj.gearSubsidy),
   };
 }
+
+export const DEFAULT_NATION_GEAR_SUBSIDY_CONFIG: NationGearSubsidyConfig = {
+  enabled: true,
+  pct: 30,
+  budgetPerMonth: 0,
+};
+
+export function sanitizeNationGearSubsidyConfig(
+  raw?: unknown
+): NationGearSubsidyConfig {
+  const def = DEFAULT_NATION_GEAR_SUBSIDY_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<NationGearSubsidyConfig>)
+      : {};
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    pct: clampFloat(src.pct, def.pct, 0, 100),
+    budgetPerMonth: clampInt(
+      src.budgetPerMonth,
+      def.budgetPerMonth,
+      0,
+      999_999_999
+    ),
+  };
+}
+

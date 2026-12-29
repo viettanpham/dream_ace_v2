@@ -19,6 +19,7 @@ import type {
   WorldOp,
   WorldOpFaction,
   WorldOpKind,
+  WorldOpOrWorldFaction,
   WorldOpRowConfig,
   WorldOpSize,
   WorldOpStatus,
@@ -29,6 +30,7 @@ import {
   computeAutoEnemyPower,
   computeCommittedGroupsForAuto,
 } from './autoMissions';
+import { getBaseSiege } from './baseSiege';
 import { getFrontierPairs } from './baseClashes';
 import { registerBaseEffectProvider } from './baseEffects';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
@@ -49,6 +51,26 @@ import {
   type InboxKindApplyContext,
   type InboxKindApplyResult,
 } from './nationInbox';
+import {
+  getActiveSupplyConvoys,
+  triggerConvoyAmbush,
+} from './supplyConvoys';
+import {
+  getActiveGearShipments,
+  getGearShipmentCurrentSectorId,
+  triggerGearShipmentAmbush,
+} from './gearMarket';
+import {
+  computeWorldYearNumber,
+  DEFAULT_MOTHERSHIP_ROW,
+  getActiveMothershipForFaction,
+  launchMothershipForFaction,
+  sanitizeFleetEventsConfig,
+} from './fleetEvents';
+import {
+  getWorldFxBaseEffectRows,
+  getWorldFxBattleModsForSector,
+} from './worldFx';
 
 export const STORYTELLER_MAX_NUMBER = 999_999_999;
 export const WORLD_OP_ID_PREFIX = 'op_' as const;
@@ -128,6 +150,34 @@ export const DEFAULT_STORYTELLER_OPS: readonly WorldOpRowConfig[] = [
       radarCritRatePct: -5,
       reinforceLevelPlus: 2,
     },
+  },
+  {
+    id: 'phan_cong',
+    nameVi: 'Phản công',
+    nameEn: 'Counter-Attack',
+    enabled: true,
+    weight: 2,
+    cost: 150,
+    size: 'small',
+    countdownDays: 0,
+    durationDays: 3,
+    params: {
+      reactionChancePct: 40,
+      rewardMultPct: 150,
+      siegeHpLossPct: 25,
+    },
+  },
+  {
+    id: 'chan_doan_tiep_te',
+    nameVi: 'Chặn đoàn tiếp tế',
+    nameEn: 'Intercept Supply Convoy',
+    enabled: true,
+    weight: 2,
+    cost: 80,
+    size: 'small',
+    countdownDays: 0,
+    durationDays: 1,
+    params: {},
   },
 ];
 
@@ -387,7 +437,7 @@ export function createEmptyPilotStoryteller(): PilotStorytellerState {
 
 function sanitizeWorldOp(
   raw: unknown,
-  fallbackFaction: WorldOpFaction = 'hostile'
+  fallbackFaction: WorldOpOrWorldFaction = 'hostile'
 ): WorldOp | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Partial<WorldOp>;
@@ -399,10 +449,14 @@ function sanitizeWorldOp(
       ? obj.targetId.trim()
       : '';
   if (!id || !kind || !targetId) return null;
-  const faction: WorldOpFaction =
-    obj.faction === 'allied' || obj.faction === 'hostile'
+  const faction: WorldOpOrWorldFaction =
+    obj.faction === 'allied' ||
+    obj.faction === 'hostile' ||
+    obj.faction === 'world'
       ? obj.faction
-      : fallbackFaction;
+      : kind === 'world_fx'
+        ? 'world'
+        : fallbackFaction;
   const status: WorldOpStatus =
     typeof obj.status === 'string' &&
     VALID_STATUSES.has(obj.status as WorldOpStatus)
@@ -452,6 +506,9 @@ function sanitizeWorldOp(
     faction,
     kind,
     ...(subKind ? { subKind } : {}),
+    ...(typeof obj.fxId === 'string' && obj.fxId.trim()
+      ? { fxId: obj.fxId.trim() }
+      : {}),
     targetId,
     areaIds,
     ...(typeof obj.counterBaseId === 'string' && obj.counterBaseId.trim()
@@ -459,6 +516,15 @@ function sanitizeWorldOp(
       : {}),
     ...(typeof obj.missionId === 'string' && obj.missionId.trim()
       ? { missionId: obj.missionId.trim() }
+      : {}),
+    ...(typeof obj.sourceSectorId === 'string' && obj.sourceSectorId.trim()
+      ? { sourceSectorId: obj.sourceSectorId.trim() }
+      : {}),
+    ...(typeof obj.forceCount === 'number' && Number.isFinite(obj.forceCount)
+      ? { forceCount: Math.max(0, Math.round(obj.forceCount)) }
+      : {}),
+    ...(typeof obj.convoyId === 'string' && obj.convoyId.trim()
+      ? { convoyId: obj.convoyId.trim() }
       : {}),
     startDay,
     activeFromDay,
@@ -479,7 +545,7 @@ function sanitizeFactionState(
   const ops = Array.isArray(obj.ops)
     ? obj.ops
         .map((o) => sanitizeWorldOp(o, faction))
-        .filter((o): o is WorldOp => o !== null)
+        .filter((o): o is WorldOp => o !== null && o.kind !== 'world_fx')
     : [];
   const history = Array.isArray(obj.history)
     ? obj.history
@@ -499,7 +565,8 @@ export function syncPilotStorytellerState(
   byFaction: {
     hostile: StorytellerFactionState;
     allied: StorytellerFactionState;
-  }
+  },
+  worldFxOps?: WorldOp[]
 ): PilotStorytellerState {
   const hostile: StorytellerFactionState = {
     points: round2(Math.max(0, byFaction.hostile.points)),
@@ -513,14 +580,18 @@ export function syncPilotStorytellerState(
     ops: [...byFaction.allied.ops],
     history: byFaction.allied.history.slice(-WORLD_OP_HISTORY_MAX),
   };
+  const cleanWorldFx = Array.isArray(worldFxOps)
+    ? worldFxOps.filter((o) => o && o.kind === 'world_fx')
+    : [];
   const combinedHistory = [...hostile.history, ...allied.history]
     .sort((a, b) => a.startDay - b.startDay || a.id.localeCompare(b.id))
     .slice(-WORLD_OP_HISTORY_MAX);
   return {
     points: hostile.points,
     quietUntilDay: hostile.quietUntilDay,
-    ops: [...hostile.ops, ...allied.ops],
+    ops: [...hostile.ops, ...allied.ops, ...cleanWorldFx],
     history: combinedHistory,
+    ...(cleanWorldFx.length > 0 ? { worldFxOps: cleanWorldFx } : {}),
     byFaction: { hostile, allied },
   };
 }
@@ -532,10 +603,19 @@ export function sanitizePilotStoryteller(
     return undefined;
   }
   const obj = raw as Partial<PilotStorytellerState>;
+  const rawWorldFx = Array.isArray(obj.worldFxOps)
+    ? obj.worldFxOps
+    : Array.isArray(obj.ops)
+      ? obj.ops.filter((o) => o && (o as Partial<WorldOp>).kind === 'world_fx')
+      : [];
+  const worldFxOps = rawWorldFx
+    .map((o) => sanitizeWorldOp(o, 'world'))
+    .filter((o): o is WorldOp => o !== null && o.kind === 'world_fx');
+
   if (obj.byFaction && typeof obj.byFaction === 'object') {
     const hostile = sanitizeFactionState(obj.byFaction.hostile, 'hostile');
     const allied = sanitizeFactionState(obj.byFaction.allied, 'allied');
-    return syncPilotStorytellerState({ hostile, allied });
+    return syncPilotStorytellerState({ hostile, allied }, worldFxOps);
   }
   // Legacy / flat shape support
   const flatOps = Array.isArray(obj.ops)
@@ -552,16 +632,16 @@ export function sanitizePilotStoryteller(
   const hostile: StorytellerFactionState = {
     points: safeFloat(obj.points, 0, 0, STORYTELLER_MAX_NUMBER),
     quietUntilDay: safeInt(obj.quietUntilDay, 0, 0, STORYTELLER_MAX_NUMBER),
-    ops: flatOps.filter((o) => o.faction !== 'allied'),
+    ops: flatOps.filter((o) => o.faction !== 'allied' && o.kind !== 'world_fx'),
     history: flatHistory.filter((o) => o.faction !== 'allied'),
   };
   const allied: StorytellerFactionState = {
     points: 0,
     quietUntilDay: 0,
-    ops: flatOps.filter((o) => o.faction === 'allied'),
+    ops: flatOps.filter((o) => o.faction === 'allied' && o.kind !== 'world_fx'),
     history: flatHistory.filter((o) => o.faction === 'allied'),
   };
-  return syncPilotStorytellerState({ hostile, allied });
+  return syncPilotStorytellerState({ hostile, allied }, worldFxOps);
 }
 
 export function getPilotStorytellerState(
@@ -670,10 +750,15 @@ function makeWorldOpNews(
     day: Math.max(0, Math.floor(day)),
     kind: 'world_op',
     sectorId: op.targetId,
+    ...(op.counterBaseId ? { otherId: op.counterBaseId } : {}),
     params: {
       opId: op.id,
       kind: op.kind,
       ...(op.subKind ? { subKind: op.subKind } : {}),
+      ...(op.missionId ? { missionId: op.missionId } : {}),
+      ...(op.counterBaseId ? { counterBaseId: op.counterBaseId } : {}),
+      ...(op.forceCount !== undefined ? { forceCount: op.forceCount } : {}),
+      ...(op.convoyId ? { convoyId: op.convoyId } : {}),
       faction: op.faction,
       phase,
       areaCount: op.areaIds.length,
@@ -733,10 +818,12 @@ interface ResolvedOpTarget {
   areaIds: string[];
   counterBaseId?: string;
   subKind?: SabotageSubKind;
+  convoyId?: string;
+  gearShipmentId?: string;
 }
 
 function resolveOpTargetAndArea(
-  pilot: Pick<PilotAccount, 'baseStates'>,
+  pilot: Pick<PilotAccount, 'baseStates' | 'supplyConvoys' | 'gearShipments'>,
   faction: WorldOpFaction,
   row: WorldOpRowConfig,
   baseLifeCfg: BaseLifeConfig,
@@ -744,12 +831,75 @@ function resolveOpTargetAndArea(
   explicitTargetId?: string | null,
   explicitSubKind?: SabotageSubKind
 ): ResolvedOpTarget | null {
-  const pairs = getFrontierPairs(pilot, baseLifeCfg);
-  if (pairs.length === 0) return null;
-
   const targetFaction: WorldOpFaction =
     faction === 'hostile' ? 'allied' : 'hostile';
   const ownFaction: WorldOpFaction = faction;
+
+  if (row.id === 'chan_doan_tiep_te') {
+    const enemyConvoys = getActiveSupplyConvoys(pilot, targetFaction).filter(
+      (c) => c.status === 'in_transit'
+    );
+    const enemyShipments = getActiveGearShipments(pilot, targetFaction).filter(
+      (s) => s.status === 'in_transit'
+    );
+    if (enemyConvoys.length === 0 && enemyShipments.length === 0) return null;
+
+    if (explicitTargetId) {
+      const explicitShip = enemyShipments.find(
+        (s) =>
+          s.id === explicitTargetId ||
+          s.toSectorId === explicitTargetId ||
+          getGearShipmentCurrentSectorId(s) === explicitTargetId
+      );
+      if (explicitShip) {
+        const curSector = getGearShipmentCurrentSectorId(explicitShip);
+        return {
+          targetId: curSector,
+          areaIds: [curSector],
+          gearShipmentId: explicitShip.id,
+        };
+      }
+      const explicitConvoy = enemyConvoys.find(
+        (c) =>
+          c.id === explicitTargetId ||
+          c.toSectorId === explicitTargetId ||
+          c.path[c.currentStepIndex] === explicitTargetId
+      );
+      if (explicitConvoy) {
+        const curSector =
+          explicitConvoy.path[explicitConvoy.currentStepIndex] ??
+          explicitConvoy.toSectorId;
+        return {
+          targetId: curSector,
+          areaIds: [curSector],
+          convoyId: explicitConvoy.id,
+        };
+      }
+    }
+
+    const totalPool = enemyConvoys.length + enemyShipments.length;
+    const pickIdx = Math.floor(clamp(rng(), 0, 0.999999) * totalPool);
+    if (pickIdx < enemyConvoys.length) {
+      const chosen = enemyConvoys[pickIdx];
+      const curSector = chosen.path[chosen.currentStepIndex] ?? chosen.toSectorId;
+      return {
+        targetId: curSector,
+        areaIds: [curSector],
+        convoyId: chosen.id,
+      };
+    }
+    const chosenShip = enemyShipments[pickIdx - enemyConvoys.length];
+    if (!chosenShip) return null;
+    const curSector = getGearShipmentCurrentSectorId(chosenShip);
+    return {
+      targetId: curSector,
+      areaIds: [curSector],
+      gearShipmentId: chosenShip.id,
+    };
+  }
+
+  const pairs = getFrontierPairs(pilot, baseLifeCfg);
+  if (pairs.length === 0) return null;
 
   // Map frontier bases by faction and max pair tension
   const targetTension = new Map<string, number>();
@@ -802,6 +952,38 @@ function resolveOpTargetAndArea(
       }
     }
     return { targetId: chosenTarget, areaIds };
+  }
+
+  if (row.id === 'phan_cong') {
+    let chosenTarget: string | null = null;
+    if (
+      explicitTargetId &&
+      getSectorFaction(pilot, explicitTargetId) === targetFaction
+    ) {
+      chosenTarget = explicitTargetId;
+    } else {
+      const candidates = Array.from(targetTension.keys()).sort();
+      if (candidates.length === 0) return null;
+      chosenTarget =
+        candidates[Math.floor(clamp(rng(), 0, 0.999999) * candidates.length)];
+    }
+    if (!chosenTarget) return null;
+    const adjOwn = [...neighbours(chosenTarget)]
+      .sort()
+      .filter((nid) => {
+        const st = pilot.baseStates?.[nid];
+        return (
+          st &&
+          st.status === 'operational' &&
+          getSectorFaction(pilot, nid) === ownFaction
+        );
+      });
+    if (adjOwn.length === 0) return null;
+    return {
+      targetId: chosenTarget,
+      areaIds: [chosenTarget],
+      counterBaseId: adjOwn[0],
+    };
   }
 
   if (row.id === 'pha_hoai') {
@@ -1107,14 +1289,17 @@ export function resolveCounterSabotageMissionWin(
   const counteredOp: WorldOp = { ...op, status: 'countered' };
   const nextOps = fState.ops.filter((_, i) => i !== idx);
   const nextHistory = [...fState.history, counteredOp].slice(-WORLD_OP_HISTORY_MAX);
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    [faction]: {
-      ...fState,
-      ops: nextOps,
-      history: nextHistory,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        ops: nextOps,
+        history: nextHistory,
+      },
     },
-  });
+    st.worldFxOps
+  );
 
   const newsEntry = makeWorldOpNews(day, counteredOp, 'counter');
   let nextPilot = removeCounterSabotageMission(pilot, op);
@@ -1170,13 +1355,16 @@ export function runCounterSabotageAutoNow(
   const nextOps = st.byFaction.hostile.ops.map((o, i) =>
     i === idx ? activeOp : o
   );
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    hostile: {
-      ...st.byFaction.hostile,
-      ops: nextOps,
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      hostile: {
+        ...st.byFaction.hostile,
+        ops: nextOps,
+      },
     },
-  });
+    st.worldFxOps
+  );
   const newsEntry = makeWorldOpNews(day, activeOp, 'activate');
   let nextPilot = removeCounterSabotageMission(pilot, op);
   const nextWorldNews = appendNewsCapped(
@@ -1192,10 +1380,500 @@ export function runCounterSabotageAutoNow(
   return { ok: true, won: false, pilot: nextPilot, news: newsEntry };
 }
 
+/**
+ * EVENT2-A: Computes assembled counter-attack force = sum of `'assault'` (Tấn công)
+ * force-commit rows of all own operational bases adjacent to `targetSectorId`.
+ * Same rule for both factions (`'allied'` and `'hostile'`).
+ */
+export function computeCounterAttackForce(
+  pilot: PilotAccount,
+  attackingFaction: WorldOpFaction,
+  targetSectorId: string,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): {
+  totalForce: number;
+  nearestOwnBaseId?: string;
+  byBase: Record<string, number>;
+} {
+  const adjOwn = [...neighbours(targetSectorId)]
+    .sort()
+    .filter((nid) => {
+      const st = pilot.baseStates?.[nid];
+      return (
+        st &&
+        st.status === 'operational' &&
+        getSectorFaction(pilot, nid) === attackingFaction
+      );
+    });
+  if (adjOwn.length === 0) {
+    return { totalForce: 0, byBase: {} };
+  }
+
+  const byBase: Record<string, number> = {};
+  let totalForce = 0;
+  let bestBaseId = adjOwn[0];
+  let bestForce = -1;
+
+  for (const baseId of adjOwn) {
+    const groups = computeCommittedGroupsForAuto(
+      pilot,
+      baseId,
+      'assault',
+      day,
+      adminConfig
+    );
+    const count = groups.reduce((s, g) => s + g.total, 0);
+    byBase[baseId] = count;
+    totalForce += count;
+    if (count > bestForce) {
+      bestForce = count;
+      bestBaseId = baseId;
+    }
+  }
+
+  return {
+    totalForce,
+    nearestOwnBaseId: bestBaseId,
+    byBase,
+  };
+}
+
+/**
+ * EVENT2-A: Applies `siegeHpLossPct`% (default 25%) of target base's max siege HP,
+ * deducting shield first and overflowing into HP (floored at 1 HP).
+ */
+export function applyCounterAttackSiegeDamage(
+  pilot: PilotAccount,
+  targetSectorId: string,
+  siegeHpLossPct = 25,
+  adminConfig?: Partial<AdminConfig> | null
+): {
+  pilot: PilotAccount;
+  shieldBefore: number;
+  shieldAfter: number;
+  hpBefore: number;
+  hpAfter: number;
+  rawDamage: number;
+} {
+  const node = getMapNodeById(targetSectorId);
+  const targetState = pilot.baseStates?.[targetSectorId];
+  if (!node || !targetState) {
+    return {
+      pilot,
+      shieldBefore: 0,
+      shieldAfter: 0,
+      hpBefore: 0,
+      hpAfter: 0,
+      rawDamage: 0,
+    };
+  }
+  const siege = getBaseSiege(
+    targetState,
+    node.baseType,
+    adminConfig?.baseSiege,
+    adminConfig?.baseLife,
+    adminConfig?.baseTypes,
+    node.baseTypeVariant
+  );
+  const pct = clamp(siegeHpLossPct, 0, 100);
+  const rawDamage = Math.round((siege.maxHp * pct) / 100);
+  const shieldDmg = Math.min(siege.shield, Math.max(0, rawDamage));
+  const shieldAfter = Math.max(0, siege.shield - shieldDmg);
+  const leftover = Math.max(0, rawDamage - shieldDmg);
+  const hpAfter =
+    leftover > 0 ? Math.max(1, siege.hp - leftover) : siege.hp;
+
+  const nextBaseState: BaseRuntimeState = {
+    ...targetState,
+    siegeShield: shieldAfter,
+    siegeHp: hpAfter,
+    siegeMaxSnapshot: {
+      hp: siege.maxHp,
+      shield: siege.maxShield,
+    },
+  };
+  return {
+    pilot: {
+      ...pilot,
+      baseStates: {
+        ...pilot.baseStates,
+        [targetSectorId]: nextBaseState,
+      },
+    },
+    shieldBefore: siege.shield,
+    shieldAfter,
+    hpBefore: siege.hp,
+    hpAfter,
+    rawDamage,
+  };
+}
+
+function attachCounterAttackMission(
+  pilot: PilotAccount,
+  op: WorldOp
+): { pilot: PilotAccount; missionId?: string } {
+  if (op.faction !== 'allied' || !op.counterBaseId) {
+    return { pilot };
+  }
+  const baseState = pilot.baseStates?.[op.counterBaseId];
+  if (!baseState || getSectorFaction(pilot, op.counterBaseId) !== 'allied') {
+    return { pilot };
+  }
+  const curLife = baseState.life ?? {
+    tier: 1,
+    pop: 100,
+    supply: 100,
+    security: 0,
+    score: 0,
+    fund: 0,
+    garrison: { ready: 0, damagedUntil: [] },
+    support: { ready: 0, damagedUntil: [] },
+    traits: [],
+    buildings: [],
+    lastUpdateDay: 0,
+  };
+  const rewardMultPct = Math.max(0, op.params?.rewardMultPct ?? 150);
+  const rewardMult = round2(rewardMultPct / 100);
+  const rewardCredits = Math.max(
+    1,
+    Math.round(DEFAULT_MISSION_REWARD_CREDITS * rewardMult)
+  );
+  const rewardWp = Math.max(1, Math.round(DEFAULT_MISSION_REWARD_WP * rewardMult));
+  const targetNode = getMapNodeById(op.targetId);
+  const missionId = `${WORLD_OP_MISSION_PREFIX}${op.id}`;
+  const mission: BaseMission = {
+    id: missionId,
+    kind: 'phan_cong',
+    targetId: op.targetId,
+    opId: op.id,
+    forceCount: op.forceCount ?? 0,
+    rewardMult,
+    expiresDay: op.endDay,
+    size: targetNode?.squadSize ?? 4,
+    rewardCredits,
+    rewardWp,
+  };
+  const existing = (curLife.missions ?? []).filter(
+    (m) => m.id !== missionId && m.opId !== op.id
+  );
+  return {
+    missionId,
+    pilot: {
+      ...pilot,
+      baseStates: {
+        ...pilot.baseStates,
+        [op.counterBaseId]: {
+          ...baseState,
+          life: {
+            ...curLife,
+            missions: [...existing, mission],
+          },
+        },
+      },
+    },
+  };
+}
+
+function applyHostileCounterAttackRaid(
+  pilot: PilotAccount,
+  op: WorldOp
+): PilotAccount {
+  if (op.faction !== 'hostile' || op.kind !== 'phan_cong') {
+    return pilot;
+  }
+  const targetState = pilot.baseStates?.[op.targetId];
+  if (
+    !targetState ||
+    getSectorFaction(pilot, op.targetId) !== 'allied' ||
+    targetState.status !== 'operational'
+  ) {
+    return pilot;
+  }
+  const fromSector =
+    op.counterBaseId ??
+    neighbours(op.targetId).find((nb) => getSectorFaction(pilot, nb) === 'hostile') ??
+    null;
+  return {
+    ...pilot,
+    baseStates: {
+      ...pilot.baseStates,
+      [op.targetId]: {
+        ...targetState,
+        underAttack: true,
+        attackCountdownMonths: Math.max(1, targetState.attackCountdownMonths || 1),
+        attackFromSectorId: fromSector,
+        raidDeadlineDay: op.endDay,
+        raidFromWorldOp: true,
+        raidForceCount: Math.max(0, Math.round(op.forceCount ?? 0)),
+      },
+    },
+  };
+}
+
+/**
+ * Resolves a VSS `phan_cong` counter-attack automatically by force comparison:
+ * assembled `forceCount` vs defending target base garrison power.
+ */
+export function resolveCounterAttackAutoComparison(
+  pilot: PilotAccount,
+  op: WorldOp,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): { attackerWon: boolean; attackerPower: number; defenderPower: number } {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const attackerBaseId = op.counterBaseId ?? op.sourceSectorId ?? op.targetId;
+  const attackerState = pilot.baseStates?.[attackerBaseId];
+  const targetState = pilot.baseStates?.[op.targetId];
+  const targetNode = getMapNodeById(op.targetId);
+  const opFaction: WorldOpFaction =
+    op.faction === 'allied' ? 'allied' : 'hostile';
+  const forceCount = Math.max(
+    0,
+    op.forceCount ??
+      computeCounterAttackForce(pilot, opFaction, op.targetId, day, adminConfig)
+        .totalForce
+  );
+
+  const attackerPower = attackerState?.life
+    ? computeAutoCommittedPower(
+        attackerBaseId,
+        attackerState.life,
+        opFaction,
+        forceCount,
+        lifeCfg,
+        adminConfig
+      )
+    : forceCount * 10 + (forceCount > 0 ? 5 : 0);
+
+  const defenderFaction: WorldOpFaction =
+    opFaction === 'allied' ? 'hostile' : 'allied';
+  const defCount = Math.max(
+    1,
+    targetState?.life?.garrison.ready ?? targetNode?.squadSize ?? 4
+  );
+  const defenderPower = targetState?.life
+    ? computeAutoCommittedPower(
+        op.targetId,
+        targetState.life,
+        defenderFaction,
+        defCount,
+        lifeCfg,
+        adminConfig
+      )
+    : computeAutoEnemyPower(defCount);
+
+  return {
+    attackerWon: forceCount > 0 && attackerPower >= defenderPower,
+    attackerPower,
+    defenderPower,
+  };
+}
+
+/**
+ * Completes an active `phan_cong` op (when player wins manual assault or auto wins):
+ * applies `siegeHpLossPct` (25%) siege HP loss (shield first) on `op.targetId`,
+ * removes the board mission, moves op to history, and emits world news.
+ */
+export function resolveCounterAttackMissionWin(
+  pilot: PilotAccount,
+  opId: string,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): {
+  pilot: PilotAccount;
+  applied: boolean;
+  siegeResult?: ReturnType<typeof applyCounterAttackSiegeDamage>;
+  news?: WorldNewsEntry;
+} {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const st = getPilotStorytellerState(pilot);
+  const idxA = st.byFaction.allied.ops.findIndex(
+    (o) => o.id === opId && o.kind === 'phan_cong'
+  );
+  const idxH =
+    idxA === -1
+      ? st.byFaction.hostile.ops.findIndex(
+          (o) => o.id === opId && o.kind === 'phan_cong'
+        )
+      : -1;
+  if (idxA === -1 && idxH === -1) {
+    return { pilot, applied: false };
+  }
+
+  const faction: WorldOpFaction = idxA !== -1 ? 'allied' : 'hostile';
+  const fState = st.byFaction[faction];
+  const idx = idxA !== -1 ? idxA : idxH;
+  const op = fState.ops[idx];
+  const siegeHpLossPct = op.params?.siegeHpLossPct ?? 25;
+
+  let nextPilot = removeCounterSabotageMission(pilot, op);
+  const siegeResult = applyCounterAttackSiegeDamage(
+    nextPilot,
+    op.targetId,
+    siegeHpLossPct,
+    adminConfig
+  );
+  nextPilot = siegeResult.pilot;
+
+  const endedOp: WorldOp = { ...op, status: 'ended' };
+  const nextOps = fState.ops.filter((_, i) => i !== idx);
+  const nextHistory = [...fState.history, endedOp].slice(-WORLD_OP_HISTORY_MAX);
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        ops: nextOps,
+        history: nextHistory,
+      },
+    },
+    st.worldFxOps
+  );
+  const newsEntry = makeWorldOpNews(day, endedOp, 'end');
+  const nextWorldNews = appendNewsCapped(
+    nextPilot.worldNews,
+    [newsEntry],
+    lifeCfg.newsSize
+  );
+  nextPilot = {
+    ...nextPilot,
+    storyteller: nextStoryteller,
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+
+  return {
+    pilot: nextPilot,
+    applied: true,
+    siegeResult,
+    news: newsEntry,
+  };
+}
+
+/**
+ * Player clicks `[Căn cứ tự điều quân]` on a VSS `phan_cong` mission:
+ * resolves immediately by force comparison.
+ */
+export function runCounterAttackAutoNow(
+  pilot: PilotAccount,
+  opId: string,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null
+): {
+  ok: boolean;
+  won: boolean;
+  pilot: PilotAccount;
+  news?: WorldNewsEntry;
+} {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  const st = getPilotStorytellerState(pilot);
+  const idx = st.byFaction.allied.ops.findIndex(
+    (o) => o.id === opId && o.kind === 'phan_cong'
+  );
+  if (idx === -1) {
+    return { ok: false, won: false, pilot };
+  }
+  const op = st.byFaction.allied.ops[idx];
+  const cmp = resolveCounterAttackAutoComparison(pilot, op, day, adminConfig);
+  if (cmp.attackerWon) {
+    const res = resolveCounterAttackMissionWin(pilot, op.id, day, adminConfig);
+    return { ok: true, won: true, pilot: res.pilot, news: res.news };
+  }
+
+  // Loss -> remove mission & end op without siege damage
+  const endedOp: WorldOp = { ...op, status: 'ended' };
+  const nextOps = st.byFaction.allied.ops.filter((_, i) => i !== idx);
+  const nextHistory = [...st.byFaction.allied.history, endedOp].slice(
+    -WORLD_OP_HISTORY_MAX
+  );
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      allied: {
+        ...st.byFaction.allied,
+        ops: nextOps,
+        history: nextHistory,
+      },
+    },
+    st.worldFxOps
+  );
+  let nextPilot = removeCounterSabotageMission(pilot, op);
+  const newsEntry = makeWorldOpNews(day, endedOp, 'end');
+  const nextWorldNews = appendNewsCapped(
+    nextPilot.worldNews,
+    [newsEntry],
+    lifeCfg.newsSize
+  );
+  nextPilot = {
+    ...nextPilot,
+    storyteller: nextStoryteller,
+    ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
+  };
+  return { ok: true, won: false, pilot: nextPilot, news: newsEntry };
+}
+
+/**
+ * EVENT2-A: Reaction trigger after `defenderFaction` repels a raid or `tong_tan_cong`
+ * assault at `defendedSectorId` coming from `sourceSectorId`.
+ * Rolls `reactionChancePct` (default 40%) -> spawns a free `phan_cong` op against `sourceSectorId`.
+ */
+export function triggerCounterAttackReaction(
+  pilot: PilotAccount,
+  defenderFaction: WorldOpFaction,
+  defendedSectorId: string,
+  sourceSectorId: string | null | undefined,
+  day: number,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng: () => number = Math.random
+): LaunchWorldOpResult {
+  if (!sourceSectorId) {
+    return { ok: false, reason: 'no_target', pilot, news: [] };
+  }
+  const cfg = sanitizeStorytellerConfig(adminConfig?.storyteller);
+  if (!cfg.enabled) {
+    return { ok: false, reason: 'disabled', pilot, news: [] };
+  }
+  const row = cfg.ops.find((o) => o.id === 'phan_cong');
+  if (!row || !row.enabled) {
+    return { ok: false, reason: 'disabled', pilot, news: [] };
+  }
+  const targetFaction: WorldOpFaction =
+    defenderFaction === 'allied' ? 'hostile' : 'allied';
+  if (getSectorFaction(pilot, sourceSectorId) !== targetFaction) {
+    return { ok: false, reason: 'no_target', pilot, news: [] };
+  }
+  // Avoid duplicating an active counter-attack on the exact same source base
+  const st = getPilotStorytellerState(pilot);
+  if (
+    st.byFaction[defenderFaction].ops.some(
+      (o) => o.kind === 'phan_cong' && o.targetId === sourceSectorId
+    )
+  ) {
+    return { ok: false, reason: 'max_active', pilot, news: [] };
+  }
+
+  const reactionChancePct = clamp(row.params?.reactionChancePct ?? 40, 0, 100);
+  if (reactionChancePct <= 0 || rng() * 100 >= reactionChancePct) {
+    return { ok: false, reason: 'disabled', pilot, news: [] };
+  }
+
+  return launchWorldOpForFaction(
+    pilot,
+    defenderFaction,
+    'phan_cong',
+    sourceSectorId,
+    day,
+    adminConfig,
+    rng,
+    { free: true, skipQuietCheck: true, sourceSectorId: defendedSectorId }
+  );
+}
+
 export interface LaunchWorldOpOptions {
   free?: boolean;
   skipQuietCheck?: boolean;
   subKind?: SabotageSubKind;
+  sourceSectorId?: string;
 }
 
 export interface LaunchWorldOpResult {
@@ -1278,6 +1956,8 @@ export function launchWorldOpForFaction(
     targetId: resolved.targetId,
     areaIds: resolved.areaIds,
     ...(resolved.counterBaseId ? { counterBaseId: resolved.counterBaseId } : {}),
+    ...(opts?.sourceSectorId ? { sourceSectorId: opts.sourceSectorId } : {}),
+    ...(resolved.convoyId ? { convoyId: resolved.convoyId } : {}),
     startDay: safeDay,
     activeFromDay,
     endDay,
@@ -1287,17 +1967,70 @@ export function launchWorldOpForFaction(
 
   let nextPilot = pilot;
   const news: WorldNewsEntry[] = [];
-  news.push(makeWorldOpNews(safeDay, op, 'buy'));
 
-  if (status === 'countdown') {
-    const attached = attachCounterSabotageMission(nextPilot, op, lifeCfg);
-    nextPilot = attached.pilot;
-    if (attached.missionId) {
-      op = { ...op, missionId: attached.missionId };
+  if (row.id === 'phan_cong') {
+    const forceInfo = computeCounterAttackForce(
+      nextPilot,
+      faction,
+      resolved.targetId,
+      safeDay,
+      adminConfig
+    );
+    op = {
+      ...op,
+      forceCount: forceInfo.totalForce,
+      ...(forceInfo.nearestOwnBaseId
+        ? { counterBaseId: forceInfo.nearestOwnBaseId }
+        : {}),
+    };
+    if (faction === 'allied') {
+      const attached = attachCounterAttackMission(nextPilot, op);
+      nextPilot = attached.pilot;
+      if (attached.missionId) {
+        op = { ...op, missionId: attached.missionId };
+      }
+    } else {
+      nextPilot = applyHostileCounterAttackRaid(nextPilot, op);
     }
-  } else {
-    nextPilot = applyOffensiveActivationRaids(nextPilot, op, safeDay, lifeCfg);
+    news.push(makeWorldOpNews(safeDay, op, 'buy'));
     news.push(makeWorldOpNews(safeDay, op, 'activate'));
+  } else if (row.id === 'chan_doan_tiep_te' && resolved.convoyId) {
+    const amb = triggerConvoyAmbush(
+      nextPilot,
+      resolved.convoyId,
+      safeDay,
+      adminConfig,
+      { forcedByOp: true }
+    );
+    nextPilot = amb.pilot;
+    news.push(makeWorldOpNews(safeDay, op, 'buy'));
+    news.push(makeWorldOpNews(safeDay, op, 'activate'));
+    if (amb.news) news.push(amb.news);
+  } else if (row.id === 'chan_doan_tiep_te' && resolved.gearShipmentId) {
+    const amb = triggerGearShipmentAmbush(
+      nextPilot,
+      resolved.gearShipmentId,
+      safeDay,
+      adminConfig,
+      rng,
+      { forcedByOp: true }
+    );
+    nextPilot = amb.pilot;
+    news.push(makeWorldOpNews(safeDay, op, 'buy'));
+    news.push(makeWorldOpNews(safeDay, op, 'activate'));
+    if (amb.news) news.push(amb.news);
+  } else {
+    news.push(makeWorldOpNews(safeDay, op, 'buy'));
+    if (status === 'countdown') {
+      const attached = attachCounterSabotageMission(nextPilot, op, lifeCfg);
+      nextPilot = attached.pilot;
+      if (attached.missionId) {
+        op = { ...op, missionId: attached.missionId };
+      }
+    } else {
+      nextPilot = applyOffensiveActivationRaids(nextPilot, op, safeDay, lifeCfg);
+      news.push(makeWorldOpNews(safeDay, op, 'activate'));
+    }
   }
 
   const nextPoints = opts?.free
@@ -1309,15 +2042,18 @@ export function launchWorldOpForFaction(
     ? fState.quietUntilDay
     : Math.max(fState.quietUntilDay, safeDay + quietDays);
 
-  const nextStoryteller = syncPilotStorytellerState({
-    ...st.byFaction,
-    [faction]: {
-      ...fState,
-      points: nextPoints,
-      quietUntilDay: nextQuietUntil,
-      ops: [...fState.ops, op],
+  const nextStoryteller = syncPilotStorytellerState(
+    {
+      ...st.byFaction,
+      [faction]: {
+        ...fState,
+        points: nextPoints,
+        quietUntilDay: nextQuietUntil,
+        ops: [...fState.ops, op],
+      },
     },
-  });
+    st.worldFxOps
+  );
 
   const nextWorldNews = appendNewsCapped(
     nextPilot.worldNews,
@@ -1454,6 +2190,24 @@ export function runStorytellerForDay(
 
       // Check active op expiry
       if (op.status === 'active' && safeDay >= op.endDay) {
+        if (op.kind === 'phan_cong' && op.faction === 'allied') {
+          workingPilot = removeCounterSabotageMission(workingPilot, op);
+          const cmp = resolveCounterAttackAutoComparison(
+            workingPilot,
+            op,
+            safeDay,
+            adminConfig
+          );
+          if (cmp.attackerWon) {
+            const siegeHpLossPct = op.params?.siegeHpLossPct ?? 25;
+            workingPilot = applyCounterAttackSiegeDamage(
+              workingPilot,
+              op.targetId,
+              siegeHpLossPct,
+              adminConfig
+            ).pilot;
+          }
+        }
         const endedOp: WorldOp = { ...op, status: 'ended' };
         nextByFaction[faction].history.push(endedOp);
         news.push(makeWorldOpNews(safeDay, endedOp, 'end'));
@@ -1506,7 +2260,7 @@ export function runStorytellerForDay(
     );
   }
 
-  st = syncPilotStorytellerState(nextByFaction);
+  st = syncPilotStorytellerState(nextByFaction, st.worldFxOps);
   workingPilot = {
     ...workingPilot,
     storyteller: st,
@@ -1549,6 +2303,52 @@ export function runStorytellerForDay(
       for (let step = 0; step < maxBuys; step++) {
         curSt = getPilotStorytellerState(workingPilot);
         fState = curSt.byFaction[faction];
+        // EVENT2-C: Hostile storyteller may buy & launch Mothership from world year 3 (cost 800, max 1/faction)
+        if (faction === 'hostile') {
+          const feCfg = sanitizeFleetEventsConfig(adminConfig?.fleetEvents);
+          const msRow =
+            feCfg.rows.find((r) => r.leaderKind === 'mothership' && r.enabled) ??
+            (feCfg.enabled ? DEFAULT_MOTHERSHIP_ROW : null);
+          if (
+            feCfg.enabled &&
+            msRow &&
+            msRow.enabled &&
+            !getActiveMothershipForFaction(workingPilot, 'hostile')
+          ) {
+            const msCost = Math.max(0, Math.floor(msRow.cost ?? 800));
+            const msMinYear = Math.max(1, Math.floor(msRow.minWorldYear ?? 3));
+            const curYear = computeWorldYearNumber(safeDay, adminConfig);
+            if (curYear >= msMinYear && fState.points >= msCost) {
+              const msRes = launchMothershipForFaction(
+                workingPilot,
+                'hostile',
+                safeDay,
+                adminConfig,
+                rng,
+                { rowId: msRow.id }
+              );
+              if (msRes.ok) {
+                const nextStMs = syncPilotStorytellerState(
+                  {
+                    ...curSt.byFaction,
+                    hostile: {
+                      ...fState,
+                      points: Math.max(0, fState.points - msCost),
+                    },
+                  },
+                  curSt.worldFxOps
+                );
+                workingPilot = {
+                  ...msRes.pilot,
+                  storyteller: nextStMs,
+                };
+                boughtAny = true;
+                boughtBig = true;
+                break;
+              }
+            }
+          }
+        }
         if (cfg.maxActiveOps > 0 && fState.ops.length >= cfg.maxActiveOps) {
           break;
         }
@@ -1616,13 +2416,16 @@ export function runStorytellerForDay(
         const quietDays = boughtBig
           ? cfg.quietDaysAfterBig
           : cfg.quietDaysAfterSmall;
-        const nextSt = syncPilotStorytellerState({
-          ...curSt.byFaction,
-          hostile: {
-            ...curSt.byFaction.hostile,
-            quietUntilDay: safeDay + quietDays,
+        const nextSt = syncPilotStorytellerState(
+          {
+            ...curSt.byFaction,
+            hostile: {
+              ...curSt.byFaction.hostile,
+              quietUntilDay: safeDay + quietDays,
+            },
           },
-        });
+          curSt.worldFxOps
+        );
         workingPilot = {
           ...workingPilot,
           storyteller: nextSt,
@@ -1719,7 +2522,7 @@ export interface WorldOpBattleModsResult {
  * ITEM 4: Computes battle modifiers and header tags from active WorldOps affecting `sectorId`.
  */
 export function getWorldOpBattleMods(
-  pilot: Pick<PilotAccount, 'storyteller'>,
+  pilot: Pick<PilotAccount, 'storyteller' | 'worldFxOps'>,
   sectorId: string
 ): WorldOpBattleModsResult {
   const ally: BattleUnitEventModifiers = { ...ZERO_BATTLE_UNIT_EVENT_MODIFIERS };
@@ -1783,6 +2586,36 @@ export function getWorldOpBattleMods(
     }
   }
 
+  // PART A (FX-CV-FREE-ALL): World area effects apply identically to both sides
+  const worldFxRes = getWorldFxBattleModsForSector(pilot, sectorId);
+  if (worldFxRes.ops.length > 0) {
+    const m = worldFxRes.mods;
+    ally.damagePct += m.damagePct;
+    enemy.damagePct += m.damagePct;
+    ally.shieldPct += m.shieldPct;
+    enemy.shieldPct += m.shieldPct;
+    ally.spRegenPct += m.spRegenPct;
+    enemy.spRegenPct += m.spRegenPct;
+    ally.critRatePct += m.critRatePct;
+    enemy.critRatePct += m.critRatePct;
+    ally.evaPct = (ally.evaPct ?? 0) + (m.evaPct ?? 0);
+    enemy.evaPct = (enemy.evaPct ?? 0) + (m.evaPct ?? 0);
+    ally.shieldRegenPct = (ally.shieldRegenPct ?? 0) + (m.shieldRegenPct ?? 0);
+    enemy.shieldRegenPct = (enemy.shieldRegenPct ?? 0) + (m.shieldRegenPct ?? 0);
+    ally.startHpPct = (ally.startHpPct ?? 0) + (m.startHpPct ?? 0);
+    enemy.startHpPct = (enemy.startHpPct ?? 0) + (m.startHpPct ?? 0);
+    ally.stealthEvaPct = (ally.stealthEvaPct ?? 0) + (m.stealthEvaPct ?? 0);
+    enemy.stealthEvaPct = (enemy.stealthEvaPct ?? 0) + (m.stealthEvaPct ?? 0);
+    for (const fxOp of worldFxRes.ops) {
+      worldOps.push({
+        id: fxOp.id,
+        kind: 'world_fx',
+        ...(fxOp.fxId ? { fxId: fxOp.fxId } : {}),
+        faction: 'world',
+      });
+    }
+  }
+
   return {
     ally,
     enemy,
@@ -1795,7 +2628,8 @@ export function getWorldOpBattleMods(
 }
 
 /**
- * ITEM 4: Base-effect provider `'world_op'` for supply blockade (`phong_toa_tiep_te`).
+ * ITEM 4: Base-effect provider `'world_op'` for supply blockade (`phong_toa_tiep_te`)
+ * and PART A world area effects (`world_fx`).
  */
 export function worldOpBaseEffectProvider(
   pilot: PilotAccount,
@@ -1821,6 +2655,7 @@ export function worldOpBaseEffectProvider(
       }
     );
   }
+  rows.push(...getWorldFxBaseEffectRows(pilot, sectorId));
   return rows;
 }
 

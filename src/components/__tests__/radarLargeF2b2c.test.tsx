@@ -221,8 +221,8 @@ describe('TASK F2b-2c — Radar LARGE class (21-50 per side): blips + lane summa
     const targetBrackets = container!.querySelector('[data-testid="radar-blip-target-brackets-enemy_0"]');
     expect(targetBrackets?.getAttribute('stroke')).toBe('#ef4444');
 
-    // Player name tag + exact <title>
-    expect(container!.querySelectorAll('[data-testid="radar-blip-player-name"]').length).toBe(1);
+    // Player name tag hidden by default in large battles until hovered or selected (UI-PACK-1) + exact <title>
+    expect(container!.querySelectorAll('[data-testid="radar-blip-player-name"]').length).toBe(0);
     const titleEl = container!.querySelector('[data-testid="radar-blip-player_0"] title');
     expect(titleEl?.textContent).toBe('Ally-0 · HP 80/100 · Khiên 40/100');
 

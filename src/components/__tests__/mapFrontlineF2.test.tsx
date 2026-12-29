@@ -269,20 +269,26 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
       root.render(createElement(MapView));
     });
 
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-list-card-aegis_relay"]')
+        ?.click();
+    });
+
     expect(
-      container.querySelector('[data-testid="map-briefing-options"]')?.textContent
+      document.body.querySelector('[data-testid="map-briefing-options"]')?.textContent
     ).toContain('Trận có thể đánh');
     expect(
-      container.querySelector('[data-testid="map-option-row-defend"]')?.textContent
+      document.body.querySelector('[data-testid="map-option-row-defend"]')?.textContent
     ).toContain('Phòng thủ 4v4');
     expect(
-      container.querySelector('[data-testid="map-option-row-patrol"]')?.textContent
+      document.body.querySelector('[data-testid="map-option-row-patrol"]')?.textContent
     ).toContain('Tuần tra 4v4');
-    expect(container.querySelector('[data-testid="map-option-row-assault"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="map-option-row-assault"]')).toBeNull();
 
     // Clicking [Xuất kích] on the Patrol row starts a patrol battle!
     act(() => {
-      container
+      document.body
         .querySelector<HTMLButtonElement>('[data-testid="map-option-deploy-patrol"]')!
         .click();
     });
@@ -313,11 +319,17 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
       root.render(createElement(MapView));
     });
 
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-list-card-debris_belt"]')
+        ?.click();
+    });
+
     expect(
-      container.querySelector('[data-testid="map-option-row-assault"]')?.textContent
+      document.body.querySelector('[data-testid="map-option-row-assault"]')?.textContent
     ).toContain('Tấn công 6v6');
-    expect(container.querySelector('[data-testid="map-option-row-defend"]')).toBeNull();
-    expect(container.querySelector('[data-testid="map-option-row-patrol"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="map-option-row-defend"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="map-option-row-patrol"]')).toBeNull();
 
     // Switch to rear allied base (make veridian_colony allied & clear aegis raid) -> 0 allowed rows, 1 muted line, disabled CTA
     act(() => {
@@ -342,16 +354,16 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
       }));
     });
 
-    expect(container.querySelectorAll('[data-testid^="map-option-row-"]')).toHaveLength(0);
+    expect(document.body.querySelectorAll('[data-testid^="map-option-row-"]')).toHaveLength(0);
     expect(
-      container.querySelector('[data-testid="map-briefing-options-blocked"]')?.textContent
+      document.body.querySelector('[data-testid="map-briefing-options-blocked"]')?.textContent
     ).toBe('Căn cứ hậu phương — không có giao tranh trực tiếp');
-    const desktopDeployBtn = container.querySelector<HTMLButtonElement>(
+    const desktopDeployBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
     )!;
     expect(desktopDeployBtn.disabled).toBe(true);
     expect(
-      container.querySelector('[data-testid="map-deploy-blocked-reason"]')?.textContent
+      document.body.querySelector('[data-testid="map-deploy-blocked-reason"]')?.textContent
     ).toBe(VI_TRANSLATIONS['map.reason.rearBase']);
   });
 

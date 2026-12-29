@@ -53,6 +53,15 @@ export const NEWS_KIND_STYLES: Record<WorldNewsKind, NewsKindStyle> = {
   fleet: { icon: 'sailing', tone: 'warn' },
   trade: { icon: 'swap_horiz', tone: 'good' },
   world_op: { icon: 'campaign', tone: 'warn' },
+  residents: { icon: 'groups', tone: 'good' },
+  cruise_missile: { icon: 'rocket_launch', tone: 'bad' },
+  convoy: { icon: 'local_shipping', tone: 'info' },
+  fleet_event: { icon: 'warning', tone: 'bad' },
+  gear_shipment: { icon: 'local_shipping', tone: 'info' },
+  event3: { icon: 'event', tone: 'info' },
+  world_fx: { icon: 'cyclone', tone: 'warn' },
+  base_reinforce: { icon: 'shield', tone: 'good' },
+  freelancer: { icon: 'badge', tone: 'info' },
 };
 
 export function getLedgerAmountTrend(amount: number): NewsTrend {

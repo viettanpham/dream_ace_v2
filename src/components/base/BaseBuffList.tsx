@@ -1,8 +1,10 @@
 import type { BaseBuffViewRow } from '../../engine/baseBuffs';
+import type { AreaEffectView } from '../../engine/worldFx';
 import { useI18n } from '../../i18n';
 
 export interface BaseBuffListProps {
   rows: BaseBuffViewRow[];
+  areaEffects?: AreaEffectView[];
   showReason?: boolean;
   compact?: boolean;
   emptyLabel?: string | boolean;
@@ -11,6 +13,7 @@ export interface BaseBuffListProps {
 
 export function BaseBuffList({
   rows,
+  areaEffects = [],
   showReason = false,
   compact = false,
   emptyLabel = false,
@@ -19,7 +22,7 @@ export function BaseBuffList({
   const { t } = useI18n();
   const defaultEmpty = t('baseBuffs.empty');
 
-  if (rows.length === 0) {
+  if (rows.length === 0 && areaEffects.length === 0) {
     if (!emptyLabel) return null;
     const text = typeof emptyLabel === 'string' ? emptyLabel : defaultEmpty;
     return (
@@ -72,6 +75,27 @@ export function BaseBuffList({
           </div>
         );
       })}
+      {areaEffects.map((fx) => (
+        <div
+          key={fx.id}
+          data-testid={`${testId}-worldfx-${fx.fxId}`}
+          className={`rounded border border-cyan-800/70 bg-cyan-950/30 text-cyan-100 min-w-0 ${
+            compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+          }`}
+        >
+          <div className="flex items-start gap-1.5 min-w-0 text-xs leading-snug">
+            <span
+              className="material-symbols-outlined text-[15px] leading-none text-cyan-300 select-none shrink-0 mt-0.5"
+              aria-hidden="true"
+            >
+              cyclone
+            </span>
+            <span className="min-w-0 break-words whitespace-normal font-medium text-cyan-100">
+              {fx.summaryLine}
+            </span>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -199,6 +199,17 @@ export function resolveStatusChipSizeSpec(
   };
 }
 
+export function getFixedStatusAreaHeightPx(
+  rows: number,
+  compact = false,
+  chipSize: StatusChipSizeSetting = DEFAULT_STATUS_CHIP_SIZE
+): number {
+  const safeRows = Math.max(0, Math.min(5, Math.round(rows)));
+  if (safeRows === 0) return 0;
+  const spec = resolveStatusChipSizeSpec(compact ? 'bar' : 'sm', chipSize);
+  return safeRows * (spec.boxPx + STATUS_ROW_GAP_PX);
+}
+
 export const STATUS_ICON_SIZE_SPECS: Record<
   StatusChipSizeVariant,
   StatusIconSizeSpec

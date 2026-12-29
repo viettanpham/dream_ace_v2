@@ -1,5 +1,6 @@
 import {
   DEFAULT_BASE_BUILDINGS,
+  getBuildingLevelEffectRows,
   getPrebuiltBuildingsForTier,
 } from '../data/baseBuildings';
 import { DEFAULT_BASE_TRAITS } from '../data/baseTraits';
@@ -9,8 +10,15 @@ import type {
   BaseLifeConfig,
   BaseLifeGarrisonState,
   BaseType,
+  NationPolicyEffect,
 } from '../types/game';
 import { sumEffectRows } from './baseEffects';
+import {
+  computeBuildingJobAllocations,
+  HOUSING_AND_DEFENCE_EFFECT_KEYS,
+  type BuildingJobAllocation,
+} from './baseJobs';
+import { sanitizeBaseLifeJobsConfig } from './baseLifeConfig';
 import {
   getBaseMk,
   getBaseTypeRow,
@@ -39,6 +47,8 @@ export interface BaseLifeModifierInput {
   /** CAPITAL-1a: Optional MK floor forwarded to getBaseMk so effectiveTier sees scaled capital MK. */
   mkFloor?: number;
   capitalScaled?: boolean;
+  /** P2-3: Optional precomputed building job allocations (avoids recomputing from baseJobs). */
+  jobAllocations?: Record<string, BuildingJobAllocation>;
 }
 
 export interface BaseModifiers {
@@ -62,6 +72,7 @@ export interface BaseModifiers {
   hiddenFromIntel: boolean;
   effectiveTier: number;
   extra: Partial<Record<string, number>>;
+  later?: NationPolicyEffect[];
 }
 
 function round2(n: number): number {
@@ -203,6 +214,7 @@ export function getBaseModifiers(
   let shieldPctBoth = 0;
   let siegeShieldRegenPct = 0;
   let hiddenFromIntel = false;
+  let traitNmOutputPct = 0;
 
   if (cfg.switches.traits && Array.isArray(safeLife.traits)) {
     const table =
@@ -233,49 +245,91 @@ export function getBaseModifiers(
       if (e.shieldPctBoth) shieldPctBoth += e.shieldPctBoth;
       if (e.siegeShieldRegenPct) siegeShieldRegenPct += e.siegeShieldRegenPct;
       if (e.hiddenFromIntel) hiddenFromIntel = true;
+      if (e.nmOutputPct) traitNmOutputPct += e.nmOutputPct;
     }
   }
 
-  for (const item of activeBuildings) {
-    const eff =
-      item.def.effectsByLevel[item.level - 1] ??
-      item.def.effectsByLevel[item.def.effectsByLevel.length - 1];
-    if (!eff) continue;
-    const share = item.neededStaff > 0 ? globalShare : 1;
+  const combinedEffectRows: NationPolicyEffect[] = [];
+  if (traitNmOutputPct !== 0) {
+    combinedEffectRows.push({ key: 'nmOutputPct', value: traitNmOutputPct });
+  }
 
-    if (eff.popCapPct) popCapMultPct += eff.popCapPct * share;
-    if (eff.repairFeePct) repairFeePct += eff.repairFeePct * share;
-    if (eff.repairDaysMinus) {
-      repairDaysMinus += eff.repairDaysMinus * share;
-    } else if (eff.repairDays) {
-      repairDaysMinus += -eff.repairDays * share;
+  const jobsCfg = sanitizeBaseLifeJobsConfig(cfg.jobs);
+  const useJobsStaffing =
+    jobsCfg.enabled &&
+    safeLife.staffAvailable === undefined &&
+    (safeLife.jobAllocations !== undefined || safeLife.pop !== undefined);
+  const jobAllocById: Record<string, BuildingJobAllocation> | undefined =
+    useJobsStaffing
+      ? (safeLife.jobAllocations ??
+        computeBuildingJobAllocations(
+          {
+            tier: safeLife.tier,
+            pop: safeLife.pop,
+            traits: safeLife.traits,
+            buildings: (safeLife.buildings ?? []).map((b) => ({
+              id: b.id,
+              level: b.level,
+              doneDay: null,
+              ...(typeof b.prebuilt === 'boolean' ? { prebuilt: b.prebuilt } : {}),
+            })),
+            garrison: safeLife.garrison,
+            support: safeLife.support,
+            mkFloor: safeLife.mkFloor,
+            capitalScaled: safeLife.capitalScaled,
+          },
+          safeLife.baseType ?? (isCapital ? 'capital' : 'outpost'),
+          cfg,
+          {
+            baseTypesCfg,
+            baseTypeVariant: safeLife.baseTypeVariant,
+          }
+        ).byBuildingId)
+      : undefined;
+
+  for (const item of activeBuildings) {
+    const bRows = getBuildingLevelEffectRows(item.def, item.level);
+    if (bRows.length === 0) continue;
+    const alloc = jobAllocById?.[item.def.id];
+    const hasRepairDaysMinus = bRows.some(
+      (r) => r.key === 'repairDaysMinus' && r.value !== 0
+    );
+    for (const row of bRows) {
+      if (row.key === 'tierUp') continue;
+      if (row.key === 'repairDays' && hasRepairDaysMinus) continue;
+      if (alloc) {
+        const keepWhenStopped = HOUSING_AND_DEFENCE_EFFECT_KEYS.has(row.key);
+        if (alloc.stopped) {
+          if (!keepWhenStopped) continue;
+          combinedEffectRows.push({ key: row.key, value: row.value });
+          continue;
+        }
+        const scaled =
+          keepWhenStopped || row.key === 'pirateMult' || alloc.jobs <= 0
+            ? row.value
+            : row.value * alloc.ratio;
+        combinedEffectRows.push({ key: row.key, value: scaled });
+        continue;
+      }
+      const share = item.neededStaff > 0 ? globalShare : 1;
+      const scaled =
+        row.key === 'pirateMult' ? row.value : row.value * share;
+      combinedEffectRows.push({ key: row.key, value: scaled });
     }
-    if (eff.supplyDecayPct) supplyDecayPct += eff.supplyDecayPct * share;
-    if (eff.supportBarracks) {
-      supportSlots +=
-        eff.supportBarracks * cfg.garrison.supportPerBarracksLevel * share;
-    }
-    if (eff.supportSlots) {
-      supportSlots += eff.supportSlots * share;
-    }
-    if (eff.incomePct) incomePct += eff.incomePct * share;
-    if (eff.popGrowthPct) popGrowthPct += eff.popGrowthPct * share;
-    if (eff.attractionPct) attractionPct += eff.attractionPct * share;
-    if (eff.garrisonCapPlus) garrisonCapPlus += eff.garrisonCapPlus * share;
-    if (eff.chiVienPct) chiVienPct += eff.chiVienPct * share;
-    if (eff.tensionRatePct) tensionRatePct += eff.tensionRatePct * share;
-    if (eff.defPct) defPct += eff.defPct * share;
-    if (eff.enemyShipPct) enemyShipPct += eff.enemyShipPct * share;
-    if (eff.shieldPctBoth) shieldPctBoth += eff.shieldPctBoth * share;
-    if (eff.siegeShieldRegenPct) {
-      siegeShieldRegenPct += eff.siegeShieldRegenPct * share;
+  }
+
+  if (Array.isArray(safeLife.effects) && safeLife.effects.length > 0) {
+    for (const row of safeLife.effects) {
+      combinedEffectRows.push({ key: row.key, value: row.value });
     }
   }
 
   const extra: Partial<Record<string, number>> = {};
-  if (Array.isArray(safeLife.effects) && safeLife.effects.length > 0) {
-    const { active } = sumEffectRows(safeLife.effects);
-    for (const [key, val] of Object.entries(active)) {
+  let later: NationPolicyEffect[] = [];
+  if (combinedEffectRows.length > 0) {
+    const summed = sumEffectRows(combinedEffectRows);
+    later = summed.later;
+    for (const [key, val] of Object.entries(summed.active)) {
       if (typeof val !== 'number' || !Number.isFinite(val)) continue;
       switch (key) {
         case 'incomePct':
@@ -290,14 +344,26 @@ export function getBaseModifiers(
         case 'attractionPct':
           attractionPct += val;
           break;
+        case 'popCapPct':
+          popCapMultPct += val;
+          break;
         case 'repairFeePct':
           repairFeePct += val;
           break;
         case 'repairDaysMinus':
           repairDaysMinus += val;
           break;
+        case 'repairDays':
+          repairDaysMinus += -val;
+          break;
         case 'garrisonCapPlus':
           garrisonCapPlus += val;
+          break;
+        case 'supportBarracks':
+          supportSlots += val * cfg.garrison.supportPerBarracksLevel;
+          break;
+        case 'supportSlots':
+          supportSlots += val;
           break;
         case 'chiVienPct':
           chiVienPct += val;
@@ -307,6 +373,9 @@ export function getBaseModifiers(
           break;
         case 'defPct':
           defPct += val;
+          break;
+        case 'enemyShipPct':
+          enemyShipPct += val;
           break;
         case 'shieldPctBoth':
           shieldPctBoth += val;
@@ -346,6 +415,19 @@ export function getBaseModifiers(
           (extra.siegeDamageTakenPct ?? 0) + pe.siegeDamageTakenPct
         );
       }
+      if (pe.nmOutputPct) {
+        extra.nmOutputPct = round2((extra.nmOutputPct ?? 0) + pe.nmOutputPct);
+      }
+      if (pe.refugeeIntakePct) {
+        extra.refugeeIntakePct = round2(
+          (extra.refugeeIntakePct ?? 0) + pe.refugeeIntakePct
+        );
+      }
+      if (pe.transportSpeedPct) {
+        extra.transportSpeedPct = round2(
+          (extra.transportSpeedPct ?? 0) + pe.transportSpeedPct
+        );
+      }
     }
   }
 
@@ -370,5 +452,6 @@ export function getBaseModifiers(
     hiddenFromIntel,
     effectiveTier,
     extra,
+    ...(later.length > 0 ? { later } : {}),
   };
 }

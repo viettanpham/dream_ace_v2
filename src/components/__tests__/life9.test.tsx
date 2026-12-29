@@ -121,7 +121,18 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
       }));
     });
 
-    const chip = container.querySelector('[data-testid="map-briefing-security-chip"]');
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-list-card-aegis_relay"]')
+        ?.click();
+    });
+    act(() => {
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="map-dialog-toggle-base"]')
+        ?.click();
+    });
+
+    const chip = document.body.querySelector('[data-testid="map-briefing-security-chip"]');
     expect(chip).not.toBeNull();
     expect(chip?.textContent).toContain('An toàn (32/100)');
 
@@ -129,8 +140,16 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
     act(() => {
       useGameStore.getState().selectSector('iron_citadel');
     });
+    const baseToggleCapital = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="map-dialog-toggle-base"]'
+    );
+    if (baseToggleCapital?.getAttribute('aria-expanded') === 'false') {
+      act(() => {
+        baseToggleCapital.click();
+      });
+    }
 
-    const capitalChip = container.querySelector('[data-testid="map-briefing-security-chip"]');
+    const capitalChip = document.body.querySelector('[data-testid="map-briefing-security-chip"]');
     expect(capitalChip).not.toBeNull();
     expect(capitalChip?.textContent).toContain(
       DEFAULT_BASE_LIFE_CONFIG.security.enemyCapitalLabelVi
@@ -164,20 +183,31 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
       root.render(createElement(MapView));
     });
 
-    const statsLine = container.querySelector('[data-testid="map-briefing-life-stats"]');
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-list-card-aegis_relay"]')
+        ?.click();
+    });
+    act(() => {
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="map-dialog-toggle-base"]')
+        ?.click();
+    });
+
+    const statsLine = document.body.querySelector('[data-testid="map-briefing-life-stats"]');
     expect(statsLine).not.toBeNull();
     expect(statsLine?.textContent).toBe(
       'Dân 12.400 · Tiếp tế 70% · Quỹ 8.500 CR · Đồn trú 6/4'
     );
     // Until LIFE-7a registers a base screen, button stays hidden
-    expect(container.querySelector('[data-testid="map-enter-base-btn"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="map-enter-base-btn"]')).toBeNull();
 
     // Once registered, allied base renders the button and opens that base screen
     act(() => {
       registerBaseScreen(true);
       root.render(createElement(MapView));
     });
-    const enterBtn = container.querySelector(
+    const enterBtn = document.body.querySelector(
       '[data-testid="map-enter-base-btn"]'
     ) as HTMLButtonElement | null;
     expect(enterBtn).not.toBeNull();
@@ -191,10 +221,24 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
     // Hostile base shows only chip, no mini-stats and no enter button
     act(() => {
       useGameStore.getState().selectSector('border_outpost');
+      root.render(createElement(MapView));
     });
-    expect(container.querySelector('[data-testid="map-briefing-security-chip"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="map-briefing-life-stats"]')).toBeNull();
-    expect(container.querySelector('[data-testid="map-enter-base-btn"]')).toBeNull();
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-list-card-border_outpost"]')
+        ?.click();
+    });
+    const baseToggleHostile = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="map-dialog-toggle-base"]'
+    );
+    if (baseToggleHostile?.getAttribute('aria-expanded') === 'false') {
+      act(() => {
+        baseToggleHostile.click();
+      });
+    }
+    expect(document.body.querySelector('[data-testid="map-briefing-security-chip"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="map-briefing-life-stats"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="map-enter-base-btn"]')).toBeNull();
   });
 
   it('3) renders collapsed intel block with top 5 frontier pairs sorted high-first, up to 20 newest news, and tap selects base', () => {

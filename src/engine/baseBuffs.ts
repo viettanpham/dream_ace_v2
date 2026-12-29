@@ -19,12 +19,14 @@ import type {
   BaseTangVienState,
   BattleKind,
   CombatSide,
+  FleetEventsConfig,
   NationBuffsConfig,
   NationConfig,
   PilotAccount,
   TangVienConfig,
   TangVienSide,
 } from '../types/game';
+import { isFleetEventPausingTangVien } from './fleetEvents';
 import {
   formatTakeoverEffectText,
   getTakeoverBattleBonus,
@@ -633,14 +635,16 @@ export interface TangVienInfo {
 }
 
 export function getTangVienStacks(
-  pilot: Pick<PilotAccount, 'baseStates'>,
+  pilot: Pick<PilotAccount, 'baseStates'> & Partial<Pick<PilotAccount, 'fleetEvents'>>,
   sectorId: string,
   side: TangVienSide,
-  baseBuffsCfg?: BaseBuffsConfig | null
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  fleetEventsCfg?: Partial<FleetEventsConfig> | null
 ): number {
   const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
   const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
   if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return 0;
+  if (isFleetEventPausingTangVien(pilot, sectorId, fleetEventsCfg)) return 0;
   const raw = pilot.baseStates?.[sectorId]?.tangVien?.stacks?.[side] ?? 0;
   if (!Number.isFinite(raw) || raw <= 0) return 0;
   return Math.min(tvCfg.maxStacks, Math.floor(raw));
@@ -716,11 +720,13 @@ export function recordTangVienBattleOutcome(
     battleKind?: BaseBuffBattleKind;
     day: number;
   },
-  baseBuffsCfg?: BaseBuffsConfig | null
+  baseBuffsCfg?: BaseBuffsConfig | null,
+  fleetEventsCfg?: Partial<FleetEventsConfig> | null
 ): PilotAccount {
   const cfg = sanitizeBaseBuffsConfig(baseBuffsCfg);
   const tvCfg = sanitizeTangVienConfig(cfg.tangVien);
   if (!cfg.switchOn || !tvCfg.enabled || tvCfg.maxStacks <= 0) return pilot;
+  if (isFleetEventPausingTangVien(pilot, sectorId, fleetEventsCfg)) return pilot;
   const baseState = pilot.baseStates?.[sectorId];
   if (!baseState) return pilot;
   const { winnerSide, loserSide, source, battleKind } = opts;

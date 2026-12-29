@@ -176,9 +176,22 @@ export function validateSkillDefinitions(raw: unknown): SkillDefinition[] {
   return valid;
 }
 
-export const SKILLS_LIST: SkillDefinition[] = validateSkillDefinitions(rawSkillsData);
+const ALL_VALIDATED_SKILLS: SkillDefinition[] = validateSkillDefinitions(rawSkillsData);
 
-export const SKILLS_CATALOG: Record<string, SkillDefinition> = SKILLS_LIST.reduce(
+export const SKILLS_LIST: SkillDefinition[] = ALL_VALIDATED_SKILLS.filter(
+  (s) => s.owner !== 'mothership'
+);
+
+export const MOTHERSHIP_SKILLS_LIST: SkillDefinition[] = ALL_VALIDATED_SKILLS
+  .filter((s) => s.owner === 'mothership')
+  .sort((a, b) => (a.mothershipMk ?? 99) - (b.mothershipMk ?? 99));
+
+export function getMothershipSkillsForMk(mk: number): SkillDefinition[] {
+  const clamped = Math.max(1, Math.min(10, Math.floor(mk || 1)));
+  return MOTHERSHIP_SKILLS_LIST.filter((s) => (s.mothershipMk ?? 1) <= clamped);
+}
+
+export const SKILLS_CATALOG: Record<string, SkillDefinition> = ALL_VALIDATED_SKILLS.reduce(
   (acc, skill) => {
     acc[skill.id] = skill;
     return acc;

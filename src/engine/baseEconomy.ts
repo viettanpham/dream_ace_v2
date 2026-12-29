@@ -23,7 +23,14 @@ import type {
 } from '../types/game';
 import { addBaseBuffEvent } from './baseBuffs';
 import {
+  applyPurchaseTax,
+  computeBuildingJobAllocations,
+  getBaseJobsView,
+} from './baseJobs';
+import {
+  sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeJobsConfig,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 import { getBaseModifiers } from './baseModifiers';
@@ -147,6 +154,10 @@ export function getBasePeopleUsed(
   baseType: BaseType,
   cfg: BaseLifeConfig
 ): number {
+  if (sanitizeBaseLifeJobsConfig(cfg.jobs).enabled) {
+    const alloc = computeBuildingJobAllocations(life, baseType, cfg);
+    return Math.round(alloc.totalFilled + alloc.gearCrews);
+  }
   const effectiveTier = Math.max(
     1,
     Math.min(Math.min(5, cfg.tiers.length), getBaseMk(life, baseType) + 1)
@@ -587,7 +598,40 @@ export function computeBaseLifeMonthlyWarPoints(
   const baseWp = Math.max(0, sector.monthlyWarPoints);
   const safeMult = typeof mult === 'number' && Number.isFinite(mult) ? Math.max(0, mult) : 0;
   if (baseWp <= 0 || safeMult <= 0) return 0;
-  const raw = baseWp * safeMult * computeBaseLifeIncomeScale(sector, state, cfg);
+  // EVENT3-ALL: read baseWpIncomePct from life.effectRows while avoiding double-counting event incomePct on WP
+  const effectRows = state.life?.effectRows;
+  let baseWpIncomePct = 0;
+  let eventIncomePct = 0;
+  if (Array.isArray(effectRows) && effectRows.length > 0) {
+    for (const r of effectRows) {
+      if (r.key === 'baseWpIncomePct' && Number.isFinite(r.value)) {
+        baseWpIncomePct += r.value;
+      } else if (
+        r.key === 'incomePct' &&
+        r.src.startsWith('event:') &&
+        Number.isFinite(r.value)
+      ) {
+        eventIncomePct += r.value;
+      }
+    }
+  }
+  const wpState =
+    eventIncomePct !== 0 && state.life?.effectRows
+      ? {
+          ...state,
+          life: {
+            ...state.life,
+            effectRows: state.life.effectRows.filter(
+              (r) => !(r.key === 'incomePct' && r.src.startsWith('event:'))
+            ),
+          },
+        }
+      : state;
+  const raw =
+    baseWp *
+    safeMult *
+    computeBaseLifeIncomeScale(sector, wpState, cfg) *
+    Math.max(0, 1 + baseWpIncomePct / 100);
   return Math.max(0, Math.round(raw));
 }
 
@@ -686,11 +730,16 @@ export function computeMonthlyIncomeSplit(
       cfg,
       faction
     );
+    const jobsTaxIncome =
+      sanitizeBaseLifeJobsConfig(cfg.jobs).enabled && st.life
+        ? getBaseJobsView(st.life, sector.baseType, cfg).taxIncome
+        : 0;
+    const regularBaseCredits = baseCredits + jobsTaxIncome;
     const tradeBonus = Math.max(
       0,
       Math.round(extraCreditsBySector?.[sector.id] ?? 0)
     );
-    const baseTotalCredits = baseCredits + tradeBonus;
+    const baseTotalCredits = regularBaseCredits + tradeBonus;
     warPointsEarned += sector.monthlyWarPoints;
 
     let splitBasePct = cfg.economy.splitBasePct;
@@ -739,11 +788,13 @@ export function computeMonthlyIncomeSplit(
     }
     if (nationShare > 0) {
       if (tradeBonus > 0) {
-        const baseOnlyBaseShare = Math.round((baseCredits * splitBasePct) / 100);
-        const baseOnlyRem = Math.max(0, baseCredits - baseOnlyBaseShare);
+        const baseOnlyBaseShare = Math.round(
+          (regularBaseCredits * splitBasePct) / 100
+        );
+        const baseOnlyRem = Math.max(0, regularBaseCredits - baseOnlyBaseShare);
         const baseOnlyNationShare = Math.min(
           baseOnlyRem,
-          Math.round((baseCredits * splitNationPct) / 100)
+          Math.round((regularBaseCredits * splitNationPct) / 100)
         );
         const tradeNationShare = Math.max(0, nationShare - baseOnlyNationShare);
         const regularNationShare = nationShare - tradeNationShare;
@@ -813,11 +864,25 @@ export function computeBaseMonthlyUpkeep(
   for (const b of toCompletedBuildingInputs(life.buildings)) {
     const def = buildingMap.get(b.id);
     if (!def) continue;
-    const costL1 = Math.max(0, def.costByLevel[0] ?? 0);
+    const costL1 = Math.max(0, def.costByLevel[0] ?? def.costL1 ?? 0);
     buildingUpkeep += Math.round(b.level * ((costL1 * 0.1) / 10));
   }
 
-  return Math.max(0, Math.round(garrisonUpkeep + supportUpkeep + buildingUpkeep));
+  // EVENT3-ALL: apply `upkeep` event effect (e.g. khung_hoang_nang_luong +20%), obeying applyReductionFloor when negative
+  let upkeepEventPct = 0;
+  if (Array.isArray(life.effectRows)) {
+    for (const r of life.effectRows) {
+      if (r.key === 'upkeep' && Number.isFinite(r.value)) {
+        upkeepEventPct += r.value;
+      }
+    }
+  }
+  const rawTotal = Math.max(0, Math.round(garrisonUpkeep + supportUpkeep + buildingUpkeep));
+  if (upkeepEventPct === 0) return rawTotal;
+  if (upkeepEventPct < 0) {
+    return Math.max(0, Math.round(applyReductionFloor(rawTotal, upkeepEventPct)));
+  }
+  return Math.max(0, Math.round(rawTotal * (1 + upkeepEventPct / 100)));
 }
 
 /**
@@ -902,11 +967,29 @@ export function applyMonthlyBaseEconomy(
       ? Math.max(0, Math.round(centralCfg.wp))
       : 0;
 
+  // EVENT3-ALL: apply nationIncome effect (e.g. be_boi_tai_chinh -10%) to nation fund income
+  let nationIncomePct = 0;
+  for (const sector of nodes) {
+    const pre = preTickBaseStates[sector.id];
+    if (pre?.faction !== 'allied' || !pre.life?.effectRows) continue;
+    for (const r of pre.life.effectRows) {
+      if (r.key === 'nationIncome' && Number.isFinite(r.value)) {
+        nationIncomePct += r.value;
+      }
+    }
+    break;
+  }
+  const rawNationEarned = split.nationFundEarned + centralBudgetCr;
+  const effectiveNationEarned =
+    nationIncomePct < 0
+      ? Math.max(0, Math.round(applyReductionFloor(rawNationEarned, nationIncomePct, rawNationBuffsCfg)))
+      : nationIncomePct > 0
+        ? Math.max(0, Math.round(rawNationEarned * (1 + nationIncomePct / 100)))
+        : rawNationEarned;
+
   let nationFund = Math.max(
     0,
-    Math.round(
-      (currentNationFund || 0) + split.nationFundEarned + centralBudgetCr
-    )
+    Math.round((currentNationFund || 0) + effectiveNationEarned)
   );
   const nationFundMonthStart = nationFund;
   let subsidyRemaining = Math.max(0, Math.floor(cfg.economy.subsidyCapPerMonth));
@@ -1079,6 +1162,34 @@ export function applyMonthlyBaseEconomy(
             type: 'wp_autocover',
             wp: useWp,
             cr: gainedCr,
+          },
+        });
+      }
+    }
+
+    const campCfgForSocial = sanitizeBaseLifeCampConfig(cfg.camp);
+    const availSocial =
+      campCfgForSocial.enabled && campCfgForSocial.socialFund.enabled
+        ? Math.max(0, Math.round(curLife.socialFund ?? 0))
+        : 0;
+    if (deficit > 0 && availSocial > 0) {
+      const takeSocial = Math.min(availSocial, deficit);
+      if (takeSocial > 0) {
+        availableFund += takeSocial;
+        ensureHist(sector.id).crIn += takeSocial;
+        curLife = {
+          ...curLife,
+          fund: availableFund,
+          socialFund: Math.max(0, availSocial - takeSocial),
+        };
+        news.push({
+          day: safeDay,
+          kind: 'residents',
+          sectorId: sector.id,
+          params: {
+            type: 'social_transfer',
+            amount: takeSocial,
+            actor: 'government',
           },
         });
       }
@@ -1435,20 +1546,29 @@ export function recruitBaseGarrison(
     garrison: nextGarrison,
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    faction
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1514,20 +1634,29 @@ export function hireBaseSupport(
     },
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    'allied'
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1586,20 +1715,29 @@ export function buyBaseSupply(
     supply: nextSupply,
   };
 
+  const updatedPilot: PilotAccount = {
+    ...pilot,
+    credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
+    baseStates: {
+      ...pilot.baseStates,
+      [sectorId]: {
+        ...st,
+        life: nextLife,
+      },
+    },
+  };
+  const taxRes = applyPurchaseTax(
+    updatedPilot,
+    cost,
+    'base_purchase',
+    { baseLife: cfg },
+    faction
+  );
+
   return {
     ok: true,
     cost,
-    pilot: {
-      ...pilot,
-      credits: payer === 'commander' ? pilot.credits - cost : pilot.credits,
-      baseStates: {
-        ...pilot.baseStates,
-        [sectorId]: {
-          ...st,
-          life: nextLife,
-        },
-      },
-    },
+    pilot: taxRes.pilot,
   };
 }
 
@@ -1934,13 +2072,19 @@ export function applyMonthlyEnemyEconomy(
       cfg,
       'hostile'
     );
+    const jobsTaxIncome =
+      sanitizeBaseLifeJobsConfig(cfg.jobs).enabled && preSt.life
+        ? getBaseJobsView(preSt.life, sector.baseType, cfg).taxIncome
+        : 0;
     const tradeBonus = Math.max(
       0,
       Math.round(tradeExtraBySector?.[sector.id] ?? 0)
     );
     const totalCredits = Math.max(
       0,
-      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult) + tradeBonus
+      Math.round(baseNoDoctrine * incomeMult * doctrineIncomeMult) +
+        jobsTaxIncome +
+        tradeBonus
     );
     if (totalCredits <= 0) continue;
 
@@ -1995,8 +2139,25 @@ export function applyMonthlyEnemyEconomy(
     const cur = nextBaseStates[sector.id];
     if (!cur || cur.faction !== 'hostile' || !cur.life) continue;
 
-    const curLife = cur.life;
+    let curLife = cur.life;
     const upkeep = computeBaseMonthlyUpkeep(curLife, cfg);
+    const campCfgEnemy = sanitizeBaseLifeCampConfig(cfg.camp);
+    if (
+      curLife.fund < upkeep &&
+      campCfgEnemy.enabled &&
+      campCfgEnemy.socialFund.enabled &&
+      (curLife.socialFund ?? 0) > 0
+    ) {
+      const availSocial = Math.max(0, Math.round(curLife.socialFund ?? 0));
+      const takeSocial = Math.min(availSocial, Math.max(0, upkeep - curLife.fund));
+      if (takeSocial > 0) {
+        curLife = {
+          ...curLife,
+          fund: curLife.fund + takeSocial,
+          socialFund: Math.max(0, availSocial - takeSocial),
+        };
+      }
+    }
     let leftoverFund = curLife.fund - upkeep;
     let paidForBase = 0;
 
@@ -2106,7 +2267,17 @@ export function applyMonthlyEnemyEconomy(
       );
       let recruited = 0;
 
-      const baseMonthlyShare = enemyBaseShareBySector[sector.id] ?? 0;
+      const baseMonthlyShare = computeBaseMonthlyCrShare(
+        sector,
+        {
+          ...cur,
+          faction: 'hostile',
+          status: 'operational',
+          life,
+        },
+        cfg,
+        'hostile'
+      );
       while (
         recruited < maxRefillPerMonth &&
         currentTotal < cap &&

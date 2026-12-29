@@ -25,6 +25,7 @@ import { getUnitAdmiralRoundMods } from './admirals';
 import {
   getEffectiveUnitDefense,
   getEffectiveUnitDodge,
+  getEffectiveUnitSpeed,
   getStatus,
   hasStatus,
   isUnitStealthed,
@@ -494,7 +495,9 @@ export function applyDamageToUnit(
     0,
     getEffectiveUnitDodge(curTarget, options.round) +
       (targetOverlord?.evaPct ?? 0) -
-      ((curAttacker.accuracyPct ?? 0) + attackerAdmMods.accuracyAdd)
+      ((curAttacker.accuracyPct ?? 0) +
+        (curAttacker.baseAccDeltaPct ?? 0) +
+        attackerAdmMods.accuracyAdd)
   );
   if (forceDodge || (!isOneHit && !hasSureHit && rng() * 100 < effectiveDodge)) {
     popups.push({
@@ -615,9 +618,15 @@ export function applyDamageToUnit(
       : 1;
 
   // Global Event & Base Buff damage modifier: applied ONCE here for attacker's side
+  const isTargetStealthOrFast =
+    isUnitStealthed(curTarget) ||
+    curTarget.classId === 'interceptor' ||
+    getEffectiveUnitSpeed(curTarget, options.round) >
+      getEffectiveUnitSpeed(curAttacker, options.round);
   const totalEventDamagePct =
     (curAttacker.eventDamagePct ?? 0) +
-    (curTarget.isPirate ? curAttacker.eventDamageVsPiratePct ?? 0 : 0);
+    (curTarget.isPirate ? curAttacker.eventDamageVsPiratePct ?? 0 : 0) +
+    (isTargetStealthOrFast ? curAttacker.baseDmgVsStealthFastPct ?? 0 : 0);
   const eventDamageMult =
     totalEventDamagePct !== 0
       ? Math.max(0.1, 1 + totalEventDamagePct / 100)
@@ -665,6 +674,16 @@ export function applyDamageToUnit(
   }
   if (!isOneHit && curTarget.isDefending) {
     finalDamage = Math.round(finalDamage * COMBAT_FORMULAS.defendDamageMultiplier);
+  }
+  // EVENT2-C: Mothership MK I passive — escorts take -10% damage while their Mothership is alive
+  if (
+    !isOneHit &&
+    curTarget.isMothershipEscort &&
+    unitsContext.some(
+      (u) => u.side === curTarget.side && u.isMothership && u.alive && u.hp > 0
+    )
+  ) {
+    finalDamage = Math.round(finalDamage * 0.9);
   }
   finalDamage = Math.max(6, finalDamage);
 

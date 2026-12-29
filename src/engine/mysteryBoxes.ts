@@ -11,6 +11,7 @@ import type {
 import {
   DEFAULT_MYSTERY_BOXES_CONFIG,
   DEFAULT_MYSTERY_BOX_FAMILY_WEIGHTS,
+  DEFAULT_NANO_BOX_TIER_RANGES,
   getEffectiveMysteryBoxStats,
   sanitizeMysteryBoxesConfig,
 } from '../data/mysteryBoxes';
@@ -31,6 +32,8 @@ import { generateItemInstance } from './equipment';
 import { computeSupplyPrice } from './itemPrice';
 import { getSupplyStackCap } from './supplies';
 import { addSupplyWithOverflow } from './supplyRewards';
+import { creditBaseNmWithOverflow, isNanoEnabled } from './nanoMaterial';
+import { getMapNodes } from '../data/maps';
 
 export const MYSTERY_BOX_STACK_CAP = 99999;
 export const NANO_NOT_IMPLEMENTED_MSG_VI = 'Vật liệu nano chưa có trong game';
@@ -41,7 +44,8 @@ export type MysteryBoxRollItemKind =
   | 'supply'
   | 'module'
   | 'value_card'
-  | 'buff_card';
+  | 'buff_card'
+  | 'nano';
 
 export interface MysteryBoxRollResult {
   rowId: string;
@@ -64,6 +68,9 @@ export interface MysteryBoxGrantedEntry {
   rolledQty: number;
   lostQty: number;
   instanceIds?: string[];
+  nanoBaseId?: string;
+  nanoSold?: number;
+  nanoSoldCr?: number;
 }
 
 export interface ApplyMysteryBoxRollResult {
@@ -76,7 +83,9 @@ export interface ApplyMysteryBoxRollResult {
 export type MysteryBoxOpenBlockReason =
   | 'disabled'
   | 'not_found'
-  | 'nano_not_implemented';
+  | 'nano_not_implemented'
+  | 'nano_disabled'
+  | 'no_base';
 
 export type MysteryBoxRowCheck =
   | { ok: true; row: MysteryBoxRow }
@@ -148,7 +157,8 @@ export function grantMysteryBox(
 
 export function canOpenMysteryBoxRow(
   rowId: string,
-  cfg?: MysteryBoxesConfig | null
+  cfg?: MysteryBoxesConfig | null,
+  adminConfig?: Partial<AdminConfig> | null
 ): MysteryBoxRowCheck {
   const resolved = cfg ?? DEFAULT_MYSTERY_BOXES_CONFIG;
   if (!resolved.enabled) {
@@ -161,10 +171,10 @@ export function canOpenMysteryBoxRow(
   if (!row.enabled) {
     return { ok: false, reason: 'disabled' };
   }
-  if (row.content === 'nano') {
+  if (row.content === 'nano' && !isNanoEnabled(adminConfig?.baseLife)) {
     return {
       ok: false,
-      reason: 'nano_not_implemented',
+      reason: 'nano_disabled',
       message: NANO_NOT_IMPLEMENTED_MSG_VI,
     };
   }
@@ -260,7 +270,7 @@ export function rollMysteryBox(
       ? sanitizeMysteryBoxesConfig(adminConfig.mysteryBoxes)
       : DEFAULT_MYSTERY_BOXES_CONFIG;
 
-  const check = canOpenMysteryBoxRow(rowId, resolvedCfg);
+  const check = canOpenMysteryBoxRow(rowId, resolvedCfg, adminConfig);
   if (!check.ok) return null;
   const { row } = check;
   const eff = getEffectiveMysteryBoxStats(row, resolvedCfg);
@@ -287,7 +297,10 @@ export function rollMysteryBox(
   let itemKind: MysteryBoxRollItemKind;
   let itemId: string;
 
-  if (row.content === 'vat_tu') {
+  if (row.content === 'nano') {
+    itemKind = 'nano';
+    itemId = `nano_t${tier}`;
+  } else if (row.content === 'vat_tu') {
     const tpl = pickSupplyTemplate(family, tier, rng);
     if (!tpl) return null;
     itemKind = 'supply';
@@ -339,6 +352,14 @@ export function rollMysteryBox(
   let qty: number;
   if (row.content === 'module') {
     qty = 1;
+  } else if (row.content === 'nano') {
+    const range =
+      resolvedCfg.nanoTierRanges?.[tier] ??
+      DEFAULT_NANO_BOX_TIER_RANGES[tier] ??
+      DEFAULT_NANO_BOX_TIER_RANGES[1];
+    const min = Math.max(0, Math.floor(range.min));
+    const max = Math.max(min, Math.floor(range.max));
+    qty = min === max ? min : min + Math.floor(rng() * (max - min + 1));
   } else {
     const min = Math.max(0, Math.floor(eff.amountMin));
     const max = Math.max(min, Math.floor(eff.amountMax));
@@ -362,7 +383,8 @@ export function applyMysteryBoxRoll(
   roll: MysteryBoxRollResult,
   cfg?: MysteryBoxesConfig | null,
   adminConfig?: Partial<AdminConfig> | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  targetSectorId?: string | null
 ): ApplyMysteryBoxRollResult {
   const resolvedCfg = cfg
     ? cfg
@@ -371,6 +393,70 @@ export function applyMysteryBoxRoll(
       : DEFAULT_MYSTERY_BOXES_CONFIG;
 
   const rolledQty = Math.max(0, Math.floor(roll.qty));
+
+  if (roll.itemKind === 'nano') {
+    const isOperationalAllied = (sid: string | null | undefined) => {
+      if (!sid) return false;
+      const st = pilot.baseStates?.[sid];
+      return Boolean(st && st.faction === 'allied' && st.status === 'operational');
+    };
+    const capitalId = getMapNodes().find(
+      (n) => n.baseType === 'capital' && isOperationalAllied(n.id)
+    )?.id;
+    const resolvedBaseId = isOperationalAllied(targetSectorId)
+      ? targetSectorId!
+      : isOperationalAllied(capitalId)
+        ? capitalId!
+        : Object.keys(pilot.baseStates ?? {}).find(isOperationalAllied) ?? null;
+
+    if (!resolvedBaseId || !isNanoEnabled(adminConfig?.baseLife)) {
+      return {
+        pilot,
+        granted: {
+          itemKind: 'nano',
+          itemId: roll.itemId,
+          family: roll.family,
+          tier: roll.tier,
+          jackpot: roll.jackpot,
+          qty: 0,
+          rolledQty,
+          lostQty: rolledQty,
+        },
+        soldForCredit: 0,
+        createdItems: [],
+      };
+    }
+
+    const overflowRes = creditBaseNmWithOverflow(
+      pilot,
+      resolvedBaseId,
+      rolledQty,
+      Math.max(0, Math.floor(pilot.campaignMonth ?? 0)),
+      Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0)),
+      adminConfig
+    );
+    const soldNm = Math.max(0, Math.floor(overflowRes.soldNm ?? 0));
+    const keptNm = Math.max(0, rolledQty - soldNm);
+    return {
+      pilot: overflowRes.pilot,
+      granted: {
+        itemKind: 'nano',
+        itemId: roll.itemId,
+        family: roll.family,
+        tier: roll.tier,
+        jackpot: roll.jackpot,
+        qty: keptNm,
+        rolledQty,
+        lostQty: soldNm,
+        nanoBaseId: resolvedBaseId,
+        nanoSold: soldNm,
+        nanoSoldCr: Math.max(0, Math.round(overflowRes.crToBase ?? 0)),
+      },
+      // Nano overflow is credited to the base market, NEVER to the commander wallet.
+      soldForCredit: 0,
+      createdItems: [],
+    };
+  }
 
   if (roll.itemKind === 'supply') {
     const cap = getSupplyStackCap(adminConfig);

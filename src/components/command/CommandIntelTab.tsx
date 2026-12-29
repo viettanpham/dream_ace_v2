@@ -37,6 +37,7 @@ import {
   getDerivedSecondsPerDay,
   sanitizeWorldTimeConfig,
 } from '../../engine/worldClock';
+import { getAllActiveWorldFxViews } from '../../engine/worldFx';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
@@ -370,8 +371,67 @@ export function CommandIntelTab() {
         : a.name.localeCompare(b.name)
     );
 
+  const activeWorldFxViews = useMemo(
+    () => getAllActiveWorldFxViews(pilot, adminConfig, lang),
+    [pilot, adminConfig, lang]
+  );
+
   return (
     <div data-testid="command-intel-tab" className="flex flex-col gap-4 min-w-0">
+      {/* Space Weather ("Thời tiết vũ trụ") — visible without intel */}
+      <section
+        data-testid="intel-world-fx-card"
+        className="rounded-lg border border-cyan-500/35 bg-slate-900/85 p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0"
+      >
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className="material-symbols-outlined text-[18px] leading-none text-cyan-300 select-none shrink-0"
+              aria-hidden="true"
+            >
+              cyclone
+            </span>
+            <h2 className="text-sm sm:text-base font-bold text-cyan-200 break-words">
+              {t('worldFx.intel.title')}
+            </h2>
+          </div>
+          <p className="text-xs text-slate-400 break-words">
+            {t('worldFx.intel.subtitle')}
+          </p>
+        </div>
+
+        {activeWorldFxViews.length === 0 ? (
+          <p
+            data-testid="intel-world-fx-empty"
+            className="text-xs text-slate-400 break-words"
+          >
+            {t('worldFx.intel.empty')}
+          </p>
+        ) : (
+          <div className="space-y-2 min-w-0">
+            {activeWorldFxViews.map((fx) => (
+              <div
+                key={fx.id}
+                data-testid={`intel-world-fx-row-${fx.fxId}`}
+                className="rounded-md border border-cyan-800/50 bg-slate-950/75 p-2.5 space-y-1.5 min-w-0"
+              >
+                <div className="text-xs sm:text-sm font-medium text-cyan-100 break-words">
+                  {fx.summaryLine}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-300 min-w-0">
+                  <span className="text-slate-400 shrink-0">
+                    {t('worldFx.intel.affectedBases')}
+                  </span>
+                  {fx.areaIds.map((secId) => (
+                    <BaseLinkChip key={secId} sectorId={secId} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Intel Merchant card (when switch ON) */}
       {showMerchant && (
         <section

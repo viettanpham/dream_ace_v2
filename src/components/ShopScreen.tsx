@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Filter,
   KeyRound,
   Lock,
   Package,
@@ -22,6 +23,14 @@ import {
 } from '../data/buffCards';
 import { ITEM_SLOTS, RARITY_META, SHOP_CONFIG } from '../data/items';
 import { getCatalogRow } from '../data/iconCatalog';
+import {
+  getEffectiveMysteryBoxStats,
+  getMysteryBoxDescription,
+  getMysteryBoxName,
+  getMysteryBoxRowById,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { getBoxCapacity } from '../engine/migration';
 import { SHOP_STOCK_CONFIG } from '../data/shopConfig';
 import {
@@ -105,8 +114,31 @@ type MobileShopSheetState =
 function getWpOfferText(
   lang: Language,
   t: (key: TranslationKey, params?: Record<string, string | number>) => string,
-  offer: WpMarketOffer
-): { name: string; desc: string } {
+  offer: WpMarketOffer,
+  mysteryBoxesCfg?: ReturnType<typeof sanitizeMysteryBoxesConfig> | null
+): { name: string; desc: string; avgValueWp?: number } {
+  if (offer.kind === 'mystery_box' && offer.boxRowId) {
+    const cfg = mysteryBoxesCfg ?? sanitizeMysteryBoxesConfig(undefined);
+    const row = getMysteryBoxRowById(offer.boxRowId, cfg);
+    if (row) {
+      const eff = getEffectiveMysteryBoxStats(row, cfg);
+      const avgQty = (eff.amountMin + eff.amountMax) / 2;
+      const tierMult = 1 + (eff.jackpotPct / 100) * 0.6;
+      const avgValueWp = Math.max(
+        1,
+        Math.round((offer.wpCost || 10) * Math.max(0.8, Math.min(2.5, (avgQty * tierMult) / Math.max(1, eff.amountMin || 1))))
+      );
+      return {
+        name: getMysteryBoxName(row, cfg, lang),
+        desc: getMysteryBoxDescription(row, cfg, lang),
+        avgValueWp,
+      };
+    }
+    return {
+      name: offer.boxRowId,
+      desc: '',
+    };
+  }
   if (offer.kind === 'buff_card') {
     const parsed = parseBuffCardId(offer.cardId);
     const buffKind = offer.buffKind ?? parsed?.kind ?? 'attack';
@@ -180,9 +212,18 @@ export function ShopScreen() {
   const [slotFilter, setSlotFilter] = useState<EquipmentSlot | 'all'>('all');
   const [classFilter, setClassFilter] = useState<ClassFilter>('all');
   const [wpClassFilter, setWpClassFilter] = useState<'all' | MechClassId>('all');
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [noticeAction, setNoticeAction] = useState<NoticeAction>('gear');
   const [mobileSheet, setMobileSheet] = useState<MobileShopSheetState>(null);
+  const [pendingBoxOffer, setPendingBoxOffer] = useState<WpMarketOffer | null>(
+    null
+  );
+  const showAdditionalInfo = useShowAdditionalInfo();
+  const mysteryBoxesCfg = useMemo(
+    () => sanitizeMysteryBoxesConfig(adminConfig?.mysteryBoxes),
+    [adminConfig?.mysteryBoxes]
+  );
   const [premiumConfirmOpen, setPremiumConfirmOpen] = useState(false);
   const [premiumNotice, setPremiumNotice] = useState<{
     text: string;
@@ -435,15 +476,25 @@ export function ShopScreen() {
     }
   };
 
-  const handleBuyWpOffer = (offer: WpMarketOffer) => {
+  const executeBuyWpOffer = (offer: WpMarketOffer) => {
     if (offer.soldOut || (pilot.warPoints ?? 0) < offer.wpCost) return;
     const res = buyWpMarketOffer(offer.id);
     if (res.ok) {
-      const { name } = getWpOfferText(lang, t, offer);
+      const { name } = getWpOfferText(lang, t, offer, mysteryBoxesCfg);
       setNoticeAction('consumables');
       setNoticeText(t('shop.wpBoughtOfferFeedback', { name }));
       setMobileSheet(null);
+      setPendingBoxOffer(null);
     }
+  };
+
+  const handleBuyWpOffer = (offer: WpMarketOffer) => {
+    if (offer.soldOut || (pilot.warPoints ?? 0) < offer.wpCost) return;
+    if (offer.kind === 'mystery_box') {
+      setPendingBoxOffer(offer);
+      return;
+    }
+    executeBuyWpOffer(offer);
   };
 
   const handleRefreshWp = () => {
@@ -589,14 +640,15 @@ export function ShopScreen() {
                   setShopSubTab('buy');
                   setNoticeText(null);
                 }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-2.5 md:px-3 inline-flex items-center justify-center gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   shopSubTab === 'buy'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-300 hover:text-slate-100'
                 }`}
               >
-                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
+                <ShoppingBag className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabBuyShort')}</span>
+                <span className="hidden md:inline truncate">
                   {t('shop.tabBuy', { count: availableShopCount })}
                 </span>
               </button>
@@ -608,14 +660,15 @@ export function ShopScreen() {
                   setShopSubTab('sell');
                   setNoticeText(null);
                 }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-2.5 md:px-3 inline-flex items-center justify-center gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   shopSubTab === 'sell'
                     ? 'bg-amber-500 text-slate-950'
                     : 'text-slate-300 hover:text-slate-100'
                 }`}
               >
-                <Coins className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
+                <Coins className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabSellShort')}</span>
+                <span className="hidden md:inline truncate">
                   {t('shop.tabSell', { count: sellableInventoryCount })}
                 </span>
               </button>
@@ -627,14 +680,15 @@ export function ShopScreen() {
                   setShopSubTab('warpoints');
                   setNoticeText(null);
                 }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-2.5 md:px-3 inline-flex items-center justify-center gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   shopSubTab === 'warpoints'
                     ? 'bg-purple-500 text-white'
                     : 'text-purple-300 hover:text-purple-100'
                 }`}
               >
-                <Award className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">
+                <Award className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabWpOnly')}</span>
+                <span className="hidden md:inline truncate">
                   {t('shop.tabWpShort', { count: availableWpOffersCount })}
                 </span>
               </button>
@@ -647,8 +701,8 @@ export function ShopScreen() {
                   shopSubTab === 'supply' ? 'bg-emerald-500 text-slate-950' : 'text-emerald-300 hover:text-emerald-100'
                 }`}
               >
-                <Package className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">{t('shop.tabSupply')}</span>
+                <Package className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span>{t('shop.tabSupply')}</span>
               </button>
             </div>
           </div>
@@ -706,14 +760,66 @@ export function ShopScreen() {
           </div>
         )}
 
-        {/* Filters for Buy / Sell (Wrapped chips with shared SlotIcon & ClassIcon) */}
-        {(shopSubTab === 'buy' || shopSubTab === 'sell') && (
-          <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3 sm:p-4 space-y-2.5">
-            <div
-              data-testid="shop-slot-tabs"
-              className="flex flex-wrap items-center gap-1.5"
-              role="tablist"
-            >
+        {/* Filters for Buy / Sell */}
+        {(shopSubTab === 'buy' || shopSubTab === 'sell') && (() => {
+          const activeFilterParts: string[] = [];
+          if (slotFilter !== 'all') {
+            activeFilterParts.push(getSlotShort(lang, slotFilter));
+          }
+          if (shopSubTab === 'buy' && classFilter !== 'all') {
+            const clsLabel =
+              classFilter === 'usable'
+                ? t('shop.usableNow', {
+                    class: getClassName(lang, activeGear.classId),
+                    level: activeGear.level,
+                  })
+                : classFilter === 'universal'
+                  ? t('shop.universal')
+                  : getClassName(lang, classFilter);
+            activeFilterParts.push(clsLabel);
+          }
+          const activeFilterLabel =
+            activeFilterParts.length > 0
+              ? activeFilterParts.join(' · ')
+              : t('shop.filterDefaultLabel');
+          const hasActiveFilter = activeFilterParts.length > 0;
+
+          return (
+            <>
+              {/* Phone collapsed filter trigger (< md) */}
+              <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+                <button
+                  type="button"
+                  data-testid="shop-filter-open-btn"
+                  onClick={() => setFilterSheetOpen(true)}
+                  className={`min-h-[44px] flex-1 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
+                    hasActiveFilter
+                      ? 'border-amber-400/80 bg-amber-500/15 text-amber-100'
+                      : 'border-slate-700 bg-[#0D131D]/95 text-slate-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Filter className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('shop.filterBtn', { label: activeFilterLabel })}
+                    </span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 opacity-75" />
+                </button>
+                {shopSubTab === 'buy' && (
+                  <span className="text-[11px] font-mono-nums text-slate-400 shrink-0 whitespace-nowrap">
+                    {activeSlotAvail}/{activeSlotTotal}
+                  </span>
+                )}
+              </div>
+
+              {/* Desktop/tablet inline filter rows (md+ unchanged) */}
+              <div className="hidden md:block rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3 sm:p-4 space-y-2.5">
+                <div
+                  data-testid="shop-slot-tabs"
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="tablist"
+                >
               <button
                 type="button"
                 data-testid="shop-slot-tab-all"
@@ -849,8 +955,10 @@ export function ShopScreen() {
                 </span>
               </div>
             )}
-          </div>
-        )}
+              </div>
+            </>
+          );
+        })()}
 
         {shopSubTab === 'supply' && (
           <SupplyShopPanel onNotice={(msg) => { setNoticeAction('none'); setNoticeText(msg); }} />
@@ -1105,7 +1213,12 @@ export function ShopScreen() {
                   {/* Mobile Rotating WP List (< md) */}
                   <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#080C14] overflow-hidden">
                     {wpMarketOffers.map((offer) => {
-                      const { name } = getWpOfferText(lang, t, offer);
+                      const { name } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
                       const isSoldOut = Boolean(offer.soldOut);
                       const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
                       return (
@@ -1193,7 +1306,12 @@ export function ShopScreen() {
                   {/* Desktop Rotating WP Grid (>= md) */}
                   <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3">
                     {wpMarketOffers.map((offer) => {
-                      const { name, desc } = getWpOfferText(lang, t, offer);
+                      const { name, desc, avgValueWp } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
                       const isSoldOut = Boolean(offer.soldOut);
                       const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
                       const rarityStyle =
@@ -1280,6 +1398,31 @@ export function ShopScreen() {
                             <p className="text-xs text-slate-400 leading-relaxed">
                               {desc}
                             </p>
+                            {offer.kind === 'mystery_box' && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums">
+                                <span
+                                  data-testid={`wp-box-stock-${offer.id}`}
+                                  className="text-slate-300"
+                                >
+                                  {t('shop.wp.boxStock', {
+                                    stock: Math.max(0, offer.stock ?? 0),
+                                  })}
+                                </span>
+                                {showAdditionalInfo &&
+                                  typeof avgValueWp === 'number' && (
+                                    <span
+                                      data-testid={`wp-box-avg-${offer.id}`}
+                                      className="text-amber-300"
+                                    >
+                                      {t('shop.wp.boxAvgValue', {
+                                        val: avgValueWp.toLocaleString(
+                                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                                        ),
+                                      })}
+                                    </span>
+                                  )}
+                              </div>
+                            )}
                           </div>
 
                           <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
@@ -2161,7 +2304,7 @@ export function ShopScreen() {
               : mobileSheet?.kind === 'sell' && activeSellItem
               ? getItemInstanceName(lang, activeSellItem, true)
               : activeWpOffer
-              ? getWpOfferText(lang, t, activeWpOffer).name
+              ? getWpOfferText(lang, t, activeWpOffer, mysteryBoxesCfg).name
               : activeWpCard
               ? getSkillName(lang, activeWpCard.skillId)
               : ''
@@ -2393,7 +2536,12 @@ export function ShopScreen() {
             activeWpOffer &&
             (() => {
               const offer = activeWpOffer;
-              const { desc } = getWpOfferText(lang, t, offer);
+              const { desc, avgValueWp } = getWpOfferText(
+                lang,
+                t,
+                offer,
+                mysteryBoxesCfg
+              );
               const isSoldOut = Boolean(offer.soldOut);
               const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
               return (
@@ -2406,6 +2554,24 @@ export function ShopScreen() {
                   <p className="text-sm text-slate-300 leading-relaxed">
                     {desc}
                   </p>
+                  {offer.kind === 'mystery_box' && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums">
+                      <span className="text-slate-300">
+                        {t('shop.wp.boxStock', {
+                          stock: Math.max(0, offer.stock ?? 0),
+                        })}
+                      </span>
+                      {showAdditionalInfo && typeof avgValueWp === 'number' && (
+                        <span className="text-amber-300">
+                          {t('shop.wp.boxAvgValue', {
+                            val: avgValueWp.toLocaleString(
+                              lang === 'vi' ? 'vi-VN' : 'en-US'
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={isSoldOut || !canAffordWp}
@@ -2522,6 +2688,174 @@ export function ShopScreen() {
               cr: formatThousands(premiumStockView.priceCr),
             })}
           </p>
+        </BottomSheet>
+
+        <BottomSheet
+          open={pendingBoxOffer !== null}
+          onClose={() => setPendingBoxOffer(null)}
+          title={t('shop.wp.boxBuyConfirmTitle')}
+          footer={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                data-testid="shop-wp-box-confirm-cancel"
+                onClick={() => setPendingBoxOffer(null)}
+                className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+              >
+                {t('rookieBoost.btnCancel')}
+              </button>
+              <button
+                type="button"
+                data-testid="shop-wp-box-confirm-ok"
+                onClick={() => {
+                  if (pendingBoxOffer) executeBuyWpOffer(pendingBoxOffer);
+                }}
+                className="min-h-[44px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+              >
+                {t('rookieBoost.btnConfirm')}
+              </button>
+            </div>
+          }
+        >
+          {pendingBoxOffer && (
+            <p className="text-sm text-slate-200 leading-relaxed break-words">
+              {t('shop.wp.boxBuyConfirmBody', {
+                name: getWpOfferText(lang, t, pendingBoxOffer, mysteryBoxesCfg)
+                  .name,
+                cost: pendingBoxOffer.wpCost.toLocaleString(
+                  lang === 'vi' ? 'vi-VN' : 'en-US'
+                ),
+              })}
+            </p>
+          )}
+        </BottomSheet>
+
+        {/* Phone Shop Filter BottomSheet (< md) */}
+        <BottomSheet
+          open={filterSheetOpen && (shopSubTab === 'buy' || shopSubTab === 'sell')}
+          onClose={() => setFilterSheetOpen(false)}
+          title={t('shop.filterSheetTitle')}
+          testId="shop-filter-sheet"
+          footer={
+            <button
+              type="button"
+              data-testid="shop-filter-done-btn"
+              onClick={() => setFilterSheetOpen(false)}
+              className="w-full min-h-[44px] rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
+            >
+              {t('shop.filterDone')}
+            </button>
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                {t('shop.filterSlotGroup')}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  data-testid="shop-filter-slot-all"
+                  onClick={() => setSlotFilter('all')}
+                  className={`min-h-[44px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                    slotFilter === 'all'
+                      ? 'bg-slate-800 border-amber-400/80 text-slate-50'
+                      : 'bg-slate-900/70 border-slate-800 text-slate-300'
+                  }`}
+                >
+                  <SlotIcon slot="all" className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('shop.allSlots')}</span>
+                </button>
+                {ITEM_SLOTS.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    data-testid={`shop-filter-slot-${slot}`}
+                    onClick={() => setSlotFilter(slot)}
+                    className={`min-h-[44px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                      slotFilter === slot
+                        ? 'bg-slate-800 border-amber-400/80 text-slate-50'
+                        : 'bg-slate-900/70 border-slate-800 text-slate-300'
+                    }`}
+                  >
+                    <SlotIcon slot={slot} className="w-3.5 h-3.5 shrink-0" />
+                    <span>{getSlotShort(lang, slot)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {shopSubTab === 'buy' && (
+              <div className="space-y-2 pt-2 border-t border-slate-800/80">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  {t('shop.filterClassGroup')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      {
+                        id: 'all',
+                        label: t('common.allClasses'),
+                        icon: <ClassIcon classId="all" className="w-3.5 h-3.5 shrink-0" />,
+                      },
+                      {
+                        id: 'usable',
+                        label: t('shop.usableNow', {
+                          class: getClassName(lang, activeGear.classId),
+                          level: activeGear.level,
+                        }),
+                        icon: (
+                          <ClassIcon
+                            classId={activeGear.classId}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      },
+                      {
+                        id: 'universal',
+                        label: t('shop.universal'),
+                        icon: (
+                          <ClassIcon
+                            classId="general"
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      },
+                      ...MECH_CLASS_LIST.map((c) => ({
+                        id: c.id as ClassFilter,
+                        label: getClassName(lang, c.id),
+                        icon: (
+                          <ClassIcon
+                            classId={c.id}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      })),
+                    ] as Array<{
+                      id: ClassFilter;
+                      label: string;
+                      icon: ReactNode;
+                    }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`shop-filter-class-${opt.id}`}
+                      onClick={() => setClassFilter(opt.id)}
+                      className={`min-h-[44px] px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                        classFilter === opt.id
+                          ? 'bg-slate-800 border-sky-400/80 text-slate-50'
+                          : 'bg-slate-900/70 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {opt.icon}
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </BottomSheet>
       </div>
     </div>

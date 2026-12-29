@@ -2189,3 +2189,557 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/__tests__/takeoverBr8.test.tsx — CMD-TABS-1 checked `command-section-toggle-log` label
 - src/components/__tests__/foe2.test.tsx — CMD-TABS-1 clicked `command-tab-military` and toggled `intel`
 - src/components/__tests__/warehouseViewW1b1.test.tsx — CMD-TABS-1 matched mobile grid column count to visible items
+
+- src/types/game.ts — P2-1a added optional Buildings v2 fields, `BaseLifeBuildingRulesConfig`, build NM/WP fields, and `coreBuildingsV2Applied`
+- src/data/baseBuildings.ts — P2-1a added `cho`/`trung_tam_chi_huy`, formula helpers, `getBuildingDisplayName`, and `migrateBuildingsCatalogV2`
+- src/engine/baseEffects.ts — P2-1a registered active keys (`siegeShieldMaxPct`, `siegeHpPlus`, `managerSeatsPlus`, `buildQueuePlus`) and building-native keys
+- src/engine/baseModifiers.ts — P2-1a routed building effect rows through generic `sumEffectRows` and exposed `mods.later`
+- src/engine/baseSiege.ts — P2-1a applied `siegeShieldMaxPct` and `siegeHpPlus` after type/level/MK in `getBaseSiegeMax`
+- src/engine/managers.ts — P2-1a added `floor(managerSeatsPlus)` via `getBaseExtraManagerSeats` in `getBaseManagerSeats`
+- src/engine/enemyFaction.ts — P2-1a wired `getBaseExtraManagerSeats` into `getHostileBaseManagerSeats`
+- src/engine/baseLifeConfig.ts — P2-1a added `buildingRules` defaults/sanitizer (`bacTimeMult`, `byType`) and `buildingsV2Applied` migration
+- src/engine/baseBuildingsEngine.ts — P2-1a added 3 core no-slot buildings, `buildQueuePlus` crews, bậc time/NM/WP costs, and extra `canBuild` fields
+- src/engine/baseLife.ts — P2-1a initialized 3 core Lv1 buildings on every base, sanitized NM/WP fields, and kept 10% floor in `advanceBaseSupply`
+- src/engine/baseEconomy.ts — P2-1a fell back to `def.costL1` in `computeBaseMonthlyUpkeep` when `costByLevel[0]` is absent
+- src/engine/baseGovernment.ts — P2-1a passed `nationWp`/NM stock to `canBuild` in auto-build paths so unaffordable builds are skipped
+- src/engine/migration.ts — P2-1a added once-only `coreBuildingsV2Applied` migration keeping `CURRENT_SAVE_VERSION = 16`
+- src/components/base/BaseBuildingsTab.tsx — P2-1a mapped `not_enough_nm` and `not_enough_wp` refusal texts
+- src/i18n/vi.ts — P2-1a added `baseScreen.buildings.reasonNm` and `reasonWp` Vietnamese strings
+- src/i18n/en.ts — P2-1a added `baseScreen.buildings.reasonNm` and `reasonWp` English strings
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-1a new 5-test suite covering formula scaling, core buildings, crews/capital time, bậc NM/WP, and siege shield bonus
+- src/components/__tests__/cmd1b.test.tsx — P2-1a ITEM 0 updated test expectations to match current copy/sections
+- src/components/__tests__/cmd2.test.tsx — P2-1a ITEM 0 updated test expectations to match current nation tab
+- src/components/__tests__/cmd3.test.tsx — P2-1a ITEM 0 updated test expectations to match current policy/economy labels
+- src/engine/__tests__/autoBuild1a.test.ts — P2-1a updated `NO_SLOT_BUILDING_IDS` assertion for 3 core buildings
+- src/engine/__tests__/baseTypesBr3a.test.ts — P2-1a supplied `fundWp` for L3->L4 bậc step test
+
+- src/types/game.ts — P2-1b added optional `tramVanTaiV2Applied`, `BuildingEffectFormula.cap`, `BaseLifeBuildingDef` (`uniqueFaction`, `deployOnly`, `skillIds`, descriptions, `namesByBacEn`), `nmStorageCapPlus`, `autoBuildSkipInactive`, `buildingsCatalogV2Applied`
+- src/data/baseBuildings.ts — P2-1b added 38 new catalog rows, `kho_tiep_te` `nmStorageCapPlus`, `cap` formula support, `SUB_PREBUILT_BUILDING_IDS`, and once-only `buildingsCatalogV2Applied` injection
+- src/engine/baseEffects.ts — P2-1b registered 15 new `'later'` building effect keys in `EFFECT_KEYS`
+- src/engine/baseLifeConfig.ts — P2-1b defaulted/sanitized `buildings.autoBuildSkipInactive: true` and `buildingsCatalogV2Applied`
+- src/engine/baseBuildingsEngine.ts — P2-1b added `'faction_only' | 'deploy_only'`, `sub` no-slot rule, `ensureTramVanTaiOnLife`, and `isBuildingAllEffectsInactive`
+- src/engine/baseGovernment.ts — P2-1b skipped inactive/wrong-faction candidates in `pickNextBuild` and passed `faction` to `canBuild`
+- src/engine/baseLife.ts — P2-1b ensured `tram_van_tai` Lv1 in `initBaseLife` and set `tramVanTaiV2Applied: true`
+- src/engine/migration.ts — P2-1b added once-only `tramVanTaiV2Applied` migration keeping `CURRENT_SAVE_VERSION = 16`
+- src/engine/tradeRoutes.ts — P2-1b counted `tram_thuong_mai` bậc inside `getTradeNodeLevel`
+- src/components/base/BaseBuildingsTab.tsx — P2-1b mapped `faction_only` and `deploy_only` refusal texts
+- src/i18n/vi.ts — P2-1b added Vietnamese names, `namesByBac` entries, and `reasonFactionOnly`/`reasonDeployOnly`
+- src/i18n/en.ts — P2-1b added English names, `namesByBac` entries, and `reasonFactionOnly`/`reasonDeployOnly`
+- docs/design/WORLD-LIFE.md — P2-1b appended PHẦN 2 catalog table (38 new rows)
+- src/engine/__tests__/buildingsCatalogP21b.test.ts — P2-1b new 4-test suite for catalog integrity, bậc name, `faction_only`, and `autoBuildSkipInactive`
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-1b updated `kho_tiep_te` L4 assertion for `nmStorageCapPlus`
+- src/engine/nanoMaterial.ts — P2-2 new NM engine: storage cap, monthly mining/industry output with overflow auto-sell, battle loot helper, Chợ `exchangeAtMarket`, nearest-stock warehouse sharing, and `recordNmMonthDelta`
+- src/types/game.ts — P2-2 added `BaseLifeNanoConfig`, `BaseLifeLastNmMonth`, `nmOutputPct` on trait/baseType effects, `'market_fee'` ledger kind, optional `BattleFundSummary.nm`
+- src/engine/baseLifeConfig.ts — P2-2 added `NANO_MAX_STORAGE` (`1e12`), `DEFAULT_BASE_LIFE_NANO`, `sanitizeBaseLifeNanoConfig`, wired `nano` in `baseLife` config
+- src/engine/baseLife.ts — P2-2 raised `nmStock` sanitizer clamp to `1e12` and sanitized optional `lastNmMonth`
+- src/engine/baseEffects.ts — P2-2 promoted `nmPerMonth`, `nmIndustryPerMonth`, `nmOutputPct`, `nmStorageCapPlus`, `shareSpeedPct` to `'active'`
+- src/data/baseTraits.ts — P2-2 added `nmOutputPct: 50` to `mo_quang_giau` (`Mỏ quặng giàu`) and preserved default on old configs
+- src/engine/baseTypes.ts — P2-2 added `nmOutputPct: 50` passive to `mining_station` and preserved default on old configs
+- src/engine/baseModifiers.ts — P2-2 aggregated trait + `mining_station` passive `nmOutputPct` additively in `extra.nmOutputPct`
+- src/engine/baseBuildingsEngine.ts — P2-2 switched `hasNmSystem` to `baseLife.nano.enabled`, deducted/refunded `nmStock` treating missing as 0, recorded `lastNmMonth.spent`
+- src/engine/nationInbox.ts — P2-2 added `'market_fee'` to `VALID_LEDGER_KINDS`
+- src/engine/battleFund.ts — P2-2 added NM battle loot (`enemyLevels`) with overflow auto-sell, `lastNmMonth.loot`, and `summary.nm` in both `applyBattleFund` and `applyEnemyBattleFund`
+- src/store/useGameStore.ts — P2-2 passed defeated unit levels (`enemyLevels`) into `applyBattleFund` and `applyEnemyBattleFund`
+- src/engine/autoMissions.ts — P2-2 passed auto-mission `enemyLevels` into `applyBattleFund`
+- src/engine/baseClashes.ts — P2-2 passed raided defender levels into `applyEnemyBattleFund`
+- src/engine/mapWorld.ts — P2-2 invoked `applyMonthlyNanoMaterial` on month tick and appended monthly sharing news
+- src/utils/worldNewsFormat.ts — P2-2 formatted monthly `nm_share` warehouse sharing news for both factions
+- src/i18n/vi.ts — P2-2 added `worldNews.nm_share`, `worldNews.nm_share_hostile`, and `command.fund.kind.market_fee`
+- src/i18n/en.ts — P2-2 added `worldNews.nm_share`, `worldNews.nm_share_hostile`, and `command.fund.kind.market_fee`
+- docs/design/WORLD-LIFE.md — P2-2 appended PHẦN 2 — P2-2 Vật liệu nano (NM) rules and defaults
+- src/engine/__tests__/nanoMaterialP22.test.ts — P2-2 new 5-test suite covering mining x2.0, overflow auto-sell, battle loot, Chợ exchange, and 2-hop nearest warehouse sharing
+- src/engine/baseJobs.ts — P2-3 new jobs/tax/welfare/purchase-tax/nation-interest engine (`computeBuildingJobAllocations`, `getBaseJobsView`, `getBuildingStaffing`, `getBaseStaffingRatio`, `setBaseTax`, `setBaseTaxAuto`, `stepBaseAutoTaxForMonth`, `setBaseWelfare`, `computeWelfareEffect`, `computeWelfareCost`, `applyMonthlyBaseJobsTick`, `applyPurchaseTax`, `applyMonthlyNationInterest`)
+- src/types/game.ts — P2-3 added `BaseLifeJobsConfig`, `BaseLifeLastJobsMonth`, optional `BaseLifeState` jobs/tax/welfare fields, `'purchase_tax'|'interest'|'welfare'` ledger kinds, `minStaffPct`, `welfarePolicyApplied`
+- src/engine/baseLifeConfig.ts — P2-3 added `ALL_JOB_GROUPS`, `DEFAULT_BASE_LIFE_JOBS`, `cloneBaseLifeJobsConfig`, `sanitizeBaseLifeJobsConfig`, wired `jobs` block into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-3 promoted `marketTaxPct`, `taxOutputPct`, `nationInterestPct`, `industryOutputPct`, `groupOutputPct.*` to `'active'` and registered `welfareNationPayPct`/`welfareCancelPct`
+- src/engine/nationConfig.ts — P2-3 added domestic policy `an_sinh_xa_hoi` (`welfareNationPayPct: 50`, `welfareCancelPct: 100`) and one-time save migration injection
+- src/engine/nationInbox.ts — P2-3 added `'purchase_tax'`, `'interest'`, `'welfare'` to `VALID_LEDGER_KINDS` and daily merge for `'purchase_tax'`
+- src/engine/baseModifiers.ts — P2-3 wired per-building job staffing (`ratio` scaling and stopped-building effect filtering keeping housing/defence)
+- src/engine/baseBuildingsEngine.ts — P2-3 switched `getStaffUsage` to jobs system when `baseLife.jobs.enabled` is true
+- src/engine/baseEconomy.ts — P2-3 switched `getBasePeopleUsed` to jobs filled+crew, added `taxIncome` before split for allied & hostile, wired `base_purchase` tax on recruit/support/supply
+- src/engine/nanoMaterial.ts — P2-3 wired default `hooks.staffing` to `getBaseStaffingRatio`
+- src/engine/baseLife.ts — P2-3 sanitized optional `tax`, `taxAuto`, `welfareLevelPct`, `welfareManual`, `lastJobsMonth` in `sanitizeBaseLifeState` (save version stays 16)
+- src/engine/mapWorld.ts — P2-3 invoked `applyMonthlyBaseJobsTick` and `applyMonthlyNationInterest` on month tick for both factions
+- src/store/useGameStore.ts — P2-3 wired `applyPurchaseTax('commander_shop')` across all 8 chỉ huy CR shop purchase points
+- src/i18n/vi.ts — P2-3 added ledger kinds (`purchase_tax`, `interest`, `welfare`), warnings (`Thiếu nhân lực`, `Thuế rất nặng`), and 7 job group names
+- src/i18n/en.ts — P2-3 added ledger kinds (`purchase_tax`, `interest`, `welfare`), warnings (`Understaffed`, `Very heavy tax`), and 7 job group names
+- docs/design/WORLD-LIFE.md — P2-3 appended PHẦN 2 — P2-3 jobs, taxes, social welfare, purchase tax, and nation interest rules
+- src/engine/__tests__/baseJobsP23.test.ts — P2-3 new 5-test suite covering unemployment 12.5%, 30% min-staff & stopped building, 750 CR tax before split, manual 80% warn vs auto <=30%, and 200% welfare + An sinh xã hội
+
+- src/components/PrestageDialog.tsx — P2-4 ITEM 0 pinned title/footer with single `prestage-scroll-body` (PC & phone) and `[Min][-][input]/M[+][Max][Mặc định]` escort controls using `planBattleForceCommit` real M cap and posted+escort count
+- src/engine/residentMood.ts — P2-4 new resident mood & loyalty engine (`getHappinessView`, `stepBaseHappiness`, `getMoodOutputMult`, `getNationHappiness`, `ensureBaseSettledInitialized`, `applyPopulationDeltasToSettled`, `getLoyaltyPct`, `applyYearlySettlementPass`, `applyCaptureResidentUnrest`)
+- src/types/game.ts — P2-4 added `BaseLifeMoodBandTerms`, `BaseLifeMoodConfig`, optional `BaseLifeState` fields (`happiness`, `settled`, `cohorts`, `unrest`, `settledV1Applied`), and `'residents'` in `WorldNewsKind`
+- src/engine/baseLifeConfig.ts — P2-4 added `DEFAULT_BASE_LIFE_MOOD_CONFIG`, `sanitizeBaseLifeMoodConfig`, and wired `mood` block into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-4 promoted `happinessPlus` and `loyaltyPlus` to `'active'`
+- src/engine/baseJobs.ts — P2-4 wired real base happiness and `70%/125%` mood `outputMult` defaults into `getBaseJobsView` and `applyMonthlyBaseJobsTick`
+- src/engine/nanoMaterial.ts — P2-4 wired default `outputMult` hook to `getMoodOutputMult`
+- src/engine/baseLife.ts — P2-4 added `'residents'` to `VALID_NEWS_KINDS`, sanitized optional mood/settled fields, wired migration hooks (`attractionPct`, `pushUnhappy`, `pushPop`) in `computePopulationStep`, and daily settled/happiness updates in `runLifeUpdate`
+- src/engine/mapWorld.ts — P2-4 invoked `applyYearlySettlementPass` at each world-year start with `'residents'` world news
+- src/engine/baseCapture.ts — P2-4 wired `applyCaptureResidentUnrest` after takeover pop losses in `applyBaseOwnerChange`
+- src/utils/newsKindStyle.ts — P2-4 added `'residents'` style in `NEWS_KIND_STYLES`
+- src/utils/worldNewsFormat.ts — P2-4 added `'residents'` formatting for per-base and yearly nation settlement lines
+- src/i18n/vi.ts — P2-4 added `prestage.escortJoinMin/Max/Input/CapNote` and `worldNews.residents_base_settle/nation_settle`
+- src/i18n/en.ts — P2-4 added `prestage.escortJoinMin/Max/Input/CapNote` and `worldNews.residents_base_settle/nation_settle`
+- docs/design/WORLD-LIFE.md — P2-4 appended PHẦN 2 — P2-4 resident mood, strike/enthusiasm, settled cohorts, yearly pass, and capture unrest rules
+- src/engine/__tests__/buildingsV2P21a.test.ts — P2-4 ITEM 0(c) updated 2 stale expectations (`marketTaxPct` active, `nmStock: 4000` for active nano)
+- src/components/__tests__/prestageDialogP24.test.tsx — P2-4 ITEM 0 new 3-test suite for pinned footer/single scroll, clamping over M + cap note, and posted+escort count/Max
+- src/engine/__tests__/residentMoodP24.test.ts — P2-4 new 5-test suite for happiness drift, strike 70%/enthusiasm 125% + mood OFF pop identity, nation weighted average, settled 0.5x leaving, and yearly pass + capture unrest
+
+- src/types/game.ts — P2-5 added `AutoMissionsConfig.baseLeadGear`, `BaseLifeMigration2Config`, `BaseRefugeePolicyState`, `ResidentTransitEntry`, `PilotResidentsState`, optional `PilotAccount.residents`, `BaseLifePopMonthCounters.{refugeesIn,refugeesRefused,movedOut,movedIn}`, and `BaseTypePassiveEffects.{refugeeIntakePct,transportSpeedPct}`
+- src/engine/autoMissions.ts — P2-5 added `baseLeadGear` default/sanitizer (`1`), `sliceCommittedGroups()`, and `startAutoMissionRun()` fill order (`baseLead -> VSS Commander GEAR -> other fleets -> base top-up`) + explicit `cmdrPick` clamp
+- src/engine/fleetSupport.ts — P2-5 added `skipCommanderLoans` on `getTotalAvailableHelperGear()` and passed `fleetsCfg` to escort lookup in `reserveCommanderPickForAutoMission()`
+- src/engine/forceCommit.ts — P2-5 included escorts in `planBattleForceCommit()` `hasCmdrPick` path and added optional `cmdrPick` param to `getForceCommitView()`
+- src/components/admin/CommanderFleetsAdminBlock.tsx — P2-5 added `admin-auto-missions-base-lead-gear` field with live example inside collapsed `nation-cmdr-fleets` AdminSection
+- src/components/MapView.tsx — P2-5 rendered commander pick row (`[Min][-][input]/M[+][Max][Mặc định]`) + `Căn cứ X · Hạm Y` breakdown on every base mission option (`>= 44px` touch targets, no 360px overflow)
+- src/components/__tests__/autoMissionCmdrP25.test.tsx — P2-5 ITEM 0 new 4-test suite covering 1+7 fill + reward share, 4-ready base top-up, typed `cmdrPick` 2, and every mission option rendering the row
+- src/engine/residentMigration.ts — P2-5 new pure engine for free resident movement, war/living leaver routing, hub-sped transit queue, outside refugees, auto/manual refugee policy (`nhan_dao`/`can_bang`/`dong_cua`), faction reputation, and monthly refused/left-map news
+- src/engine/baseLifeConfig.ts — P2-5 added `DEFAULT_BASE_LIFE_MIGRATION2_CONFIG` and `sanitizeBaseLifeMigration2Config()` wired into `BaseLifeConfig`
+- src/engine/baseEffects.ts — P2-5 promoted `transportSpeedPct` and `refugeeIntakePct` to `'active'`
+- src/engine/baseTypes.ts — P2-5 added `refugeeIntakePct: 50` to `habitat_station` passive effects and whitelisted `refugeeIntakePct`/`transportSpeedPct`
+- src/engine/baseModifiers.ts — P2-5 forwarded `refugeeIntakePct` and `transportSpeedPct` passive effects into `BaseModifiers.extra`
+- src/engine/frontline.ts — P2-5 exported BFS `getHopsMapFrom()` and `getHopDistance()` helpers
+- src/engine/migration.ts — P2-5 preserved and sanitized optional `PilotAccount.residents` in pilot rebuild (`CURRENT_SAVE_VERSION` stays 16)
+- src/engine/baseJobs.ts — P2-5 exported `estimateBaseMonthlyUpkeep()` for monthly refugee policy auto evaluation
+- src/engine/residentMood.ts — P2-5 applied `life.refugeePolicy.loyaltyDelta` (while `loyaltyMonthsLeft > 0`) inside `getLoyaltyPct()`
+- src/engine/baseLife.ts — P2-5 removed immigration gate, added unemployment pull/jobs push and war vs living split in `computePopulationStep()`, wired transit routing/outside refugees/arrivals in `runLifeUpdate()`, and aggregated `refugeesIn`/`refugeesRefused`/`movedOut`/`movedIn` in `applyMonthlyPopReportRollover()`
+- src/engine/mapWorld.ts — P2-5 invoked `runMonthlyRefugeePolicyTick()` before monthly pop rollover in `advanceCampaignMonth()` and appended refused/left-map news
+- src/store/useGameStore.ts — P2-5 added `setRefugeePolicy()` and `setRefugeePolicyAuto()` store actions
+- src/utils/worldNewsFormat.ts — P2-5 appended `tị nạn +R · chuyển đi M` suffix on `pop_monthly_report` and formatted `residents` `refugees_lost` news
+- src/i18n/vi.ts — P2-5 added `admin.cmdrFleets.baseLeadGear*`, `battle.cmdrOption*`, `worldNews.pop_monthly_report_migration_suffix`, and `worldNews.residents_refugees_lost*`
+- src/i18n/en.ts — P2-5 added `admin.cmdrFleets.baseLeadGear*`, `battle.cmdrOption*`, `worldNews.pop_monthly_report_migration_suffix`, and `worldNews.residents_refugees_lost*`
+- docs/design/WORLD-LIFE.md — P2-5 appended `PHẦN 2 — P2-5` rules & defaults summary
+- src/engine/__tests__/residentMigrationP25.test.ts — P2-5 new 5-test suite covering 20% unemployment pull + OFF parity, unemployed migration + capital preference, war leaver 90/10 split to neutral, `dong_cua`/`nhan_dao` refusal & ±1 reputation/loyalty, and Hub `transportSpeedPct` transit days + `cohorts[0]` arrival
+
+- src/types/game.ts — P2-6a added `BaseRefugeeCampState`, `BaseLifeCampFeedTier`, `BaseLifeSocialFundConfig`, `BaseLifeCampConfig`, optional `BaseLifeConfig.camp`, and optional `BaseLifeState.{camp,socialFund,socialFundPool,socialFundPoolYear,campSharePct,campShareManual}`
+- src/engine/baseLifeConfig.ts — P2-6a added `DEFAULT_BASE_LIFE_CAMP_CONFIG` and `sanitizeBaseLifeCampConfig()` wired into `DEFAULT_BASE_LIFE_CONFIG`/`cloneBaseLifeConfig`/`sanitizeBaseLifeConfig`
+- src/engine/baseEffects.ts — P2-6a promoted `campCapacityPct` from `'later'` to `'active'`
+- src/engine/refugeeCamp.ts — P2-6a new pure engine for `trai_tam_cu` capacity/deploy/daily feed split/occupancy10/housing drain/close, `Quỹ xã hội hóa` yearly pool & monthly inflow (`getDonationEventMult`), `setCampShare`/`transferSocialToBaseFund`, frontline/interior auto-upgrade, and monthly relief via subsidy path
+- src/engine/residentMigration.ts — P2-6a wired real `getBaseFreeCampRoom()` capacity and auto-deployed `trai_tam_cu` Lv1 on refugee overflow (`nhan_dao`/`can_bang`) + unpaid deploy cost relief routing in `processResidentTransitArrivals()`
+- src/engine/residentMood.ts — P2-6a applied `getCampEffectsForBase().happinessTerm` in `getHappinessView()` (`campTerm`) and included camp pop in `getNationHappiness()` when `camp.enabled`
+- src/engine/baseLife.ts — P2-6a sanitized new camp/socialFund fields in `sanitizeBaseLifeState()` (used by `migration.ts`), added `supplyDecayMult` to `computeSupplyStep()`, and wired daily camp step + post-arrival auto-upgrade/relief into `runLifeUpdate()`
+- src/engine/nationInbox.ts — P2-6a handled `payload.campRelief === true` in `applySubsidyInboxHandler()` so camp relief credits `life.fund` without upkeep deficit or desertion
+- src/engine/baseEconomy.ts — P2-6a added government automatic draw from `life.socialFund` when `life.fund < upkeep` (with `social_transfer` log) in `applyMonthlyBaseEconomy()` and `applyMonthlyEnemyEconomy()`
+- src/engine/mapWorld.ts — P2-6a invoked `applyMonthlySocialFundTick()` inside `advanceCampaignMonth()`
+- src/store/useGameStore.ts — P2-6a added `setCampShare(sectorId, pct)` and `transferSocialToBaseFund(sectorId, amount)` store actions
+- src/utils/worldNewsFormat.ts — P2-6a formatted `residents` `camp_closed` and `social_transfer` (commander/government) news entries
+- src/i18n/vi.ts — P2-6a added `worldNews.residents_camp_closed`, `worldNews.residents_social_transfer_commander`, `worldNews.residents_social_transfer_gov`
+- src/i18n/en.ts — P2-6a added `worldNews.residents_camp_closed`, `worldNews.residents_social_transfer_commander`, `worldNews.residents_social_transfer_gov`
+- docs/design/WORLD-LIFE.md — P2-6a appended `PHẦN 2 — P2-6a` refugee camp, feeding tiers, social fund, auto-upgrade, and relief summary
+- src/engine/__tests__/refugeeCampP26a.test.ts — P2-6a new 5-test suite covering overflow deploy + `camp.enabled` false parity, 50% occupancy penalties, 287 CR/day marginal feed split, 1.100 CR social fund inflow & pool drain, and frontline vs interior 55% auto-upgrade
+
+- src/components/MapView.tsx — P2-6b ITEM 0 split Commander fleet row into two separate lines (`map-option-escort-live-manual-*`, `map-option-escort-live-auto-*`) with explicit manual/auto 0-fleet reasons (`map-option-escort-auto-reason-*`) and 360px wrapping
+- src/components/__tests__/autoMissionCmdrP25.test.tsx — P2-6b ITEM 0 updated case-insensitive assertions for the updated `"Đánh tay: căn cứ ... · hạm ..."` wording
+- src/components/__tests__/cmdrRowP26b.test.tsx — P2-6b ITEM 0 new test verifying both lines and the commander-elsewhere reason with both base names
+- src/types/game.ts — P2-6b added `BaseLifeTransportConfig`, `BaseLifeRelocationConfig`, `BaseBusyTransportFleet`, `RelocationOrder*`, `ResidentsLog*`, and optional fields on `BaseLifeConfig`, `BaseLifeState`, `ResidentTransitEntry`, `PilotResidentsState`
+- src/engine/baseEffects.ts — P2-6b promoted `transportFleets` from `'later'` to `'active'`
+- src/engine/baseLifeConfig.ts — P2-6b added `DEFAULT_BASE_LIFE_TRANSPORT_CONFIG`, `sanitizeBaseLifeTransportConfig()`, `DEFAULT_BASE_LIFE_RELOCATION_CONFIG`, `sanitizeBaseLifeRelocationConfig()`
+- src/engine/transportFleets.ts — P2-6b new pure engine for per-base transport fleet capacity (normal, logistics x2, capital, Hub/logistics center), crewed active fleets (`Thiếu thủy thủ`), `busyFleets` reserve/release/prune, and workforce crew hook
+- src/engine/baseJobs.ts — P2-6b wired `computeTransportCrewsForBaseJobs()` default for `hooks.transportCrews` when base has explicit transport buildings
+- src/engine/relocation.ts — P2-6b new pure engine for relocation orders (`computeRoute` own bases, flight-leg pirate/danger penalties, camp-first daily movers + consent, cost, transit `'relocate'`), fleet lending (`requestFleetLoan`), smart relay `A -> D -> E` (`planRelocationRoute` + shared `planSupplyShipmentRoute`), Bộ An dân auto (`runMinistryAutoRelocation`), and `pilot.residents.log` (last 100)
+- src/engine/residentMigration.ts — P2-6b preserved `orders`/`ministryAuto`/`log` and relay transit fields (`relayFinalTo`/`relayNextDays`/`relayOrderId`), forwarded leg-2 relay arrivals, and logged `'relocate'` arrivals
+- src/engine/baseLife.ts — P2-6b sanitized `busyFleets` in `sanitizeBaseLifeState()` and wired `runDailyRelocationStep()` + camp-opening `runMinistryAutoRelocation()` into `runLifeUpdate()`
+- src/engine/mapWorld.ts — P2-6b invoked `runMinistryAutoRelocation()` on month tick in `advanceCampaignMonth()`
+- src/engine/migration.ts — P2-6b preserved and sanitized `residents.{orders,ministryAuto,log}` (cap 100) and relay transit fields (`CURRENT_SAVE_VERSION` stays 16)
+- src/store/useGameStore.ts — P2-6b added `createRelocationOrder`, `cancelRelocationOrder`, `setMinistryAuto`, `requestFleetLoan` actions
+- src/utils/worldNewsFormat.ts — P2-6b formatted `residents` `relocate_ministry` news lines (with optional `qua <D>`)
+- src/i18n/vi.ts — P2-6b updated `battle.cmdrOption*` and added `battle.cmdrOptionAuto*`, `worldNews.residents_relocate_ministry*`
+- src/i18n/en.ts — P2-6b updated `battle.cmdrOption*` and added `battle.cmdrOptionAuto*`, `worldNews.residents_relocate_ministry*`
+- docs/design/WORLD-LIFE.md — P2-6b appended `PHẦN 2 — P2-6b` transport fleets, relocation, lending, relay, Bộ An dân, and log summary
+- src/engine/__tests__/transportRelocationP26b.test.ts — P2-6b new 5-test suite covering fleet counts/no-crew, pirate flight-leg penalties, smart relay + supply planner, consent 76% + switch OFF + log cap 100, and nearest-idle fleet lending
+
+- src/types/game.ts — CMDR-SELF-1 added `CommanderSelfFightConfig`, `FleetSelfFightMode`, `FleetSelfFightConfig`, `FleetSelfFightStats`, optional `AutoMissionRun.selfFleetId`, `CommanderFleetsConfig.selfFight`, and `Fleet.{selfFight,selfStats,lastSelfPatrolDay}`
+- src/engine/fleets.ts — CMDR-SELF-1 added `DEFAULT_COMMANDER_SELF_FIGHT_CONFIG`, `sanitizeCommanderSelfFightConfig()`, `sanitizeFleetSelfFightConfig()`, `sanitizeFleetSelfFightStats()`, `getFleetSelfRunReservedGear()`, and `includeSelfRuns` on `getCommanderPickOptions()`/`getEscortFleetsForBattle()`
+- src/engine/commanderFleets.ts — CMDR-SELF-1 re-exported self-fight config/state helpers & `getFleetSelfRunReservedGear`
+- src/engine/fleetSupport.ts — CMDR-SELF-1 added `skipFleetLog` on `applyCommanderWalletRewardShare()`, `includeSelfRuns: false` on `reserveCommanderPickForAutoMission()`, and `reserveSingleCommanderFleetForAutoMission()`
+- src/engine/fleetSelfFight.ts — CMDR-SELF-1 new pure engine for `setFleetSelfFight()` (mode `'here'|'base'|'commander'` dispatch), `runCommanderSelfFightForDay()` (idle allied base, `>= minReadyPct`, pirate -> mission (no `trinh_sat`) -> patrol, THIS fleet GEAR only), and `cancelSelfRunsForManualBattle()`
+- src/engine/autoMissions.ts — CMDR-SELF-1 sanitized `selfFleetId`, supported `opts.selfFleetId` single-fleet reservation in `startAutoMissionRun()`, wired `runCommanderSelfFightForDay()` into `tickAutoMissionsForDay()`, and recorded `fleet.selfStats` + `"<hạm> tự đánh tại <căn cứ>: ..."` fleetLog line (no daily worldNews) in `finalizeAutoMissionRun()`
+- src/engine/forceCommit.ts — CMDR-SELF-1 counted self-run reserved GEAR of escort & posted commander fleets as available in `planBattleForceCommit()`
+- src/store/useGameStore.ts — CMDR-SELF-1 added `setFleetSelfFight(fleetId, value)` action and called `cancelSelfRunsForManualBattle()` in `launchBattleForSector()` before `createInitialBattleState()`
+- src/i18n/vi.ts — CMDR-SELF-1 added `fleetSupport.selfFightLogWin` and `fleetSupport.selfFightLogLose`
+- src/i18n/en.ts — CMDR-SELF-1 added `fleetSupport.selfFightLogWin` and `fleetSupport.selfFightLogLose`
+- src/engine/__tests__/cmdrSelf1.test.ts — CMDR-SELF-1 new 6-test suite (old-save default + wallet credit delta + log + stats, off/switch-off, <30% ready gate, mode `'commander'` follow, single-fleet GEAR reserve/return, manual launch cancels self run & frees GEAR)
+
+- src/engine/baseProduction.ts — P2-7a new GEAR production engine (`computeGearUnitPrice()`, `computeBaseGearLevel()`, `computeBaseGearUnitPrice()`, `computePlannedGearProduction()`, `getGearSaleMult()`, `registerGearSaleMultHook()`, `formatGearProductionLine()`, `applyMonthlyBaseProduction()` for both factions with Chợ NM buy, nation subsidy, garrison-first fill, `'sell'`/`'send'` surplus)
+- src/engine/baseLifeConfig.ts — P2-7a added `DEFAULT_BASE_LIFE_PRODUCTION_CONFIG` and `sanitizeBaseLifeProductionConfig()` on `baseLife.production`
+- src/engine/nationConfig.ts — P2-7a added `DEFAULT_NATION_GEAR_SUBSIDY_CONFIG` and `sanitizeNationGearSubsidyConfig()` on `nation.gearSubsidy`
+- src/engine/baseEffects.ts — P2-7a activated `gearPerMonth` and `gearLevelPlus` building effects
+- src/engine/nationInbox.ts — P2-7a added `'gear_subsidy'` nation fund ledger kind
+- src/engine/baseLife.ts — P2-7a added optional `lastGearMonth` sanitization in `sanitizeBaseLifeState()` (called by `migration.ts`, save v16 unchanged)
+- src/engine/mapWorld.ts — P2-7a wired `applyMonthlyBaseProduction()` in `advanceCampaignMonth()` after income, upkeep & NM mining
+- src/utils/worldNewsFormat.ts — P2-7a added `gear_production` monthly news formatting
+- src/types/game.ts — P2-7a added `BaseLifeProductionConfig`, `NationGearSubsidyConfig`, `BaseLifeLastGearMonth`, and `'gear_subsidy'` ledger kind
+- src/i18n/vi.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
+- src/i18n/en.ts — P2-7a added `worldNews.gear_production*` and `command.fund.kind.gear_subsidy`
+- src/engine/__tests__/baseProductionP27a.test.ts — P2-7a new 6-test suite (Lv70 pricing + format, Academy level bonus, low fund + NM market buy, 30% nation subsidy + budget cap, garrison-first + sell/send + `lastGearMonth` sanitizer, switch off)
+
+- src/types/game.ts — P2-7b added `BaseAidPriorityLevel`, `BaseLifeAutoBuildAidPriorityConfig`, optional `priority` on `BaseLifeAutoBuildAidConfig`, optional `monthAidLevel`/`aidAskLevel`/`aidWaitSinceDay` on `BaseLifeGovState`, and optional `aidByLevel`/`aidCrByLevel` on `GovMonthlyReportEntry`
+- src/engine/baseLifeConfig.ts — P2-7b added `DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY` and `sanitizeAutoBuildAidPriorityConfig()` wired into `autoBuild.aid.priority`
+- src/engine/baseLife.ts — P2-7b preserved optional `monthAidLevel`, `aidAskLevel`, `aidWaitSinceDay` in `sanitizeBaseLifeGov()` (save v16 unchanged)
+- src/engine/baseGovernment.ts — P2-7b added 4-level building aid classifier (`classifyBaseAidRequests()`), priority queue serving with `phong_thu_chieu_sau` military tie-break & `khan_cap`-only emergency budget in `runBaseGovernment()`, `formatGovAidLine()`, level-aware `getBaseGovLine()` & monthly report, and `priority.enabled === false` legacy branch
+- src/utils/worldNewsFormat.ts — P2-7b added `gov_aid` priority-level formatting and `gov_month` level summary suffix
+- src/i18n/vi.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
+- src/i18n/en.ts — P2-7b added `govAid.level.{khan_cap,cao,binh_thuong,thap}` and `worldNews.building_gov_aid_{line,detail}`
+- src/engine/__tests__/baseAidPriorityP27b.test.ts — P2-7b new 5-test suite (camp 105% -> `khan_cap`, `thap` basic Lv3 gate, priority-order budget exhaustion & wait, 95% housing -> `cao`, `priority.enabled: false` legacy parity)
+
+- src/components/base/MarketExchangeDialog.tsx — P2-9 new market exchange dialog for base NM/CR/WP using `exchangeAtMarket(..., 'chi_huy')` for live preview & confirm via `exchangeBaseMarket`
+- src/components/base/BaseResidentsJobsBlock.tsx — P2-9 split Jobs & Tax table (desktop) / cards (mobile 360px), tax slider 0-100 + `Tự động` reset + `"Thuế rất nặng"` warning + `"Thiếu nhân lực"` stopped buildings
+- src/components/base/BaseResidentsEconomyBlocks.tsx — P2-9 split Refugee policy select + conditional camp line, Social fund balance/transfer block, and Nano stock + `[Đổi ở Chợ]` block
+- src/components/base/BaseResidentsSection.tsx — P2-9 new collapsible "Cư dân" section (`computeResidentsSummary()`, 9 sub-blocks, welfare 0-300%, transport, mood reasons, loyalty, read-only enemy intel mode)
+- src/components/base/BaseScreen.tsx — P2-9 added `'residents'` section (`BaseSection id="residents"`) and summary wired to `computeResidentsSummary()`
+- src/store/useGameStore.ts — P2-9 added thin actions `setBaseTax`, `setBaseTaxAuto`, `setBaseWelfare`, `setBaseWelfareAuto`, and `exchangeBaseMarket` (`'chi_huy'`)
+- src/i18n/vi.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
+- src/i18n/en.ts — P2-9 added `baseScreen.v2.section.residents`, `baseScreen.residents.*`, and `marketExchange.*` keys
+- src/components/__tests__/baseResidentsP29.test.tsx — P2-9 new 5-test suite (summary text, tax slider + auto + heavy warn, refugee select + camp visibility, market preview === engine result, enemy read-only zero controls)
+- src/components/base/BuildingCard.tsx — P2-8 new building card (name by bậc, `Lv x/max · Bậc I..V`, jobs `filled/total` + `"Thiếu nhân lực"`, effects `now → next`, non-zero CR/NM/WP cost, days, `[Xây]`/`[Nâng cấp]`/`[Nâng bậc]`, locked reasons, enemy read-only)
+- src/components/base/BaseBuildingsTab.tsx — P2-8 header (slots, running `n/crews`, base level, MK), 7 category filter chips, `BuildingCard` grid, enemy intel read-only mode, and commander WP shortfall confirm dialog
+- src/engine/baseBuildingsEngine.ts — P2-8 optional `useCommanderWp`/`commanderWp`/`wpShortfall` in `canBuild`/`startBaseBuild` (default false; auto-build never uses it) and 50% refund/cleanup of `buildWpCommanderPaid`
+- src/engine/baseLife.ts — P2-8 preserve optional `buildWpCommanderPaid` in building state sanitizer (save v16 unchanged)
+- src/types/game.ts — P2-8 added optional `buildWpCommanderPaid?: number` on `BaseLifeBuildingState`
+- src/store/useGameStore.ts — P2-8 forwarded optional `{ useCommanderWp?: boolean }` and `wpShortfall`/`requiredMk`/`nmCost`/`wpCost` in `startBuild`
+- src/i18n/vi.ts — P2-8 added building header, category chips, card, WP confirm, enemy intel, and missing `eff.*` labels
+- src/i18n/en.ts — P2-8 added building header, category chips, card, WP confirm, enemy intel, and missing `eff.*` labels
+- src/components/__tests__/baseBuildingsP28.test.tsx — P2-8 new 5-test suite (chip filter, `Nâng bậc` NM/WP, locked reason, commander WP confirm pays shortfall, cancel changes nothing)
+- src/engine/__tests__/autoBuild1a.test.ts — P2-8 ITEM 0 fixed stale test 4 (include lent `fleetGroups` in ceiling check and verify base repair fee against base damaged pools)
+- src/components/__tests__/baseScreenV2Br23.test.tsx — P2-8 ITEM 0 fixed stale tests (a) (`forces_old` -> `forces`) and (d) (expand `base-buildings-toggle-all`)
+- src/components/__tests__/baseUi1.test.tsx — P2-8 ITEM 0 fixed stale tests (1), (2) (open `overview_info`), and (6) (mark `legendSeen: true` before checking briefing modal close)
+- src/components/command/RelocationOrderDialog.tsx — P2-10 new dialog for creating allied relocation orders (from, to, fleets, days, live route preview via `planRelocationRoute`, live consent via `computeRelocationConsentPct`, submits via `createRelocationOrder`)
+- src/components/command/CommandResidentsTab.tsx — P2-10 new collapsible "Dân cư" section inside CommandView Bases tab (nation KPI header + happiness bar + "Bộ An dân tự quyết" switch, PC table / phone cards, moving rows with relay/lent fleets, orders with `[Hủy]`, view-only "Xin hỗ trợ xây dựng" via `classifyBaseAidRequests`, filtered `pilot.residents.log`)
+- src/components/command/CommandView.tsx — P2-10 added collapsible `'residents'` block inside existing `'bases'` group (`sections: ['bases', 'residents', 'staff']`), NOT a new tab
+- src/i18n/vi.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
+- src/i18n/en.ts — P2-10 added `command.tab.residents`, `command.residents.*`, and `relocationDialog.*` keys
+- src/components/__tests__/p2_10.test.tsx — P2-10 new 4-test suite (header + 1 row per base, dialog consent estimate + input forwarding, cancel order, residents log filter chips)
+- src/engine/autoMissions.ts — P2-11b ITEM 0b paid commander wallet CR/WP/EXP share on WON auto missions even when battleFund/economy switches are off (no double pay when on)
+- src/engine/__tests__/p2_11b_pay.test.ts — P2-11b ITEM 0b 2 tests covering switches off payout and switches on parity/no double pay
+- src/components/__tests__/cmd1b.test.tsx — P2-11b ITEM 0a updated stale happinessPlus assertion (active since P2-4)
+- src/components/__tests__/cmd3.test.tsx — P2-11b ITEM 0a updated stale happinessPlus assertion (active since P2-4)
+- src/components/admin/ResidentsAdminBlocks.tsx — P2-11b added 8 Admin blocks (nano, jobs/tax/welfare, mood, migration2, camp/socialFund+feed tiers table, relocation/transport, govAid/4 priorities, production/gearSubsidy)
+- src/components/AdminPanel.tsx — P2-11b mounted group baselife-residents with 8 collapsed AdminSections in baselife tab
+- src/components/admin/adminSectionMeta.ts — P2-11b registered baselife-residents group and 8 P2-11b section meta entries for search
+- src/data/adminTheme.json — P2-11b added color for group baselife-residents
+- src/i18n/vi.ts — P2-11b added admin.group.baselife-residents, 8 admin.baselifeSection.*, and admin.p211b.* strings
+- src/i18n/en.ts — P2-11b added matching EN strings for P2-11b Admin blocks
+- src/components/__tests__/p2_11b.test.tsx — P2-11b 4 tests (switches default ON, live example & save, camp feed tier add/remove, search "Trại tạm cư")
+
+- `src/components/admin/BuildingCatalogAdminBlock.tsx` — P2-11a Admin building catalog table/cards + inline editor (5 bậc names, costs, formulas, live Lv 7 examples, add/delete/restore) and unexposed building rules (`bacTimeMult`, `byType.buildTimePct`, `autoBuildSkipInactive`).
+- `src/components/AdminPanel.tsx` — P2-11a mounted `baselife-building-catalog` and `baselife-building-rules` under group `baselife-buildings`.
+- `src/components/admin/adminSectionMeta.ts` — P2-11a added 4 missing meta entries (`campaign-nation-buffs`, `baselife-trade`, `nation-fleet-hire`, `nation-cmdr-fleets`) and registered `baselife-building-catalog` and `baselife-building-rules`.
+- `src/i18n/vi.ts` — P2-11a added `admin.baselifeSection.buildingCatalog/buildingRules` and `admin.p211a.*` strings (vi).
+- `src/i18n/en.ts` — P2-11a added `admin.baselifeSection.buildingCatalog/buildingRules` and `admin.p211a.*` strings (en).
+- `src/components/__tests__/adminUx3a.test.tsx` — P2-11a updated stale `display` tab expected section list (`battle-status-strip`, `player-extra-info`).
+- `src/components/__tests__/adminUx3b.test.tsx` — P2-11a updated stale `battle-rules` count (`5`→`6`), `battle` total (`15`→`16`), and `campaign` total (`10`→`16`).
+- `src/components/__tests__/p2_11a.test.tsx` — P2-11a added 3 jsdom tests for edit effect + live example + save, add/delete custom row, and restore default.
+
+- `src/types/game.ts` — P2-12 added `SocialFundCampaignPurpose`, `SocialFundCampaignActor`, `BaseSocialFundCampaignState`, `BaseSocialFundTags`, optional `BaseLifeState.{socialFundCampaign,lastSocialCampaignStartDay,socialFundTags}`, and `BaseLifeSocialFundConfig.{campaignEnabled,campaignTakePct,campaignMonths,cooldownMonths,refuseBelowWillingness}`.
+- `src/engine/baseLifeConfig.ts` — P2-12 defaulted & sanitized `camp.socialFund` campaign fields (`campaignEnabled`, `campaignTakePct`, `campaignMonths`, `cooldownMonths`, `refuseBelowWillingness`).
+- `src/engine/socialFundCampaign.ts` — P2-12 pure engine (`startCampaign`, `computeSocialCampaignWillingness`, `estimateSocialCampaignOutcome`, `tickSocialFundCampaignsForDay`, `cancelSocialFundCampaignOnLoss`, `runGovernmentAutoSocialCampaigns`, `getSocialCampaignView`) reusing P2-6a yearly pool & social fund.
+- `src/engine/baseLife.ts` — P2-12 sanitized optional social campaign fields on `BaseLifeState` and wired daily campaign resolution + government auto campaigns into `runLifeUpdate`.
+- `src/engine/baseCapture.ts` — P2-12 cancelled running social fund campaign on base capture/loss with base log entry.
+- `src/utils/worldNewsFormat.ts` — P2-12 formatted `social_campaign_done`, `social_campaign_refused`, `social_campaign_cancelled` base logs.
+- `src/store/useGameStore.ts` — P2-12 exposed `startSocialFundCampaign(sectorId, purpose)` action for commander.
+- `src/components/admin/ResidentsAdminBlocks.tsx` — P2-12 added `camp.socialFund` campaign switch & 4 fields with hints and live examples in `BaseLifeCampAdminBlock`.
+- `src/components/base/BaseResidentsEconomyBlocks.tsx` — P2-12 added yearly pool line, `[Kêu gọi ủng hộ]` button with purpose picker + estimate, running line, and cooldown reason to `BaseSocialFundBlock`.
+- `src/components/base/BaseResidentsSection.tsx` — P2-12 passed `loyaltyPct` and `happiness` into `BaseSocialFundBlock`.
+- `src/i18n/vi.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
+- `src/i18n/en.ts` — P2-12 added social fund campaign strings (Admin, worldNews, BaseResidentsSection).
+- `src/engine/__tests__/p2_12.test.ts` — P2-12 5 tests (second campaign raises less, cooldown + hostile gov-only, low willingness 0 CR, threat +0.3 for `quoc_phong`, gov auto on besieged poor base).
+- `src/types/game.ts` — CMDR-AUTO-1 added `'smart'` to `FleetSelfFightMode`, `FleetSmartReasonKey`, `FleetSmartAutoState`, and optional `Fleet.smartAuto`.
+- `src/engine/fleets.ts` — CMDR-AUTO-1 added `'smart'` to `VALID_SELF_FIGHT_MODES` (default `'smart'`) and `sanitizeFleetSmartAutoState` on commander fleets.
+- `src/engine/fleetSelfFight.ts` — CMDR-AUTO-1 defaulted missing `selfFight` to `{ mode: 'smart' }`, accepted `'smart'` in `setFleetSelfFight`, and exposed `mode`, `target`, `reason`, `reasonEn`, `reasonKey` on `getFleetSelfFightView`.
+- `src/engine/commanderSmartAuto.ts` — CMDR-AUTO-1 smart-auto engine (`isCommanderFleetMovableBySmartAuto`, `buildSmartAutoTargets`, `findNearestSafeAlliedBase`, `runCommanderSmartAutoPass`) with 5-tier target priorities, spread/anti-bounce rules, safe-base resting/return, and captured-route log notices.
+- `src/engine/fleetCommand.ts` — CMDR-AUTO-1 extracted shared `executeCommanderAdjacentAttack` (reusing open-road `minReadyPct`/`minWinPct` gates), exported `runCommanderSmartAutoForDay`, and wired it into `runDailyFleetCommandPassWithEvents`.
+- `src/i18n/vi.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-1 added `command.cmdr.selfFight.mode.smart` and `command.cmdr.selfFight.smartReason.*` strings (en).
+- `src/engine/__tests__/cmdrAuto1.test.ts` — CMDR-AUTO-1 6 tests (default smart, saved base + immovable guards, 3-target spread + no bounce, attacked 2nd fleet + hold, raid-blocked route > quiet frontier + captured log, open-road win gate).
+- `src/types/game.ts` — CMDR-AUTO-2 added `TaskForceMission` (`'border'|'trade'`), `TaskForceAssignedBy` (`'commander'|'auto'`), `TaskForceRouteRef` (`{a,b}`), and optional `mission`, `assignedBases`, `assignedRoutes`, `assignedBy`, `lostListedLogged`, `memberRestReturnByFleetId` on `TaskForce`.
+- `src/engine/fleets.ts` — CMDR-AUTO-2 updated `sanitizeTaskForces` to allow empty `targetSectorId` for mission task forces and sanitize optional CMDR-AUTO-2 fields (save version stays 16).
+- `src/engine/taskForces.ts` — CMDR-AUTO-2 extended `createTaskForce`/`recallTaskForce`/`tickTaskForcesForDay` for mission/list TFs (immediate dispatch, battle-deferred expiry, return to smart auto) and added `hasTaskForceAssignedToSector`, `getTaskForceView`, `getTaskForcesView`.
+- `src/engine/commanderSmartAuto.ts` — CMDR-AUTO-2 added `runMissionTaskForcesForDay` (empty list = mission smart-auto targets; filled list = strict restriction; spread 1-per-place, double up only on attacked/too-strong, split gate, rest & return, lost-base log-only).
+- `src/engine/fleetCommand.ts` — CMDR-AUTO-2 wired and re-exported `runMissionTaskForcesForDay` in `runCommanderSmartAutoForDay`.
+- `src/engine/fleetSupport.ts` — CMDR-AUTO-2 extended `checkCommanderHelpRequestsForDay` to auto-build one `'border'` TF (`assignedBases: [base]`, `days: null`, `assignedBy: 'auto'`) from free smart-auto fleets on border help calls and attach team data or `noFreeFleet` flag on `cmdr_help` inbox items.
+- `src/i18n/vi.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-2 added `command.cmdr.taskForce.*` and `command.cmdr.helpCall.*` strings (en).
+- `src/engine/__tests__/cmdrAuto2.test.ts` — CMDR-AUTO-2 6 tests (empty list auto targets, strict list + lost base log, 5 fleets / 3 bases spread to attacked, days end + battle deferral + rest/return, border help call auto team + no duplicate, no free fleet creates none).
+- `src/store/useGameStore.ts` — CMDR-AUTO-3 added transient `pendingTaskForceDraft`, `openTaskForceDispatch`, and `clearPendingTaskForceDraft` to jump to Fleets with dispatch pre-filled.
+- `src/components/command/CommandCmdrDispatch.tsx` — CMDR-AUTO-3 added `TaskForceDispatchDraft`, mission picker (`border` / `trade` / classic), optional multi-select bases/routes with "Để trống: hạm tự đi", quick-pick days (30/90/180/unlimited), `replaceTaskForceId` support, and mission/assignedBy/days/place lines on active task forces.
+- `src/components/command/CmdrHelpInboxCard.tsx` — CMDR-AUTO-3 displayed auto team details (fleets & GEAR, leader, mission, Căn cứ chỉ định, duration) with [Sửa] and [Gọi về], plus plain-text no-free-fleet notice.
+- `src/components/command/CommandCmdrFleetDetail.tsx` — CMDR-AUTO-3 added `'smart'` ("Tự động thông minh", default) in self-fight selector with smart reason text, and current task force section (mission, current place, list, days left, Người giao, [Điều chuyển], [Gọi về]).
+- `src/components/command/CommandCmdrTab.tsx` — CMDR-AUTO-3 consumed `pendingTaskForceDraft` and wired `onOpenDispatch` into `CommandCmdrDispatch` and `CommandCmdrFleetDetail`.
+- `src/i18n/vi.ts` — CMDR-AUTO-3 updated `mode.smart` to "Tự động thông minh" and added dispatch/inbox/fleet-detail task force strings (vi).
+- `src/i18n/en.ts` — CMDR-AUTO-3 updated mission labels and added dispatch/inbox/fleet-detail task force strings (en).
+- `src/components/__tests__/cmdrAuto3.test.tsx` — CMDR-AUTO-3 5 jsdom tests (empty border list dispatch, selected border bases passed, quick-pick days, inbox card auto team/edit/recall/no-free-fleet, smart default + task force detail).
+- `src/types/game.ts` — FLEET-LOG-1 added `FleetBattleType`, `FleetBattleRecord`, and optional `FleetLogEntry.battle` (save v16 compatible).
+- `src/engine/fleets.ts` — FLEET-LOG-1 added 500-battle retention separate from `fleetLogSize` (`trimFleetLog`, `FLEET_BATTLE_LOG_MAX_SIZE`, `sanitizePilotFleetLog`), `resolveFleetTaskForceMeta`, `splitCommanderRewardsByWeight`, `battleMeta` support in `settlePostBattleFleetLosses`, and `queryFleetBattleLog(pilot, filters)`.
+- `src/engine/commanderFleets.ts` — FLEET-LOG-1 re-exported `queryFleetBattleLog`, `FLEET_BATTLE_LOG_MAX_SIZE`, `isFleetBattleOutcomeEntry`, and battle log query types.
+- `src/engine/baseClashes.ts` — FLEET-LOG-1 added optional `battleType`/`skipFleetLog` on `AutoClashCommanderRewardInput` and passed `battleType: 'defend'` for raids and skirmishes.
+- `src/engine/fleetSupport.ts` — FLEET-LOG-1 tagged auxiliary support/loss logs with `logPhase` and updated `payAutoClashCommanderReward` to emit per-fleet structured battle entries without skipping 0-reward fights or double counting.
+- `src/engine/autoMissions.ts` — FLEET-LOG-1 attached structured `battle` records to self-fight logs and emitted per-fleet structured battle entries for non-self auto missions with split rewards and no skipped losses.
+- `src/engine/fleetCommand.ts` — FLEET-LOG-1 prevented duplicate battle logs in `executeCommanderAdjacentAttack` and emitted per-fleet structured battle entries (`open_road`/`attack`) with split rewards and stamped task force name.
+- `src/store/useGameStore.ts` — FLEET-LOG-1 passed manual battle metadata (`won`, `battleType`, `cr`, `wp`, `exp`) into `settlePostBattleFleetLosses` in `finalizeBattleOutcome`.
+- `src/engine/__tests__/cmdr1d2.test.ts` — FLEET-LOG-1 ITEM 0b updated 3 stale P2-5 base-borrowing test expectations without changing engine logic.
+- `src/engine/__tests__/fleetLog1.test.ts` — FLEET-LOG-1 5 unit tests (win/loss & exact split rewards, task force name kept after recall, 500 battles survive 250 movement lines, filters/order/totals, legacy save-16 entry compatibility).
+- `src/components/command/CommandCmdrBattleLog.tsx` — FLEET-LOG-2 collapsible `"Nhật ký chiến trường"` block (`CommandCmdrBattleLog`, `BattleLogTable`, `BattleLogCardList`, `BattleRewardChips`, `BattleResultLabel`, `getFleetBattleColorClass`: 5 filters, CR/WP/EXP totals w/ `Coins`/`Award`/`Sparkles`, `THẮNG`/`THUA` text, 50-row paging, PC table / phone cards, deterministic dark-theme fleet colours).
+- `src/components/command/CommandCmdrFleetDetail.tsx` — FLEET-LOG-2 added `"Chiến trường của hạm này"` section (last 5 rows via shared table/card components) and `"Xem tất cả"` button triggering `onOpenBattleLog(fleet.id)`.
+- `src/components/command/CommandCmdrTab.tsx` — FLEET-LOG-2 mounted `<CommandCmdrBattleLog />` below escort settings and wired `battleLogOpenRequest` from fleet detail `"Xem tất cả"`.
+- `src/i18n/vi.ts` — FLEET-LOG-2 added `command.cmdr.battleLog.*` Vietnamese strings.
+- `src/i18n/en.ts` — FLEET-LOG-2 added `command.cmdr.battleLog.*` English strings.
+- `src/engine/__tests__/cmdr1d.test.ts` — FLEET-LOG-2 ITEM 0b updated stale P2-5 fill-order expectations in test (c) (`fl_cmdr_posted` borrowed before `fl_nat_help`, national helpers lent before base top-up).
+- `src/components/__tests__/fleetLog2.test.tsx` — FLEET-LOG-2 4 jsdom tests (collapse/expand + 50-row paging + totals + THẮNG/THUA, filters narrow rows & totals, deterministic fleet colour across remounts, fleet detail 5 rows + `"Xem tất cả"` filtered jump).
+
+- `src/utils/gearStatBreakdown.ts` — UI-PACK-1 computes honest source breakdown lines (base, level, points, items, modules, passives, buffs, crit 150% base + bonus) for GEAR stats from real engine formulas only.
+- `src/components/gear/GearStatDetailSheet.tsx` — UI-PACK-1 bottom-docked `BottomSheet` (`dock="bottom"`) displaying stat name, icon, description, current value, source lines, and how to raise it.
+- `src/components/gear/GearStatsBox.tsx` — UI-PACK-1 made all 6 summary and 13 expanded stats tappable buttons (`min-h-[44px]` on phone) opening `GearStatDetailSheet`.
+- `src/components/GearView.tsx` — UI-PACK-1 passed real `breakdownInput` (gear, inventory, warehouse, adminConfig, activeBuffs) to `GearStatsBox`.
+- `src/utils/battleUnitRank.ts` — UI-PACK-1 shared Material Symbols rank icon/colour helper (`commander`, `taskForceLeader`, `captain`, `viceCaptain`, `officer`, `pilot`) and smooth HP border colour interpolation (100% green -> 55% yellow -> 25% orange -> 8% red).
+- `src/components/BattleUnitFrame.tsx` — UI-PACK-1 side tint + `Phe ta`/`Địch` text, smooth HP border colour, green `arrow_upward` / red `arrow_downward` buff/debuff marks, active-turn 4 corner brackets + `scale-[1.04]` without layout jump, rank icon left of truncated name.
+- `src/components/BattleUnitCard.tsx` — UI-PACK-1 added rank icon left of name and rank colour without rank words.
+- `src/components/RadarBlip.tsx` — UI-PACK-1 added rank icon inside dot, hid names until hovered/selected (`icon + name` tag), and wired `onLongPressStart`/`onLongPressCancel`.
+- `src/components/BattleRadarView.tsx` — UI-PACK-1 added rank icon left of name on medium markers and wired hover + long-press props to `RadarBlip`.
+- `src/components/UnitDetailSheet.tsx` — UI-PACK-1 added one rank line (icon + rank label) to the unit detail box.
+- `src/components/BattleSidebarUnitPanel.tsx` — UI-PACK-1 added rank icon + rank colour/title to the sidebar unit detail header.
+- `src/i18n/vi.ts` — UI-PACK-1 added `gear.statSheet.*`, `unitFrame.side*`/`buffAria`/`debuffAria`, and `unitRank.*` Vietnamese strings.
+- `src/i18n/en.ts` — UI-PACK-1 added `gear.statSheet.*`, `unitFrame.side*`/`buffAria`/`debuffAria`, and `unitRank.*` English strings.
+- `src/components/__tests__/uiPack1.test.tsx` — UI-PACK-1 6 jsdom tests (stat dialog + crit 150%, buff/debuff arrows & side word, active-turn brackets, rank icons/colours, long name truncation keeping icon, large battle hiding names until selected).
+- `src/components/__tests__/radarLargeF2b2c.test.tsx` — UI-PACK-1 updated player name tag expectation (hidden until hovered/selected in large battles).
+- `src/components/__tests__/radarMediumF2b2b.test.tsx` — UI-PACK-1 excluded `radar-unit-rank-icon-` when selecting marker `<g>` elements.
+- `src/components/command/CommandCmdrOfficerDialog.tsx` — UI-PACK-2 ITEM 1 added Replace, Move, Remove actions with captain/in-transit locks and push-out notice.
+- `src/components/command/CommandCmdrFleetDetail.tsx` — UI-PACK-2 ITEM 1/2 passed officer management props and added blocked-road card with open-road switch.
+- `src/components/command/CommandCmdrTab.tsx` — UI-PACK-2 ITEM 2 added text tag "Đường bị chặn" on blocked fleet rows.
+- `src/components/admin/ConfigTransferAdminBlock.tsx` — UI-PACK-2 ITEM 3 added Admin JSON export/import block with per-section check and partial apply.
+- `src/components/admin/MysteryBoxAdminBlock.tsx` — UI-PACK-2 ITEM 4 added Admin mystery box config, grade rows, shop list, overflow mode, and give block.
+- `src/components/warehouse/MysteryBoxOpenDialog.tsx` — UI-PACK-2 ITEM 4 added BottomSheet result dialog for opening mystery boxes.
+- `src/components/GearView.tsx` — UI-PACK-2 ITEM 4 rendered mystery box rows in Bag with Open 1 / Open all and result dialog.
+- `src/components/warehouse/CardVoucherPanel.tsx` — UI-PACK-2 ITEM 4 added Thẻ chiến công (WP card) display, T1-T5 chip, redeem, and +N WP result.
+- `src/components/admin/CardTiersMedalsAdminBlock.tsx` — UI-PACK-2 ITEM 4 added "Thẻ chiến công T1-T5 (WP)" row.
+- `src/components/admin/StarterEventAdminBlock.tsx` — UI-PACK-2 ITEM 4 added "Thẻ chiến công" and "Hòm bí ẩn" options and passed full adminConfig to sanitizer.
+- `src/components/MusterDialog.tsx` — UI-PACK-2 ITEM 5 added assault muster dialog with total redistribution, neighbour base steppers, escort label, and intel enemy block.
+- `src/components/admin/MusterAdminBlock.tsx` — UI-PACK-2 ITEM 5 added Admin section "Triệu tập quân khi tấn công".
+- `src/components/MapView.tsx` — UI-PACK-2 ITEM 5 wired MusterDialog into assault deploy buttons when switch and dialog are enabled.
+- `src/components/AdminPanel.tsx` — UI-PACK-2 mounted configTransfer, mysteryBoxes, and nation-muster AdminSection blocks.
+- `src/components/admin/adminSectionMeta.ts` — UI-PACK-2 registered configTransfer, mysteryBoxes, and nation-muster section metadata.
+- `src/i18n/vi.ts` — UI-PACK-2 added Vietnamese strings for officer actions, blocked road, config transfer, mystery boxes, merit cards, and muster.
+- `src/i18n/en.ts` — UI-PACK-2 added English strings for officer actions, blocked road, config transfer, mystery boxes, merit cards, and muster.
+- `src/components/__tests__/BattleSheets.test.tsx` — UI-PACK-2 ITEM 0b queried document.body for BottomSheet portal in detail-status-def_up test.
+- `src/components/__tests__/battleCardG4a2c.test.tsx` — UI-PACK-2 ITEM 0b updated status height assertions to 44/88px and overflow-y-visible.
+- `src/components/__tests__/uiPack2.test.tsx` — UI-PACK-2 added 6 jsdom tests for officer locks, blocked switch, config round-trip, box open, admin give, and muster confirm.
+- `src/utils/statusDisplayPrefs.ts` — UI-PACK-3 ITEM 0b added `getFixedStatusAreaHeightPx` helper.
+- `src/components/FixedStatusArea.tsx` — UI-PACK-3 ITEM 0b re-exported `getFixedStatusAreaHeightPx` from `statusDisplayPrefs`.
+- `src/utils/battleDisplay.ts` — UI-PACK-3 ITEM 0b derived `SIDEBAR_UNIT_PANEL_HEIGHTS.statusAreaPx` (88px) from `getFixedStatusAreaHeightPx(2, false)`.
+- `src/components/BattleSidebarUnitPanel.tsx` — UI-PACK-3 ITEM 0b updated fixed panel height classes from 240px to 236px.
+- `src/components/__tests__/battleSidebarPanelSb2.test.tsx` — UI-PACK-3 ITEM 0b updated assertions to 88px/236px.
+- `src/utils/worldOpDisplay.ts` — UI-PACK-3 ITEM 1/2 added world op labels, effect lines, time text, target helper, and sector matching.
+- `src/components/mapStatusBadges.ts` — UI-PACK-3 ITEM 1 added `worldOp` badge from `getVisibleWorldOps`.
+- `src/components/base/BaseMissionsTab.tsx` — UI-PACK-3 ITEM 1 added `chong_pha_hoai` title and deadline display.
+- `src/components/command/WorldOpsOverviewBlock.tsx` — UI-PACK-3 ITEM 1/2 added enemy ops summary/history, collapsible allied ops block, and shared `CouncilOpProposalCard`.
+- `src/components/command/CommandOverviewTab.tsx` — UI-PACK-3 ITEM 1/2 mounted `WorldOpsOverviewBlock`.
+- `src/components/command/CommandInboxTab.tsx` — UI-PACK-3 ITEM 2 rendered `CouncilOpProposalCard` for `council_op` inbox items.
+- `src/components/command/TradeRoutesBlock.tsx` — UI-PACK-3 ITEM 4 added sorted trade routes summary list and `TradeRouteDetailDialog`.
+- `src/components/command/CommandBasesTab.tsx` — UI-PACK-3 ITEM 4 mounted `TradeRoutesCommandBlock`.
+- `src/components/PrestageDialog.tsx` — UI-PACK-3 ITEM 1/3 added world op effect lines and ally/enemy chi viện lines (enemy hidden below intel 1).
+- `src/components/ChiVienArrivalBanner.tsx` — UI-PACK-3 ITEM 3 added 2.8s floating arrival banner for ally/enemy mid-battle reinforcements.
+- `src/components/BattleOverlays.tsx` — UI-PACK-3 ITEM 3 mounted `ChiVienArrivalBanner`.
+- `src/components/MapView.tsx` — UI-PACK-3 ITEM 1/4 added worldOp badges/briefing, trade routes toggle/SVG overlay, and `TradeRouteDetailDialog`.
+- `src/types/game.ts` — UI-PACK-3 ITEM 5/6 added `WpMarketOffer.boxRowId?`/`stock?` and `MysteryBoxesConfig.nanoTierRanges?`.
+- `src/engine/shop.ts` — UI-PACK-3 ITEM 5 rolled enabled WP shop mystery box offers without displacing guaranteed offers.
+- `src/components/ShopScreen.tsx` — UI-PACK-3 ITEM 5 rendered mystery box WP offer card with stock, gated EV, and confirm sheet.
+- `src/store/useGameStore.ts` — UI-PACK-3 ITEM 5/6 wired `mystery_box` WP purchase and nano `targetSectorId` open/error reasons.
+- `src/data/mysteryBoxes.ts` — UI-PACK-3 ITEM 6 added `DEFAULT_NANO_BOX_TIER_RANGES`, sanitizer support, and 4 default nano box rows.
+- `src/engine/mysteryBoxes.ts` — UI-PACK-3 ITEM 6 enabled `'nano'` box rolling/applying via `creditBaseNmWithOverflow` with no wallet credit.
+- `src/components/admin/MysteryBoxAdminBlock.tsx` — UI-PACK-3 ITEM 6 added editable T1-T5 NM ranges using `NumberTextInput`.
+- `src/components/warehouse/MysteryBoxOpenDialog.tsx` — UI-PACK-3 ITEM 6 displayed received base and overflow-sold NM lines.
+- `src/components/GearView.tsx` — UI-PACK-3 ITEM 6 added operational allied base picker sheet when opening nano boxes.
+- `src/i18n/vi.ts` — UI-PACK-3 added Vietnamese strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
+- `src/i18n/en.ts` — UI-PACK-3 added English strings for world ops, chi viện banner, trade routes, WP shop boxes, and nano boxes.
+- `src/components/__tests__/uiPack3.test.tsx` — UI-PACK-3 added 7 jsdom tests covering ops, banner, trade dialog, WP shop boxes, nano overflow, and prestage intel.
+
+- `src/types/game.ts` — P2K-ALL added optional `BaseLifeState.cruiseReadyDay`, `'cruise_missile'` news kind, base combat skill & cruise missile config/runtime types, and combat log keys.
+- `src/data/baseCombatSkills.ts` — P2K-ALL added catalog of 18 building combat skills (`#1`–`#18`), default numbers, clone/sanitizer helpers, and building lookup.
+- `src/engine/baseCombatSkills.ts` — P2K-ALL implemented invisible base caster, passive mods, round-start active triggers for all 18 skills, perHitCapPct clamp, and `typeMult` scaling.
+- `src/engine/capitalDefense.ts` — P2K-ALL chained `onBaseCombatSkillsRoundStart` inside the round-start hook (round 1 included) for any base battle.
+- `src/engine/combatStats.ts` — P2K-ALL applied base skill `critAddPct`, forwarded `baseAccDeltaPct`/`baseDmgVsStealthFastPct`, and added `#13` flat Speed penalty.
+- `src/engine/combatTargeting.ts` — P2K-ALL applied `baseAccDeltaPct` to dodge and `baseDmgVsStealthFastPct` against stealthed/fast targets.
+- `src/engine/combatInit.ts` — P2K-ALL evaluated base combat skills at battle start, merged holder/enemy passive mods, emitted start log, and ran round 1 hook.
+- `src/engine/events.ts` — P2K-ALL extended `BattleUnitEventModifiers` with optional `critAddPct`, `accDeltaPct`, and `dmgVsStealthFastPct`.
+- `src/engine/cruiseMissile.ts` — P2K-ALL implemented `ten_lua_hanh_trinh` launch checks, shield-then-HP siege floor math, AA interception, daily auto-fire for both factions, and `getCruiseTargets`.
+- `src/engine/baseLife.ts` — P2K-ALL hooked `runDailyCruiseMissileAutoFire` into the daily world tick and appended emitted news.
+- `src/engine/migration.ts` — P2K-ALL initialized and sanitized `adminConfig.baseCombatSkills` and `adminConfig.cruiseMissile` without bumping `CURRENT_SAVE_VERSION`.
+- `src/store/useGameStore.ts` — P2K-ALL propagated `baseCombatSkills` across round wrap and added `launchCruiseMissile(from, target)` action for chỉ huy.
+- `src/utils/baseCombatSkillsView.ts` — P2K-ALL added live effect formatters for building cards, base firepower summary, and Admin live examples.
+- `src/utils/combatLogFormat.ts` — P2K-ALL formatted `log.baseSkillsStart` and `log.baseSkillCast` battle log entries.
+- `src/utils/newsKindStyle.ts` — P2K-ALL added `cruise_missile` badge styling.
+- `src/utils/worldNewsFormat.ts` — P2K-ALL formatted `cruise_missile` strike and interception world news entries.
+- `src/components/base/BuildingCard.tsx` — P2K-ALL displayed unlocked combat skill effects and locked tier-III indicators on building cards.
+- `src/components/base/CruiseMissileCard.tsx` — P2K-ALL added cruise missile status/cost/range card with `[Phóng]` in-range target picker, confirm step, and text refusal reasons.
+- `src/components/base/BaseBuildingsTab.tsx` — P2K-ALL rendered `"Hỏa lực căn cứ (N kỹ năng)"` block, mounted `CruiseMissileCard`, and passed base skill props to `BuildingCard`.
+- `src/components/PrestageDialog.tsx` — P2K-ALL added per-side base combat skills line (enemy intel 0 shows skill count only).
+- `src/components/admin/BaseCombatSkillsAdminBlock.tsx` — P2K-ALL added Admin editors with hints and live examples for all 18 base skills and cruise missile settings.
+- `src/components/admin/adminSectionMeta.ts` — P2K-ALL registered `baselife-combat-skills` and `baselife-cruise-missile` sections under `baselife-buildings`.
+- `src/components/AdminPanel.tsx` — P2K-ALL mounted collapsed `Kỹ năng căn cứ` and `Tên lửa hành trình` AdminSections in tab Căn cứ.
+- `src/i18n/vi.ts` — P2K-ALL added Vietnamese strings for base combat skill logs, cruise missile news/UI, prestage lines, and Admin sections.
+- `src/i18n/en.ts` — P2K-ALL added English strings for base combat skill logs, cruise missile news/UI, prestage lines, and Admin sections.
+- `src/i18n/index.ts` — P2K-ALL exported base skill log keys for translator type checking.
+- `src/engine/__tests__/baseSkillsA.test.ts` — P2K-ALL PART A 5 tests covering caster, 12 skills, cap/cooldown, fire platform x1.5, enemy holder, and non-base exclusion.
+- `src/engine/__tests__/baseSkillsB.test.ts` — P2K-ALL PART B 4 tests covering drones at tier V, repair threshold/cooldown, mines once, `#10` dedupe, and `#12` stun skip.
+- `src/engine/__tests__/cruiseMissile.test.ts` — P2K-ALL PART C 4 tests covering shield-then-HP math, L12 cooldown/NM/range checks, AA intercept & home floor, and enemy auto-fire news.
+- `src/components/__tests__/p2kUi.test.tsx` — P2K-ALL PART D 3 UI tests covering built/locked skill text, prestage intel 0 vs 1, and `[Phóng]` in-range target firing.
+
+- `src/engine/supplyConvoys.ts` — EVENT2-ALL PART A supply convoys (`doan_tiep_te`), nearest hub routing, daily security-band ambush, `ho_tong` / `chan_doan_dich` missions, arrival & loot.
+- `src/engine/worldOps.ts` — EVENT2-ALL PART A/C added `phan_cong` (op + 40% repelled reaction), `chan_doan_tiep_te` ambush op, and `tau_me` launch op (year >= 3, cost 800).
+- `src/engine/fleetEvents.ts` — EVENT2-ALL PART B/C shared Fleet Events engine: Mùa cướp biển, Tàu mẹ MK I–X (both factions), pool/carryover/retreat/repair, aura, host defence, and `allInAttack`.
+- `src/data/skills.json` — EVENT2-ALL PART C added 10 `owner: 'mothership'` skills (MK I–X).
+- `src/data/skills.ts` — EVENT2-ALL PART C added `mothership` skill owner support and lookup helper.
+- `src/data/iconCatalog.json` — EVENT2-ALL PART D added icon catalog row `MS01` (`Tàu mẹ`).
+- `src/types/game.ts` — EVENT2-ALL added optional types for `SupplyConvoy`, `FleetEventsConfig`, `ActiveFleetEvent`, `PilotFleetEventsState`, `BaseMission` (`phan_cong`/`ho_tong`/`chan_doan_dich`/`sao_huyet`/`tau_me`), and `CombatUnit.isMothership`.
+- `src/engine/combatInit.ts` — EVENT2-ALL wired `phan_cong` joining force, Pirate Season battle scaling, Mothership aura/rear-row/carryover HP/escort fill order, and host base defence join.
+- `src/engine/combatTargeting.ts` — EVENT2-ALL enforced rear-row pinning, mothership MK I–X skill hooks (I–X), and escort-wipe retreat check when pool > 0.
+- `src/engine/baseLife.ts` — EVENT2-ALL integrated daily convoy ticks, fleet event ticks/spawns/repair, counter-attack expiration, and repelled-raid reaction hooks.
+- `src/engine/baseMissions.ts` — EVENT2-ALL handled `phan_cong`, `ho_tong`, `chan_doan_dich`, `sao_huyet`, and `tau_me` mission creation and auto-resolve outcomes.
+- `src/engine/baseCapture.ts` — EVENT2-ALL relocated mothership to nearest own frontline base with `-20%` pool when its host base is captured.
+- `src/engine/pirates.ts` — EVENT2-ALL applied active fleet event pirate spawn multiplier (`x2`) in event areas.
+- `src/engine/tradeRoutes.ts` — EVENT2-ALL applied active fleet event trade income multiplier (`50%`) in event areas.
+- `src/engine/migration.ts` — EVENT2-ALL sanitized `adminConfig.supplyConvoys`/`fleetEvents` and `pilot.supplyConvoys`/`fleetEvents` (save version stays 16).
+- `src/store/useGameStore.ts` — EVENT2-ALL added `allInAttack`, `runCounterAttackAuto`, `runConvoyAmbushAuto`, `runConvoyInterceptAuto`, and post-battle fleet event/convoy/counter-attack settlement.
+- `src/utils/worldNewsFormat.ts` — EVENT2-ALL formatted counter-attack, supply convoy, and fleet event (start/retreat/kill/escape) news lines.
+- `src/components/admin/NationAdminBlocks.tsx` — EVENT2-ALL added Admin editors with live examples for `phan_cong`, `chan_doan_tiep_te`, and `Đoàn tiếp tế`.
+- `src/components/admin/FleetEventsAdminBlock.tsx` — EVENT2-ALL added shared "Sự kiện hạm đội" Admin form with `[Nhân bản]` and `[Xóa]` and live examples.
+- `src/components/AdminPanel.tsx` — EVENT2-ALL mounted `FleetEventsAdminBlock` in Admin panel.
+- `src/components/BattleUnitCard.tsx` — EVENT2-ALL rendered 2-slot Mothership battle frame (full phone width), carried HP/shield, escorts/pool `Rn`, and unlocked MK skill names.
+- `src/components/BattleScreen.tsx` — EVENT2-ALL passed mothership escort count & remaining pool to `BattleUnitCard` and arranged escort rows front-to-back.
+- `src/components/BattleRadarView.tsx` — EVENT2-ALL added `mothership` radar shape (`MS01`) with big blip and mothership name label.
+- `src/components/EventMissionDialog.tsx` — EVENT2-ALL added `EventMissionDialog` (works over active battle) and shared `EventMissionCard` with plain-text disabled reasons.
+- `src/components/CaptureBannerWatcher.tsx` — EVENT2-ALL made start/retreat/ambush/counter-attack banners clickable with `"Bấm để xem nhiệm vụ"` opening `EventMissionDialog`.
+- `src/components/base/BaseMissionsTab.tsx` — EVENT2-ALL rendered shared `EventMissionCard` on the base mission board for fleet event, convoy, and counter-attack missions.
+- `src/components/MapView.tsx` — EVENT2-ALL added map chips `"Tàu mẹ Rn"` / `"Cướp biển Rn"` and convoy marker `"Đoàn tiếp tế · N ngày"` opening `EventMissionDialog`.
+- `src/components/command/WorldOpsOverviewBlock.tsx` — EVENT2-ALL renamed block to `"Chiến dịch & sự kiện"`, kept existing lines, and added event/convoy `[Tham chiến]` + `[Điều hạm đội]` VSS fleet picker with arrival days.
+- `src/App.tsx` — EVENT2-ALL mounted global `<EventMissionDialog />` overlay above battle and hangar screens.
+- `src/i18n/vi.ts` — EVENT2-ALL added Vietnamese strings for counter-attacks, convoys, fleet events, mothership UI/skills, banners, map chips, and Command overview.
+- `src/i18n/en.ts` — EVENT2-ALL added English strings matching all new Vietnamese keys.
+- `src/engine/__tests__/event2a.test.ts` — EVENT2-ALL PART A 5 tests covering counter-attack, convoys, ambush, intercept, and Admin config.
+- `src/engine/__tests__/event2b1.test.ts` — EVENT2-ALL PART B 6 tests covering shared Fleet Events form, Pirate Season, pool math, `sao_huyet`, and `allInAttack`.
+- `src/engine/__tests__/event2b2.test.ts` — EVENT2-ALL PART C 6 tests covering Tàu mẹ MK I–X, aura, battle/retreat, host defence/relocation, repair, and 10 skills.
+- `src/components/__tests__/event2Ui.test.tsx` — EVENT2-ALL PART D 5 UI tests covering Mothership frame/MS01/radar, clickable banner + `EventMissionDialog`, base board card, map chips/convoy marker, and Command overview fleet picker.
+
+- `src/types/game.ts` — GEAR-ECON-ALL added optional `GearMarketConfig`, `GearStockBucket`, `GearShipment`, `ho_tong_gear`, `gear_shipment`, `gear_aid`, `gear_market_vat`, and pilot/base override fields (save v16).
+- `src/engine/gearMarket.ts` — GEAR-ECON-ALL core engine: Kho GEAR spare-dock migration, capacity, production routing, demand pricing/overrides/tax, trade board, transport shipments, escort combos & VSS elite pricing/VAT, ambush/`ho_tong_gear`, auto buy, and `gear_aid` inbox handler.
+- `src/engine/baseProduction.ts` — GEAR-ECON-ALL routed monthly produced GEAR into Kho GEAR warehouse and exported `updateEnemyFundAndLedger`.
+- `src/engine/baseLife.ts` — GEAR-ECON-ALL sanitized `gearStock`/`gearMarketAuto`/`gearPriceOverridePct`, validated `ho_tong_gear`/`gear_shipment`, and wired daily auto-trade & shipment ticks.
+- `src/engine/baseMissions.ts` — GEAR-ECON-ALL settled `ho_tong_gear` mission victories via `resolveGearShipmentAmbushResult`.
+- `src/engine/worldOps.ts` — GEAR-ECON-ALL allowed `chan_doan_tiep_te` to target active enemy `gearShipments` and trigger ambush.
+- `src/engine/nationConfig.ts` — GEAR-ECON-ALL added `gear_aid` inbox deadline and `gear_market_vat`/`gear_aid` ledger kinds.
+- `src/engine/nationInbox.ts` — GEAR-ECON-ALL registered `gear_aid` inbox kind support.
+- `src/engine/migration.ts` — GEAR-ECON-ALL defaulted/sanitized `adminConfig.gearMarket`, `pilot.gearShipments`, price overrides, and spare-dock migration (CURRENT_SAVE_VERSION stays 16).
+- `src/engine/configLoader.ts` — GEAR-ECON-ALL added `gearMarket` under economy config keys.
+- `src/store/useGameStore.ts` — GEAR-ECON-ALL added `buyGearOrder`, `setNationGearPrice`, `setBaseGearPrice`, `setBaseGearMarketAutoFlag`, `runGearShipmentAmbushAuto`, `allInGearShipmentRescue`, and `ho_tong_gear` loss settlement.
+- `src/utils/newsKindStyle.ts` — GEAR-ECON-ALL added `gear_shipment` news style.
+- `src/utils/worldNewsFormat.ts` — GEAR-ECON-ALL formatted `mission_ho_tong_gear` and `gear_shipment` arrival/ambush news lines.
+- `src/components/admin/GearMarketAdminBlock.tsx` — GEAR-ECON-ALL added Admin "Kho GEAR & Chợ GEAR" editor with editable escort combos and live examples.
+- `src/components/AdminPanel.tsx` — GEAR-ECON-ALL mounted `GearMarketAdminBlock`.
+- `src/components/EventMissionDialog.tsx` — GEAR-ECON-ALL added `gearShipment` mission target with Xuất kích / Căn cứ tự điều quân / Toàn lực xuất kích.
+- `src/components/CaptureBannerWatcher.tsx` — GEAR-ECON-ALL added clickable ambush banner for `gear_shipment` opening `EventMissionDialog`.
+- `src/components/base/BaseMissionsTab.tsx` — GEAR-ECON-ALL added `ho_tong_gear` mission effect description.
+- `src/components/command/BaseLinkChip.tsx` — GEAR-ECON-ALL added optional `jumpToMapOutOfBattle` prop (jumps to map outside battle, opens info dialog only in battle).
+- `src/components/command/GearBuyDialog.tsx` — GEAR-ECON-ALL added Buy GEAR dialog with escort combo, extra escorts, VSS elite fleet + collapsible info, route security in words, and live VAT invoice from engine quote.
+- `src/components/command/CommandGearMarketTab.tsx` — GEAR-ECON-ALL added Command "Chợ GEAR" tab with summary, price adjust confirm dialog, board, active shipments + rescue button, and `gear_aid` cards.
+- `src/components/command/CommandView.tsx` — GEAR-ECON-ALL registered `gear_market` ("Chợ GEAR") in `COMMAND_TABS` and `COMMAND_GROUPS`.
+- `src/components/base/BaseGearWarehouseSection.tsx` — GEAR-ECON-ALL added "Kho GEAR — used/cap" view (allied breakdown/status/production/auto switch; intel-gated read-only enemy view).
+- `src/components/base/BaseScreen.tsx` — GEAR-ECON-ALL mounted `gear_stock` ("Kho GEAR — used/cap") section.
+- `src/components/command/BaseInfoDialog.tsx` — GEAR-ECON-ALL rendered intel-gated read-only `BaseGearWarehouseSection` for hostile bases.
+- `src/i18n/vi.ts` — GEAR-ECON-ALL added Vietnamese UI, Admin, news, banner, and mission strings for Kho GEAR & Chợ GEAR.
+- `src/i18n/en.ts` — GEAR-ECON-ALL added matching English strings for Kho GEAR & Chợ GEAR.
+- `src/engine/__tests__/gearMarketA.test.ts` — GEAR-ECON-ALL PART A 5 tests (warehouse migration/capacity, production routing, pricing/overrides/tax, board/2-hop, buyGear/auto-buy/gear_aid).
+- `src/engine/__tests__/gearMarketB.test.ts` — GEAR-ECON-ALL PART B 5 tests (transport wait/travel/arrival, escort combos/shortfall, VSS 26400/30360 & invoice 470888, daily ambush/`chan_doan_tiep_te`, 50% cargo loss/win).
+- `src/components/__tests__/gearMarketUi.test.tsx` — GEAR-ECON-ALL PART C 5 UI tests (Command Chợ GEAR, shipments/aid, GearBuyDialog, Base Kho GEAR allied/enemy intel, base chips in/out battle).
+
+- `src/types/game.ts` — EVENT3-ALL added optional 3-layer event fields (`EventLayer`, `EventFactionScope`, `EventTriggerKind`, `EventScaleDef`, `EventSystemConfig`, `EventInstance`, `BaseLifeState.eventFund`/`pausedBuildings`, `Fleet.stationedExtendUntil`, `NationInboxItem.kind` `'base_event'|'nation_event'`).
+- `src/data/events.ts` — EVENT3-ALL added default world, nation, and base event catalog rows, bilingual descriptions with `<quốc gia>/<căn cứ>/<ngày kết thúc>`, `DEFAULT_EVENT_SCALES`, and `DEFAULT_EVENT_SYSTEM_CONFIG`.
+- `src/engine/baseEffects.ts` — EVENT3-ALL registered new event effect keys (`battleCrPct`, `battleWpPct`, `battleExpPct`, `baseWpPct`, `securityPerDay`, `gearSale`, `gearOutput`, `upkeep`, `donationPct`, `nationIncome`, `buildingOutput`, `buyPrice`, `candidateChance`, `candidateCount`, `patrolFreqMult`, `patrolGearPlus`, `stationedExtendDays`, `welfareLevel`) and 3 `later` (`(chờ)`) keys (`idleFreelancers`, `stationedArrival`, `nationFleetChance`).
+- `src/engine/events.ts` — EVENT3-ALL added `sanitizeEventScales`, `sanitizeEventSystemConfig`, `getEventLayer`, `getEventFaction`, `getEventTrigger`, `pickAiEventScale`, calendar helpers, and `formatEventDescription`.
+- `src/engine/event3.ts` — EVENT3-ALL NEW 3-layer event runtime, base-effect provider `'event'`, world/nation rolls, capture hooks, council/player `startNationEvent`, scandal settlement, `getActiveEventEffects`, and `getEventCatalogScheduleView`.
+- `src/engine/baseEvents.ts` — EVENT3-ALL NEW per-base monthly rolls, 4 decision cards + inbox `'base_event'` auto/enemy resolver, 6 paid base events, `Quỹ tổ chức sự kiện` (deposit/transfer/debt), and shopping month discount/ledger `'khuyen_mai'`.
+- `src/engine/baseLife.ts` — EVENT3-ALL wired `tickBaseEventsForDay`, `securityPerDay` monthly presence, and paused building check.
+- `src/engine/baseEconomy.ts` — EVENT3-ALL wired event upkeep/income/tax/nationIncome hooks.
+- `src/engine/baseProduction.ts` — EVENT3-ALL wired event `gearOutput`/`gearSale` and paused building check.
+- `src/engine/baseCapture.ts` — EVENT3-ALL triggered `mung_chien_thang` / `quoc_tang` / frontline loss tracking on capture.
+- `src/engine/refugeeCamp.ts` — EVENT3-ALL routed `getDonationEventMult` through `donationPct` base effects.
+- `src/engine/gearMarket.ts` — EVENT3-ALL applied `applyShoppingMonthDiscount` to GEAR purchases excluding base government.
+- `src/engine/managers.ts` — EVENT3-ALL scaled candidate chance/count via event base effects.
+- `src/engine/autoMissions.ts` — EVENT3-ALL applied `patrolFreqMult` and `patrolGearPlus` to auto patrols.
+- `src/engine/residentMood.ts` — EVENT3-ALL clamped happiness at max and applied welfare event effects.
+- `src/engine/migration.ts` — EVENT3-ALL preserved optional `eventInstances`, `eventCooldowns`, `eventFund`, `pausedBuildings`, `eventSystem`, `eventScales` on save v16.
+- `src/engine/nationInbox.ts` — EVENT3-ALL supported `'base_event'` and `'nation_event'` inbox items with auto-expiry handler dispatch.
+- `src/engine/nationConfig.ts` — EVENT3-ALL exposed nation naming helpers for event logs/UI.
+- `src/engine/starterSupport.ts` — EVENT3-ALL tagged starter support row as `'nation'` layer.
+- `src/store/useGameStore.ts` — EVENT3-ALL added capital shopping month discount in `buyShopItem` and 6 event actions (`startNationEventAction`, `payEndFinancialScandalAction`, `startPaidBaseEventAction`, `depositBaseEventFundAction`, `transferBaseFundToEventFundAction`, `resolveBaseEventCardAction`).
+- `src/utils/worldNewsFormat.ts` — EVENT3-ALL formatted `'event3'` world/nation/base event news entries.
+- `src/utils/newsKindStyle.ts` — EVENT3-ALL added `'event3'` news badge style.
+- `src/components/command/CommandEventsTab.tsx` — EVENT3-ALL rebuilt Command "Sự kiện" tab with additive "Tổng cộng đang hưởng", "Mở sự kiện quốc gia", 3 layer tabs (Đang chạy/Sắp tới/Đã qua), enemy nation names, and intel >= 2 gating.
+- `src/components/TopHud.tsx` — EVENT3-ALL counted all active 3-layer events on top-bar chip and grouped desktop/mobile popovers by Thế giới / Quốc gia / Căn cứ.
+- `src/components/base/BaseEventsSection.tsx` — EVENT3-ALL NEW base event summary, totals, "Quỹ tổ chức sự kiện" (with "(nợ)", deposit/transfer), and "Tổ chức sự kiện" scale confirmation dialog.
+- `src/components/base/BaseScreen.tsx` — EVENT3-ALL mounted `BaseEventsSection` as open-by-default `events` section.
+- `src/components/command/EventInboxCard.tsx` — EVENT3-ALL NEW inbox decision card for `'base_event'` and `'nation_event'` with days left, option costs/effects, and auto-decision notice.
+- `src/components/command/CommandInboxTab.tsx` — EVENT3-ALL rendered `EventInboxCard` for open and closed `'base_event'`/`'nation_event'` items.
+- `src/components/admin/EventSettingsAdminBlock.tsx` — EVENT3-ALL NEW Admin editor for `eventSystem` and `eventScales` with live computed example per number.
+- `src/components/admin/Event3CatalogAdminBlock.tsx` — EVENT3-ALL NEW Admin 3-layer event tables (on/off, trigger, duration, effects, Sửa/Nhân bản/Xóa) and full event edit modal.
+- `src/components/admin/adminSectionMeta.ts` — EVENT3-ALL registered `'events'` tab/group and `events-settings`, `events-world`, `events-nation`, `events-base`, `events` sections for Admin search.
+- `src/data/adminTheme.json` — EVENT3-ALL added `'events'` tab and group theme color.
+- `src/components/AdminPanel.tsx` — EVENT3-ALL added dedicated Admin "Sự kiện" tab, moved `EventsAdminBlock` in, and mounted `EventSettingsAdminBlock` + 3 collapsed layer sections.
+- `src/i18n/vi.ts` — EVENT3-ALL added Vietnamese strings for 3-layer events UI, base fund, inbox cards, and Admin tab.
+- `src/i18n/en.ts` — EVENT3-ALL added matching English strings for 3-layer events UI, base fund, inbox cards, and Admin tab.
+- `src/engine/__tests__/event3a.test.ts` — EVENT3-ALL PART A 5 tests (New Year/EXP/happiness clamp, 15d security, hoa_dang/truong_sinh, capture/extend, huge nation fee/cooldown).
+- `src/engine/__tests__/event3b.test.ts` — EVENT3-ALL PART B 5 tests (seeded roll, medicine & timeout rule, festival scaling/cooldown, pause 10d, shopping month buyer exclusion & negative fund).
+- `src/components/__tests__/event3Ui.test.tsx` — EVENT3-ALL PART C 4 UI tests (CommandEventsTab totals/layers/intel, TopHud chip/popover, BaseEventsSection fund/dialog, CommandInboxTab base_event card).
+- `src/components/__tests__/event3Admin.test.tsx` — EVENT3-ALL PART D 3 Admin tests (3 collapsed sections & table, edit/dup/del & live examples, Admin search).
+
+- `src/types/game.ts` — FX-CV-FREE-ALL added optional types/fields for `WorldFxConfig`/`WorldFxDef`/`WorldOpKind` `'world_fx'`, `BaseReinforceConfig`/`BaseReinforceEntry`/`NationInboxItem.kind` `'reinforce_request'`, `BaseFreelancersState`/`CivilForceConfig`/`PilotCivilForceState`/`ForceCommitConfig.civilRow`, and `'world_fx'|'reinforce'|'freelancer'` news kinds (save v16).
+- `src/engine/worldFx.ts` — FX-CV-FREE-ALL NEW PART A world area effects engine (6 catalog rows, daily roll, active `world_fx` ops, `getAreaEffectsAt`, battle/base/intel modifiers, news).
+- `src/engine/baseReinforce.ts` — FX-CV-FREE-ALL NEW PART B base reinforcement engine (daily triggers, 2-hop neighbour reserve/tense refusal, travel/stay/return w/ persistent losses, capital inbox `reinforce_request`, enemy AI).
+- `src/engine/civilForce.ts` — FX-CV-FREE-ALL NEW PART C civil force engine (lossless `support.ready` migration, graduation, job board scoring/travel/wage/quit, `allocateMissionForceWithCivil` w/ `civilFirst` & per-mission hire, two-base consent `moveCivilForce`, nation bonus opening, UI summary helpers).
+- `src/data/baseBuildings.ts` — FX-CV-FREE-ALL renamed `doanh_trai` display to "Trung tâm Freelancer" / "Freelancer Center".
+- `src/engine/baseEffects.ts` — FX-CV-FREE-ALL activated `idleFreelancers` effect key (`stationedArrival`/`nationFleetChance` remain `later`).
+- `src/engine/baseJobs.ts` — FX-CV-FREE-ALL included idle freelancers in `unemployed` and unemployment denominator.
+- `src/engine/baseEvents.ts` — FX-CV-FREE-ALL wired `idleFreelancers` event effect key into base idle pool.
+- `src/engine/events.ts` — FX-CV-FREE-ALL exposed `world_fx` modifiers/hooks for area effects.
+- `src/engine/combatStats.ts` — FX-CV-FREE-ALL applied area effect hit/dmg modifiers in combat stats.
+- `src/engine/combatInit.ts` — FX-CV-FREE-ALL applied area effect modifiers at battle init.
+- `src/engine/worldOps.ts` — FX-CV-FREE-ALL removed `bao_ion` from faction ops and supported `'world_fx'` world ops.
+- `src/engine/enemyFaction.ts` — FX-CV-FREE-ALL wired enemy AI handling for `world_fx` and reinforcement requests.
+- `src/engine/nationConfig.ts` — FX-CV-FREE-ALL added `baseReinforce` config defaults and sanitizer.
+- `src/engine/nationInbox.ts` — FX-CV-FREE-ALL added `'reinforce_request'` inbox item support and expiry handling.
+- `src/engine/forceCommit.ts` — FX-CV-FREE-ALL added `civilRow` (`civilRowBudget = 300`, `maxCell = 90`, default `70/50/90/90`), `setBaseCivilForceCommitRow`, and manager auto-shift support.
+- `src/engine/baseLife.ts` — FX-CV-FREE-ALL wired daily/monthly hooks for `worldFx`, `baseReinforce`, `civilForce`, and sanitized `life.freelancers`.
+- `src/engine/migration.ts` — FX-CV-FREE-ALL preserved optional `worldFx`, `baseReinforce`, `civilForce`, `pilot.baseReinforce`, `pilot.civilForce`, and `life.freelancers` on save v16.
+- `src/store/useGameStore.ts` — FX-CV-FREE-ALL added civil force store actions (`setBaseCivilForceCommitRow`, `postCivilOpening`, `raiseCivilOpeningWage`, `cancelCivilOpening`, `moveCivilForce`, `setBaseCivilWage`, `setBaseCivilAutoRecruit`).
+- `src/utils/newsKindStyle.ts` — FX-CV-FREE-ALL added badge styles for `'world_fx'`, `'reinforce'`, and `'freelancer'`.
+- `src/utils/worldNewsFormat.ts` — FX-CV-FREE-ALL formatted world news entries for `'world_fx'`, `'reinforce'`, and `'freelancer'`.
+- `src/components/base/BaseBuffList.tsx` — FX-CV-FREE-ALL displayed active area effects (`getAreaEffectsAt`) on base buff list.
+- `src/components/base/BaseOverviewTab.tsx` — FX-CV-FREE-ALL passed sector area effects into overview buff display.
+- `src/components/PrestageDialog.tsx` — FX-CV-FREE-ALL displayed active area effects banner in prestage dialog.
+- `src/components/command/CommandIntelTab.tsx` — FX-CV-FREE-ALL rendered active "Hiện tượng vũ trụ" (`world_fx`) list in Command Intel.
+- `src/components/command/CommandInboxTab.tsx` — FX-CV-FREE-ALL rendered `'reinforce_request'` inbox cards with approve/reject actions.
+- `src/components/command/CommandFreelancerBlock.tsx` — FX-CV-FREE-ALL NEW collapsible "Freelancer" block in Command > Căn cứ (totals, 5+ history w/ 6 filters, openings + post dialog, per-base table/cards, transfer dialog w/ two-base consent, `BaseLinkChip`).
+- `src/components/command/CommandBasesTab.tsx` — FX-CV-FREE-ALL mounted `CommandFreelancerBlock` without adding a new top tab.
+- `src/components/command/CommandLogTab.tsx` — FX-CV-FREE-ALL added `'freelancer'` ("Freelancer") filter over shared `pilot.worldNews`.
+- `src/components/base/BaseCivilForceSection.tsx` — FX-CV-FREE-ALL NEW "Lực lượng dân sự" base section (allied wage auto/manual slider, sources, openings, auto-recruit switch; enemy intel 2 range / intel 3 exact read-only).
+- `src/components/base/BaseScreen.tsx` — FX-CV-FREE-ALL mounted `civil_force` (`BaseCivilForceSection`) and passed area effects.
+- `src/components/command/BaseInfoDialog.tsx` — FX-CV-FREE-ALL mounted read-only `BaseCivilForceSection` for hostile bases (intel 2/3).
+- `src/components/base/BaseForcesSection.tsx` — FX-CV-FREE-ALL added active reinforcement line and civil force commit row ("Lực lượng dân sự", "Tổng 300%") in desktop table & phone cards.
+- `src/components/admin/WorldFxAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `worldFx` config and 6-row catalog w/ live examples.
+- `src/components/admin/BaseReinforceAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `baseReinforce` rules w/ live examples.
+- `src/components/admin/CivilForceAdminBlock.tsx` — FX-CV-FREE-ALL NEW Admin editor for `civilForce` rules & security factors w/ live examples.
+- `src/components/admin/adminSectionMeta.ts` — FX-CV-FREE-ALL registered `events-world-fx`, `nation-base-reinforce`, and `nation-civil-force` in Admin search metadata.
+- `src/components/AdminPanel.tsx` — FX-CV-FREE-ALL mounted `WorldFxAdminBlock`, `BaseReinforceAdminBlock`, and `CivilForceAdminBlock`.
+- `src/i18n/vi.ts` — FX-CV-FREE-ALL added Vietnamese strings for world area effects, base reinforcement requests, and civil force engine/UI/Admin.
+- `src/i18n/en.ts` — FX-CV-FREE-ALL added matching English strings for world area effects, base reinforcement requests, and civil force engine/UI/Admin.
+- `src/engine/__tests__/worldFxA.test.ts` — FX-CV-FREE-ALL PART A 4 tests (roll/overlap/catalog, `bao_ion` removed, battle/base/intel hooks, `getAreaEffectsAt`).
+- `src/engine/__tests__/baseReinforceB.test.ts` — FX-CV-FREE-ALL PART B 4 tests (triggers/neighbours/reserve, tense refusal, travel/stay/return losses, capital inbox & enemy AI).
+- `src/engine/__tests__/civilForceC.test.ts` — FX-CV-FREE-ALL PART C 5 tests (migration/graduation, job board/wage/quit, forceCommit 300% + `civilFirst` + per-mission hire, `moveCivilForce` consent, `idleFreelancers` event).
+- `src/components/__tests__/civilForceUi.test.tsx` — FX-CV-FREE-ALL PART D 4 UI tests (Freelancer block totals/openings/rows, post opening action, transfer consent disabled, base section wage manual/auto).
+
+- `src/components/TopHud.tsx` — UI-PHONE-MAP added two-row phone top bar outside battle (`formatCompactHudNumber` CR/WP w/ tap-to-reveal popovers, full clock text wrapping, battle bar and `md+` unchanged).
+- `src/components/ShopScreen.tsx` — UI-PHONE-MAP added short full labels on 4 equal phone main tabs (`Mua`/`Bán`/`WP`/`Vật tư`) and collapsed phone slot/class filters into `"Lọc: <đang chọn>"` BottomSheet w/ `[Xong]` (`md+` unchanged).
+- `src/components/MapView.tsx` — UI-PHONE-MAP removed right column (`lg:grid-cols-12`) for full-width map + list, added unified base detail dialog (PC centered `720px`/`85vh`, phone bottom sheet) w/ sticky header/footer & 3 collapsible sections (Missions open, Base closed w/ siege once, Intel closed), banner jump opens dialog, compact collapsible running auto-missions strip.
+- `src/i18n/vi.ts` — UI-PHONE-MAP added Vietnamese strings for short shop tabs, filter sheet, WP popover, and map dialog sections.
+- `src/i18n/en.ts` — UI-PHONE-MAP added matching English strings for short shop tabs, filter sheet, WP popover, and map dialog sections.
+- `src/components/__tests__/uiPhoneMap.test.tsx` — UI-PHONE-MAP NEW 6 UI tests (phone top bar CR/WP/date + tap popovers, shop filter sheet, no right column, dialog deploy/sections/siege-once, blocked reason, close keeps map).
+- `src/components/__tests__/life9.test.tsx` — UI-PHONE-MAP updated tests 1–2 to open base dialog, expand Căn cứ section, and query portal `document.body`.
+- `src/components/__tests__/mapFrontlineF2.test.tsx` — UI-PHONE-MAP updated tests 4–5 to open base dialog and query portal `document.body`.
+

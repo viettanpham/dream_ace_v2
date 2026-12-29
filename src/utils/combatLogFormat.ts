@@ -1691,6 +1691,34 @@ export function parseStructuredCombatLogRow(
         ...avatarMeta,
       };
     }
+    case 'log.baseSkillCast': {
+      const dmgNum =
+        typeof entry.params.damage === 'number' ? entry.params.damage : null;
+      const skillLabel = String(
+        lang === 'en'
+          ? (entry.params.skillEn ?? entry.params.skill ?? '')
+          : (entry.params.skillVi ?? entry.params.skill ?? '')
+      );
+      return {
+        id: entry.id,
+        round,
+        turnLabel,
+        faction,
+        actorName: entry.actorName || String(entry.params.base ?? ''),
+        autoBadge,
+        actionKind: 'skill',
+        actionLabel: `[${skillLabel}]`,
+        targetName: null,
+        valueText: dmgNum !== null ? `-${dmgNum.toLocaleString()}` : null,
+        valueTone: dmgNum !== null ? 'damage' : 'neutral',
+        fallbackText,
+        sentence: fallbackText,
+        spCost: null,
+        isStrong: true,
+        strongTone: 'heavy',
+        ...avatarMeta,
+      };
+    }
     case 'log.battleStart':
     case 'log.baseDefenseBonus':
     case 'log.baseBuffs':
@@ -1716,6 +1744,7 @@ export function parseStructuredCombatLogRow(
     case 'log.baseSiegeHpDamaged':
     case 'log.baseSiegeCaptured':
     case 'log.capitalDefenseStart':
+    case 'log.baseSkillsStart':
     case 'log.guardianOverlordMode':
     case 'log.guardianRewardSkipped':
     case 'log.retreat':
@@ -1751,6 +1780,7 @@ export function parseStructuredCombatLogRow(
           entry.templateKey === 'log.baseSiegeHpDamaged' ||
           entry.templateKey === 'log.baseSiegeCaptured' ||
           entry.templateKey === 'log.capitalDefenseStart' ||
+          entry.templateKey === 'log.baseSkillsStart' ||
           entry.templateKey === 'log.guardianRewardSkipped'
             ? translate(lang, 'log.actionSystem')
             : actorFromParams,

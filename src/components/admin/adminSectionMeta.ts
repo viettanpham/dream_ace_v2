@@ -86,6 +86,7 @@ export type AdminThemeTabId =
   | 'campaign'
   | 'baselife'
   | 'nation'
+  | 'events'
   | 'formation'
   | 'system'
   | 'display';
@@ -109,12 +110,14 @@ export type AdminGroupId =
   | 'baselife-garrison'
   | 'baselife-economy'
   | 'baselife-buildings'
+  | 'baselife-residents'
   | 'nation-switches'
   | 'nation-managers'
   | 'nation-inbox'
   | 'nation-policies'
   | 'nation-enemy'
   | 'nation-fund'
+  | 'events'
   | 'display'
   | 'tools'
   | 'system'
@@ -306,6 +309,7 @@ export const ADMIN_TAB_META: Record<AdminThemeTabId, AdminTabMetaEntry> = {
   campaign: { icon: Flag, color: getAdminTabColor('campaign') },
   baselife: { icon: Castle, color: getAdminTabColor('baselife') },
   nation: { icon: Landmark, color: getAdminTabColor('nation') },
+  events: { icon: PartyPopper, color: getAdminTabColor('events') },
   formation: { icon: LayoutGrid, color: getAdminTabColor('formation') },
   system: { icon: Wrench, color: getAdminTabColor('system') },
   display: { icon: WandSparkles, color: getAdminTabColor('display') },
@@ -356,6 +360,10 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
     color: getAdminGroupColor('baselife-buildings'),
     icon: Boxes,
   },
+  'baselife-residents': {
+    color: getAdminGroupColor('baselife-residents'),
+    icon: Users,
+  },
   'nation-switches': {
     color: getAdminGroupColor('nation-switches'),
     icon: SlidersHorizontal,
@@ -379,6 +387,10 @@ export const ADMIN_GROUPS: Record<AdminGroupId, AdminGroupMetaEntry> = {
   'nation-fund': {
     color: getAdminGroupColor('nation-fund'),
     icon: Coins,
+  },
+  events: {
+    color: getAdminGroupColor('events'),
+    icon: PartyPopper,
   },
   display: { color: getAdminGroupColor('display'), icon: WandSparkles },
   tools: { color: getAdminGroupColor('tools'), icon: FlaskConical },
@@ -713,6 +725,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.battleSection.supplyRewards.title',
     descKey: 'admin.battleSection.supplyRewards.desc',
   },
+  mysteryBoxes: {
+    icon: Gift,
+    group: 'battle-rewards',
+    tab: 'battle',
+    titleKey: 'admin.mysteryBox.title',
+    descKey: 'admin.mysteryBox.desc',
+  },
 
   // battle / battle-npc
   'npc-supply': {
@@ -824,10 +843,45 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.campaignSection.month.title',
     descKey: 'admin.campaignSection.month.desc',
   },
+  'events-settings': {
+    icon: Sliders,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.settings.title',
+    descKey: 'admin.eventsSection.settings.desc',
+  },
+  'events-world': {
+    icon: Globe,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.world.title',
+    descKey: 'admin.eventsSection.world.desc',
+  },
+  'events-world-fx': {
+    icon: Globe,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'worldFx.admin.sectionTitle',
+    descKey: 'worldFx.admin.sectionDesc',
+  },
+  'events-nation': {
+    icon: Landmark,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.nation.title',
+    descKey: 'admin.eventsSection.nation.desc',
+  },
+  'events-base': {
+    icon: Castle,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'admin.eventsSection.base.title',
+    descKey: 'admin.eventsSection.base.desc',
+  },
   events: {
     icon: PartyPopper,
-    group: 'world',
-    tab: 'campaign',
+    group: 'events',
+    tab: 'events',
     titleKey: 'admin.events.sectionTitle',
     descKey: 'admin.events.sectionDesc',
   },
@@ -888,6 +942,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'campaign',
     titleKey: 'admin.campaignSection.baseBuffs.title',
     descKey: 'admin.campaignSection.baseBuffs.desc',
+  },
+  'campaign-nation-buffs': {
+    icon: Sparkles,
+    group: 'world-bases',
+    tab: 'campaign',
+    titleKey: 'admin.campaignSection.nationBuffs.title',
+    descKey: 'admin.campaignSection.nationBuffs.desc',
   },
   'campaign-base-types': {
     icon: Layers,
@@ -985,6 +1046,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.baselifeSection.economy.title',
     descKey: 'admin.baselifeSection.economy.desc',
   },
+  'baselife-trade': {
+    icon: Map,
+    group: 'baselife-economy',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.trade.title',
+    descKey: 'admin.baselifeSection.trade.desc',
+  },
 
   // baselife / baselife-buildings
   'baselife-buildings': {
@@ -994,12 +1062,98 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.baselifeSection.buildings.title',
     descKey: 'admin.baselifeSection.buildings.desc',
   },
+  'baselife-building-catalog': {
+    icon: Boxes,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.buildingCatalog.title',
+    descKey: 'admin.baselifeSection.buildingCatalog.desc',
+  },
+  'baselife-building-rules': {
+    icon: Sliders,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.buildingRules.title',
+    descKey: 'admin.baselifeSection.buildingRules.desc',
+  },
   'baselife-traits': {
     icon: Compass,
     group: 'baselife-buildings',
     tab: 'baselife',
     titleKey: 'admin.baselifeSection.traits.title',
     descKey: 'admin.baselifeSection.traits.desc',
+  },
+  'baselife-combat-skills': {
+    icon: Swords,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.combatSkills.title',
+    descKey: 'admin.baselifeSection.combatSkills.desc',
+  },
+  'baselife-cruise-missile': {
+    icon: ShieldHalf,
+    group: 'baselife-buildings',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.cruiseMissile.title',
+    descKey: 'admin.baselifeSection.cruiseMissile.desc',
+  },
+
+  // baselife / baselife-residents (P2-11b)
+  'baselife-nano': {
+    icon: Boxes,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.nano.title',
+    descKey: 'admin.baselifeSection.nano.desc',
+  },
+  'baselife-jobs': {
+    icon: Coins,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.jobs.title',
+    descKey: 'admin.baselifeSection.jobs.desc',
+  },
+  'baselife-mood': {
+    icon: Gauge,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.mood.title',
+    descKey: 'admin.baselifeSection.mood.desc',
+  },
+  'baselife-migration': {
+    icon: Users,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.migration.title',
+    descKey: 'admin.baselifeSection.migration.desc',
+  },
+  'baselife-camp': {
+    icon: ShieldHalf,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.camp.title',
+    descKey: 'admin.baselifeSection.camp.desc',
+  },
+  'baselife-relocation': {
+    icon: Map,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.relocation.title',
+    descKey: 'admin.baselifeSection.relocation.desc',
+  },
+  'baselife-gov-aid': {
+    icon: Landmark,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.govAid.title',
+    descKey: 'admin.baselifeSection.govAid.desc',
+  },
+  'baselife-production': {
+    icon: Cpu,
+    group: 'baselife-residents',
+    tab: 'baselife',
+    titleKey: 'admin.baselifeSection.production.title',
+    descKey: 'admin.baselifeSection.production.desc',
   },
 
   // nation / nation-switches
@@ -1048,6 +1202,20 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'admin.nationSection.withdraw.title',
     descKey: 'admin.nationSection.withdraw.desc',
+  },
+  'nation-base-reinforce': {
+    icon: ShieldAlert,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'baseReinforce.admin.sectionTitle',
+    descKey: 'baseReinforce.admin.sectionDesc',
+  },
+  'nation-civil-force': {
+    icon: Users,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'civilForce.admin.sectionTitle',
+    descKey: 'civilForce.admin.sectionDesc',
   },
 
   // nation / nation-policies
@@ -1139,6 +1307,27 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.nationSection.init.title',
     descKey: 'admin.nationSection.init.desc',
   },
+  'nation-fleet-hire': {
+    icon: ShieldPlus,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.fleetHire.sectionTitle',
+    descKey: 'admin.fleetHire.sectionDesc',
+  },
+  'nation-cmdr-fleets': {
+    icon: Flag,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.cmdrFleets.sectionTitle',
+    descKey: 'admin.cmdrFleets.sectionDesc',
+  },
+  'nation-muster': {
+    icon: Compass,
+    group: 'nation-fund',
+    tab: 'nation',
+    titleKey: 'admin.muster.title',
+    descKey: 'admin.muster.desc',
+  },
 
   // formation / formation
   'formation-capacities': {
@@ -1214,6 +1403,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'system',
     titleKey: 'admin.systemSection.contentSource.title',
     descKey: 'admin.systemSection.contentSource.desc',
+  },
+  configTransfer: {
+    icon: Archive,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.configTransfer.title',
+    descKey: 'admin.configTransfer.desc',
   },
 };
 

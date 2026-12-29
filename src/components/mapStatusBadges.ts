@@ -1,24 +1,30 @@
 import { isContested, isVisible } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
-import type { AdminConfig, PilotAccount, PirateIncident } from '../types/game';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import type { AdminConfig, PilotAccount, PirateIncident, WorldOp } from '../types/game';
+import { getWorldOpDaysLeft, isSectorInWorldOp } from '../utils/worldOpDisplay';
 
 export type BaseMapStatusBadgeKind =
   | 'pirate'
   | 'contested'
   | 'underAttack'
-  | 'notAdjacent';
+  | 'notAdjacent'
+  | 'worldOp';
 
 export interface BaseMapStatusBadge {
   kind: BaseMapStatusBadgeKind;
-  icon: 'skull' | 'swords' | 'alert' | 'lock';
+  icon: 'skull' | 'swords' | 'alert' | 'lock' | 'shield';
   labelKey:
     | 'map.statusBadge.pirate'
     | 'map.statusBadge.contested'
     | 'map.statusBadge.underAttack'
-    | 'map.statusBadge.notAdjacent';
+    | 'map.statusBadge.notAdjacent'
+    | 'map.statusBadge.worldOp';
   pirateIncident?: PirateIncident;
   pirateMonthsLeft?: number;
   attackCountdownMonths?: number;
+  worldOp?: WorldOp;
+  worldOpDaysLeft?: number;
 }
 
 export function getBaseMapStatusBadges(
@@ -72,6 +78,23 @@ export function getBaseMapStatusBadges(
         0,
         Math.round(baseState.attackCountdownMonths ?? 0)
       ),
+    });
+  }
+
+  const worldDay = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+  const sectorOp = getVisibleWorldOps(pilot).find(
+    (op) =>
+      op.faction === 'hostile' &&
+      (op.status === 'countdown' || op.status === 'active') &&
+      isSectorInWorldOp(op, sectorId)
+  );
+  if (sectorOp) {
+    badges.push({
+      kind: 'worldOp',
+      icon: 'shield',
+      labelKey: 'map.statusBadge.worldOp',
+      worldOp: sectorOp,
+      worldOpDaysLeft: getWorldOpDaysLeft(sectorOp, worldDay),
     });
   }
 

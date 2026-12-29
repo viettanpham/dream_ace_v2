@@ -27,10 +27,7 @@ import type {
   StatusEffectType,
   TurnQueueEntry,
 } from '../types/game';
-import {
-  STATUS_CHIP_FRAME_PX,
-  STATUS_ROW_GAP_PX,
-} from './statusDisplayPrefs';
+import { getFixedStatusAreaHeightPx } from './statusDisplayPrefs';
 
 export const SP_COLOR_HEX = '#EF9F27' as const;
 
@@ -205,7 +202,7 @@ export const SIDEBAR_UNIT_PANEL_HEIGHTS = {
   lockButtonSlotPx: 32,
   barsPx: 52,
   telemetryPx: 38,
-  statusAreaPx: 2 * (STATUS_CHIP_FRAME_PX + STATUS_ROW_GAP_PX),
+  statusAreaPx: getFixedStatusAreaHeightPx(2, false),
   sidebarMinWidthPx: 260,
 } as const;
 

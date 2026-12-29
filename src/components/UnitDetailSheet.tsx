@@ -34,6 +34,10 @@ import {
 } from '../data/statusIconMap';
 import { useGameStore } from '../store/useGameStore';
 import { SP_COLOR_TOKENS } from '../utils/battleDisplay';
+import {
+  getBattleUnitRankMeta,
+  resolveBattleUnitRank,
+} from '../utils/battleUnitRank';
 import { useStatusDisplaySettings } from '../utils/statusDisplayPrefs';
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
@@ -128,6 +132,7 @@ export function UnitDetailSheet({
       ? t('common.middleRow')
       : t('common.backRow')
   }`;
+  const rankMeta = getBattleUnitRankMeta(resolveBattleUnitRank(unit));
 
   const showEnemyLockBtn =
     unit.alive && isEnemy && !isStealthed && canLockEnemy && Boolean(onLockEnemy);
@@ -223,6 +228,29 @@ export function UnitDetailSheet({
       footer={footer}
     >
       <div className="space-y-4">
+        {/* Rank line */}
+        <div
+          data-testid="unit-detail-rank-line"
+          className="rounded-lg border border-slate-800/80 bg-[#080D16] px-3 py-1.5 flex items-center gap-2 text-xs"
+        >
+          <span className="text-slate-400 shrink-0">{t('unitRank.label')}:</span>
+          {rankMeta.icon && (
+            <span
+              className="material-symbols-outlined text-[15px] leading-none shrink-0 select-none"
+              style={{ color: rankMeta.color }}
+              aria-hidden="true"
+            >
+              {rankMeta.icon}
+            </span>
+          )}
+          <span
+            className="font-semibold truncate"
+            style={{ color: rankMeta.color }}
+          >
+            {t(rankMeta.labelKey)}
+          </span>
+        </div>
+
         {/* Ship Preview + Vital Bars */}
         <div className="rounded-lg border border-slate-800 bg-[#080D16] p-3 flex items-center gap-3.5">
           <div className="shrink-0">

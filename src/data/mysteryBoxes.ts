@@ -218,13 +218,59 @@ export const DEFAULT_MYSTERY_BOX_ROWS: MysteryBoxRow[] = [
     enabled: true,
     wpShop: { sell: false, priceWp: 0, ratePct: 0, stockMin: 1, stockMax: 1 },
   },
+  {
+    id: 'hom_nano_bi_an_thuong',
+    grade: 'thuong',
+    content: 'nano',
+    enabled: true,
+    wpShop: { sell: false, priceWp: 0, ratePct: 0, stockMin: 1, stockMax: 1 },
+  },
+  {
+    id: 'hom_nano_bi_an_hiem',
+    grade: 'hiem',
+    content: 'nano',
+    enabled: true,
+    wpShop: { sell: false, priceWp: 0, ratePct: 0, stockMin: 1, stockMax: 1 },
+  },
+  {
+    id: 'hom_nano_bi_an_huyen_thoai',
+    grade: 'huyen_thoai',
+    content: 'nano',
+    enabled: true,
+    wpShop: { sell: false, priceWp: 0, ratePct: 0, stockMin: 1, stockMax: 1 },
+  },
+  {
+    id: 'hom_nano_bi_an_than_thoai',
+    grade: 'than_thoai',
+    content: 'nano',
+    enabled: true,
+    wpShop: { sell: false, priceWp: 0, ratePct: 0, stockMin: 1, stockMax: 1 },
+  },
 ];
+
+export const DEFAULT_NANO_BOX_TIER_RANGES: Record<
+  number,
+  { min: number; max: number }
+> = {
+  1: { min: 500, max: 2000 },
+  2: { min: 2000, max: 5000 },
+  3: { min: 5000, max: 15000 },
+  4: { min: 15000, max: 40000 },
+  5: { min: 40000, max: 100000 },
+};
 
 export const DEFAULT_MYSTERY_BOXES_CONFIG: MysteryBoxesConfig = {
   enabled: true,
   overflow: 'sell',
   grades: DEFAULT_MYSTERY_BOX_GRADES,
   rows: DEFAULT_MYSTERY_BOX_ROWS,
+  nanoTierRanges: {
+    1: { ...DEFAULT_NANO_BOX_TIER_RANGES[1] },
+    2: { ...DEFAULT_NANO_BOX_TIER_RANGES[2] },
+    3: { ...DEFAULT_NANO_BOX_TIER_RANGES[3] },
+    4: { ...DEFAULT_NANO_BOX_TIER_RANGES[4] },
+    5: { ...DEFAULT_NANO_BOX_TIER_RANGES[5] },
+  },
 };
 
 export function isMysteryBoxGradeId(v: unknown): v is MysteryBoxGradeId {
@@ -361,11 +407,18 @@ export function cloneMysteryBoxesConfig(
       cfg.grades?.[g] ?? DEFAULT_MYSTERY_BOX_GRADES[g]
     );
   }
+  const nanoTierRanges: Record<number, { min: number; max: number }> = {};
+  for (const tier of [1, 2, 3, 4, 5]) {
+    const srcRange =
+      cfg.nanoTierRanges?.[tier] ?? DEFAULT_NANO_BOX_TIER_RANGES[tier];
+    nanoTierRanges[tier] = { min: srcRange.min, max: srcRange.max };
+  }
   return {
     enabled: cfg.enabled,
     overflow: cfg.overflow === 'lost' ? 'lost' : 'sell',
     grades,
     rows: (cfg.rows ?? DEFAULT_MYSTERY_BOX_ROWS).map(cloneRow),
+    nanoTierRanges,
   };
 }
 
@@ -508,11 +561,21 @@ export function sanitizeMysteryBoxesConfig(
     rows = DEFAULT_MYSTERY_BOX_ROWS.map(cloneRow);
   }
 
+  const nanoTierRanges: Record<number, { min: number; max: number }> = {};
+  for (const tier of [1, 2, 3, 4, 5]) {
+    const fb = DEFAULT_NANO_BOX_TIER_RANGES[tier];
+    const rawR = src.nanoTierRanges?.[tier];
+    const min = clampAmount(rawR?.min, fb.min);
+    const max = Math.max(min, clampAmount(rawR?.max, fb.max));
+    nanoTierRanges[tier] = { min, max };
+  }
+
   return {
     enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
     overflow,
     grades,
     rows,
+    nanoTierRanges,
   };
 }
 

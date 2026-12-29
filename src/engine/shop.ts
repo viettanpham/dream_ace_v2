@@ -14,6 +14,7 @@ import {
   DEFAULT_ADMIN_SHOP_RARITY_WEIGHTS,
   SHOP_STOCK_CONFIG,
 } from '../data/shopConfig';
+import { sanitizeMysteryBoxesConfig } from '../data/mysteryBoxes';
 import { getEffectiveShopPriceMultiplier } from './events';
 import type {
   AdminConfig,
@@ -386,6 +387,32 @@ export function generateWpMarketOffers(
       if (replaceIdx >= 0) {
         offers[replaceIdx] = offer;
       }
+    }
+  }
+
+  const boxCfg = options.adminConfig?.mysteryBoxes
+    ? sanitizeMysteryBoxesConfig(options.adminConfig.mysteryBoxes)
+    : null;
+  if (boxCfg && boxCfg.enabled) {
+    for (const row of boxCfg.rows) {
+      if (!row.enabled || !row.wpShop?.sell) continue;
+      const ratePct = row.wpShop.ratePct;
+      if (ratePct <= 0 || rng() * 100 >= ratePct) continue;
+      const sMin = Math.max(1, Math.floor(row.wpShop.stockMin ?? 1));
+      const sMax = Math.max(sMin, Math.floor(row.wpShop.stockMax ?? sMin));
+      const stock =
+        sMin === sMax ? sMin : sMin + Math.floor(rng() * (sMax - sMin + 1));
+      wpOfferSeq += 1;
+      offers.push({
+        id: `wp_offer_${Date.now().toString(36)}_${wpOfferSeq}_${Math.floor(
+          rng() * 1e5
+        ).toString(36)}`,
+        kind: 'mystery_box',
+        boxRowId: row.id,
+        wpCost: Math.max(0, Math.floor(row.wpShop.priceWp ?? 0)),
+        stock,
+        soldOut: false,
+      });
     }
   }
 

@@ -13,19 +13,34 @@ import {
 } from '../data/baseTraits';
 import type {
   BaseLifeAutoBuildAidConfig,
+  BaseLifeAutoBuildAidPriorityConfig,
   BaseLifeAutoBuildConfig,
   BaseLifeAutoBuildPolicyConfig,
   BaseLifeBuildingsConfig,
   BaseLifeBuildingsCrewsConfig,
+  BaseLifeBuildingsRulesConfig,
+  BaseLifeBuildingTypeRule,
+  BaseLifeCampConfig,
+  BaseLifeCampFeedTier,
   BaseLifeCapitalScaleConfig,
   BaseLifeChiVienConfig,
   BaseLifeClashesConfig,
   BaseLifeConfig,
   BaseLifeEconomyConfig,
   BaseLifeGarrisonConfig,
+  BaseLifeJobsConfig,
+  BaseLifeJobsPurchaseTaxConfig,
+  BaseLifeJobsWelfareConfig,
+  BaseLifeMigration2Config,
+  BaseLifeMoodBandTerms,
+  BaseLifeMoodConfig,
+  BaseLifeNanoConfig,
   BaseLifePopSituationKey,
   BaseLifePopSituationRow,
   BaseLifePopulationConfig,
+  BaseLifeProductionConfig,
+  BaseLifeRelocationConfig,
+  BaseProductionSurplusMode,
   BaseLifeSecurityBand,
   BaseLifeSecurityBandKey,
   BaseLifeSecurityConfig,
@@ -36,8 +51,23 @@ import type {
   BaseLifeTierConfig,
   BaseLifeTradeConfig,
   BaseLifeTraitsConfig,
+  BaseLifeTransportConfig,
   BaseType,
+  BuildingJobGroup,
 } from '../types/game';
+
+export const DEFAULT_BASE_LIFE_BUILDING_RULES: BaseLifeBuildingsRulesConfig = {
+  bacTimeMult: [1, 1.5, 1.75, 2, 2.5],
+  byType: {
+    capital: { buildTimePct: -50 },
+    habitat_station: { buildTimePct: -25 },
+    fortress: { buildTimePct: -25 },
+    shipyard: { buildTimePct: -25 },
+    logistics_hub: { buildTimePct: -25 },
+    transit_station: { buildTimePct: -25 },
+    mining_station: { buildTimePct: -25 },
+  },
+};
 
 export const DEFAULT_BASE_LIFE_SECURITY_V2: BaseLifeSecurityV2Config = {
   baseline1Hop: 20000,
@@ -393,6 +423,21 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
         capital: 2,
       },
     },
+    buildingRules: {
+      bacTimeMult: [...DEFAULT_BASE_LIFE_BUILDING_RULES.bacTimeMult],
+      byType: {
+        capital: { buildTimePct: -50 },
+        habitat_station: { buildTimePct: -25 },
+        fortress: { buildTimePct: -25 },
+        shipyard: { buildTimePct: -25 },
+        logistics_hub: { buildTimePct: -25 },
+        transit_station: { buildTimePct: -25 },
+        mining_station: { buildTimePct: -25 },
+      },
+    },
+    autoBuildSkipInactive: true,
+    buildingsV2Applied: true,
+    buildingsCatalogV2Applied: true,
   },
   traits: {
     maxPerBase: 2,
@@ -462,6 +507,173 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     pirateOnPathPct: 50,
     pirateWeightOnRoutePct: 150,
   },
+  nano: {
+    enabled: true,
+    nameVi: 'Vật liệu nano',
+    shortVi: 'NM',
+    storageBase: 200000,
+    capitalStorageBase: 100000000000,
+    lootPerEnemyLevelMin: 2,
+    lootPerEnemyLevelMax: 5,
+    crPerNm: 50,
+    industryCrPerNm: 20,
+    marketFeePct: 10,
+    sharePctPerMonth: 10,
+    shareBelowPct: 30,
+  },
+  jobs: {
+    enabled: true,
+    workforcePct: 60,
+    minStaffPct: 30,
+    outputPer1000: {
+      mining: 20,
+      industry: 30,
+      trade: 25,
+      service: 15,
+      leisure: 20,
+      research: 10,
+      military: 0,
+    },
+    nationalTaxPct: {
+      mining: 10,
+      industry: 10,
+      trade: 10,
+      service: 10,
+      leisure: 10,
+      research: 10,
+      military: 10,
+    },
+    localTaxMin: 0,
+    localTaxMax: 100,
+    autoTaxMin: 0,
+    autoTaxMax: 30,
+    heavyTaxWarnPct: 50,
+    autoStepPerMonth: 1,
+    autoLowerBelowHappiness: 40,
+    autoRaiseAboveHappiness: 70,
+    fundTargetMonths: 6,
+    welfare: {
+      costPer1000PerMonth: 5,
+      cancelPctAt100: 50,
+      extraHappinessPer100Above200: 3,
+      maxLevelPct: 300,
+    },
+    purchaseTax: {
+      basePct: 5,
+      nationPct: 0,
+    },
+    nationInterestEnabled: true,
+  },
+  mood: {
+    enabled: true,
+    startHappiness: 50,
+    driftPerDay: 1,
+    bandTerm: {
+      rat_an_toan: 10,
+      an_toan: 5,
+      trung_binh: 0,
+      nguy_hiem: -10,
+      nguy_hiem_cao: -15,
+    },
+    underAttackTerm: -20,
+    supplyPerPoint: 4,
+    taxPerPoint: 1,
+    unemploymentStepPct: 5,
+    unemploymentStepPoints: 3,
+    unrestWeight: 20,
+    strikeBelow: 30,
+    strikeOutputPct: 70,
+    enthusiasmAbove: 70,
+    enthusiasmOutputPct: 125,
+    attractionPerPoint: 0.4,
+    unhappyPushBelow: 40,
+    unhappyPushWeight: 0.3,
+    settleMonths: 12,
+    settledPushMult: 0.5,
+    initialSettledPct: 70,
+    unrestYearlyPct: 50,
+  },
+  migration2: {
+    enabled: true,
+    warStayPct: 80,
+    warStayHappyBonusMax: 20,
+    unemploymentPullPerPoint: 1,
+    jobsPushWeight: 0.3,
+    capitalBonusPct: 20,
+    daysPerHop: 3,
+    minTravelDays: 1,
+    outsideRefugeePctPerMonth: 0.3,
+    outsideRefugeeHops: 2,
+    policyAuto: true,
+    reputationPerMonth: 1,
+    reputationAttractionPct: 0.2,
+    policyLoyaltyPoints: 5,
+    policyLoyaltyMonths: 12,
+  },
+  camp: {
+    enabled: true,
+    feedTiers: [
+      { upToPct: 10, peoplePerCr: 100 },
+      { upToPct: 30, peoplePerCr: 200 },
+      { upToPct: 50, peoplePerCr: 300 },
+      { upToPct: 80, peoplePerCr: 500 },
+      { upToPct: 100, peoplePerCr: 1000 },
+    ],
+    socialFund: {
+      enabled: true,
+      nameVi: 'Quỹ xã hội hóa',
+      monthlyPoolPct: 3,
+      bizDonationPct: 2,
+      campShareDefaultPct: 70,
+      campaignEnabled: true,
+      campaignTakePct: 35,
+      campaignMonths: 1,
+      cooldownMonths: 3,
+      refuseBelowWillingness: 0.1,
+    },
+    happinessPer10Pct: -1,
+    supplyDecayPer10Pct: 5,
+    deathRatePer10Pct: 1,
+    autoUpgradeFrontlinePct: 50,
+    autoUpgradeInteriorPct: 80,
+  },
+  transport: {
+    enabled: true,
+    crewPerFleet: 500,
+    fleetsPerMk: 2,
+    logisticsTypes: ['logistics_hub', 'transit_station', 'gate_station'],
+    capitalStartFleets: 50,
+    capitalPerModuleLevel: 1,
+    capitalPerMk: 10,
+    hubPerBac: 1,
+    logisticsCenterAtBac: [3, 5],
+  },
+  relocation: {
+    enabled: true,
+    pctPerFleetPerDay: 3,
+    days: 10,
+    costPer100: 1,
+    consentBase: 30,
+    consentLowLoyalty: 40,
+    consentHappyTarget: 30,
+    consentPerHopMinus: 5,
+    consentMin: 5,
+    pirateLegDays: 1,
+    pirateLegPctMinus: 0.5,
+    dangerLegDays: 1,
+    ministryAuto: true,
+  },
+  production: {
+    enabled: true,
+    crPerLevel: 1000,
+    crPerHp: 2,
+    crPerShield: 1,
+    crPerAvg: 2,
+    nmPctOfCr: 10,
+    nmMin: 100,
+    saleMultPct: 150,
+    surplusMode: 'sell',
+  },
 };
 
 export const DEFAULT_BASE_LIFE_BUILDINGS_CREWS: BaseLifeBuildingsCrewsConfig = {
@@ -496,6 +708,63 @@ export function cloneBuildingsCrewsConfig(
       ...(raw?.crewsPerMk ?? {}),
     },
   };
+}
+
+export function cloneBuildingsRulesConfig(
+  raw?: Partial<BaseLifeBuildingsRulesConfig> | null
+): BaseLifeBuildingsRulesConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDING_RULES;
+  const byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>> = {};
+  for (const [k, v] of Object.entries(def.byType)) {
+    if (v) byType[k as BaseType] = { buildTimePct: v.buildTimePct };
+  }
+  if (raw?.byType && typeof raw.byType === 'object') {
+    for (const [k, v] of Object.entries(raw.byType)) {
+      if (v && typeof v.buildTimePct === 'number' && Number.isFinite(v.buildTimePct)) {
+        byType[k as BaseType] = { buildTimePct: v.buildTimePct };
+      }
+    }
+  }
+  const bacTimeMult =
+    Array.isArray(raw?.bacTimeMult) && raw.bacTimeMult.length > 0
+      ? raw.bacTimeMult.map((n, i) =>
+          typeof n === 'number' && Number.isFinite(n)
+            ? n
+            : (def.bacTimeMult[i] ?? def.bacTimeMult[def.bacTimeMult.length - 1] ?? 1)
+        )
+      : [...def.bacTimeMult];
+  return { bacTimeMult, byType };
+}
+
+export function sanitizeBuildingsRulesConfig(
+  raw?: unknown
+): BaseLifeBuildingsRulesConfig {
+  const def = DEFAULT_BASE_LIFE_BUILDING_RULES;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return cloneBuildingsRulesConfig(def);
+  }
+  const r = raw as Partial<BaseLifeBuildingsRulesConfig>;
+  const rawMults = Array.isArray(r.bacTimeMult) ? r.bacTimeMult : [];
+  const bacTimeMult = def.bacTimeMult.map((fb, idx) =>
+    clampFloat(rawMults[idx], fb, 0.1, 100)
+  );
+  const rawByType =
+    r.byType && typeof r.byType === 'object' && !Array.isArray(r.byType)
+      ? (r.byType as Partial<Record<BaseType, unknown>>)
+      : {};
+  const byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>> = {};
+  for (const bt of BASE_TYPES) {
+    const provided = rawByType[bt];
+    const defRule = def.byType[bt];
+    if (provided && typeof provided === 'object' && !Array.isArray(provided)) {
+      const p = provided as Partial<BaseLifeBuildingTypeRule>;
+      const pct = clampFloat(p.buildTimePct, defRule?.buildTimePct ?? 0, -100, 100);
+      byType[bt] = { buildTimePct: pct };
+    } else if (defRule) {
+      byType[bt] = { buildTimePct: defRule.buildTimePct };
+    }
+  }
+  return { bacTimeMult, byType };
 }
 
 export function sanitizeBuildingsCrewsConfig(
@@ -647,6 +916,42 @@ export function sanitizeAutoBuildPolicyConfig(
   };
 }
 
+export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY: BaseLifeAutoBuildAidPriorityConfig =
+  {
+    enabled: true,
+    camp: 100,
+    siegeHpPct: 50,
+    supplyCritical: 10,
+    housingHighPct: 90,
+    supplyLow: 30,
+    deathMult: 1.5,
+    happinessBelow: 40,
+    unemploymentPct: 15,
+    basicLevel: 3,
+  };
+
+export function sanitizeAutoBuildAidPriorityConfig(
+  raw?: unknown
+): BaseLifeAutoBuildAidPriorityConfig {
+  const def = DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...def };
+  }
+  const r = raw as Partial<BaseLifeAutoBuildAidPriorityConfig>;
+  return {
+    enabled: typeof r.enabled === 'boolean' ? r.enabled : def.enabled,
+    camp: clampFloat(r.camp, def.camp, 0),
+    siegeHpPct: clampFloat(r.siegeHpPct, def.siegeHpPct, 0),
+    supplyCritical: clampFloat(r.supplyCritical, def.supplyCritical, 0),
+    housingHighPct: clampFloat(r.housingHighPct, def.housingHighPct, 0),
+    supplyLow: clampFloat(r.supplyLow, def.supplyLow, 0),
+    deathMult: clampFloat(r.deathMult, def.deathMult, 0),
+    happinessBelow: clampFloat(r.happinessBelow, def.happinessBelow, 0),
+    unemploymentPct: clampFloat(r.unemploymentPct, def.unemploymentPct, 0),
+    basicLevel: clampInt(r.basicLevel, def.basicLevel, 0),
+  };
+}
+
 export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID: BaseLifeAutoBuildAidConfig = {
   enabled: true,
   budgetPctPerMonth: 5,
@@ -655,6 +960,7 @@ export const DEFAULT_BASE_LIFE_AUTO_BUILD_AID: BaseLifeAutoBuildAidConfig = {
   essentialLevel: 3,
   emergencyLevel: 3,
   reliefUpkeepMonths: 1,
+  priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
 };
 
 export function sanitizeAutoBuildAidConfig(
@@ -662,7 +968,10 @@ export function sanitizeAutoBuildAidConfig(
 ): BaseLifeAutoBuildAidConfig {
   const def = DEFAULT_BASE_LIFE_AUTO_BUILD_AID;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...def };
+    return {
+      ...def,
+      priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
+    };
   }
   const r = raw as Partial<BaseLifeAutoBuildAidConfig>;
   return {
@@ -692,6 +1001,7 @@ export function sanitizeAutoBuildAidConfig(
       def.reliefUpkeepMonths,
       0
     ),
+    priority: sanitizeAutoBuildAidPriorityConfig(r.priority),
   };
 }
 
@@ -751,7 +1061,10 @@ export function sanitizeAutoBuildConfig(
       priorityFrontline: [...def.priorityFrontline],
       priorityInterior: [...def.priorityInterior],
       policy: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_POLICY },
-      aid: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID },
+      aid: {
+        ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID,
+        priority: { ...DEFAULT_BASE_LIFE_AUTO_BUILD_AID_PRIORITY },
+      },
     };
   }
   const r = raw as Partial<BaseLifeAutoBuildConfig>;
@@ -813,6 +1126,14 @@ export function cloneBaseLifeConfig(
       catalog: cloneBaseBuildingCatalog(cfg.buildings.catalog),
       prebuiltByTier: clonePrebuiltByTier(cfg.buildings.prebuiltByTier),
       crews: cloneBuildingsCrewsConfig(cfg.buildings.crews),
+      buildingRules: cloneBuildingsRulesConfig(cfg.buildings.buildingRules),
+      autoBuildSkipInactive: cfg.buildings.autoBuildSkipInactive !== false,
+      ...(cfg.buildings.buildingsV2Applied !== undefined
+        ? { buildingsV2Applied: cfg.buildings.buildingsV2Applied }
+        : {}),
+      ...(cfg.buildings.buildingsCatalogV2Applied !== undefined
+        ? { buildingsCatalogV2Applied: cfg.buildings.buildingsCatalogV2Applied }
+        : {}),
     },
     traits: {
       ...cfg.traits,
@@ -821,6 +1142,14 @@ export function cloneBaseLifeConfig(
     capitalScale: sanitizeCapitalScaleConfig(cfg.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(cfg.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(cfg.trade),
+    nano: sanitizeBaseLifeNanoConfig(cfg.nano),
+    jobs: sanitizeBaseLifeJobsConfig(cfg.jobs),
+    mood: sanitizeBaseLifeMoodConfig(cfg.mood),
+    migration2: sanitizeBaseLifeMigration2Config(cfg.migration2),
+    camp: sanitizeBaseLifeCampConfig(cfg.camp),
+    transport: sanitizeBaseLifeTransportConfig(cfg.transport),
+    relocation: sanitizeBaseLifeRelocationConfig(cfg.relocation),
+    production: sanitizeBaseLifeProductionConfig(cfg.production),
   };
 }
 
@@ -1421,7 +1750,10 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     obj.buildings && typeof obj.buildings === 'object'
       ? (obj.buildings as Partial<BaseLifeBuildingsConfig>)
       : {};
-  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog);
+  const catalog = sanitizeBaseBuildingCatalog(rawBuildings.catalog, {
+    buildingsV2Applied: rawBuildings.buildingsV2Applied,
+    buildingsCatalogV2Applied: rawBuildings.buildingsCatalogV2Applied,
+  });
   const buildings: BaseLifeBuildingsConfig = {
     baseBuildDays: clampInt(rawBuildings.baseBuildDays, def.buildings.baseBuildDays, 0),
     discountFirstN: clampInt(
@@ -1434,6 +1766,13 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     catalog,
     prebuiltByTier: sanitizePrebuiltByTier(rawBuildings.prebuiltByTier, catalog),
     crews: sanitizeBuildingsCrewsConfig(rawBuildings.crews),
+    buildingRules: sanitizeBuildingsRulesConfig(rawBuildings.buildingRules),
+    autoBuildSkipInactive:
+      typeof rawBuildings.autoBuildSkipInactive === 'boolean'
+        ? rawBuildings.autoBuildSkipInactive
+        : true,
+    buildingsV2Applied: true,
+    buildingsCatalogV2Applied: true,
   };
 
   const rawTraits =
@@ -1465,6 +1804,14 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     capitalScale: sanitizeCapitalScaleConfig(obj.capitalScale),
     autoBuild: sanitizeAutoBuildConfig(obj.autoBuild),
     trade: sanitizeBaseLifeTradeConfig(obj.trade),
+    nano: sanitizeBaseLifeNanoConfig(obj.nano),
+    jobs: sanitizeBaseLifeJobsConfig(obj.jobs),
+    mood: sanitizeBaseLifeMoodConfig(obj.mood),
+    migration2: sanitizeBaseLifeMigration2Config(obj.migration2),
+    camp: sanitizeBaseLifeCampConfig(obj.camp),
+    transport: sanitizeBaseLifeTransportConfig(obj.transport),
+    relocation: sanitizeBaseLifeRelocationConfig(obj.relocation),
+    production: sanitizeBaseLifeProductionConfig(obj.production),
   };
 }
 
@@ -1576,3 +1923,789 @@ export function sanitizeBaseLifeTradeConfig(
     ),
   };
 }
+
+export const NANO_MAX_STORAGE = 1_000_000_000_000;
+
+export const DEFAULT_BASE_LIFE_NANO: BaseLifeNanoConfig = {
+  enabled: true,
+  nameVi: 'Vật liệu nano',
+  shortVi: 'NM',
+  storageBase: 200_000,
+  capitalStorageBase: 100_000_000_000,
+  lootPerEnemyLevelMin: 2,
+  lootPerEnemyLevelMax: 5,
+  crPerNm: 50,
+  industryCrPerNm: 20,
+  marketFeePct: 10,
+  sharePctPerMonth: 10,
+  shareBelowPct: 30,
+};
+
+export function cloneBaseLifeNanoConfig(
+  cfg: BaseLifeNanoConfig = DEFAULT_BASE_LIFE_NANO
+): BaseLifeNanoConfig {
+  return { ...cfg };
+}
+
+export function sanitizeBaseLifeNanoConfig(
+  raw?: Partial<BaseLifeNanoConfig> | null
+): BaseLifeNanoConfig {
+  const def = DEFAULT_BASE_LIFE_NANO;
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeNanoConfig(def);
+  }
+  const src = raw as Partial<BaseLifeNanoConfig>;
+  const lootMin = clampFloat(src.lootPerEnemyLevelMin, def.lootPerEnemyLevelMin, 0);
+  const lootMax = Math.max(
+    lootMin,
+    clampFloat(src.lootPerEnemyLevelMax, def.lootPerEnemyLevelMax, 0)
+  );
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    nameVi: cleanString(src.nameVi, def.nameVi),
+    shortVi: cleanString(src.shortVi, def.shortVi),
+    storageBase: clampInt(src.storageBase, def.storageBase, 0, NANO_MAX_STORAGE),
+    capitalStorageBase: clampInt(
+      src.capitalStorageBase,
+      def.capitalStorageBase,
+      0,
+      NANO_MAX_STORAGE
+    ),
+    lootPerEnemyLevelMin: lootMin,
+    lootPerEnemyLevelMax: lootMax,
+    crPerNm: clampInt(src.crPerNm, def.crPerNm, 0),
+    industryCrPerNm: clampInt(src.industryCrPerNm, def.industryCrPerNm, 0),
+    marketFeePct: clampFloat(src.marketFeePct, def.marketFeePct, 0, 100),
+    sharePctPerMonth: clampFloat(src.sharePctPerMonth, def.sharePctPerMonth, 0, 100),
+    shareBelowPct: clampFloat(src.shareBelowPct, def.shareBelowPct, 0, 100),
+  };
+}
+
+export const ALL_JOB_GROUPS: readonly BuildingJobGroup[] = [
+  'mining',
+  'industry',
+  'trade',
+  'service',
+  'leisure',
+  'research',
+  'military',
+];
+
+export const DEFAULT_BASE_LIFE_JOBS: BaseLifeJobsConfig = {
+  enabled: true,
+  workforcePct: 60,
+  minStaffPct: 30,
+  outputPer1000: {
+    mining: 20,
+    industry: 30,
+    trade: 25,
+    service: 15,
+    leisure: 20,
+    research: 10,
+    military: 0,
+  },
+  nationalTaxPct: {
+    mining: 10,
+    industry: 10,
+    trade: 10,
+    service: 10,
+    leisure: 10,
+    research: 10,
+    military: 10,
+  },
+  localTaxMin: 0,
+  localTaxMax: 100,
+  autoTaxMin: 0,
+  autoTaxMax: 30,
+  heavyTaxWarnPct: 50,
+  autoStepPerMonth: 1,
+  autoLowerBelowHappiness: 40,
+  autoRaiseAboveHappiness: 70,
+  fundTargetMonths: 6,
+  welfare: {
+    costPer1000PerMonth: 5,
+    cancelPctAt100: 50,
+    extraHappinessPer100Above200: 3,
+    maxLevelPct: 300,
+  },
+  purchaseTax: {
+    basePct: 5,
+    nationPct: 0,
+  },
+  nationInterestEnabled: true,
+};
+
+export function cloneBaseLifeJobsConfig(
+  cfg: BaseLifeJobsConfig = DEFAULT_BASE_LIFE_JOBS
+): BaseLifeJobsConfig {
+  return {
+    ...cfg,
+    outputPer1000: { ...cfg.outputPer1000 },
+    nationalTaxPct: { ...cfg.nationalTaxPct },
+    welfare: { ...cfg.welfare },
+    purchaseTax: { ...cfg.purchaseTax },
+  };
+}
+
+export function sanitizeBaseLifeJobsConfig(
+  raw?: Partial<BaseLifeJobsConfig> | null
+): BaseLifeJobsConfig {
+  const def = DEFAULT_BASE_LIFE_JOBS;
+  if (!raw || typeof raw !== 'object') {
+    return cloneBaseLifeJobsConfig(def);
+  }
+  const src = raw as Partial<BaseLifeJobsConfig>;
+  const rawOut =
+    src.outputPer1000 && typeof src.outputPer1000 === 'object'
+      ? (src.outputPer1000 as Partial<Record<BuildingJobGroup, unknown>>)
+      : {};
+  const outputPer1000 = {} as Record<BuildingJobGroup, number>;
+  for (const g of ALL_JOB_GROUPS) {
+    outputPer1000[g] = clampFloat(rawOut[g], def.outputPer1000[g], 0, 999_999_999);
+  }
+
+  const rawNat =
+    src.nationalTaxPct && typeof src.nationalTaxPct === 'object'
+      ? (src.nationalTaxPct as Partial<Record<BuildingJobGroup, unknown>>)
+      : {};
+  const nationalTaxPct = {} as Record<BuildingJobGroup, number>;
+  for (const g of ALL_JOB_GROUPS) {
+    nationalTaxPct[g] = clampFloat(rawNat[g], def.nationalTaxPct[g], 0, 100);
+  }
+
+  const localTaxMin = clampFloat(src.localTaxMin, def.localTaxMin, 0, 100);
+  const localTaxMax = Math.max(
+    localTaxMin,
+    clampFloat(src.localTaxMax, def.localTaxMax, 0, 100)
+  );
+  const autoTaxMin = clampFloat(src.autoTaxMin, def.autoTaxMin, 0, 100);
+  const autoTaxMax = Math.max(
+    autoTaxMin,
+    clampFloat(src.autoTaxMax, def.autoTaxMax, 0, 100)
+  );
+
+  const rawWelfare =
+    src.welfare && typeof src.welfare === 'object'
+      ? (src.welfare as Partial<BaseLifeJobsWelfareConfig>)
+      : {};
+  const welfare: BaseLifeJobsWelfareConfig = {
+    costPer1000PerMonth: clampFloat(
+      rawWelfare.costPer1000PerMonth,
+      def.welfare.costPer1000PerMonth,
+      0,
+      999_999_999
+    ),
+    cancelPctAt100: clampFloat(
+      rawWelfare.cancelPctAt100,
+      def.welfare.cancelPctAt100,
+      0,
+      100
+    ),
+    extraHappinessPer100Above200: clampFloat(
+      rawWelfare.extraHappinessPer100Above200,
+      def.welfare.extraHappinessPer100Above200,
+      0,
+      100
+    ),
+    maxLevelPct: clampInt(
+      rawWelfare.maxLevelPct,
+      def.welfare.maxLevelPct,
+      0,
+      999_999_999
+    ),
+  };
+
+  const rawPt =
+    src.purchaseTax && typeof src.purchaseTax === 'object'
+      ? (src.purchaseTax as Partial<BaseLifeJobsPurchaseTaxConfig>)
+      : {};
+  const purchaseTax: BaseLifeJobsPurchaseTaxConfig = {
+    basePct: clampFloat(rawPt.basePct, def.purchaseTax.basePct, 0, 100),
+    nationPct: clampFloat(rawPt.nationPct, def.purchaseTax.nationPct, 0, 100),
+  };
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    workforcePct: clampFloat(src.workforcePct, def.workforcePct, 0, 100),
+    minStaffPct: clampFloat(src.minStaffPct, def.minStaffPct, 0, 100),
+    outputPer1000,
+    nationalTaxPct,
+    localTaxMin,
+    localTaxMax,
+    autoTaxMin,
+    autoTaxMax,
+    heavyTaxWarnPct: clampFloat(src.heavyTaxWarnPct, def.heavyTaxWarnPct, 0, 100),
+    autoStepPerMonth: clampFloat(src.autoStepPerMonth, def.autoStepPerMonth, 0, 100),
+    autoLowerBelowHappiness: clampFloat(
+      src.autoLowerBelowHappiness,
+      def.autoLowerBelowHappiness,
+      0,
+      100
+    ),
+    autoRaiseAboveHappiness: clampFloat(
+      src.autoRaiseAboveHappiness,
+      def.autoRaiseAboveHappiness,
+      0,
+      100
+    ),
+    fundTargetMonths: clampFloat(
+      src.fundTargetMonths,
+      def.fundTargetMonths,
+      0,
+      999_999_999
+    ),
+    welfare,
+    purchaseTax,
+    nationInterestEnabled:
+      typeof src.nationInterestEnabled === 'boolean'
+        ? src.nationInterestEnabled
+        : def.nationInterestEnabled,
+  };
+}
+
+export const DEFAULT_BASE_LIFE_MOOD_CONFIG: BaseLifeMoodConfig = {
+  enabled: true,
+  startHappiness: 50,
+  driftPerDay: 1,
+  bandTerm: {
+    rat_an_toan: 10,
+    an_toan: 5,
+    trung_binh: 0,
+    nguy_hiem: -10,
+    nguy_hiem_cao: -15,
+  },
+  underAttackTerm: -20,
+  supplyPerPoint: 4,
+  taxPerPoint: 1,
+  unemploymentStepPct: 5,
+  unemploymentStepPoints: 3,
+  unrestWeight: 20,
+  strikeBelow: 30,
+  strikeOutputPct: 70,
+  enthusiasmAbove: 70,
+  enthusiasmOutputPct: 125,
+  attractionPerPoint: 0.4,
+  unhappyPushBelow: 40,
+  unhappyPushWeight: 0.3,
+  settleMonths: 12,
+  settledPushMult: 0.5,
+  initialSettledPct: 70,
+  unrestYearlyPct: 50,
+};
+
+export function sanitizeBaseLifeMoodConfig(raw?: unknown): BaseLifeMoodConfig {
+  const def = DEFAULT_BASE_LIFE_MOOD_CONFIG;
+  const src =
+    raw && typeof raw === 'object' ? (raw as Partial<BaseLifeMoodConfig>) : {};
+  const rawBand =
+    src.bandTerm && typeof src.bandTerm === 'object'
+      ? (src.bandTerm as Partial<BaseLifeMoodBandTerms>)
+      : {};
+  const bandTerm: BaseLifeMoodBandTerms = {
+    rat_an_toan: clampFloat(rawBand.rat_an_toan, def.bandTerm.rat_an_toan, -100, 100),
+    an_toan: clampFloat(rawBand.an_toan, def.bandTerm.an_toan, -100, 100),
+    trung_binh: clampFloat(rawBand.trung_binh, def.bandTerm.trung_binh, -100, 100),
+    nguy_hiem: clampFloat(rawBand.nguy_hiem, def.bandTerm.nguy_hiem, -100, 100),
+    nguy_hiem_cao: clampFloat(
+      rawBand.nguy_hiem_cao,
+      def.bandTerm.nguy_hiem_cao,
+      -100,
+      100
+    ),
+  };
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    startHappiness: clampFloat(src.startHappiness, def.startHappiness, 0, 100),
+    driftPerDay: clampFloat(src.driftPerDay, def.driftPerDay, 0, 100),
+    bandTerm,
+    underAttackTerm: clampFloat(src.underAttackTerm, def.underAttackTerm, -100, 100),
+    supplyPerPoint: clampFloat(src.supplyPerPoint, def.supplyPerPoint, 0.01, 100),
+    taxPerPoint: clampFloat(src.taxPerPoint, def.taxPerPoint, 0, 100),
+    unemploymentStepPct: clampFloat(
+      src.unemploymentStepPct,
+      def.unemploymentStepPct,
+      0.01,
+      100
+    ),
+    unemploymentStepPoints: clampFloat(
+      src.unemploymentStepPoints,
+      def.unemploymentStepPoints,
+      0,
+      100
+    ),
+    unrestWeight: clampFloat(src.unrestWeight, def.unrestWeight, 0, 100),
+    strikeBelow: clampFloat(src.strikeBelow, def.strikeBelow, 0, 100),
+    strikeOutputPct: clampFloat(
+      src.strikeOutputPct,
+      def.strikeOutputPct,
+      0,
+      999_999_999
+    ),
+    enthusiasmAbove: clampFloat(src.enthusiasmAbove, def.enthusiasmAbove, 0, 100),
+    enthusiasmOutputPct: clampFloat(
+      src.enthusiasmOutputPct,
+      def.enthusiasmOutputPct,
+      0,
+      999_999_999
+    ),
+    attractionPerPoint: clampFloat(
+      src.attractionPerPoint,
+      def.attractionPerPoint,
+      0,
+      100
+    ),
+    unhappyPushBelow: clampFloat(
+      src.unhappyPushBelow,
+      def.unhappyPushBelow,
+      0,
+      100
+    ),
+    unhappyPushWeight: clampFloat(
+      src.unhappyPushWeight,
+      def.unhappyPushWeight,
+      0,
+      100
+    ),
+    settleMonths: clampInt(src.settleMonths, def.settleMonths, 1, 999_999_999),
+    settledPushMult: clampFloat(src.settledPushMult, def.settledPushMult, 0, 1),
+    initialSettledPct: clampFloat(
+      src.initialSettledPct,
+      def.initialSettledPct,
+      0,
+      100
+    ),
+    unrestYearlyPct: clampFloat(
+      src.unrestYearlyPct,
+      def.unrestYearlyPct,
+      0,
+      100
+    ),
+  };
+}
+
+export const DEFAULT_BASE_LIFE_MIGRATION2_CONFIG: BaseLifeMigration2Config = {
+  enabled: true,
+  warStayPct: 80,
+  warStayHappyBonusMax: 20,
+  unemploymentPullPerPoint: 1,
+  jobsPushWeight: 0.3,
+  capitalBonusPct: 20,
+  daysPerHop: 3,
+  minTravelDays: 1,
+  outsideRefugeePctPerMonth: 0.3,
+  outsideRefugeeHops: 2,
+  policyAuto: true,
+  reputationPerMonth: 1,
+  reputationAttractionPct: 0.2,
+  policyLoyaltyPoints: 5,
+  policyLoyaltyMonths: 12,
+};
+
+export function sanitizeBaseLifeMigration2Config(
+  raw?: unknown
+): BaseLifeMigration2Config {
+  const def = DEFAULT_BASE_LIFE_MIGRATION2_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeMigration2Config>)
+      : {};
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    warStayPct: clampFloat(src.warStayPct, def.warStayPct, 0, 100),
+    warStayHappyBonusMax: clampFloat(
+      src.warStayHappyBonusMax,
+      def.warStayHappyBonusMax,
+      0,
+      100
+    ),
+    unemploymentPullPerPoint: clampFloat(
+      src.unemploymentPullPerPoint,
+      def.unemploymentPullPerPoint,
+      0,
+      100
+    ),
+    jobsPushWeight: clampFloat(src.jobsPushWeight, def.jobsPushWeight, 0, 100),
+    capitalBonusPct: clampFloat(
+      src.capitalBonusPct,
+      def.capitalBonusPct,
+      0,
+      100
+    ),
+    daysPerHop: clampFloat(src.daysPerHop, def.daysPerHop, 0, 999_999_999),
+    minTravelDays: clampInt(
+      src.minTravelDays,
+      def.minTravelDays,
+      0,
+      999_999_999
+    ),
+    outsideRefugeePctPerMonth: clampFloat(
+      src.outsideRefugeePctPerMonth,
+      def.outsideRefugeePctPerMonth,
+      0,
+      100
+    ),
+    outsideRefugeeHops: clampInt(
+      src.outsideRefugeeHops,
+      def.outsideRefugeeHops,
+      0,
+      999_999_999
+    ),
+    policyAuto:
+      typeof src.policyAuto === 'boolean' ? src.policyAuto : def.policyAuto,
+    reputationPerMonth: clampFloat(
+      src.reputationPerMonth,
+      def.reputationPerMonth,
+      0,
+      100
+    ),
+    reputationAttractionPct: clampFloat(
+      src.reputationAttractionPct,
+      def.reputationAttractionPct,
+      0,
+      100
+    ),
+    policyLoyaltyPoints: clampFloat(
+      src.policyLoyaltyPoints,
+      def.policyLoyaltyPoints,
+      0,
+      100
+    ),
+    policyLoyaltyMonths: clampInt(
+      src.policyLoyaltyMonths,
+      def.policyLoyaltyMonths,
+      0,
+      999_999_999
+    ),
+  };
+}
+
+export const DEFAULT_BASE_LIFE_CAMP_CONFIG: BaseLifeCampConfig = {
+  enabled: true,
+  feedTiers: [
+    { upToPct: 10, peoplePerCr: 100 },
+    { upToPct: 30, peoplePerCr: 200 },
+    { upToPct: 50, peoplePerCr: 300 },
+    { upToPct: 80, peoplePerCr: 500 },
+    { upToPct: 100, peoplePerCr: 1000 },
+  ],
+  socialFund: {
+    enabled: true,
+    nameVi: 'Quỹ xã hội hóa',
+    monthlyPoolPct: 3,
+    bizDonationPct: 2,
+    campShareDefaultPct: 70,
+    campaignEnabled: true,
+    campaignTakePct: 35,
+    campaignMonths: 1,
+    cooldownMonths: 3,
+    refuseBelowWillingness: 0.1,
+  },
+  happinessPer10Pct: -1,
+  supplyDecayPer10Pct: 5,
+  deathRatePer10Pct: 1,
+  autoUpgradeFrontlinePct: 50,
+  autoUpgradeInteriorPct: 80,
+};
+
+export function sanitizeBaseLifeCampConfig(
+  raw: unknown
+): BaseLifeCampConfig {
+  const def = DEFAULT_BASE_LIFE_CAMP_CONFIG;
+  const src =
+    raw && typeof raw === 'object' ? (raw as Partial<BaseLifeCampConfig>) : {};
+
+  let feedTiers: BaseLifeCampFeedTier[] = def.feedTiers.map((t) => ({ ...t }));
+  if (Array.isArray(src.feedTiers) && src.feedTiers.length > 0) {
+    const cleaned: BaseLifeCampFeedTier[] = [];
+    for (const item of src.feedTiers) {
+      if (!item || typeof item !== 'object') continue;
+      const t = item as Partial<BaseLifeCampFeedTier>;
+      const upToPct = clampFloat(t.upToPct, 0, 0, 100);
+      const peoplePerCr = clampInt(t.peoplePerCr, 100, 1, 999_999_999);
+      if (upToPct > 0) {
+        cleaned.push({ upToPct, peoplePerCr });
+      }
+    }
+    if (cleaned.length > 0) {
+      cleaned.sort((a, b) => a.upToPct - b.upToPct);
+      feedTiers = cleaned;
+    }
+  }
+
+  const sfRaw =
+    src.socialFund && typeof src.socialFund === 'object'
+      ? (src.socialFund as Partial<BaseLifeCampConfig['socialFund']>)
+      : {};
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    feedTiers,
+    socialFund: {
+      enabled:
+        typeof sfRaw.enabled === 'boolean'
+          ? sfRaw.enabled
+          : def.socialFund.enabled,
+      nameVi: cleanString(sfRaw.nameVi, def.socialFund.nameVi),
+      monthlyPoolPct: clampFloat(
+        sfRaw.monthlyPoolPct,
+        def.socialFund.monthlyPoolPct,
+        0,
+        100
+      ),
+      bizDonationPct: clampFloat(
+        sfRaw.bizDonationPct,
+        def.socialFund.bizDonationPct,
+        0,
+        100
+      ),
+      campShareDefaultPct: clampFloat(
+        sfRaw.campShareDefaultPct,
+        def.socialFund.campShareDefaultPct,
+        0,
+        100
+      ),
+      campaignEnabled:
+        typeof sfRaw.campaignEnabled === 'boolean'
+          ? sfRaw.campaignEnabled
+          : def.socialFund.campaignEnabled,
+      campaignTakePct: clampFloat(
+        sfRaw.campaignTakePct,
+        def.socialFund.campaignTakePct,
+        0,
+        100
+      ),
+      campaignMonths: clampInt(
+        sfRaw.campaignMonths,
+        def.socialFund.campaignMonths,
+        1,
+        24
+      ),
+      cooldownMonths: clampInt(
+        sfRaw.cooldownMonths,
+        def.socialFund.cooldownMonths,
+        0,
+        60
+      ),
+      refuseBelowWillingness: clampFloat(
+        sfRaw.refuseBelowWillingness,
+        def.socialFund.refuseBelowWillingness,
+        0,
+        1
+      ),
+    },
+    happinessPer10Pct: clampFloat(
+      src.happinessPer10Pct,
+      def.happinessPer10Pct,
+      -100,
+      100
+    ),
+    supplyDecayPer10Pct: clampFloat(
+      src.supplyDecayPer10Pct,
+      def.supplyDecayPer10Pct,
+      0,
+      100
+    ),
+    deathRatePer10Pct: clampFloat(
+      src.deathRatePer10Pct,
+      def.deathRatePer10Pct,
+      0,
+      100
+    ),
+    autoUpgradeFrontlinePct: clampFloat(
+      src.autoUpgradeFrontlinePct,
+      def.autoUpgradeFrontlinePct,
+      0,
+      100
+    ),
+    autoUpgradeInteriorPct: clampFloat(
+      src.autoUpgradeInteriorPct,
+      def.autoUpgradeInteriorPct,
+      0,
+      100
+    ),
+  };
+}
+
+export const DEFAULT_BASE_LIFE_TRANSPORT_CONFIG: BaseLifeTransportConfig = {
+  enabled: true,
+  crewPerFleet: 500,
+  fleetsPerMk: 2,
+  logisticsTypes: ['logistics_hub', 'transit_station', 'gate_station'],
+  capitalStartFleets: 50,
+  capitalPerModuleLevel: 1,
+  capitalPerMk: 10,
+  hubPerBac: 1,
+  logisticsCenterAtBac: [3, 5],
+};
+
+export function sanitizeBaseLifeTransportConfig(
+  raw: unknown
+): BaseLifeTransportConfig {
+  const def = DEFAULT_BASE_LIFE_TRANSPORT_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeTransportConfig>)
+      : {};
+
+  let logisticsTypes: BaseType[] = [...def.logisticsTypes];
+  if (Array.isArray(src.logisticsTypes)) {
+    const valid = src.logisticsTypes.filter((t): t is BaseType =>
+      (ALL_BASE_TYPES as readonly string[]).includes(String(t))
+    );
+    logisticsTypes = Array.from(new Set(valid));
+  }
+
+  let logisticsCenterAtBac: number[] = [...def.logisticsCenterAtBac];
+  if (Array.isArray(src.logisticsCenterAtBac)) {
+    const cleaned = src.logisticsCenterAtBac
+      .map((v) => clampInt(v, 0, 1, 999_999_999))
+      .filter((v) => v >= 1);
+    logisticsCenterAtBac = Array.from(new Set(cleaned)).sort((a, b) => a - b);
+  }
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    crewPerFleet: clampInt(src.crewPerFleet, def.crewPerFleet, 0, 999_999_999),
+    fleetsPerMk: clampInt(src.fleetsPerMk, def.fleetsPerMk, 0, 999_999_999),
+    logisticsTypes,
+    capitalStartFleets: clampInt(
+      src.capitalStartFleets,
+      def.capitalStartFleets,
+      0,
+      999_999_999
+    ),
+    capitalPerModuleLevel: clampInt(
+      src.capitalPerModuleLevel,
+      def.capitalPerModuleLevel,
+      0,
+      999_999_999
+    ),
+    capitalPerMk: clampInt(src.capitalPerMk, def.capitalPerMk, 0, 999_999_999),
+    hubPerBac: clampInt(src.hubPerBac, def.hubPerBac, 0, 999_999_999),
+    logisticsCenterAtBac,
+  };
+}
+
+export const DEFAULT_BASE_LIFE_RELOCATION_CONFIG: BaseLifeRelocationConfig = {
+  enabled: true,
+  pctPerFleetPerDay: 3,
+  days: 10,
+  costPer100: 1,
+  consentBase: 30,
+  consentLowLoyalty: 40,
+  consentHappyTarget: 30,
+  consentPerHopMinus: 5,
+  consentMin: 5,
+  pirateLegDays: 1,
+  pirateLegPctMinus: 0.5,
+  dangerLegDays: 1,
+  ministryAuto: true,
+};
+
+export function sanitizeBaseLifeRelocationConfig(
+  raw: unknown
+): BaseLifeRelocationConfig {
+  const def = DEFAULT_BASE_LIFE_RELOCATION_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeRelocationConfig>)
+      : {};
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    pctPerFleetPerDay: clampFloat(
+      src.pctPerFleetPerDay,
+      def.pctPerFleetPerDay,
+      0,
+      100
+    ),
+    days: clampInt(src.days, def.days, 1, 999_999_999),
+    costPer100: clampFloat(src.costPer100, def.costPer100, 0, 999_999_999),
+    consentBase: clampFloat(src.consentBase, def.consentBase, 0, 100),
+    consentLowLoyalty: clampFloat(
+      src.consentLowLoyalty,
+      def.consentLowLoyalty,
+      0,
+      100
+    ),
+    consentHappyTarget: clampFloat(
+      src.consentHappyTarget,
+      def.consentHappyTarget,
+      0,
+      100
+    ),
+    consentPerHopMinus: clampFloat(
+      src.consentPerHopMinus,
+      def.consentPerHopMinus,
+      0,
+      100
+    ),
+    consentMin: clampFloat(src.consentMin, def.consentMin, 0, 100),
+    pirateLegDays: clampInt(
+      src.pirateLegDays,
+      def.pirateLegDays,
+      0,
+      999_999_999
+    ),
+    pirateLegPctMinus: clampFloat(
+      src.pirateLegPctMinus,
+      def.pirateLegPctMinus,
+      0,
+      100
+    ),
+    dangerLegDays: clampInt(
+      src.dangerLegDays,
+      def.dangerLegDays,
+      0,
+      999_999_999
+    ),
+    ministryAuto:
+      typeof src.ministryAuto === 'boolean'
+        ? src.ministryAuto
+        : def.ministryAuto,
+  };
+}
+
+export const DEFAULT_BASE_LIFE_PRODUCTION_CONFIG: BaseLifeProductionConfig = {
+  enabled: true,
+  crPerLevel: 1000,
+  crPerHp: 2,
+  crPerShield: 1,
+  crPerAvg: 2,
+  nmPctOfCr: 10,
+  nmMin: 100,
+  saleMultPct: 150,
+  surplusMode: 'sell',
+};
+
+export function sanitizeBaseLifeProductionConfig(
+  raw: unknown
+): BaseLifeProductionConfig {
+  const def = DEFAULT_BASE_LIFE_PRODUCTION_CONFIG;
+  const src =
+    raw && typeof raw === 'object'
+      ? (raw as Partial<BaseLifeProductionConfig>)
+      : {};
+  const surplusMode: BaseProductionSurplusMode =
+    src.surplusMode === 'send' ? 'send' : 'sell';
+
+  return {
+    enabled: typeof src.enabled === 'boolean' ? src.enabled : def.enabled,
+    crPerLevel: clampInt(src.crPerLevel, def.crPerLevel, 0, 999_999_999),
+    crPerHp: clampFloat(src.crPerHp, def.crPerHp, 0, 999_999_999),
+    crPerShield: clampFloat(src.crPerShield, def.crPerShield, 0, 999_999_999),
+    crPerAvg: clampFloat(src.crPerAvg, def.crPerAvg, 0, 999_999_999),
+    nmPctOfCr: clampFloat(src.nmPctOfCr, def.nmPctOfCr, 0, 100),
+    nmMin: clampInt(src.nmMin, def.nmMin, 0, 999_999_999),
+    saleMultPct: clampFloat(src.saleMultPct, def.saleMultPct, 0, 999),
+    surplusMode,
+  };
+}
+
+
+
+
+
+
+

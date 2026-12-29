@@ -38,6 +38,11 @@ import { StarterSupportAdminBlock } from './admin/StarterSupportAdminBlock';
 import { WorldLevelAdminBlock } from './admin/WorldLevelAdminBlock';
 import { RookieBoostAdminBlock } from './admin/RookieBoostAdminBlock';
 import { EventsAdminBlock } from './admin/EventsAdminBlock';
+import { EventSettingsAdminBlock } from './admin/EventSettingsAdminBlock';
+import { Event3CatalogAdminBlock } from './admin/Event3CatalogAdminBlock';
+import { WorldFxAdminBlock } from './admin/WorldFxAdminBlock';
+import { BaseReinforceAdminBlock } from './admin/BaseReinforceAdminBlock';
+import { CivilForceAdminBlock } from './admin/CivilForceAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
@@ -55,6 +60,9 @@ import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
 import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
+import { ConfigTransferAdminBlock } from './admin/ConfigTransferAdminBlock';
+import { MysteryBoxAdminBlock } from './admin/MysteryBoxAdminBlock';
+import { MusterAdminBlock } from './admin/MusterAdminBlock';
 import {
   BaseLifeBuildingsBlock,
   BaseLifeCapitalScaleBlock,
@@ -71,6 +79,24 @@ import {
   BaseLifeTraitsBlock,
 } from './admin/BaseLifeAdminBlocks';
 import {
+  BaseLifeCampAdminBlock,
+  BaseLifeGovAidAdminBlock,
+  BaseLifeJobsAdminBlock,
+  BaseLifeMigrationAdminBlock,
+  BaseLifeMoodAdminBlock,
+  BaseLifeNanoAdminBlock,
+  BaseLifeProductionAdminBlock,
+  BaseLifeRelocationAdminBlock,
+} from './admin/ResidentsAdminBlocks';
+import {
+  BuildingCatalogAdminBlock,
+  BuildingRulesAdminBlock,
+} from './admin/BuildingCatalogAdminBlock';
+import {
+  BaseCombatSkillsAdminBlock,
+  CruiseMissileAdminBlock,
+} from './admin/BaseCombatSkillsAdminBlock';
+import {
   NationBaseAidBlock,
   NationBattleFundBlock,
   NationCouncilBlock,
@@ -85,12 +111,15 @@ import {
   NationPoliciesBlock,
   NationRiskBlock,
   NationStorytellerAdminBlock,
+  SupplyConvoysAdminBlock,
   NationSwitchesBlock,
   NationWithdrawBlock,
   NationWpExchangeBlock,
   StarterGrantFactionFundsBlock,
 } from './admin/NationAdminBlocks';
 import { NationIntelMerchantAdminBlock } from './admin/NationIntelMerchantAdminBlock';
+import { FleetEventsAdminBlock } from './admin/FleetEventsAdminBlock';
+import { GearMarketAdminBlock } from './admin/GearMarketAdminBlock';
 import {
   sanitizeBattleSizeOverride,
   sanitizeMaxUnitsPerSide,
@@ -286,6 +315,7 @@ type AdminTab =
   | 'campaign'
   | 'baselife'
   | 'nation'
+  | 'events'
   | 'formation'
   | 'system';
 
@@ -781,6 +811,12 @@ export function AdminPanel() {
       label: t('admin.tab.nation'),
       icon: ADMIN_TAB_META.nation.icon,
       color: getAdminTabColor('nation'),
+    },
+    {
+      id: 'events',
+      label: t('admin.tab.events'),
+      icon: ADMIN_TAB_META.events.icon,
+      color: getAdminTabColor('events'),
     },
     {
       id: 'formation',
@@ -4599,6 +4635,15 @@ export function AdminPanel() {
                     adminUpdateConfig={adminUpdateConfig}
                   />
                 </AdminSection>
+
+                {/* 11c. Mystery Boxes */}
+                <AdminSection
+                  id="mysteryBoxes"
+                  title={t('admin.mysteryBox.title')}
+                  description={t('admin.mysteryBox.desc')}
+                >
+                  <MysteryBoxAdminBlock onFlash={flash} />
+                </AdminSection>
                 </AdminGroup>
 
                 <AdminGroup id="battle-npc">
@@ -6002,18 +6047,6 @@ export function AdminPanel() {
                 </AdminSection>
 
                 <AdminSection
-                  id="events"
-                  title={t('admin.events.sectionTitle')}
-                  description={t('admin.events.sectionDesc')}
-                >
-                  <EventsAdminBlock
-                    adminConfig={adminConfig}
-                    adminUpdateConfig={adminUpdateConfig}
-                    onFlash={flash}
-                  />
-                </AdminSection>
-
-                <AdminSection
                   id="starter-support"
                   title={t('admin.starterSupport.sectionTitle')}
                   description={t('admin.starterSupport.sectionDesc')}
@@ -6355,11 +6388,109 @@ export function AdminPanel() {
                 </AdminSection>
 
                 <AdminSection
+                  id="baselife-building-catalog"
+                  title={t('admin.baselifeSection.buildingCatalog.title')}
+                  description={t('admin.baselifeSection.buildingCatalog.desc')}
+                >
+                  <BuildingCatalogAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-building-rules"
+                  title={t('admin.baselifeSection.buildingRules.title')}
+                  description={t('admin.baselifeSection.buildingRules.desc')}
+                >
+                  <BuildingRulesAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
                   id="baselife-traits"
                   title={t('admin.baselifeSection.traits.title')}
                   description={t('admin.baselifeSection.traits.desc')}
                 >
                   <BaseLifeTraitsBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-combat-skills"
+                  title={t('admin.baselifeSection.combatSkills.title')}
+                  description={t('admin.baselifeSection.combatSkills.desc')}
+                >
+                  <BaseCombatSkillsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-cruise-missile"
+                  title={t('admin.baselifeSection.cruiseMissile.title')}
+                  description={t('admin.baselifeSection.cruiseMissile.desc')}
+                >
+                  <CruiseMissileAdminBlock onFlash={flash} />
+                </AdminSection>
+              </AdminGroup>
+
+              <AdminGroup id="baselife-residents">
+                <AdminSection
+                  id="baselife-nano"
+                  title={t('admin.baselifeSection.nano.title')}
+                  description={t('admin.baselifeSection.nano.desc')}
+                >
+                  <BaseLifeNanoAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-jobs"
+                  title={t('admin.baselifeSection.jobs.title')}
+                  description={t('admin.baselifeSection.jobs.desc')}
+                >
+                  <BaseLifeJobsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-mood"
+                  title={t('admin.baselifeSection.mood.title')}
+                  description={t('admin.baselifeSection.mood.desc')}
+                >
+                  <BaseLifeMoodAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-migration"
+                  title={t('admin.baselifeSection.migration.title')}
+                  description={t('admin.baselifeSection.migration.desc')}
+                >
+                  <BaseLifeMigrationAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-camp"
+                  title={t('admin.baselifeSection.camp.title')}
+                  description={t('admin.baselifeSection.camp.desc')}
+                >
+                  <BaseLifeCampAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-relocation"
+                  title={t('admin.baselifeSection.relocation.title')}
+                  description={t('admin.baselifeSection.relocation.desc')}
+                >
+                  <BaseLifeRelocationAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-gov-aid"
+                  title={t('admin.baselifeSection.govAid.title')}
+                  description={t('admin.baselifeSection.govAid.desc')}
+                >
+                  <BaseLifeGovAidAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="baselife-production"
+                  title={t('admin.baselifeSection.production.title')}
+                  description={t('admin.baselifeSection.production.desc')}
+                >
+                  <BaseLifeProductionAdminBlock onFlash={flash} />
                 </AdminSection>
               </AdminGroup>
             </div>
@@ -6424,6 +6555,30 @@ export function AdminPanel() {
                   description={t('admin.nationSection.withdraw.desc')}
                 >
                   <NationWithdrawBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-base-reinforce"
+                  title={t('baseReinforce.admin.sectionTitle')}
+                  description={t('baseReinforce.admin.sectionDesc')}
+                >
+                  <BaseReinforceAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-civil-force"
+                  title={t('civilForce.admin.sectionTitle')}
+                  description={t('civilForce.admin.sectionDesc')}
+                >
+                  <CivilForceAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
                 </AdminSection>
               </AdminGroup>
 
@@ -6493,6 +6648,30 @@ export function AdminPanel() {
                 >
                   <NationStorytellerAdminBlock onFlash={flash} />
                 </AdminSection>
+
+                <AdminSection
+                  id="nation-supply-convoys"
+                  title={t('admin.nationSection.supplyConvoys.title')}
+                  description={t('admin.nationSection.supplyConvoys.desc')}
+                >
+                  <SupplyConvoysAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-fleet-events"
+                  title={t('admin.nationSection.fleetEvents.title')}
+                  description={t('admin.nationSection.fleetEvents.desc')}
+                >
+                  <FleetEventsAdminBlock onFlash={flash} />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-gear-market"
+                  title={t('admin.nationSection.gearMarket.title')}
+                  description={t('admin.nationSection.gearMarket.desc')}
+                >
+                  <GearMarketAdminBlock onFlash={flash} />
+                </AdminSection>
               </AdminGroup>
 
               <AdminGroup id="nation-fund">
@@ -6552,6 +6731,101 @@ export function AdminPanel() {
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
                     t={t}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="nation-muster"
+                  title={t('admin.muster.title')}
+                  description={t('admin.muster.desc')}
+                >
+                  <MusterAdminBlock />
+                </AdminSection>
+              </AdminGroup>
+            </div>
+          )}
+
+          {/* 6b. EVENTS TAB */}
+          {tab === 'events' && (
+            <div className="space-y-3 min-w-0" data-testid="admin-tab-panel-events">
+              <AdminSectionsToolbar
+                collapseLabel={t('admin.collapseAll')}
+                expandLabel={t('admin.expandAll')}
+              />
+
+              <AdminGroup id="events">
+                <AdminSection
+                  id="events-settings"
+                  title={t('admin.eventsSection.settings.title')}
+                  description={t('admin.eventsSection.settings.desc')}
+                >
+                  <EventSettingsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-world-fx"
+                  title={t('worldFx.admin.sectionTitle')}
+                  description={t('worldFx.admin.sectionDesc')}
+                >
+                  <WorldFxAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-world"
+                  title={t('admin.eventsSection.world.title')}
+                  description={t('admin.eventsSection.world.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="world"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-nation"
+                  title={t('admin.eventsSection.nation.title')}
+                  description={t('admin.eventsSection.nation.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="nation"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-base"
+                  title={t('admin.eventsSection.base.title')}
+                  description={t('admin.eventsSection.base.desc')}
+                >
+                  <Event3CatalogAdminBlock
+                    layer="base"
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events"
+                  title={t('admin.events.sectionTitle')}
+                  description={t('admin.events.sectionDesc')}
+                >
+                  <EventsAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
                   />
                 </AdminSection>
               </AdminGroup>
@@ -7333,6 +7607,15 @@ export function AdminPanel() {
                     description={t('admin.systemSection.contentSource.desc')}
                   >
                     <ContentSourceAdminBlock onFlash={flash} />
+                  </AdminSection>
+
+                  {/* 6. Config Export / Import */}
+                  <AdminSection
+                    id="configTransfer"
+                    title={t('admin.configTransfer.title')}
+                    description={t('admin.configTransfer.desc')}
+                  >
+                    <ConfigTransferAdminBlock onFlash={flash} />
                   </AdminSection>
                 </AdminGroup>
               </div>

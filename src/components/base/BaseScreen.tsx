@@ -24,6 +24,9 @@ import {
   getBaseMk,
   getBaseTypeRow,
 } from '../../engine/baseTypes';
+import { getBaseGearWarehouseStatus } from '../../engine/gearMarket';
+import { getActiveEventEffects } from '../../engine/event3';
+import { getAreaEffectsAt } from '../../engine/worldFx';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -39,10 +42,14 @@ import { NewsLineContent } from '../NewsLineContent';
 import { BaseActionsSection } from './BaseActionsSection';
 import { BaseBuffChip, BaseBuffList } from './BaseBuffList';
 import { BaseBuildingsTab } from './BaseBuildingsTab';
+import { BaseEventsSection } from './BaseEventsSection';
 import {
   BaseForcesSection,
   computeForcesPoolSummary,
 } from './BaseForcesSection';
+import { BaseCivilForceSection } from './BaseCivilForceSection';
+import { getBaseFreelancers } from '../../engine/civilForce';
+import { BaseGearWarehouseSection } from './BaseGearWarehouseSection';
 import {
   BaseHistoryChart,
   formatBaseFundSummary,
@@ -55,6 +62,10 @@ import {
   BaseManagerSectionContent,
   resolveBaseManagersView,
 } from './BaseOverviewTab';
+import {
+  BaseResidentsSection,
+  computeResidentsSummary,
+} from './BaseResidentsSection';
 import {
   BaseSection,
   type BaseSectionPrefs,
@@ -70,9 +81,13 @@ export type BaseScreenSectionId =
   | 'manager'
   | 'history'
   | 'buffs'
+  | 'events'
   | 'fund'
   | 'overview_info'
+  | 'residents'
   | 'forces'
+  | 'civil_force'
+  | 'gear_stock'
   | 'buildings'
   | 'actions'
   | 'log';
@@ -115,6 +130,7 @@ function matchesBaseLogFilter(
 
 const DEFAULT_OPEN_SECTION_IDS: ReadonlySet<BaseScreenSectionId> = new Set([
   'active_ops',
+  'events',
   'forces',
   'actions',
 ]);
@@ -450,6 +466,17 @@ export function BaseScreen() {
     newsCount: Math.min(5, baseNewsCount),
   });
 
+  // Residents summary
+  const residentsSummary = computeResidentsSummary(
+    sector,
+    baseState,
+    life,
+    adminConfig,
+    Math.floor(rawWorldDay),
+    lang,
+    t
+  );
+
   // Forces pool summary
   const forcesPool = computeForcesPoolSummary(
     sector,
@@ -464,14 +491,36 @@ export function BaseScreen() {
     spare: forcesPool.spare,
   });
 
+  const gearWh = getBaseGearWarehouseStatus(pilot, sector.id, adminConfig);
+  const gearStockTitle = t('gearMarket.base.title', {
+    used: gearWh.used.toLocaleString(locale),
+    cap: gearWh.capacity.toLocaleString(locale),
+  });
+  const gearStockSummary = `${t('gearMarket.base.reservedLabel')}: ${gearWh.reservedTotal} · ${t('gearMarket.base.forSaleLabel')}: ${gearWh.offeredTotal}`;
+
+  const baseEventsPreview = getActiveEventEffects(pilot, adminConfig, {
+    worldDay: Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0)),
+    faction: 'allied',
+    sectorId: sector.id,
+    lang,
+    includeEnemy: false,
+  });
+  const baseEventsSummary =
+    baseEventsPreview.events.length > 0
+      ? baseEventsPreview.events.map((e) => e.name).join(' · ')
+      : t('event3.baseNone');
+
   const visibleSectionIds: BaseScreenSectionId[] = [
     ...(showActiveOpsSection ? (['active_ops'] as const) : []),
     'manager',
     'history',
     'buffs',
+    'events',
     'fund',
     'overview_info',
+    'residents',
     'forces',
+    'gear_stock',
     'buildings',
     'actions',
     'log',
@@ -844,12 +893,28 @@ export function BaseScreen() {
             <div data-testid="base-overview-buffs" className="min-w-0">
               <BaseBuffList
                 rows={buffRows}
+                areaEffects={getAreaEffectsAt(pilot, sector.id, adminConfig, lang)}
                 showReason={true}
                 compact
                 emptyLabel={true}
                 testId="base-overview-buffs-list"
               />
             </div>
+          </BaseSection>
+
+          {/* 4b. Sự kiện tại căn cứ */}
+          <BaseSection
+            id="events"
+            title={t('event3.baseLineLabel').replace(/:$/, '')}
+            summary={baseEventsSummary}
+            isOpen={isSectionOpen('events')}
+            onToggle={() => handleToggleSection('events')}
+            tone={1}
+          >
+            <BaseEventsSection
+              sectorId={sector.id}
+              isAllied={baseState.faction === 'allied'}
+            />
           </BaseSection>
 
           {/* 5. Quỹ căn cứ */}
@@ -889,6 +954,24 @@ export function BaseScreen() {
             />
           </BaseSection>
 
+          {/* 6b. Cư dân */}
+          <BaseSection
+            id="residents"
+            title={t('baseScreen.v2.section.residents')}
+            summary={residentsSummary}
+            isOpen={isSectionOpen('residents')}
+            onToggle={() => handleToggleSection('residents')}
+            tone={2}
+          >
+            <BaseResidentsSection
+              sector={sector}
+              baseState={baseState}
+              life={life}
+              pilot={pilot}
+              adminConfig={adminConfig}
+            />
+          </BaseSection>
+
           {/* 7. Lực lượng — default open */}
           <BaseSection
             id="forces"
@@ -905,6 +988,30 @@ export function BaseScreen() {
               pilot={pilot}
               adminConfig={adminConfig}
             />
+          </BaseSection>
+
+          {/* 7a. Lực lượng dân sự */}
+          <BaseSection
+            id="civil_force"
+            title={t('civilForce.base.title')}
+            summary={`${getBaseFreelancers(life).contracted} · ${getBaseFreelancers(life).idle}`}
+            isOpen={isSectionOpen('civil_force')}
+            onToggle={() => handleToggleSection('civil_force')}
+            tone={1}
+          >
+            <BaseCivilForceSection sectorId={sector.id} />
+          </BaseSection>
+
+          {/* 7b. Kho GEAR — used/cap */}
+          <BaseSection
+            id="gear_stock"
+            title={gearStockTitle}
+            summary={gearStockSummary}
+            isOpen={isSectionOpen('gear_stock')}
+            onToggle={() => handleToggleSection('gear_stock')}
+            tone={1}
+          >
+            <BaseGearWarehouseSection sectorId={sector.id} hideHeader />
           </BaseSection>
 
           {/* 8. Công trình */}

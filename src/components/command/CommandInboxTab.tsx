@@ -29,14 +29,17 @@ import type {
 } from '../../types/game';
 import { formatWorldDuration } from '../../utils/worldClockView';
 import { formatWorldDateFull } from '../../utils/worldDateFormat';
-import { safeGetSectorDisplayName } from './BaseLinkChip';
+import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import {
   BaseSituationDialog,
   dispatchInboxDecision,
   type InboxDecisionButtonKind,
 } from './BaseSituationDialog';
 import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
+import { EventInboxCard } from './EventInboxCard';
+import { CouncilOpProposalCard } from './WorldOpsOverviewBlock';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
+import { getEventsCatalog } from '../../engine/event3';
 
 const RISK_STYLE: Record<NationRiskLevel, string> = {
   safe: 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300',
@@ -400,6 +403,135 @@ export function CommandInboxTab({
                 ? t('command.inbox.expiryRule.danger')
                 : t('command.inbox.expiryRule.auto');
             const cardReason = reasonsById[item.id];
+
+            if (item.kind === 'council_op') {
+              return (
+                <CouncilOpProposalCard
+                  key={item.id}
+                  item={item}
+                  worldDay={rawWorldDay}
+                  readOnly={!isInteractiveDecisions}
+                  onDecide={(id, choice) => {
+                    const res = resolveInboxItem(id, choice);
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: res.reason!,
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
+
+            if (item.kind === 'base_event' || item.kind === 'nation_event') {
+              return (
+                <EventInboxCard
+                  key={item.id}
+                  item={item}
+                  remainingDays={remainingDays}
+                  isInteractive={isInteractiveDecisions}
+                  cardReason={cardReason}
+                  onResolve={(id, choice) => {
+                    const res = resolveInboxItem(id, choice);
+                    if (res.ok) {
+                      setReasonsById((prev) => {
+                        if (!prev[id]) return prev;
+                        const next = { ...prev };
+                        delete next[id];
+                        return next;
+                      });
+                    } else if (res.reason) {
+                      const key =
+                        `command.inbox.reason.${res.reason}` as TranslationKey;
+                      setReasonsById((prev) => ({
+                        ...prev,
+                        [id]: t(key),
+                      }));
+                    }
+                  }}
+                />
+              );
+            }
+
+            if (item.kind === 'reinforce_request') {
+              const payload = (item.payload ?? {}) as Record<string, unknown>;
+              const need = Math.max(1, Math.floor(Number(payload.need ?? item.amount ?? 1)));
+              const capAvail = Math.max(0, Math.floor(Number(payload.capitalAvailable ?? 0)));
+              const fleetAvail = Math.max(0, Math.floor(Number(payload.fleetAvailable ?? 0)));
+              const autoNote =
+                item.councilPick === 'approve'
+                  ? t('baseReinforce.inbox.autoApprove')
+                  : t('baseReinforce.inbox.autoReject');
+              return (
+                <div
+                  key={item.id}
+                  data-testid={`inbox-reinforce-${item.id}`}
+                  className="rounded-lg border border-cyan-500/40 bg-slate-900/90 p-3.5 space-y-2.5 min-w-0"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-cyan-200 min-w-0">
+                      {item.sectorId && <BaseLinkChip sectorId={item.sectorId} />}
+                      <span>{t('baseReinforce.inbox.title', { need })}</span>
+                    </div>
+                    <span className="text-xs font-mono-nums text-slate-400">
+                      {t('event3.inbox.daysLeft', { days: remainingDays })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 break-words">
+                    {t('baseReinforce.inbox.availLine', {
+                      cap: capAvail,
+                      fleet: fleetAvail,
+                    })}
+                  </p>
+                  <p className="text-[11px] text-slate-400 break-words">
+                    {autoNote}
+                  </p>
+                  {cardReason && (
+                    <p className="text-xs text-rose-300 break-words">
+                      {cardReason}
+                    </p>
+                  )}
+                  {isInteractiveDecisions && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        data-testid={`inbox-reinforce-approve-${item.id}`}
+                        onClick={() => {
+                          const res = resolveInboxItem(item.id, 'approve');
+                          if (!res.ok && res.reason) {
+                            setReasonsById((prev) => ({
+                              ...prev,
+                              [item.id]: res.reason!,
+                            }));
+                          }
+                        }}
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-semibold cursor-pointer"
+                      >
+                        {t('baseReinforce.inbox.approveBtn')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`inbox-reinforce-reject-${item.id}`}
+                        onClick={() => {
+                          resolveInboxItem(item.id, 'reject');
+                        }}
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+                      >
+                        {t('baseReinforce.inbox.rejectBtn')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            }
 
             if (item.kind === 'cmdr_help') {
               return (
@@ -942,6 +1074,39 @@ export function CommandInboxTab({
                   Number.isFinite(item.resolvedDay)
                     ? formatWorldDateFull(item.resolvedDay, worldTimeCfg, lang)
                     : '—';
+
+                if (item.kind === 'base_event' || item.kind === 'nation_event') {
+                  const rowId = String(item.payload?.rowId ?? '');
+                  const row = getEventsCatalog(adminConfig).find(
+                    (e) => e.id === rowId
+                  );
+                  const evName = row
+                    ? lang === 'en'
+                      ? row.nameEn
+                      : row.nameVi
+                    : rowId || item.kind;
+                  const sId = String(item.payload?.sectorId ?? item.sectorId ?? '');
+                  const place = sId
+                    ? ` · ${safeGetSectorDisplayName(lang, sId)}`
+                    : '';
+                  return (
+                    <li
+                      key={item.id}
+                      data-testid={`inbox-closed-row-${item.id}`}
+                      className="py-1.5 text-xs text-slate-300 min-w-0"
+                    >
+                      <div className="px-2 py-1.5 rounded flex flex-wrap items-center justify-between gap-2 min-w-0">
+                        <span className="font-semibold text-slate-200 break-words">
+                          {evName}
+                          {place}
+                        </span>
+                        <span className="text-slate-400 font-mono-nums shrink-0">
+                          {statusText} · {resolvedByText} · {resolvedWhenText}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                }
 
                 if (item.kind === 'council_cmdr_share') {
                   const rawPayload =

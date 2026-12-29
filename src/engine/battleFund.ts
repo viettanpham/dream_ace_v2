@@ -16,10 +16,16 @@ import type {
 import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
+  sanitizeBaseLifeNanoConfig,
 } from './baseLifeConfig';
 import { getEffectiveBaseTier } from './baseBuildingsEngine';
 import { initEnemyFactionState } from './enemyFaction';
 import { getSectorFaction, neighbours } from './frontline';
+import {
+  computeBattleNmLoot,
+  creditBaseNmWithOverflow,
+  recordNmMonthDelta,
+} from './nanoMaterial';
 import { DEFAULT_NATION_CONFIG, sanitizeNationConfig } from './nationConfig';
 import { appendNationLedger } from './nationInbox';
 
@@ -30,6 +36,8 @@ export interface ApplyBattleFundInput {
   valueWp: number;
   won: boolean;
   retreated: boolean;
+  /** P2-2 ITEM 3: Defeated opposing unit levels for NM battle loot. */
+  enemyLevels?: readonly number[];
 }
 
 export interface ApplyBattleFundResult {
@@ -280,13 +288,56 @@ export function applyBattleFund(
   const nextNationWp =
     taxWp !== 0 ? (pilot.nationWp ?? 0) + taxWp : pilot.nationWp;
 
-  const nextPilot: PilotAccount = {
+  let nextPilot: PilotAccount = {
     ...pilot,
     baseStates: nextBaseStates,
     ...(nextNationFund !== undefined ? { nationFund: nextNationFund } : {}),
     ...(nextNationWp !== undefined ? { nationWp: nextNationWp } : {}),
     ...(nextLedger !== undefined ? { nationLedger: nextLedger } : {}),
   };
+
+  let baseNm = 0;
+  const nanoCfg = sanitizeBaseLifeNanoConfig(baseLifeCfg.nano);
+  if (
+    nanoCfg.enabled &&
+    receiverId &&
+    receiverBase &&
+    receiverLife &&
+    Array.isArray(input.enemyLevels) &&
+    input.enemyLevels.length > 0
+  ) {
+    const rawNm = computeBattleNmLoot(input.enemyLevels, nanoCfg, rng);
+    baseNm = Math.max(0, Math.round(rawNm * (crPct / 100)));
+    if (baseNm > 0) {
+      const creditRes = creditBaseNmWithOverflow(
+        nextPilot,
+        receiverId,
+        baseNm,
+        currentMonth,
+        day,
+        adminCfg
+      );
+      nextPilot = creditRes.pilot;
+      const updatedRec = nextPilot.baseStates?.[receiverId];
+      if (updatedRec?.life) {
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [receiverId]: {
+              ...updatedRec,
+              life: {
+                ...updatedRec.life,
+                lastNmMonth: recordNmMonthDelta(updatedRec.life, currentMonth, {
+                  loot: baseNm,
+                }),
+              },
+            },
+          },
+        };
+      }
+    }
+  }
 
   return {
     pilot: nextPilot,
@@ -297,6 +348,7 @@ export function applyBattleFund(
       taxCr,
       taxWp,
       capped,
+      ...(baseNm > 0 ? { nm: baseNm } : {}),
     },
   };
 }
@@ -442,14 +494,60 @@ export function applyEnemyBattleFund(
     };
   }
 
+  let nextPilot: PilotAccount = {
+    ...pilot,
+    baseStates: nextBaseStates,
+    ...(nextEnemyFaction !== undefined
+      ? { enemyFaction: nextEnemyFaction }
+      : {}),
+  };
+
+  let baseNm = 0;
+  const nanoCfg = sanitizeBaseLifeNanoConfig(baseLifeCfg.nano);
+  if (
+    nanoCfg.enabled &&
+    receiverId &&
+    receiverBase &&
+    receiverLife &&
+    Array.isArray(input.enemyLevels) &&
+    input.enemyLevels.length > 0
+  ) {
+    const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? 0));
+    const rawNm = computeBattleNmLoot(input.enemyLevels, nanoCfg, rng);
+    baseNm = Math.max(0, Math.round(rawNm * (crPct / 100)));
+    if (baseNm > 0) {
+      const creditRes = creditBaseNmWithOverflow(
+        nextPilot,
+        receiverId,
+        baseNm,
+        currentMonth,
+        day,
+        adminCfg
+      );
+      nextPilot = creditRes.pilot;
+      const updatedRec = nextPilot.baseStates?.[receiverId];
+      if (updatedRec?.life) {
+        nextPilot = {
+          ...nextPilot,
+          baseStates: {
+            ...nextPilot.baseStates,
+            [receiverId]: {
+              ...updatedRec,
+              life: {
+                ...updatedRec.life,
+                lastNmMonth: recordNmMonthDelta(updatedRec.life, currentMonth, {
+                  loot: baseNm,
+                }),
+              },
+            },
+          },
+        };
+      }
+    }
+  }
+
   return {
-    pilot: {
-      ...pilot,
-      baseStates: nextBaseStates,
-      ...(nextEnemyFaction !== undefined
-        ? { enemyFaction: nextEnemyFaction }
-        : {}),
-    },
+    pilot: nextPilot,
     summary: {
       sectorId: summarySectorId,
       cr: baseCr,
@@ -457,6 +555,7 @@ export function applyEnemyBattleFund(
       taxCr,
       taxWp,
       capped,
+      ...(baseNm > 0 ? { nm: baseNm } : {}),
     },
   };
 }

@@ -118,7 +118,7 @@ describe('BattleSheets (SB3-RF1)', () => {
     });
 
     expect(
-      container.querySelector('[data-testid="detail-status-def_up"]')
+      document.body.querySelector('[data-testid="detail-status-def_up"]')
     ).not.toBeNull();
     expect(
       container.querySelector('[data-testid="combat-log-popup"]')

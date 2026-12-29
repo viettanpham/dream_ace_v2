@@ -1,5 +1,7 @@
 import type {
   AdminConfig,
+  BaseCombatSkillId,
+  BattleBaseCombatSkillsState,
   BattleCapitalDefenseState,
   BattleEvent,
   BattleKind,
@@ -14,6 +16,7 @@ import type {
   PilotAccount,
   SectorDefinition,
 } from '../types/game';
+import { onBaseCombatSkillsRoundStart } from './baseCombatSkills';
 import { getBaseSiege, getSiegePct } from './baseSiege';
 import { getBuiltBaseLevel } from './baseTypes';
 import { applyShieldThenHull } from './combatTargeting';
@@ -366,72 +369,82 @@ export interface CapitalRoundStartResult {
   fired: boolean;
   units: CombatUnit[];
   capitalDefense: BattleCapitalDefenseState | undefined;
+  baseCombatSkills?: BattleBaseCombatSkillsState | undefined;
   logs: CombatLogEntry[];
   events: BattleEvent[];
   popups: FloatingPopup[];
   triggeredSkills: Array<'skill19' | 'skill20'>;
+  triggeredBaseSkills?: BaseCombatSkillId[];
   killedUnitIds: string[];
 }
 
 /**
- * BR-16a ITEM 3: Run capital skills #19 and #20 at round start (including round 1).
- * Capital itself casts the skills (no unit, no turn) for the side holding it.
+ * BR-16a ITEM 3 & P2K: Run capital skills #19/#20 and base combat skills at round start (including round 1).
+ * Capital/base itself casts the skills (no unit, no turn) for the side holding it.
  */
 export function onRoundStart(
-  battle: Pick<BattleState, 'units' | 'capitalDefense' | 'guardianPresent' | 'round'>,
+  battle: Pick<
+    BattleState,
+    'units' | 'capitalDefense' | 'baseCombatSkills' | 'guardianPresent' | 'round'
+  >,
   options: CapitalRoundStartOptions = {}
 ): CapitalRoundStartResult {
   const state = battle.capitalDefense;
   const round = options.round ?? battle.round;
-  if (!state || !state.active || !state.skillsEnabled) {
-    return {
-      fired: false,
-      units: battle.units,
-      capitalDefense: state,
-      logs: [],
-      events: [],
-      popups: [],
-      triggeredSkills: [],
-      killedUnitIds: [],
-    };
-  }
-
   const cfg = sanitizeCapitalDefenseConfig(options.adminConfig?.capitalDefense);
-  if (!cfg.switchOn) {
+  const canRunCapital =
+    Boolean(state && state.active && state.skillsEnabled) &&
+    cfg.switchOn &&
+    round > (state?.lastProcessedRound ?? 0);
+
+  if (!canRunCapital) {
+    if (battle.baseCombatSkills?.active) {
+      const bsRes = onBaseCombatSkillsRoundStart(
+        {
+          units: battle.units,
+          baseCombatSkills: battle.baseCombatSkills,
+          round,
+        },
+        options
+      );
+      return {
+        fired: bsRes.fired,
+        units: bsRes.units,
+        capitalDefense: state,
+        baseCombatSkills: bsRes.baseCombatSkills,
+        logs: bsRes.logs,
+        events: bsRes.events,
+        popups: bsRes.popups,
+        triggeredSkills: [],
+        triggeredBaseSkills: bsRes.triggeredSkills,
+        killedUnitIds: bsRes.killedUnitIds,
+      };
+    }
     return {
       fired: false,
       units: battle.units,
       capitalDefense: state,
+      baseCombatSkills: battle.baseCombatSkills,
       logs: [],
       events: [],
       popups: [],
       triggeredSkills: [],
+      triggeredBaseSkills: [],
       killedUnitIds: [],
     };
   }
 
-  if (round <= state.lastProcessedRound) {
-    return {
-      fired: false,
-      units: battle.units,
-      capitalDefense: state,
-      logs: [],
-      events: [],
-      popups: [],
-      triggeredSkills: [],
-      killedUnitIds: [],
-    };
-  }
+  const activeState = state!;
 
   const rng = options.rng ?? Math.random;
   const isEnhanced = Boolean(battle.guardianPresent);
   const capPct = getCapitalPerHitCapPct(cfg, isEnhanced);
   const godMode = Boolean(options.adminConfig?.godMode);
-  const enemySide: CombatSide = state.holderSide === 'ally' ? 'enemy' : 'ally';
+  const enemySide: CombatSide = activeState.holderSide === 'ally' ? 'enemy' : 'ally';
 
   let nextUnits = battle.units.map((u) => ({ ...u }));
   const nextState: BattleCapitalDefenseState = {
-    ...state,
+    ...activeState,
     lastProcessedRound: round,
   };
   const logs: CombatLogEntry[] = [];
@@ -478,7 +491,7 @@ export function onRoundStart(
         id: `cap_ev_${skillId}_r${round}_${u.id}`,
         round,
         turn: 0,
-        actorId: `capital_${state.sectorId}`,
+        actorId: `capital_${activeState.sectorId}`,
         targetId: u.id,
         type: 'damage',
         amount: dealt,
@@ -497,14 +510,14 @@ export function onRoundStart(
     });
 
     logs.push({
-      id: `cap_log_${skillId}_r${round}_${state.sectorId}`,
+      id: `cap_log_${skillId}_r${round}_${activeState.sectorId}`,
       round,
-      actorName: state.capitalName,
-      actorSide: state.holderSide,
+      actorName: activeState.capitalName,
+      actorSide: activeState.holderSide,
       tag: 'SKILL',
       templateKey: 'log.capitalSkillCast',
       params: {
-        capital: state.capitalName,
+        capital: activeState.capitalName,
         skill: displayName,
         damage: Math.round(totalDamage),
         targets: hitCount,
@@ -546,14 +559,36 @@ export function onRoundStart(
     applyCapitalAoeSkill('skill20', CAPITAL_SKILL_20_NAME_VI, raw20, false);
   }
 
+  let nextBaseSkills = battle.baseCombatSkills;
+  let triggeredBaseSkills: BaseCombatSkillId[] = [];
+  if (nextBaseSkills?.active) {
+    const bsRes = onBaseCombatSkillsRoundStart(
+      {
+        units: nextUnits,
+        baseCombatSkills: nextBaseSkills,
+        round,
+      },
+      options
+    );
+    nextUnits = bsRes.units;
+    nextBaseSkills = bsRes.baseCombatSkills;
+    if (bsRes.logs.length > 0) logs.push(...bsRes.logs);
+    if (bsRes.events.length > 0) events.push(...bsRes.events);
+    if (bsRes.popups.length > 0) popups.push(...bsRes.popups);
+    if (bsRes.killedUnitIds.length > 0) killedUnitIds.push(...bsRes.killedUnitIds);
+    triggeredBaseSkills = bsRes.triggeredSkills;
+  }
+
   return {
-    fired: triggeredSkills.length > 0,
+    fired: triggeredSkills.length > 0 || triggeredBaseSkills.length > 0,
     units: nextUnits,
     capitalDefense: nextState,
+    baseCombatSkills: nextBaseSkills,
     logs,
     events,
     popups,
     triggeredSkills,
+    triggeredBaseSkills,
     killedUnitIds,
   };
 }

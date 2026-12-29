@@ -19,6 +19,10 @@ import {
   SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX,
   SP_COLOR_TOKENS,
 } from '../utils/battleDisplay';
+import {
+  getBattleUnitRankMeta,
+  resolveBattleUnitRank,
+} from '../utils/battleUnitRank';
 import { FixedStatusArea } from './FixedStatusArea';
 import { LevelBadge } from './LevelBadge';
 import { StatBar } from './StatBar';
@@ -85,7 +89,7 @@ export function BattleSidebarUnitPanel({
         data-testid="battle-selected-unit-panel"
         data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
         style={panelFixedStyle}
-        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
+        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
       >
         {t('battle.noUnitSelected')}
       </div>
@@ -130,7 +134,7 @@ export function BattleSidebarUnitPanel({
       data-testid="battle-selected-unit-panel"
       data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
       style={panelFixedStyle}
-      className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[240px] min-h-[240px] max-h-[240px] overflow-hidden"
+      className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
     >
       <div
         data-testid="sidebar-unit-header"
@@ -155,14 +159,31 @@ export function BattleSidebarUnitPanel({
               side={sidebarUnit.side}
             />
           )}
-          <span
-            data-testid="sidebar-unit-name"
-            className="font-display text-[14px] font-bold truncate min-w-0 flex-1"
-            style={{ color: sidebarUnit.alive ? teamAccent : '#94a3b8' }}
-            title={sidebarUnit.name}
-          >
-            {sidebarUnit.name}
-          </span>
+          {(() => {
+            const rMeta = getBattleUnitRankMeta(resolveBattleUnitRank(sidebarUnit));
+            return (
+              <>
+                {rMeta.icon && (
+                  <span
+                    data-testid="sidebar-unit-rank-icon"
+                    className="material-symbols-outlined text-[14px] leading-none shrink-0 select-none"
+                    style={{ color: sidebarUnit.alive ? rMeta.color : '#64748b' }}
+                    aria-hidden="true"
+                  >
+                    {rMeta.icon}
+                  </span>
+                )}
+                <span
+                  data-testid="sidebar-unit-name"
+                  className="font-display text-[14px] font-bold truncate min-w-0 flex-1"
+                  style={{ color: sidebarUnit.alive ? rMeta.color : '#94a3b8' }}
+                  title={`${sidebarUnit.name} · ${t(rMeta.labelKey)}`}
+                >
+                  {sidebarUnit.name}
+                </span>
+              </>
+            );
+          })()}
           <span
             data-testid="sidebar-unit-lane"
             className="text-[11px] font-mono-nums text-slate-300 truncate min-w-0 max-w-[48%] shrink"

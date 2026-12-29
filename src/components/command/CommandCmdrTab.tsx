@@ -6,7 +6,7 @@ import {
   Shield,
   UserCheck,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { formatAdmiralDisplayName, resolveAdmiralById } from '../../engine/admirals';
 import {
   getCommanderFleetsView,
@@ -19,6 +19,10 @@ import {
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
 } from '../../engine/fleets';
+import {
+  getFleetSelfFightView,
+  type FleetSelfFightView,
+} from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
 import { computeRoute } from '../../engine/travel';
 import { useI18n } from '../../i18n';
@@ -31,6 +35,7 @@ import {
 import {
   CommandCmdrActiveTaskForces,
   CommandCmdrDispatch,
+  type TaskForceDispatchDraft,
 } from './CommandCmdrDispatch';
 import {
   CommandCmdrEscortSection,
@@ -39,6 +44,7 @@ import {
 import { CommandCmdrByBase } from './CommandCmdrByBase';
 import { CommandCmdrByFleet } from './CommandCmdrByFleet';
 import { buildCmdrBaseGroups } from './cmdrPlaces';
+import { CommandCmdrBattleLog } from './CommandCmdrBattleLog';
 import { CommandCmdrFleetDetail } from './CommandCmdrFleetDetail';
 import { CommandCmdrFundingBox } from './CommandCmdrFundingBox';
 
@@ -48,6 +54,10 @@ export function CommandCmdrTab() {
   const adminConfig = useGameStore((s) => s.adminConfig);
   const setCmdrNationSharePct = useGameStore((s) => s.setCmdrNationSharePct);
   const recallCmdrLoan = useGameStore((s) => s.recallCmdrLoan);
+  const pendingTaskForceDraft = useGameStore((s) => s.pendingTaskForceDraft);
+  const clearPendingTaskForceDraft = useGameStore(
+    (s) => s.clearPendingTaskForceDraft
+  );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [buyGearFleetId, setBuyGearFleetId] = useState<string | null>(null);
@@ -60,6 +70,29 @@ export function CommandCmdrTab() {
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [dispatchOpenSeq, setDispatchOpenSeq] = useState(0);
   const [dispatchTargetId, setDispatchTargetId] = useState('');
+  const [dispatchDraft, setDispatchDraft] = useState<TaskForceDispatchDraft | null>(
+    null
+  );
+  const [battleLogOpenRequest, setBattleLogOpenRequest] = useState<{
+    seq: number;
+    fleetId: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!pendingTaskForceDraft) return;
+    setRecallFeedback(null);
+    setDispatchDraft(pendingTaskForceDraft);
+    if (pendingTaskForceDraft.targetSectorId) {
+      setDispatchTargetId(pendingTaskForceDraft.targetSectorId);
+    } else if (pendingTaskForceDraft.assignedBases?.[0]) {
+      setDispatchTargetId(pendingTaskForceDraft.assignedBases[0]);
+    }
+    setDispatchOpenSeq((s) => s + 1);
+    setSelectedFleetId(null);
+    setListViewMode('byFleet');
+    setDispatchOpen(true);
+    clearPendingTaskForceDraft();
+  }, [pendingTaskForceDraft, clearPendingTaskForceDraft]);
 
   const fleetsCfg = useMemo(
     () => sanitizeFleetsConfig(adminConfig?.fleets),
@@ -156,6 +189,14 @@ export function CommandCmdrTab() {
     () => getGearAllocationView(pilot, adminConfig),
     [pilot, adminConfig]
   );
+
+  const selfFightByFleetId = useMemo(() => {
+    const m = new Map<string, FleetSelfFightView>();
+    for (const f of pilot.fleets?.ally ?? []) {
+      m.set(f.id, getFleetSelfFightView(pilot, f, adminConfig));
+    }
+    return m;
+  }, [pilot, adminConfig]);
 
   const allocByFleetId = useMemo(() => {
     const m = new Map<string, (typeof allocationView.fleets)[number]>();
@@ -280,13 +321,19 @@ export function CommandCmdrTab() {
         </span>
       );
     }
-    if (row.group === 'blocked') {
+    if (row.group === 'blocked' || row.blockedBy) {
       const baseId = row.blockedBy || row.locationId;
       const parts = t('command.cmdr.status.blockedAt', { base: '__BASE__' }).split(
         '__BASE__'
       );
       return (
         <span className="inline-flex flex-wrap items-center gap-1.5 text-rose-200 min-w-0">
+          <span
+            data-testid={`cmdr-row-blocked-tag-${row.id}`}
+            className="px-1.5 py-0.5 rounded border border-rose-500/50 bg-rose-950/60 text-[10px] font-bold text-rose-100 shrink-0"
+          >
+            {t('command.cmdr.blocked.tag')}
+          </span>
           <span>{parts[0]}</span>
           {baseId && <BaseLinkChip sectorId={baseId} />}
           <span>{parts[1]}</span>
@@ -327,6 +374,26 @@ export function CommandCmdrTab() {
           renderDispatchOptionLabel={renderDispatchOptionLabel}
           onBack={() => setSelectedFleetId(null)}
           onOpenBuyGear={openBuyGear}
+          onOpenDispatch={(draft) => {
+            setRecallFeedback(null);
+            setDispatchDraft(draft);
+            if (draft.targetSectorId) {
+              setDispatchTargetId(draft.targetSectorId);
+            } else if (draft.assignedBases?.[0]) {
+              setDispatchTargetId(draft.assignedBases[0]);
+            }
+            setDispatchOpenSeq((s) => s + 1);
+            setSelectedFleetId(null);
+            setListViewMode('byFleet');
+            setDispatchOpen(true);
+          }}
+          onOpenBattleLog={(fleetId) => {
+            setSelectedFleetId(null);
+            setBattleLogOpenRequest((prev) => ({
+              seq: (prev?.seq ?? 0) + 1,
+              fleetId,
+            }));
+          }}
         />
       ) : (
         <>
@@ -502,6 +569,7 @@ export function CommandCmdrTab() {
                 <CommandCmdrByFleet
                   rows={view.rows}
                   allocByFleetId={allocByFleetId}
+                  selfFightByFleetId={selfFightByFleetId}
                   capitalId={capitalId}
                   commanderPos={commanderPos}
                   onOpenFleetDetail={setSelectedFleetId}
@@ -566,9 +634,14 @@ export function CommandCmdrTab() {
                 worldDay={worldDay}
                 sortedDispatchBases={sortedDispatchBases}
                 initialTargetId={effectiveDispatchTarget}
-                onClose={() => setDispatchOpen(false)}
+                initialDraft={dispatchDraft}
+                onClose={() => {
+                  setDispatchOpen(false);
+                  setDispatchDraft(null);
+                }}
                 onDispatched={(name) => {
                   setDispatchOpen(false);
+                  setDispatchDraft(null);
                   setRecallFeedback(t('cmdr.tf.ui.dispatchedMsg', { name }));
                 }}
               />
@@ -590,6 +663,12 @@ export function CommandCmdrTab() {
             formatAdmiral={formatAdmiral}
             onOpenBuyGear={openBuyGear}
             onOpenFleetDetail={setSelectedFleetId}
+          />
+
+          {/* FLEET-LOG-2: Collapsible battle log block */}
+          <CommandCmdrBattleLog
+            pilot={pilot}
+            openRequest={battleLogOpenRequest}
           />
         </>
       )}

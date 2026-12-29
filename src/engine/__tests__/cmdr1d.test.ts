@@ -404,23 +404,23 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     );
     expect(started.ok).toBe(true);
     expect(started.run!.ourStart).toBe(10);
+    // Since P2-5, auto missions fill 1 base lead GEAR, then Commander GEAR (fl_cmdr_posted: 9), leaving fl_nat_help untouched.
     expect(started.run!.fleetGroups).toEqual([
-      { fleetId: 'fl_nat_help', count: 6, kind: 'national' },
+      { fleetId: 'fl_cmdr_posted', count: 9, kind: 'commander' },
     ]);
-    // Reserved from national fleet, commander fleet untouched
     expect(
       started.pilot.fleets!.ally.find((f) => f.id === 'fl_nat_help')!.pool.ready
-    ).toBe(4);
+    ).toBe(10);
     expect(
       started.pilot.fleets!.ally.find((f) => f.id === 'fl_cmdr_posted')!.pool
         .ready
-    ).toBe(10);
+    ).toBe(1);
 
     // Joining cancels and returns lent GEAR back to fleet pool
     const cancelled = cancelAutoRunForJoin(started.pilot, started.run!.id);
     expect(cancelled.ok).toBe(true);
     expect(
-      cancelled.pilot.fleets!.ally.find((f) => f.id === 'fl_nat_help')!.pool
+      cancelled.pilot.fleets!.ally.find((f) => f.id === 'fl_cmdr_posted')!.pool
         .ready
     ).toBe(10);
 
@@ -433,7 +433,7 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
       makeSeededRng(78)
     );
     const flFinal = finalized.pilot.fleets!.ally.find(
-      (f) => f.id === 'fl_nat_help'
+      (f) => f.id === 'fl_cmdr_posted'
     )!;
     expect(flFinal.pool.ready + flFinal.pool.damagedUntil.length).toBe(10);
 
@@ -482,7 +482,8 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     );
     expect(runNoHelper.run!.committedGroups.reduce((a, g) => a + g.total, 0)).toBe(10);
 
-    // Helper with only 2 (< gap 3) -> cannot fill gap -> sends all 10
+    // Since P2-5 fill order (lead -> commander -> national -> base top-up):
+    // helper with 2 lends 2 national GEAR before base tops up the remaining 7 -> base sends 8, total 10.
     const runSmallHelper = startAutoMissionRun(
       makeKeepBase(2),
       { sectorId: alliedId, kind: 'pirate', sourceId: 'pir_k2', sizeOverride: 10 },
@@ -492,9 +493,14 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     );
     expect(
       runSmallHelper.run!.committedGroups.reduce((a, g) => a + g.total, 0)
-    ).toBe(10);
+    ).toBe(8);
+    expect(runSmallHelper.run!.fleetGroups).toEqual([
+      { fleetId: 'fl_nat_keep', count: 2, kind: 'national' },
+    ]);
+    expect(runSmallHelper.run!.ourStart).toBe(10);
 
-    // Helper with 5 (>= gap 3) -> keepHome activates: base sends 7 (3 stay home), helper lends 3
+    // Since P2-5 fill order (lead -> commander -> national -> base top-up):
+    // helper with 5 lends 5 national GEAR before base tops up 4 more -> base sends 5, total 10.
     const runFullHelper = startAutoMissionRun(
       makeKeepBase(5),
       { sectorId: alliedId, kind: 'pirate', sourceId: 'pir_k5', sizeOverride: 10 },
@@ -504,9 +510,9 @@ describe('CMDR-1d: Posted fleet raid/clash support, auto-mission lending, keepHo
     );
     expect(
       runFullHelper.run!.committedGroups.reduce((a, g) => a + g.total, 0)
-    ).toBe(7);
+    ).toBe(5);
     expect(runFullHelper.run!.fleetGroups).toEqual([
-      { fleetId: 'fl_nat_keep', count: 3, kind: 'national' },
+      { fleetId: 'fl_nat_keep', count: 5, kind: 'national' },
     ]);
     expect(runFullHelper.run!.ourStart).toBe(10);
   });

@@ -128,6 +128,7 @@ export const CONFIG_SECTIONS: Record<ConfigSectionId, readonly AdminConfigKey[]>
     'boxCapacity',
     'warehouseCapacity',
     'monthlyEconomy',
+    'gearMarket',
   ],
   fleets: [
     'fleets',

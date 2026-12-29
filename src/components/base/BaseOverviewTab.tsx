@@ -45,6 +45,7 @@ import {
 } from '../../engine/baseSiege';
 import { getSectorFaction, neighbours } from '../../engine/frontline';
 import { getBaseManagers } from '../../engine/managers';
+import { getAreaEffectsAt } from '../../engine/worldFx';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
 import { getSectorName, useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -881,6 +882,7 @@ export function BaseLocationAndStatusContent({
               </h3>
               <BaseBuffList
                 rows={getBaseBuffView(pilot, sector.id, lang, adminConfig.baseBuffs)}
+                areaEffects={getAreaEffectsAt(pilot, sector.id, adminConfig, lang)}
                 showReason={true}
                 compact
                 emptyLabel={true}

@@ -6,8 +6,10 @@ import {
   ChevronRight,
   CornerDownLeft,
   Navigation,
+  ScrollText,
   Shield,
   ShoppingCart,
+  Swords,
   Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -26,21 +28,31 @@ import {
 import {
   getFleetCommandSeatInfo,
   getFleetGearCap,
+  queryFleetBattleLog,
   recallFleet,
   sanitizeFleetRanksConfig,
+  setCommanderFleetOpenRoadOff,
 } from '../../engine/fleets';
+import { getFleetSelfFightView } from '../../engine/fleetSelfFight';
 import { getGearAllocationView } from '../../engine/fleetSupport';
+import { getTaskForcesView, recallTaskForce } from '../../engine/taskForces';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
+import { useGameStore } from '../../store/useGameStore';
 import type {
   AdminConfig,
   AutoMissionKind,
   Fleet,
+  FleetRank,
   FleetRole,
+  FleetSelfFightConfig,
+  FleetSelfFightMode,
   PilotAccount,
 } from '../../types/game';
-import { BaseLinkChip } from './BaseLinkChip';
+import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
+import { BattleLogCardList, BattleLogTable } from './CommandCmdrBattleLog';
 import { formatCmdrError } from './CommandCmdrDialogs';
+import type { TaskForceDispatchDraft } from './CommandCmdrDispatch';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
 import {
   CommandCmdrOfficerDialog,
@@ -66,6 +78,8 @@ export interface CommandCmdrFleetDetailProps {
   renderDispatchOptionLabel: (b: DispatchBaseOption) => string;
   onBack: () => void;
   onOpenBuyGear: (fleetId: string) => void;
+  onOpenDispatch?: (draft: TaskForceDispatchDraft) => void;
+  onOpenBattleLog?: (fleetId: string) => void;
 }
 
 
@@ -119,8 +133,13 @@ export function CommandCmdrFleetDetail({
   renderDispatchOptionLabel,
   onBack,
   onOpenBuyGear,
+  onOpenDispatch,
+  onOpenBattleLog,
 }: CommandCmdrFleetDetailProps) {
   const { lang, t } = useI18n();
+  const setFleetSelfFight = useGameStore((s) => s.setFleetSelfFight);
+  const openTaskForceDispatch = useGameStore((s) => s.openTaskForceDispatch);
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<'none' | 'leave' | 'dispatch'>('none');
   const [targetBaseId, setTargetBaseId] = useState('');
@@ -128,6 +147,120 @@ export function CommandCmdrFleetDetail({
     row.role === 'reserve' ? 'defend' : row.role
   );
   const [selectedOfficerKey, setSelectedOfficerKey] = useState<string | null>(null);
+
+  const selfFightView = useMemo(
+    () => getFleetSelfFightView(pilot, fleet, adminConfig),
+    [pilot, fleet, adminConfig]
+  );
+  const recentFleetBattles = useMemo(
+    () => queryFleetBattleLog(pilot, { fleetId: fleet.id }).rows.slice(0, 5),
+    [pilot, fleet.id]
+  );
+
+  const taskForceView = useMemo(() => {
+    const views = getTaskForcesView(pilot, adminConfig);
+    return views.find((v) => v.members.some((m) => m.fleetId === fleet.id)) ?? null;
+  }, [pilot, adminConfig, fleet.id]);
+
+  const taskForceMember = useMemo(
+    () => taskForceView?.members.find((m) => m.fleetId === fleet.id) ?? null,
+    [taskForceView, fleet.id]
+  );
+
+  const selfFightModes: FleetSelfFightMode[] = [
+    'smart',
+    'here',
+    'base',
+    'commander',
+  ];
+  const effectiveSelfBaseId = useMemo(() => {
+    const saved = selfFightView.config.sectorId;
+    if (saved && sortedDispatchBases.some((b) => b.id === saved)) return saved;
+    if (sortedDispatchBases.some((b) => b.id === fleet.locationId)) {
+      return fleet.locationId;
+    }
+    return sortedDispatchBases[0]?.id ?? capitalId ?? '';
+  }, [selfFightView.config.sectorId, sortedDispatchBases, fleet.locationId, capitalId]);
+
+  const updateSelfFight = (next: {
+    off?: boolean;
+    mode: FleetSelfFightMode;
+    sectorId?: string;
+  }) => {
+    const payload: FleetSelfFightConfig = {
+      ...(next.off ? { off: true } : {}),
+      mode: next.mode,
+      ...(next.mode === 'base' && next.sectorId
+        ? { sectorId: next.sectorId }
+        : {}),
+    };
+    setFleetSelfFight(fleet.id, payload);
+  };
+
+  const handleToggleSelfFight = () => {
+    const nextOff = !selfFightView.config.off;
+    updateSelfFight({
+      off: nextOff,
+      mode: selfFightView.config.mode,
+      sectorId:
+        selfFightView.config.mode === 'base'
+          ? selfFightView.config.sectorId ?? effectiveSelfBaseId
+          : undefined,
+    });
+  };
+
+  const handleSelfFightModeChange = (mode: FleetSelfFightMode) => {
+    updateSelfFight({
+      off: selfFightView.config.off,
+      mode,
+      sectorId:
+        mode === 'base'
+          ? effectiveSelfBaseId || undefined
+          : undefined,
+    });
+  };
+
+  const handleSelfFightBaseChange = (sectorId: string) => {
+    updateSelfFight({
+      off: selfFightView.config.off,
+      mode: 'base',
+      sectorId: sectorId || undefined,
+    });
+  };
+
+  const selfFightStatusText = (() => {
+    if (selfFightView.currentRun) {
+      const run = selfFightView.currentRun;
+      const baseName = safeGetSectorDisplayName(lang, run.sectorId);
+      const kindLabel = t(`command.cmdr.selfFight.kind.${run.kind}` as TranslationKey);
+      return t('command.cmdr.selfFight.statusRunning', {
+        base: baseName,
+        kind: kindLabel,
+        hours: run.hoursLeft.toLocaleString(locale),
+      });
+    }
+    const reason = selfFightView.restReason ?? 'nothing_to_fight';
+    if (reason === 'low_ready') {
+      return t('command.cmdr.selfFight.reason.low_ready', {
+        min: selfFightView.minReadyPct,
+        ready: selfFightView.readyPct,
+      });
+    }
+    if (
+      selfFightView.mode === 'smart' &&
+      !selfFightView.config.off &&
+      (selfFightView.reason || selfFightView.reasonEn)
+    ) {
+      return lang === 'vi'
+        ? (selfFightView.reason ?? selfFightView.reasonEn!)
+        : (selfFightView.reasonEn ?? selfFightView.reason!);
+    }
+    return t(`command.cmdr.selfFight.reason.${reason}` as TranslationKey);
+  })();
+
+  const selfFightIsProfit = selfFightView.profit >= 0;
+  const selfFightProfitAbs = Math.abs(Math.round(selfFightView.profit)).toLocaleString(locale);
+  const selfFightUpkeepText = Math.round(selfFightView.upkeep).toLocaleString(locale);
 
   const ranksCfg = useMemo(
     () => sanitizeFleetRanksConfig(adminConfig?.fleets?.ranks),
@@ -606,6 +739,364 @@ export function CommandCmdrFleetDetail({
         </ul>
       </section>
 
+      {/* UI-PACK-2 ITEM 2 — Blocked-road card & auto open-road switch */}
+      <section
+        data-testid={fleet.blockedBy ? 'cmdr-blocked-road-card' : 'cmdr-open-road-setting'}
+        className={`rounded-lg border p-3.5 space-y-2 text-xs min-w-0 ${
+          fleet.blockedBy
+            ? 'border-rose-500/50 bg-rose-950/25'
+            : 'border-slate-800 bg-slate-900/75'
+        }`}
+      >
+        {fleet.blockedBy && (
+          <div className="space-y-1 min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-rose-200 flex flex-wrap items-center gap-1.5 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" aria-hidden="true" />
+              <span>{t('command.cmdr.blocked.cardTitle')}</span>
+              <BaseLinkChip sectorId={fleet.blockedBy} />
+            </h3>
+            <p className="text-xs text-slate-200" data-testid="cmdr-blocked-road-action-line">
+              {!fleet.openRoadOff
+                ? t('command.cmdr.blocked.willAttack')
+                : t('command.cmdr.blocked.willWait')}
+            </p>
+          </div>
+        )}
+
+        <label className="flex items-center justify-between gap-3 min-h-[44px] cursor-pointer">
+          <div className="min-w-0">
+            <div className="font-semibold text-slate-100">
+              {t('command.cmdr.blocked.autoOpenSwitch')}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              {t('command.cmdr.blocked.autoOpenHint')}
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            data-testid="cmdr-open-road-switch"
+            checked={!fleet.openRoadOff}
+            onChange={(e) => {
+              const res = setCommanderFleetOpenRoadOff(
+                pilot,
+                fleet.id,
+                !e.target.checked,
+                adminConfig.fleets
+              );
+              if (res.ok) commitFleetPilotUpdate(res.pilot);
+            }}
+            className="w-5 h-5 accent-amber-400 shrink-0 cursor-pointer"
+          />
+        </label>
+      </section>
+
+      {/* CMDR-AUTO-3 ITEM 3 — Current Task Force / mission details */}
+      {taskForceView && (
+        <section
+          data-testid="cmdr-detail-task-force-section"
+          className="rounded-lg border border-sky-500/40 bg-slate-900/75 p-3.5 space-y-2 text-xs min-w-0"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <h3 className="text-xs sm:text-sm font-bold text-sky-200 break-words min-w-0">
+              {t('command.cmdr.taskForce.detailTitle')}: {taskForceView.name}
+            </h3>
+            <span
+              data-testid="cmdr-detail-tf-assigned-by"
+              className="inline-flex items-center px-2 py-0.5 rounded border border-slate-700 bg-slate-950/70 text-[11px] font-semibold text-slate-200 shrink-0"
+            >
+              {t('command.cmdr.taskForce.assignedByLabel', {
+                who: t(
+                  `command.cmdr.taskForce.assignedBy.${taskForceView.assignedBy}` as TranslationKey
+                ),
+              })}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-200 min-w-0">
+            <span data-testid="cmdr-detail-tf-mission">
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.missionLabel')}:{' '}
+              </span>
+              <span className="font-semibold text-sky-100">
+                {taskForceView.mission
+                  ? t(
+                      `command.cmdr.taskForce.mission.${taskForceView.mission}` as TranslationKey
+                    )
+                  : t(`command.fleet.role.${taskForceView.role}` as TranslationKey)}
+              </span>
+            </span>
+            <span data-testid="cmdr-detail-tf-days" className="font-mono-nums">
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.durationLabel')}:{' '}
+              </span>
+              <span className="font-semibold">
+                {taskForceView.days === null
+                  ? t('command.cmdr.taskForce.daysUnlimited')
+                  : t('command.cmdr.taskForce.daysLeft', {
+                      days: taskForceView.daysLeft ?? taskForceView.days,
+                    })}
+              </span>
+            </span>
+          </div>
+
+          {taskForceMember?.currentSectorId && (
+            <div
+              data-testid="cmdr-detail-tf-place"
+              className="flex flex-wrap items-center gap-1.5 min-w-0"
+            >
+              <span className="text-slate-400">
+                {t('command.cmdr.taskForce.currentPlaceLabel')}:
+              </span>
+              <BaseLinkChip sectorId={taskForceMember.currentSectorId} />
+              {taskForceMember.targetSectorId && (
+                <>
+                  <span aria-hidden="true" className="text-slate-500">
+                    →
+                  </span>
+                  <BaseLinkChip sectorId={taskForceMember.targetSectorId} />
+                </>
+              )}
+            </div>
+          )}
+
+          <div
+            data-testid="cmdr-detail-tf-list"
+            className="flex flex-wrap items-center gap-1.5 min-w-0"
+          >
+            <span className="text-slate-400">
+              {taskForceView.mission === 'trade'
+                ? `${t('command.cmdr.taskForce.assignedRoutesLabel')}:`
+                : `${t('command.cmdr.taskForce.assignedBasesLabel')}:`}
+            </span>
+            {taskForceView.mission === 'border' ? (
+              taskForceView.assignedBases.length > 0 ? (
+                taskForceView.assignedBases.map((bid) => (
+                  <BaseLinkChip key={bid} sectorId={bid} />
+                ))
+              ) : (
+                <span className="text-slate-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              )
+            ) : taskForceView.mission === 'trade' ? (
+              taskForceView.assignedRoutes.length > 0 ? (
+                taskForceView.assignedRoutes.map((r) => (
+                  <span
+                    key={`${r.a}|${r.b}`}
+                    className="inline-flex items-center px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950/70 text-slate-200 text-[11px]"
+                  >
+                    {safeGetSectorDisplayName(lang, r.a)} –{' '}
+                    {safeGetSectorDisplayName(lang, r.b)}
+                  </span>
+                ))
+              ) : (
+                <span className="text-slate-200">
+                  {t('command.cmdr.taskForce.leaveEmptyAuto')}
+                </span>
+              )
+            ) : taskForceView.targetSectorId ? (
+              <BaseLinkChip sectorId={taskForceView.targetSectorId} />
+            ) : (
+              <span className="text-slate-300">—</span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
+            <button
+              type="button"
+              data-testid="cmdr-detail-tf-reassign-btn"
+              onClick={() => {
+                const draft: TaskForceDispatchDraft = {
+                  mission: taskForceView.mission,
+                  targetSectorId: taskForceView.targetSectorId || undefined,
+                  assignedBases: taskForceView.assignedBases,
+                  assignedRoutes: taskForceView.assignedRoutes,
+                  members: taskForceView.members.map((m) => ({
+                    fleetId: m.fleetId,
+                    gear: m.readyGear > 0 ? m.readyGear : m.totalGear,
+                  })),
+                  leaderId: taskForceView.leaderId,
+                  days: taskForceView.days,
+                  name: taskForceView.name,
+                  role: taskForceView.role,
+                  replaceTaskForceId: taskForceView.id,
+                };
+                if (onOpenDispatch) {
+                  onOpenDispatch(draft);
+                } else {
+                  openTaskForceDispatch(draft);
+                }
+              }}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer"
+            >
+              {t('command.cmdr.taskForce.reassignBtn')}
+            </button>
+            <button
+              type="button"
+              data-testid="cmdr-detail-tf-recall-btn"
+              onClick={() => {
+                setActionError(null);
+                const res = recallTaskForce(pilot, taskForceView.id, {
+                  currentDay: worldDay,
+                  adminConfig,
+                });
+                if (res.ok) {
+                  commitFleetPilotUpdate(res.pilot);
+                }
+              }}
+              className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer"
+            >
+              {t('command.cmdr.taskForce.recallBtn')}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* CMDR-SELF-2 ITEM 1 — Self-fight ("Tự đánh") block */}
+      <section
+        data-testid="cmdr-detail-self-fight-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+            <Swords className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <span>{t('command.cmdr.selfFight.title')}</span>
+          </h3>
+          <button
+            type="button"
+            data-testid="cmdr-self-fight-toggle"
+            aria-pressed={!selfFightView.config.off}
+            aria-label={t('command.cmdr.selfFight.switchAria')}
+            onClick={handleToggleSelfFight}
+            className={`min-h-[44px] md:min-h-[32px] px-3.5 rounded border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+              !selfFightView.config.off
+                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/25'
+                : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {!selfFightView.config.off
+              ? t('command.cmdr.selfFight.on')
+              : t('command.cmdr.selfFight.off')}
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 min-w-0">
+          <span className="text-xs font-medium text-slate-300 shrink-0">
+            {t('command.cmdr.selfFight.targetLabel')}
+          </span>
+
+          {/* Desktop: three choices side by side */}
+          <div
+            role="group"
+            aria-label={t('command.cmdr.selfFight.targetLabel')}
+            className="hidden sm:flex sm:flex-wrap items-center gap-1.5 min-w-0"
+          >
+            {selfFightModes.map((mode) => {
+              const active = selfFightView.config.mode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`cmdr-self-fight-mode-${mode}`}
+                  aria-pressed={active}
+                  onClick={() => handleSelfFightModeChange(mode)}
+                  className={`min-h-[32px] px-3 rounded border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                    active
+                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-100'
+                      : 'border-slate-700 bg-slate-950/70 text-slate-300 hover:text-slate-100 hover:border-slate-600'
+                  }`}
+                >
+                  {t(`command.cmdr.selfFight.mode.${mode}` as TranslationKey)}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Phone (390px): dropdown target selector */}
+          <select
+            data-testid="cmdr-self-fight-mode-select"
+            aria-label={t('command.cmdr.selfFight.targetLabel')}
+            value={selfFightView.config.mode}
+            onChange={(e) =>
+              handleSelfFightModeChange(e.target.value as FleetSelfFightMode)
+            }
+            className="sm:hidden w-full min-h-[44px] rounded border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100"
+          >
+            {selfFightModes.map((mode) => (
+              <option key={mode} value={mode}>
+                {t(`command.cmdr.selfFight.mode.${mode}` as TranslationKey)}
+              </option>
+            ))}
+          </select>
+
+          {selfFightView.config.mode === 'base' && (
+            <select
+              data-testid="cmdr-self-fight-base-select"
+              aria-label={t('command.cmdr.selfFight.baseSelectLabel')}
+              value={
+                selfFightView.config.sectorId &&
+                sortedDispatchBases.some(
+                  (b) => b.id === selfFightView.config.sectorId
+                )
+                  ? selfFightView.config.sectorId
+                  : effectiveSelfBaseId
+              }
+              onChange={(e) => handleSelfFightBaseChange(e.target.value)}
+              className="w-full sm:w-auto sm:min-w-[200px] min-h-[44px] sm:min-h-[32px] rounded border border-slate-700 bg-slate-950 px-3 text-xs text-slate-100"
+            >
+              {sortedDispatchBases.length === 0 ? (
+                <option value="">
+                  {t('command.cmdr.selfFight.baseSelectPlaceholder')}
+                </option>
+              ) : (
+                sortedDispatchBases.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {renderDispatchOptionLabel(b)}
+                  </option>
+                ))
+              )}
+            </select>
+          )}
+        </div>
+
+        <p
+          data-testid="cmdr-self-fight-status"
+          className="text-xs text-slate-200 break-words"
+        >
+          {selfFightStatusText}
+        </p>
+
+        <div className="space-y-1 pt-1.5 border-t border-slate-800/80 text-xs font-mono-nums min-w-0">
+          <p
+            data-testid="cmdr-self-fight-month-summary"
+            className="text-slate-200 break-words"
+          >
+            {t('command.cmdr.selfFight.monthSummary', {
+              battles: selfFightView.monthStats.battles.toLocaleString(locale),
+              cr: selfFightView.monthStats.cr.toLocaleString(locale),
+              wp: selfFightView.monthStats.wp.toLocaleString(locale),
+              exp: selfFightView.monthStats.exp.toLocaleString(locale),
+            })}
+          </p>
+          <p
+            data-testid="cmdr-self-fight-profit-line"
+            className={`break-words ${
+              selfFightIsProfit ? 'text-emerald-300' : 'text-rose-300'
+            }`}
+          >
+            {t(
+              selfFightIsProfit
+                ? 'command.cmdr.selfFight.upkeepProfit'
+                : 'command.cmdr.selfFight.upkeepLoss',
+              {
+                upkeep: selfFightUpkeepText,
+                amount: selfFightProfitAbs,
+              }
+            )}
+          </p>
+        </div>
+      </section>
+
       {/* ITEM 4 — Officers section (filled rows open detail dialog; empty rows stay non-tappable) */}
       <section
         data-testid="cmdr-detail-officers-section"
@@ -732,6 +1223,58 @@ export function CommandCmdrFleetDetail({
             );
           })}
         </div>
+      </section>
+
+      {/* FLEET-LOG-2 ITEM 3 — Battles of this fleet (last 5 rows) */}
+      <section
+        data-testid="cmdr-detail-battle-log-section"
+        className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+            <ScrollText
+              className="w-4 h-4 shrink-0 text-amber-300"
+              aria-hidden="true"
+            />
+            <span className="break-words">
+              {t('command.cmdr.battleLog.fleetTitle')}
+            </span>
+          </h3>
+          {onOpenBattleLog && (
+            <button
+              type="button"
+              data-testid="cmdr-detail-battle-log-all-btn"
+              onClick={() => onOpenBattleLog(fleet.id)}
+              className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer whitespace-nowrap"
+            >
+              {t('command.cmdr.battleLog.viewAll')}
+            </button>
+          )}
+        </div>
+
+        {recentFleetBattles.length === 0 ? (
+          <p
+            data-testid="cmdr-detail-battle-log-empty"
+            className="text-xs text-slate-400"
+          >
+            {t('command.cmdr.battleLog.emptyFleet')}
+          </p>
+        ) : (
+          <>
+            <div className="hidden md:block">
+              <BattleLogTable
+                rows={recentFleetBattles}
+                testIdPrefix="cmdr-detail-battle-row"
+              />
+            </div>
+            <div className="md:hidden">
+              <BattleLogCardList
+                rows={recentFleetBattles}
+                testIdPrefix="cmdr-detail-battle-card"
+              />
+            </div>
+          </>
+        )}
       </section>
 
       {/* ITEM 5 — Status-appropriate actions */}
@@ -870,6 +1413,15 @@ export function CommandCmdrFleetDetail({
       {selectedOfficerKey && (() => {
         const seat = officerRows.find((s) => s.key === selectedOfficerKey);
         if (!seat || !seat.resolved) return null;
+        let seatRank: FleetRank = 'captain';
+        let seatIndex = 0;
+        if (seat.key.startsWith('vice-')) {
+          seatRank = 'vice';
+          seatIndex = Number(seat.key.slice(5)) || 0;
+        } else if (seat.key.startsWith('officer-')) {
+          seatRank = 'officer';
+          seatIndex = Number(seat.key.slice(8)) || 0;
+        }
         return (
           <CommandCmdrOfficerDialog
             resolved={seat.resolved}
@@ -878,6 +1430,11 @@ export function CommandCmdrFleetDetail({
             isOfficerSeat={seat.isOfficer}
             inactiveOfficerOnMain={seat.inactiveOfficerOnMain}
             inTransit={seat.inTransit}
+            pilot={pilot}
+            adminConfig={adminConfig}
+            fleet={fleet}
+            seatRank={seatRank}
+            seatIndex={seatIndex}
             onClose={() => setSelectedOfficerKey(null)}
           />
         );

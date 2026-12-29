@@ -32,6 +32,10 @@ const VALID_INBOX_KINDS: ReadonlySet<NationInboxKind> = new Set([
   'council_op',
   'council_cmdr_share',
   'cmdr_help',
+  'gear_aid',
+  'base_event',
+  'nation_event',
+  'reinforce_request',
 ]);
 
 const VALID_INBOX_ACTIONS: ReadonlySet<NationInboxActionKey> = new Set(
@@ -94,6 +98,15 @@ const VALID_LEDGER_KINDS: ReadonlySet<NationLedgerKind> = new Set([
   'build_aid',
   'emergency_aid',
   'trade',
+  'market_fee',
+  'purchase_tax',
+  'interest',
+  'welfare',
+  'gear_subsidy',
+  'gear_market_vat',
+  'gear_aid',
+  'khuyen_mai',
+  'nation_event',
 ]);
 
 function clamp(n: number, min: number, max: number): number {
@@ -129,7 +142,7 @@ export function appendNationLedger(
     if (
       roundedAmount === 0 &&
       !(
-        e.kind === 'battle_tax' &&
+        (e.kind === 'battle_tax' || e.kind === 'purchase_tax') &&
         ((baseCr ?? 0) > 0 || (baseWp ?? 0) > 0)
       )
     ) {
@@ -186,14 +199,20 @@ export function appendNationLedger(
       ...(detail && detail.length > 0 ? { detail } : {}),
       ...(personName !== undefined ? { personName } : {}),
     };
-    if (cleanEntry.kind === 'battle_tax') {
+    if (
+      cleanEntry.kind === 'battle_tax' ||
+      cleanEntry.kind === 'purchase_tax'
+    ) {
       let mergedIdx = -1;
       for (let i = merged.length - 1; i >= 0; i -= 1) {
         const tail = merged[i];
-        if (tail.day !== cleanEntry.day || tail.kind !== cleanEntry.kind) {
+        if (tail.day !== cleanEntry.day) {
           break;
         }
-        if (tail.currency === cleanEntry.currency) {
+        if (
+          tail.kind === cleanEntry.kind &&
+          tail.currency === cleanEntry.currency
+        ) {
           mergedIdx = i;
           break;
         }
@@ -826,10 +845,13 @@ function applySubsidyInboxHandler(
             paidFromNation * (getSupportFrontFundPct(pilot, 'allied') / 100)
           )
         : 0;
+    const isCampRelief = item.payload?.campRelief === true;
     const totalAvailable =
       Math.max(0, Math.round(life.fund)) + paid + frontBonus;
-    const stillShort = totalAvailable < deficit;
-    const nextFund = Math.max(0, totalAvailable - deficit);
+    const stillShort = isCampRelief ? false : totalAvailable < deficit;
+    const nextFund = isCampRelief
+      ? totalAvailable
+      : Math.max(0, totalAvailable - deficit);
 
     let nextGarrison = life.garrison;
     const emittedNews: WorldNewsEntry[] = [];

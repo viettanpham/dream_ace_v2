@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeFleetsConfig } from '../../engine/fleets';
+import { sanitizeGearMarketConfig } from '../../engine/gearMarket';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -15,20 +16,24 @@ import { CommandBasesTab } from './CommandBasesTab';
 import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
+import { CommandGearMarketTab } from './CommandGearMarketTab';
 import { CommandInboxTab } from './CommandInboxTab';
 import { CommandIntelTab } from './CommandIntelTab';
 import { CommandLogTab } from './CommandLogTab';
 import { CommandOverviewTab } from './CommandOverviewTab';
 import { CommandPolicyTab } from './CommandPolicyTab';
+import { CommandResidentsTab } from './CommandResidentsTab';
 import { CommandStaffTab } from './CommandStaffTab';
 
 export type CommandTabId =
   | 'overview'
   | 'events'
   | 'fund'
+  | 'gear_market'
   | 'inbox'
   | 'policy'
   | 'bases'
+  | 'residents'
   | 'fleet'
   | 'staff'
   | 'intel'
@@ -68,6 +73,13 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
       sanitizeBaseLifeConfig(adminConfig?.baseLife).switches.economy,
   },
   {
+    id: 'gear_market',
+    labelKey: 'command.tab.gear_market',
+    hasContent: true,
+    isEnabled: ({ adminConfig }) =>
+      sanitizeGearMarketConfig(adminConfig?.gearMarket).enabled,
+  },
+  {
     id: 'inbox',
     labelKey: 'command.tab.inbox',
     hasContent: true,
@@ -86,6 +98,7 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
     },
   },
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
+  { id: 'residents', labelKey: 'command.tab.residents', hasContent: true },
   {
     id: 'fleet',
     labelKey: 'command.tab.fleet',
@@ -130,12 +143,12 @@ export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
   {
     id: 'nation',
     labelKey: 'command.group.nation',
-    sections: ['fund', 'policy'],
+    sections: ['fund', 'gear_market', 'policy'],
   },
   {
     id: 'bases',
     labelKey: 'command.group.bases',
-    sections: ['bases', 'staff'],
+    sections: ['bases', 'residents', 'staff'],
   },
   {
     id: 'military',
@@ -303,12 +316,16 @@ export function CommandView() {
         return <CommandEventsTab />;
       case 'fund':
         return <CommandFundTab />;
+      case 'gear_market':
+        return <CommandGearMarketTab />;
       case 'inbox':
         return <CommandInboxTab />;
       case 'policy':
         return <CommandPolicyTab />;
       case 'bases':
         return <CommandBasesTab />;
+      case 'residents':
+        return <CommandResidentsTab />;
       case 'fleet':
         return <CommandFleetTab />;
       case 'staff':

@@ -32,6 +32,7 @@ import { formatWorldDuration } from '../../utils/worldClockView';
 import { PilotThumbImage } from '../library/PilotThumbImage';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
 import { EnemyLeaderCard } from './CommandIntelTab';
+import { WorldOpsOverviewBlock } from './WorldOpsOverviewBlock';
 
 export interface CommandOverviewTabProps {
   onOpenLog: () => void;
@@ -335,6 +336,8 @@ export function CommandOverviewTab({
           />
         </section>
       )}
+
+      <WorldOpsOverviewBlock />
 
       {/* Latest 10 worldNews */}
       <section className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 sm:p-4 flex flex-col gap-3 min-w-0">

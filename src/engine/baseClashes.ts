@@ -11,6 +11,7 @@ import type {
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  FleetBattleType,
   FleetFaction,
   NationBuffsConfig,
   NationConfig,
@@ -40,6 +41,7 @@ import { allocateSparesAcrossGroups } from './gearRecovery';
 import type { RaidStrikeResult } from './mapWorld';
 import { sanitizeNationConfig } from './nationConfig';
 import { getPolicyEffectSum } from './nationPolicies';
+import { triggerCounterAttackReaction } from './worldOps';
 
 export interface FrontierPair {
   alliedId: string;
@@ -107,6 +109,8 @@ export interface AutoClashCommanderRewardInput {
   enemyCount: number;
   enemyLevel: number;
   enemyDestroyed: number;
+  battleType?: FleetBattleType;
+  skipFleetLog?: boolean;
 }
 
 export interface AutoClashCommanderRewardResult {
@@ -699,6 +703,7 @@ export function resolveClashesForDay(
     const {
       raidDeadlineDay: _expiredDeadline,
       raidFromWorldOp: _expiredWorldOp,
+      raidForceCount: expiredRaidForceCount,
       ...restBase
     } = cur;
     const updatedBase: BaseRuntimeState = {
@@ -751,6 +756,22 @@ export function resolveClashesForDay(
           ...(raidCmdrAttribution ?? {}),
         },
       });
+      if (attackerId) {
+        const counterRes = triggerCounterAttackReaction(
+          { ...workingPilot, baseStates: nextBaseStates },
+          'allied',
+          node.id,
+          attackerId,
+          safeDay,
+          adminConfig,
+          rng
+        );
+        if (counterRes.ok) {
+          workingPilot = counterRes.pilot;
+          Object.assign(nextBaseStates, counterRes.pilot.baseStates);
+          if (counterRes.news.length > 0) emittedNews.push(...counterRes.news);
+        }
+      }
     } else {
       const beforeRaid = getBaseSiege(
         updatedBase,
@@ -763,6 +784,7 @@ export function resolveClashesForDay(
       const raidAttackerCount =
         Math.max(
           1,
+          expiredRaidForceCount ?? 0,
           attackerState?.life?.garrison.ready ??
             attackerNode?.squadSize ??
             getBaseTypeRow(
@@ -942,6 +964,11 @@ export function resolveClashesForDay(
         }
       }
 
+      const raidedDefenderCount = Math.max(
+        1,
+        (nextBaseStates[node.id]?.life?.garrison.ready ?? 0) + 1
+      );
+      const raidedDefenderLevel = Math.max(1, Math.round(node.baseLevel || 1));
       const foeBattleFundRes = applyEnemyBattleFund(
         { ...workingPilot, baseStates: nextBaseStates },
         {
@@ -951,6 +978,10 @@ export function resolveClashesForDay(
           valueWp: Math.max(0, node.monthlyWarPoints),
           won: true,
           retreated: false,
+          enemyLevels: Array.from(
+            { length: raidedDefenderCount },
+            () => raidedDefenderLevel
+          ),
         },
         { nation: sanitizeNationConfig(nationCfg), baseLife: cfg },
         () => 0.5
@@ -1029,6 +1060,7 @@ export function resolveClashesForDay(
           enemyCount: raidEnemyTotalCount,
           enemyLevel: raidEnemyGearLevel,
           enemyDestroyed: raidEnemyRemoved,
+          battleType: 'defend',
         },
         adminConfig
       );
@@ -1539,6 +1571,7 @@ export function resolveClashesForDay(
             enemyCount: skirmishEnemyTotalCount,
             enemyLevel: skirmishEnemyGearLevel,
             enemyDestroyed: skirmishEnemyRemoved,
+            battleType: 'defend',
           },
           adminConfig
         );

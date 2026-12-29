@@ -19,6 +19,11 @@ import {
 import { COMBAT_FORMULAS } from '../../data/balance';
 import { useI18n } from '../../i18n';
 import type { DerivedStats, StatBlock } from '../../types/game';
+import type {
+  GearStatBreakdownInput,
+  GearStatDetailKey,
+} from '../../utils/gearStatBreakdown';
+import { GearStatDetailSheet } from './GearStatDetailSheet';
 
 export const GEAR_STATS_EXPANDED_KEY = 'dreamAce.gearStatsExpanded.v1';
 
@@ -47,10 +52,11 @@ interface GearStatsBoxProps {
   stats: StatBlock;
   derived: DerivedStats;
   detectStealth: boolean;
+  breakdownInput?: Omit<GearStatBreakdownInput, 'stats' | 'derived' | 'detectStealth'> | null;
 }
 
 interface StatItemDef {
-  key: string;
+  key: GearStatDetailKey;
   label: string;
   value: string;
   colorClass: string;
@@ -63,14 +69,17 @@ interface StatItemDef {
  * Single collapsible stats box shared by desktop and phone on the GEAR screen.
  * Collapsed: 6 core stats on one wrapping line.
  * Expanded: all 13 stats (4 columns desktop, 2 columns phone) with lucide icons.
+ * Every stat is tappable (>= 44 px on phone) and opens a bottom-docked detail sheet.
  */
 export function GearStatsBox({
   stats,
   derived,
   detectStealth,
+  breakdownInput = null,
 }: GearStatsBoxProps) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState<boolean>(() => readExpandedPref());
+  const [selectedKey, setSelectedKey] = useState<GearStatDetailKey | null>(null);
 
   const toggle = () => {
     setExpanded((prev) => {
@@ -189,76 +198,102 @@ export function GearStatsBox({
     },
   ];
 
-  return (
-    <section
-      data-testid="gear-stats-bar"
-      data-expanded={expanded ? 'true' : 'false'}
-      className="w-full min-w-0 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3 py-2"
-    >
-      <button
-        type="button"
-        data-testid="gear-stats-toggle"
-        aria-expanded={expanded}
-        onClick={toggle}
-        className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 text-left cursor-pointer"
-      >
-        <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 shrink-0">
-          {t('gear.statsHeading')}
-        </h2>
-        <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-slate-100 shrink-0">
-          <span>{expanded ? t('gear.ui.collapse') : t('gear.ui.expand')}</span>
-          {expanded ? (
-            <ChevronUp className="w-4 h-4 text-amber-400" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
-          )}
-        </span>
-      </button>
+  const selectedItem = selectedKey
+    ? allItems.find((item) => item.key === selectedKey) ?? null
+    : null;
 
-      {!expanded ? (
-        <div
-          data-testid="gear-stats-summary"
-          className="pt-1 pb-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums min-w-0"
+  const fullBreakdownInput: GearStatBreakdownInput | null = breakdownInput
+    ? { ...breakdownInput, stats, derived, detectStealth }
+    : null;
+
+  return (
+    <>
+      <section
+        data-testid="gear-stats-bar"
+        data-expanded={expanded ? 'true' : 'false'}
+        className="w-full min-w-0 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3 py-2"
+      >
+        <button
+          type="button"
+          data-testid="gear-stats-toggle"
+          aria-expanded={expanded}
+          onClick={toggle}
+          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 text-left cursor-pointer"
         >
-          {summaryItems.map((item) => (
-            <span
-              key={item.key}
-              className="inline-flex items-baseline gap-1 whitespace-nowrap"
-            >
-              <span className="font-sans text-[11px] font-medium text-slate-400">
-                {item.label}
-              </span>
-              <span className={`font-bold ${item.colorClass}`}>
-                {item.value}
-              </span>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div
-          data-testid="gear-stats-grid"
-          className="pt-2.5 mt-1 border-t border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-2 min-w-0"
-        >
-          {allItems.map((item) => (
-            <div
-              key={item.key}
-              data-testid={item.testId}
-              title={item.title}
-              className="min-w-0 rounded-md border border-slate-800/85 bg-[#080C14]/95 px-2.5 py-2 flex items-center justify-between gap-2"
-            >
-              <span className="inline-flex items-center gap-1.5 min-w-0 text-xs text-slate-300">
-                {item.icon}
-                <span className="leading-tight break-words">{item.label}</span>
-              </span>
-              <span
-                className={`font-mono-nums text-xs sm:text-sm font-bold shrink-0 ${item.colorClass}`}
+          <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 shrink-0">
+            {t('gear.statsHeading')}
+          </h2>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-slate-100 shrink-0">
+            <span>{expanded ? t('gear.ui.collapse') : t('gear.ui.expand')}</span>
+            {expanded ? (
+              <ChevronUp className="w-4 h-4 text-amber-400" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {!expanded ? (
+          <div
+            data-testid="gear-stats-summary"
+            className="pt-1 pb-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono-nums min-w-0"
+          >
+            {summaryItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                data-testid={`gear-stat-btn-${item.key}`}
+                onClick={() => setSelectedKey(item.key)}
+                className="min-h-[44px] sm:min-h-[28px] px-1.5 rounded inline-flex items-center gap-1 whitespace-nowrap hover:bg-slate-800/70 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400 transition-colors cursor-pointer"
               >
-                {item.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
+                <span className="font-sans text-[11px] font-medium text-slate-400">
+                  {item.label}
+                </span>
+                <span className={`font-bold ${item.colorClass}`}>
+                  {item.value}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div
+            data-testid="gear-stats-grid"
+            className="pt-2.5 mt-1 border-t border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-2 min-w-0"
+          >
+            {allItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                data-testid={item.testId ?? `gear-stat-btn-${item.key}`}
+                data-stat-key={item.key}
+                title={item.title}
+                onClick={() => setSelectedKey(item.key)}
+                className="w-full min-w-0 min-h-[44px] rounded-md border border-slate-800/85 bg-[#080C14]/95 hover:border-slate-600 hover:bg-[#0E1624] focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400 px-2.5 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0 text-xs text-slate-300">
+                  {item.icon}
+                  <span className="leading-tight break-words">{item.label}</span>
+                </span>
+                <span
+                  className={`font-mono-nums text-xs sm:text-sm font-bold shrink-0 ${item.colorClass}`}
+                >
+                  {item.value}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <GearStatDetailSheet
+        open={Boolean(selectedItem)}
+        statKey={selectedItem?.key ?? null}
+        label={selectedItem?.label ?? ''}
+        valueText={selectedItem?.value ?? ''}
+        icon={selectedItem?.icon ?? null}
+        breakdownInput={fullBreakdownInput}
+        onClose={() => setSelectedKey(null)}
+      />
+    </>
   );
 }

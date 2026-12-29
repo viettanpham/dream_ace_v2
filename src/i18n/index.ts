@@ -1503,6 +1503,31 @@ function formatCombatLogBody(
         targets: Number(p.targets ?? 0),
       });
 
+    case 'log.baseSkillsStart':
+      return translate(lang, 'log.baseSkillsStart', {
+        base: String(p.base ?? entry.actorName ?? ''),
+        skills: String(
+          lang === 'en'
+            ? (p.skillsEn ?? p.skills ?? '')
+            : (p.skillsVi ?? p.skills ?? '')
+        ),
+      });
+
+    case 'log.baseSkillCast':
+      return translate(lang, 'log.baseSkillCast', {
+        base: String(p.base ?? entry.actorName ?? ''),
+        skill: String(
+          lang === 'en'
+            ? (p.skillEn ?? p.skill ?? '')
+            : (p.skillVi ?? p.skill ?? '')
+        ),
+        detail: String(
+          lang === 'en'
+            ? (p.detailEn ?? p.detail ?? '')
+            : (p.detailVi ?? p.detail ?? '')
+        ),
+      });
+
     case 'log.guardianOverlordMode':
       return translate(lang, 'log.guardianOverlordMode', {
         actor: String(p.actorName ?? entry.actorName ?? ''),

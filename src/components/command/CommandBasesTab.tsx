@@ -51,6 +51,8 @@ import { TakeoverStatusLine } from '../base/TakeoverStatusLine';
 import { BaseAidDialog } from './BaseAidDialog';
 import { BaseInfoDialog } from './BaseInfoDialog';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
+import { CommandFreelancerBlock } from './CommandFreelancerBlock';
+import { TradeRoutesCommandBlock } from './TradeRoutesBlock';
 
 type GovFilterMode = 'waiting' | 'emergency' | null;
 
@@ -469,6 +471,8 @@ export function CommandBasesTab() {
 
   return (
     <div className="min-w-0 flex flex-col gap-3">
+      <TradeRoutesCommandBlock />
+      <CommandFreelancerBlock onOpenBaseInfo={setOpenInfoSectorId} />
       {/* ITEM 1: Top box "Chính quyền tự quyết" (allied bases only) */}
       <section
         data-testid="command-gov-summary"

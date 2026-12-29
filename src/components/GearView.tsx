@@ -27,6 +27,14 @@ import {
   STAT_KEYS,
 } from '../data/classes';
 import { getSupplyTemplateById } from '../data/consumables';
+import {
+  getMysteryBoxDescription,
+  getMysteryBoxName,
+  getMysteryBoxRowById,
+  sanitizeMysteryBoxesConfig,
+} from '../data/mysteryBoxes';
+import { getMapNodes } from '../data/maps';
+import { isNanoEnabled } from '../engine/nanoMaterial';
 import { getCatalogRow } from '../data/iconCatalog';
 import {
   ENCHANT_CONFIG,
@@ -87,6 +95,7 @@ import {
   getItemInstanceDesc,
   getItemInstanceName,
   getRarityLabel,
+  getSectorName,
   getSkillName,
   getSlotLabel,
   getSlotShort,
@@ -117,6 +126,10 @@ import { CatalogIcon } from './CatalogIcon';
 import { FighterSvg } from './FighterSvg';
 import { ClassIcon, ConsumableIcon, SlotIcon } from './GameIcons';
 import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
+import {
+  MysteryBoxOpenDialog,
+  type MysteryBoxOpenDialogState,
+} from './warehouse/MysteryBoxOpenDialog';
 import { GearChooserBar } from './GearChooserBar';
 import { GearItemCompareBlock } from './gear/GearItemCompareBlock';
 import { GearStatsBox } from './gear/GearStatsBox';
@@ -191,6 +204,7 @@ const CHEST_CONSUMABLE_KINDS = new Set<ConsumableKind>([
   'supply_crate',
   'skill_chest_active',
   'skill_chest_passive',
+  'mystery_box',
 ]);
 
 export function GearView() {
@@ -229,8 +243,17 @@ export function GearView() {
   const undoAutoEquip = useGameStore((s) => s.undoAutoEquip);
   const clearAutoEquipUndo = useGameStore((s) => s.clearAutoEquipUndo);
   const useConsumable = useGameStore((s) => s.useConsumable);
+  const openMysteryBox = useGameStore((s) => s.openMysteryBox);
   const setSupplyLoadout = useGameStore((s) => s.setSupplyLoadout);
   const sellSupply = useGameStore((s) => s.sellSupply);
+  const [mysteryBoxResult, setMysteryBoxResult] =
+    useState<MysteryBoxOpenDialogState | null>(null);
+  const [pendingNanoOpen, setPendingNanoOpen] = useState<{
+    consumableId: string;
+    boxName: string;
+    count: 1 | 'all';
+    selectedBaseId: string;
+  } | null>(null);
   const [pendingSellSupply, setPendingSellSupply] =
     useState<SupplyTemplate | null>(null);
 
@@ -1454,6 +1477,13 @@ export function GearView() {
         stats={currentStats}
         derived={currentDerived}
         detectStealth={Boolean(currentEquipTraits.detectStealth)}
+        breakdownInput={{
+          gear: activeGear,
+          inventory: pilot.inventory,
+          warehouse: pilot.warehouse,
+          adminConfig,
+          activeBuffs: pilot.activeBuffs,
+        }}
       />
 
       {/* Full-width stack: Paper Doll (left slots | ship | right slots) -> Supplies + Module Slots -> Cargo */}
@@ -2633,6 +2663,114 @@ export function GearView() {
                   };
 
                   const renderChestRow = (c: ConsumableItem) => {
+                    if (c.kind === 'mystery_box') {
+                      const boxCfg = sanitizeMysteryBoxesConfig(
+                        adminConfig.mysteryBoxes
+                      );
+                      const rowId = c.templateId?.trim() ?? '';
+                      const boxRow = getMysteryBoxRowById(rowId, boxCfg);
+                      const boxName = boxRow
+                        ? getMysteryBoxName(boxRow, boxCfg, lang)
+                        : rowId || c.id;
+                      const boxDesc = boxRow
+                        ? getMysteryBoxDescription(boxRow, boxCfg, lang)
+                        : '';
+                      const executeOpenBox = (
+                        count: 1 | 'all',
+                        targetSectorId?: string | null
+                      ) => {
+                        const res = openMysteryBox(c.id, count, targetSectorId);
+                        if (!res.ok) {
+                          setInventoryNotice(
+                            res.message ?? t('inv.consumableUseFailed')
+                          );
+                          return;
+                        }
+                        setMysteryBoxResult({
+                          boxName,
+                          opened: res.opened,
+                          jackpotCount: res.jackpotCount,
+                          soldForCredit: res.soldForCredit,
+                          items: res.items,
+                        });
+                      };
+                      const handleOpenBox = (count: 1 | 'all') => {
+                        if (boxRow?.content === 'nano') {
+                          if (!isNanoEnabled(adminConfig?.baseLife)) {
+                            setInventoryNotice(t('mysteryBox.nano.disabled'));
+                            return;
+                          }
+                          const opBases = getMapNodes().filter((n) => {
+                            const bs = pilot.baseStates?.[n.id];
+                            return (
+                              bs?.faction === 'allied' &&
+                              bs?.status === 'operational'
+                            );
+                          });
+                          if (opBases.length === 0) {
+                            setInventoryNotice(t('mysteryBox.nano.noBase'));
+                            return;
+                          }
+                          const capId = opBases.find(
+                            (n) => n.baseType === 'capital'
+                          )?.id;
+                          const defaultBaseId = capId ?? opBases[0].id;
+                          setPendingNanoOpen({
+                            consumableId: c.id,
+                            boxName,
+                            count,
+                            selectedBaseId: defaultBaseId,
+                          });
+                          return;
+                        }
+                        executeOpenBox(count);
+                      };
+                      return (
+                        <div
+                          key={c.id}
+                          data-testid={`mystery-box-row-${rowId || c.id}`}
+                          className="min-h-[44px] rounded border border-amber-500/40 bg-[#080C14] px-2.5 py-2 flex flex-wrap items-center gap-2 min-w-0"
+                        >
+                          <span className="h-[30px] w-[30px] rounded border border-amber-400/40 bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0">
+                            <ConsumableIcon kind="supply_crate" className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="text-xs font-semibold text-slate-100 break-words">
+                              {boxName}
+                            </div>
+                            {boxDesc && (
+                              <div className="text-[10px] text-slate-400 break-words">
+                                {boxDesc}
+                              </div>
+                            )}
+                          </div>
+                          <span
+                            data-testid={`mystery-box-qty-${rowId || c.id}`}
+                            className="font-mono-nums text-xs font-bold text-amber-300 shrink-0"
+                          >
+                            ×{c.quantity}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              data-testid={`mystery-box-open1-${rowId || c.id}`}
+                              onClick={() => handleOpenBox(1)}
+                              className="min-h-[36px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                              {t('gear.box.openOne')}
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`mystery-box-openall-${rowId || c.id}`}
+                              onClick={() => handleOpenBox('all')}
+                              className="min-h-[36px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap"
+                            >
+                              {t('gear.box.openAll')}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }
                     const { name, desc } = renderConsumableText(c);
                     const isSupplyCrate = c.kind === 'supply_crate';
                     const isActiveChest = c.kind === 'skill_chest_active';
@@ -3121,6 +3259,92 @@ export function GearView() {
         }}
         onCancel={() => setPendingSellSupply(null)}
       />
+
+      {/* Mystery Box Open Result Dialog */}
+      <MysteryBoxOpenDialog
+        result={mysteryBoxResult}
+        onClose={() => setMysteryBoxResult(null)}
+      />
+
+      {/* Nano Box Base Picker Dialog */}
+      <BottomSheet
+        open={pendingNanoOpen !== null}
+        onClose={() => setPendingNanoOpen(null)}
+        title={t('mysteryBox.nano.pickBaseTitle')}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              data-testid="nano-box-base-cancel"
+              onClick={() => setPendingNanoOpen(null)}
+              className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
+            >
+              {t('mysteryBox.nano.cancel')}
+            </button>
+            <button
+              type="button"
+              data-testid="nano-box-base-confirm"
+              onClick={() => {
+                if (!pendingNanoOpen) return;
+                const req = pendingNanoOpen;
+                setPendingNanoOpen(null);
+                const res = openMysteryBox(
+                  req.consumableId,
+                  req.count,
+                  req.selectedBaseId
+                );
+                if (!res.ok) {
+                  setInventoryNotice(
+                    res.message ?? t('inv.consumableUseFailed')
+                  );
+                  return;
+                }
+                setMysteryBoxResult({
+                  boxName: req.boxName,
+                  opened: res.opened,
+                  jackpotCount: res.jackpotCount,
+                  soldForCredit: res.soldForCredit,
+                  items: res.items,
+                });
+              }}
+              className="min-h-[44px] px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
+            >
+              {t('mysteryBox.nano.confirmOpen')}
+            </button>
+          </div>
+        }
+      >
+        {pendingNanoOpen && (
+          <div className="space-y-3 text-xs text-slate-200">
+            <p className="text-slate-300">
+              {t('mysteryBox.nano.pickBaseDesc')}
+            </p>
+            <select
+              data-testid="nano-box-base-select"
+              value={pendingNanoOpen.selectedBaseId}
+              onChange={(e) =>
+                setPendingNanoOpen((prev) =>
+                  prev ? { ...prev, selectedBaseId: e.target.value } : null
+                )
+              }
+              className="w-full min-h-[44px] rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-slate-100"
+            >
+              {getMapNodes()
+                .filter((n) => {
+                  const bs = pilot.baseStates?.[n.id];
+                  return (
+                    bs?.faction === 'allied' && bs?.status === 'operational'
+                  );
+                })
+                .map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {getSectorName(lang, n.id) || n.id}
+                  </option>
+                ))}
+            </select>
+          </div>
+        )}
+      </BottomSheet>
     </div>
   );
 }

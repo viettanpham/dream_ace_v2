@@ -21,6 +21,10 @@ import {
 } from 'lucide-react';
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getCatalogRow } from '../data/iconCatalog';
+import {
+  getActiveEventEffects,
+  type ActiveEventItemView,
+} from '../engine/event3';
 import { getActiveEvents, getEventStartGate } from '../engine/events';
 import { isAnyCheatActive } from '../engine/inventory';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
@@ -34,6 +38,7 @@ import { getExpForNextLevel } from '../engine/stats';
 import { getClassName, useI18n } from '../i18n';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type {
+  EventLayer,
   IconCatalogModRow,
   NationBuffEffectPolarity,
   NationBuffsView,
@@ -353,6 +358,26 @@ export function handleBrandLogoTap(opts: {
   opts.setScreen('TITLE');
 }
 
+function formatCompactHudNumber(value: number, locale: string): string {
+  const abs = Math.abs(value);
+  if (abs < 10_000) return value.toLocaleString(locale);
+  const sep = locale.startsWith('vi') ? ',' : '.';
+  if (abs >= 1_000_000) {
+    const num = value / 1_000_000;
+    const str =
+      abs >= 10_000_000
+        ? Math.round(num).toString()
+        : num.toFixed(1).replace(/\.0$/, '');
+    return `${str.replace('.', sep)}M`;
+  }
+  const num = value / 1_000;
+  const str =
+    abs >= 100_000
+      ? Math.round(num).toString()
+      : num.toFixed(1).replace(/\.0$/, '');
+  return `${str.replace('.', sep)}k`;
+}
+
 export function TopHud() {
   const { lang, t } = useI18n();
   const screen = useGameStore((s) => s.screen);
@@ -381,6 +406,7 @@ export function TopHud() {
   const [expPopoverOpen, setExpPopoverOpen] = useState(false);
   const [creditsClickOpen, setCreditsClickOpen] = useState(false);
   const [creditsHoverOpen, setCreditsHoverOpen] = useState(false);
+  const [wpClickOpen, setWpClickOpen] = useState(false);
   const [eventNowMs, setEventNowMs] = useState(() => Date.now());
   const [clockNowMs, setClockNowMs] = useState(() => Date.now());
   const eventPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -388,6 +414,8 @@ export function TopHud() {
   const expPopoverRef = useRef<HTMLDivElement | null>(null);
   const creditsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const creditsPopoverRef = useRef<HTMLDivElement | null>(null);
+  const wpTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const wpPopoverRef = useRef<HTMLDivElement | null>(null);
   const prevBattleActiveRef = useRef(isBattleActive);
   const [leaveConfirmDest, setLeaveConfirmDest] =
     useState<LeaveDestination | null>(null);
@@ -446,8 +474,42 @@ export function TopHud() {
     [pilot, adminConfig, eventNowMs, worldDay]
   );
 
+  const event3View = useMemo(
+    () =>
+      getActiveEventEffects(pilot, adminConfig, {
+        worldDay: Math.max(0, Math.floor(worldDay)),
+        faction: 'allied',
+        lang,
+        includeEnemy: false,
+      }),
+    [pilot, adminConfig, worldDay, lang]
+  );
+
+  const legacyExtraActiveEvents = useMemo(() => {
+    const coveredRowIds = new Set(event3View.events.map((e) => e.rowId));
+    return activeEvents.filter((ev) => !coveredRowIds.has(ev.id));
+  }, [activeEvents, event3View.events]);
+
+  const totalActiveEventCount =
+    event3View.events.length + legacyExtraActiveEvents.length;
+
+  const event3ByLayer = useMemo(() => {
+    const groups: Record<EventLayer, ActiveEventItemView[]> = {
+      world: [],
+      nation: [],
+      base: [],
+    };
+    for (const item of event3View.events) {
+      groups[item.layer].push(item);
+    }
+    return groups;
+  }, [event3View.events]);
+
   const upcomingEvents = useMemo(() => {
-    const activeIds = new Set(activeEvents.map((e) => e.id));
+    const activeIds = new Set([
+      ...activeEvents.map((e) => e.id),
+      ...event3View.events.map((e) => e.rowId),
+    ]);
     const list: Array<{
       event: (typeof activeEvents)[number];
       msUntil: number;
@@ -464,7 +526,7 @@ export function TopHud() {
       }
     }
     return list.sort((a, b) => a.msUntil - b.msUntil);
-  }, [activeEvents, adminConfig, pilot, eventNowMs, worldDay]);
+  }, [activeEvents, event3View.events, adminConfig, pilot, eventNowMs, worldDay]);
 
   const nationBuffView = useMemo(
     () => getNationBuffView(pilot, adminConfig, lang),
@@ -472,10 +534,10 @@ export function TopHud() {
   );
 
   useEffect(() => {
-    if (activeEvents.length === 0 && eventPanelOpen) {
+    if (totalActiveEventCount === 0 && eventPanelOpen) {
       setEventPanelOpen(false);
     }
-  }, [activeEvents.length, eventPanelOpen]);
+  }, [totalActiveEventCount, eventPanelOpen]);
 
   useEffect(() => {
     if (nationBuffView.totalCount === 0 && nationBuffPanelOpen) {
@@ -584,6 +646,32 @@ export function TopHud() {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [isCreditsInfoOpen]);
+
+  // Dismiss WP popover on outside click or Escape
+  useEffect(() => {
+    if (!wpClickOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        wpTriggerRef.current?.contains(target) ||
+        wpPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setWpClickOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWpClickOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [wpClickOpen]);
 
   // Dismiss leave-battle dialog on Escape
   useEffect(() => {
@@ -695,7 +783,7 @@ export function TopHud() {
             >
               <span className="truncate">{phoneClockText}</span>
             </span>
-            {activeEvents.length > 0 && (
+            {totalActiveEventCount > 0 && (
               <button
                 type="button"
                 data-testid="tophud-event-chip"
@@ -705,11 +793,13 @@ export function TopHud() {
                   setEventPanelOpen((v) => !v);
                 }}
                 aria-expanded={eventPanelOpen}
-                aria-label={t('eventUi.chipText', { count: activeEvents.length })}
+                aria-label={t('eventUi.chipText', {
+                  count: totalActiveEventCount,
+                })}
                 className="h-8 px-2 inline-flex items-center gap-1 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-mono-nums font-bold shrink-0 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>{activeEvents.length}</span>
+                <span>{totalActiveEventCount}</span>
               </button>
             )}
             <button
@@ -722,6 +812,225 @@ export function TopHud() {
             >
               <Menu className="w-5 h-5" />
             </button>
+          </div>
+        </header>
+      ) : layoutMode === 'phone-portrait' && screen !== 'BATTLE' ? (
+        /* PHONE TWO-ROW TOP BAR (< md, outside battle) */
+        <header
+          data-testid="tophud-standard"
+          className="relative min-h-[52px] pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 py-1.5 flex flex-col gap-1.5"
+        >
+          {/* Row 1: avatar | pilot name, class + level, thin EXP bar | settings button */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span
+                data-testid="tophud-pilot-avatar"
+                aria-hidden="true"
+                className="w-8 h-8 rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-amber-200 font-display text-sm font-bold inline-flex items-center justify-center shrink-0 select-none"
+              >
+                {pilotInitial}
+              </span>
+              <div
+                ref={expPopoverRef}
+                className="relative flex flex-col justify-center min-w-0 flex-1"
+              >
+                <div className="flex items-center gap-1.5 min-w-0 leading-tight">
+                  <span className="font-semibold text-[13px] text-slate-100 truncate min-w-0">
+                    {pilotDisplayName}
+                  </span>
+                  <span className="font-mono-nums text-[11px] font-bold text-amber-400 whitespace-nowrap shrink-0">
+                    {getClassName(lang, activeGear.classId)}{' '}
+                    {t('common.levelShort')}
+                    {activeGear.level}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="tophud-exp-phone-btn"
+                  aria-label={expText}
+                  title={expText}
+                  aria-expanded={expPopoverOpen}
+                  onClick={() => setExpPopoverOpen((v) => !v)}
+                  className="w-full max-w-[160px] pt-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+                >
+                  <StatBar
+                    value={activeGear.exp}
+                    max={expNeeded}
+                    valueText=""
+                    fillClassName="bg-amber-400"
+                    trackClassName="bg-slate-800"
+                    heightClassName="h-1.5"
+                    showTrail={false}
+                    title={expText}
+                  />
+                </button>
+                {expPopoverOpen && (
+                  <div
+                    data-testid="tophud-exp-popover"
+                    role="status"
+                    className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+                  >
+                    {expText}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-testid="tophud-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t('mobile.settings')}
+              title={t('mobile.settingsTitle')}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Row 2: CR | WP | date/clock (full text) | event chip | nation buff chip (wraps, never clips) */}
+          <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1.5 border-t border-slate-800/70 min-w-0">
+            <button
+              ref={creditsTriggerRef}
+              type="button"
+              data-testid="tophud-credits"
+              aria-expanded={isCreditsInfoOpen}
+              aria-label={t('tophud.creditsWalletAria', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              title={t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              onClick={() => {
+                setWpClickOpen(false);
+                setCreditsHoverOpen(false);
+                setCreditsClickOpen((v) => !v);
+              }}
+              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+            >
+              <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="font-mono-nums text-[12px] font-semibold text-amber-300">
+                {formatCompactHudNumber(pilot.credits, locale)}
+              </span>
+            </button>
+
+            <button
+              ref={wpTriggerRef}
+              type="button"
+              data-testid="tophud-war-points"
+              aria-expanded={wpClickOpen}
+              aria-label={t('tophud.wpWalletAria', {
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+              })}
+              title={t('tophud.wpWalletTooltip', {
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+              })}
+              onClick={() => {
+                setCreditsClickOpen(false);
+                setCreditsHoverOpen(false);
+                setWpClickOpen((v) => !v);
+              }}
+              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-400 rounded"
+            >
+              <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              <span className="font-mono-nums text-[12px] font-semibold text-purple-300">
+                {formatCompactHudNumber(pilot.warPoints ?? 0, locale)}
+              </span>
+            </button>
+
+            <span
+              data-testid="tophud-world-clock"
+              title={
+                nextMonthText
+                  ? `${fullClockText} · ${nextMonthText} · ${t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })}`
+                  : `${fullClockText} · ${t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })}`
+              }
+              className="min-h-[32px] px-2 py-1 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center max-w-full break-words leading-snug"
+            >
+              {fullClockText}
+            </span>
+
+            {totalActiveEventCount > 0 && (
+              <div ref={eventPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-event-chip"
+                  onClick={() => {
+                    setNationBuffPanelOpen(false);
+                    setEventNowMs(Date.now());
+                    setEventPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={eventPanelOpen}
+                  aria-label={t('eventUi.chipText', {
+                    count: totalActiveEventCount,
+                  })}
+                  className="min-h-[44px] px-2.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span className="font-mono-nums font-bold">
+                    {totalActiveEventCount}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {nationBuffView.totalCount > 0 && (
+              <div ref={nationBuffPopoverRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="tophud-nation-buffs-chip"
+                  onClick={() => {
+                    setEventPanelOpen(false);
+                    setNationBuffPanelOpen((v) => !v);
+                  }}
+                  aria-expanded={nationBuffPanelOpen}
+                  aria-label={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
+                  title={t('tophud.nationBuffsChip', {
+                    count: nationBuffView.totalCount,
+                  })}
+                  className="min-h-[44px] px-2.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                  <span className="font-mono-nums font-bold">
+                    {nationBuffView.totalCount}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {isCreditsInfoOpen && (
+              <div
+                ref={creditsPopoverRef}
+                data-testid="tophud-credits-popover"
+                role="status"
+                className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+              >
+                {t('tophud.creditsWalletTooltip', {
+                  amount: pilot.credits.toLocaleString(locale),
+                })}
+              </div>
+            )}
+
+            {wpClickOpen && (
+              <div
+                ref={wpPopoverRef}
+                data-testid="tophud-wp-popover"
+                role="status"
+                className="absolute left-12 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-purple-200 whitespace-nowrap"
+              >
+                {t('tophud.wpWalletTooltip', {
+                  amount: (pilot.warPoints ?? 0).toLocaleString(locale),
+                })}
+              </div>
+            )}
           </div>
         </header>
       ) : (
@@ -961,7 +1270,7 @@ export function TopHud() {
                 )}
               </div>
             )}
-            {activeEvents.length > 0 && (
+            {totalActiveEventCount > 0 && (
               <div ref={eventPopoverRef} className="relative">
                 <button
                   type="button"
@@ -973,16 +1282,16 @@ export function TopHud() {
                   }}
                   aria-expanded={eventPanelOpen}
                   aria-label={t('eventUi.chipText', {
-                    count: activeEvents.length,
+                    count: totalActiveEventCount,
                   })}
                   className="h-8 md:h-9 px-2 sm:px-2.5 rounded-lg md:rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="sm:hidden font-mono-nums font-bold">
-                    {activeEvents.length}
+                    {totalActiveEventCount}
                   </span>
                   <span className="hidden sm:inline font-mono-nums">
-                    {t('eventUi.chipText', { count: activeEvents.length })}
+                    {t('eventUi.chipText', { count: totalActiveEventCount })}
                   </span>
                 </button>
 
@@ -997,8 +1306,8 @@ export function TopHud() {
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{t('eventUi.panelTitle')}</span>
                     </div>
-                    <div className="space-y-2.5 max-h-72 overflow-y-auto">
-                      {activeEvents.length > 0 && (
+                    <div className="space-y-2.5 max-h-80 overflow-y-auto">
+                      {totalActiveEventCount > 0 && (
                         <div className="space-y-1.5">
                           <button
                             type="button"
@@ -1013,7 +1322,7 @@ export function TopHud() {
                               <Sparkles className="w-3.5 h-3.5 shrink-0" />
                               <span className="truncate">
                                 {t('eventUi.activeSectionTitle', {
-                                  count: activeEvents.length,
+                                  count: totalActiveEventCount,
                                 })}
                               </span>
                             </span>
@@ -1031,106 +1340,195 @@ export function TopHud() {
                           </button>
 
                           {activeSectionExpanded && (
-                            <div className="space-y-2">
-                              {activeEvents.map((ev) => {
-                                const icon = getEventCatalogIcon(ev.iconId);
-                                return (
-                                  <div
-                                    key={ev.id}
-                                    data-testid={`event-hud-active-${ev.id}`}
-                                    className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
-                                  >
-                                    <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                                      <div className="flex items-center gap-1.5 min-w-0">
-                                        <span
-                                          className="material-symbols-outlined text-[16px] leading-none shrink-0"
-                                          style={{ color: icon.color }}
-                                          aria-hidden="true"
-                                        >
-                                          {icon.symbol}
-                                        </span>
-                                        <span className="text-xs font-bold text-slate-100 truncate">
-                                          {getEventLocalizedName(ev, lang)}
-                                        </span>
+                            <div className="space-y-2.5">
+                              {(['world', 'nation', 'base'] as const).map(
+                                (layerKey) => {
+                                  const layerItems = event3ByLayer[layerKey];
+                                  const extraLegacy = legacyExtraActiveEvents.filter(
+                                    (ev) =>
+                                      (ev.layer ??
+                                        (ev.id === SYS_STARTER_SUPPORT_EVENT_ID
+                                          ? 'nation'
+                                          : 'world')) === layerKey
+                                  );
+                                  if (
+                                    layerItems.length === 0 &&
+                                    extraLegacy.length === 0
+                                  ) {
+                                    return null;
+                                  }
+                                  return (
+                                    <div
+                                      key={layerKey}
+                                      data-testid={`event-hud-layer-${layerKey}`}
+                                      className="space-y-1.5"
+                                    >
+                                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                                        {t(`event3.layer.${layerKey}`)}
                                       </div>
-                                      {ev.winOnly === true && (
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
-                                          {t('eventUi.winOnlyTag')}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {ev.id === SYS_STARTER_SUPPORT_EVENT_ID ? (
-                                      <>
-                                        <div className="text-[11px] text-slate-300 leading-snug">
-                                          {lang === 'en'
-                                            ? ev.descriptionEn ||
-                                              ev.descriptionVi
-                                            : ev.descriptionVi}
-                                        </div>
+                                      {layerItems.map((item) => (
                                         <div
-                                          data-testid="event-hud-starter-support-cap"
-                                          className="text-[10px] text-slate-400"
+                                          key={item.id}
+                                          data-testid={`event-hud-active-${item.rowId}`}
+                                          className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
                                         >
-                                          {t('eventUi.starterSupportCapLine', {
-                                            maxLevel: getStarterSupportMaxLevel(
-                                              adminConfig.starterSupport,
-                                              getEffectiveStarterSupportWorldLevel(
-                                                pilot,
-                                                adminConfig
-                                              )
-                                            ),
-                                            gearLevel:
-                                              pilot.gears?.[pilot.activeGearId]
-                                                ?.level ?? 1,
-                                          })}
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <div className="text-[11px] text-amber-200/90">
-                                          {formatEventModifiersWords(
-                                            ev.modifiers,
-                                            lang
-                                          )}
-                                        </div>
-                                        {(() => {
-                                          const remText =
-                                            formatEventRemainingText(
-                                              ev,
-                                              pilot.eventState,
-                                              lang,
-                                              eventNowMs,
-                                              eventTimezone,
-                                              {
-                                                pilot,
-                                                adminConfig,
-                                                showAdditionalInfo,
-                                              }
-                                            );
-                                          return remText ? (
-                                            <div className="text-[10px] text-slate-400">
-                                              {remText}
-                                            </div>
-                                          ) : null;
-                                        })()}
-                                        {showAdditionalInfo &&
-                                          ev.duration.kind === 'worldMonths' &&
-                                          (ev.duration.cooldownMonths > 0 ||
-                                            ev.duration.repeat === false) && (
-                                            <div className="text-[10px] text-slate-400">
-                                              {t('eventUi.cycleLine', {
-                                                active:
-                                                  ev.duration.activeMonths,
-                                                cooldown:
-                                                  ev.duration.cooldownMonths,
-                                              })}
+                                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                                            <span className="text-xs font-bold text-slate-100 break-words">
+                                              {item.name}
+                                              {item.scaleName
+                                                ? ` (${item.scaleName})`
+                                                : ''}
+                                            </span>
+                                            {item.endDateText && (
+                                              <span className="text-[10px] text-slate-400 font-mono-nums shrink-0">
+                                                {item.endDateText}
+                                              </span>
+                                            )}
+                                          </div>
+                                          {item.placeName && (
+                                            <div className="text-[10px] text-sky-300">
+                                              {item.placeName}
                                             </div>
                                           )}
-                                      </>
-                                    )}
-                                  </div>
-                                );
-                              })}
+                                          {item.effects.length > 0 && (
+                                            <ul className="space-y-0.5">
+                                              {item.effects.map((ef) => (
+                                                <li
+                                                  key={ef.key}
+                                                  className={`text-[11px] ${
+                                                    ef.pending
+                                                      ? 'text-slate-400'
+                                                      : ef.polarity === 'bad'
+                                                        ? 'text-rose-300'
+                                                        : 'text-emerald-300'
+                                                  }`}
+                                                >
+                                                  {ef.displayText}
+                                                </li>
+                                              ))}
+                                            </ul>
+                                          )}
+                                        </div>
+                                      ))}
+                                      {extraLegacy.map((ev) => {
+                                        const icon = getEventCatalogIcon(
+                                          ev.iconId
+                                        );
+                                        return (
+                                          <div
+                                            key={ev.id}
+                                            data-testid={`event-hud-active-${ev.id}`}
+                                            className="p-2 rounded-lg border border-slate-800 bg-slate-900/70 space-y-0.5"
+                                          >
+                                            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                                              <div className="flex items-center gap-1.5 min-w-0">
+                                                <span
+                                                  className="material-symbols-outlined text-[16px] leading-none shrink-0"
+                                                  style={{ color: icon.color }}
+                                                  aria-hidden="true"
+                                                >
+                                                  {icon.symbol}
+                                                </span>
+                                                <span className="text-xs font-bold text-slate-100 truncate">
+                                                  {getEventLocalizedName(
+                                                    ev,
+                                                    lang
+                                                  )}
+                                                </span>
+                                              </div>
+                                              {ev.winOnly === true && (
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
+                                                  {t('eventUi.winOnlyTag')}
+                                                </span>
+                                              )}
+                                            </div>
+                                            {ev.id ===
+                                            SYS_STARTER_SUPPORT_EVENT_ID ? (
+                                              <>
+                                                <div className="text-[11px] text-slate-300 leading-snug">
+                                                  {lang === 'en'
+                                                    ? ev.descriptionEn ||
+                                                      ev.descriptionVi
+                                                    : ev.descriptionVi}
+                                                </div>
+                                                <div
+                                                  data-testid="event-hud-starter-support-cap"
+                                                  className="text-[10px] text-slate-400"
+                                                >
+                                                  {t(
+                                                    'eventUi.starterSupportCapLine',
+                                                    {
+                                                      maxLevel:
+                                                        getStarterSupportMaxLevel(
+                                                          adminConfig.starterSupport,
+                                                          getEffectiveStarterSupportWorldLevel(
+                                                            pilot,
+                                                            adminConfig
+                                                          )
+                                                        ),
+                                                      gearLevel:
+                                                        pilot.gears?.[
+                                                          pilot.activeGearId
+                                                        ]?.level ?? 1,
+                                                    }
+                                                  )}
+                                                </div>
+                                              </>
+                                            ) : (
+                                              <>
+                                                <div className="text-[11px] text-amber-200/90">
+                                                  {formatEventModifiersWords(
+                                                    ev.modifiers,
+                                                    lang
+                                                  )}
+                                                </div>
+                                                {(() => {
+                                                  const remText =
+                                                    formatEventRemainingText(
+                                                      ev,
+                                                      pilot.eventState,
+                                                      lang,
+                                                      eventNowMs,
+                                                      eventTimezone,
+                                                      {
+                                                        pilot,
+                                                        adminConfig,
+                                                        showAdditionalInfo,
+                                                      }
+                                                    );
+                                                  return remText ? (
+                                                    <div className="text-[10px] text-slate-400">
+                                                      {remText}
+                                                    </div>
+                                                  ) : null;
+                                                })()}
+                                                {showAdditionalInfo &&
+                                                  ev.duration.kind ===
+                                                    'worldMonths' &&
+                                                  (ev.duration.cooldownMonths >
+                                                    0 ||
+                                                    ev.duration.repeat ===
+                                                      false) && (
+                                                    <div className="text-[10px] text-slate-400">
+                                                      {t('eventUi.cycleLine', {
+                                                        active:
+                                                          ev.duration
+                                                            .activeMonths,
+                                                        cooldown:
+                                                          ev.duration
+                                                            .cooldownMonths,
+                                                      })}
+                                                    </div>
+                                                  )}
+                                              </>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                              )}
                             </div>
                           )}
                         </div>
@@ -1518,7 +1916,7 @@ export function TopHud() {
           title={t('eventUi.panelTitle')}
         >
           <div className="space-y-3" data-testid="event-hud-popover">
-            {activeEvents.length > 0 && (
+            {totalActiveEventCount > 0 && (
               <div className="space-y-2">
                 <button
                   type="button"
@@ -1531,7 +1929,7 @@ export function TopHud() {
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">
                       {t('eventUi.activeSectionTitle', {
-                        count: activeEvents.length,
+                        count: totalActiveEventCount,
                       })}
                     </span>
                   </span>
@@ -1549,90 +1947,164 @@ export function TopHud() {
                 </button>
 
                 {activeSectionExpanded &&
-                  activeEvents.map((ev) => {
-                    const icon = getEventCatalogIcon(ev.iconId);
+                  (['world', 'nation', 'base'] as const).map((layerKey) => {
+                    const layerItems = event3ByLayer[layerKey];
+                    const extraLegacy = legacyExtraActiveEvents.filter(
+                      (ev) =>
+                        (ev.layer ??
+                          (ev.id === SYS_STARTER_SUPPORT_EVENT_ID
+                            ? 'nation'
+                            : 'world')) === layerKey
+                    );
+                    if (layerItems.length === 0 && extraLegacy.length === 0) {
+                      return null;
+                    }
                     return (
                       <div
-                        key={ev.id}
-                        data-testid={`event-hud-active-${ev.id}`}
-                        className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
+                        key={layerKey}
+                        data-testid={`event-hud-layer-${layerKey}`}
+                        className="space-y-1.5"
                       >
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="material-symbols-outlined text-[18px] leading-none shrink-0"
-                              style={{ color: icon.color }}
-                              aria-hidden="true"
-                            >
-                              {icon.symbol}
-                            </span>
-                            <span className="text-sm font-bold text-slate-100 truncate">
-                              {getEventLocalizedName(ev, lang)}
-                            </span>
-                          </div>
-                          {ev.winOnly === true && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
-                              {t('eventUi.winOnlyTag')}
-                            </span>
-                          )}
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                          {t(`event3.layer.${layerKey}`)}
                         </div>
-                        {ev.id === SYS_STARTER_SUPPORT_EVENT_ID ? (
-                          <>
-                            <div className="text-xs text-slate-300 leading-snug">
-                              {lang === 'en'
-                                ? ev.descriptionEn || ev.descriptionVi
-                                : ev.descriptionVi}
-                            </div>
-                            <div
-                              data-testid="event-hud-starter-support-cap"
-                              className="text-[11px] text-slate-400"
-                            >
-                              {t('eventUi.starterSupportCapLine', {
-                                maxLevel: getStarterSupportMaxLevel(
-                                  adminConfig.starterSupport,
-                                  getEffectiveStarterSupportWorldLevel(
-                                    pilot,
-                                    adminConfig
-                                  )
-                                ),
-                                gearLevel:
-                                  pilot.gears?.[pilot.activeGearId]?.level ?? 1,
-                              })}
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="text-xs text-amber-200/90">
-                              {formatEventModifiersWords(ev.modifiers, lang)}
-                            </div>
-                            {(() => {
-                              const remText = formatEventRemainingText(
-                                ev,
-                                pilot.eventState,
-                                lang,
-                                eventNowMs,
-                                eventTimezone,
-                                { pilot, adminConfig, showAdditionalInfo }
-                              );
-                              return remText ? (
-                                <div className="text-[11px] text-slate-400">
-                                  {remText}
-                                </div>
-                              ) : null;
-                            })()}
-                            {showAdditionalInfo &&
-                              ev.duration.kind === 'worldMonths' &&
-                              (ev.duration.cooldownMonths > 0 ||
-                                ev.duration.repeat === false) && (
-                                <div className="text-[11px] text-slate-400">
-                                  {t('eventUi.cycleLine', {
-                                    active: ev.duration.activeMonths,
-                                    cooldown: ev.duration.cooldownMonths,
-                                  })}
-                                </div>
+                        {layerItems.map((item) => (
+                          <div
+                            key={item.id}
+                            data-testid={`event-hud-active-${item.rowId}`}
+                            className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-sm font-bold text-slate-100 break-words">
+                                {item.name}
+                                {item.scaleName ? ` (${item.scaleName})` : ''}
+                              </span>
+                              {item.endDateText && (
+                                <span className="text-[11px] text-slate-400 font-mono-nums shrink-0">
+                                  {item.endDateText}
+                                </span>
                               )}
-                          </>
-                        )}
+                            </div>
+                            {item.placeName && (
+                              <div className="text-xs text-sky-300">
+                                {item.placeName}
+                              </div>
+                            )}
+                            {item.effects.length > 0 && (
+                              <ul className="space-y-0.5">
+                                {item.effects.map((ef) => (
+                                  <li
+                                    key={ef.key}
+                                    className={`text-xs ${
+                                      ef.pending
+                                        ? 'text-slate-400'
+                                        : ef.polarity === 'bad'
+                                          ? 'text-rose-300'
+                                          : 'text-emerald-300'
+                                    }`}
+                                  >
+                                    {ef.displayText}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ))}
+                        {extraLegacy.map((ev) => {
+                          const icon = getEventCatalogIcon(ev.iconId);
+                          return (
+                            <div
+                              key={ev.id}
+                              data-testid={`event-hud-active-${ev.id}`}
+                              className="p-2.5 rounded-lg border border-slate-800 bg-slate-900/70 space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="material-symbols-outlined text-[18px] leading-none shrink-0"
+                                    style={{ color: icon.color }}
+                                    aria-hidden="true"
+                                  >
+                                    {icon.symbol}
+                                  </span>
+                                  <span className="text-sm font-bold text-slate-100 truncate">
+                                    {getEventLocalizedName(ev, lang)}
+                                  </span>
+                                </div>
+                                {ev.winOnly === true && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 shrink-0">
+                                    {t('eventUi.winOnlyTag')}
+                                  </span>
+                                )}
+                              </div>
+                              {ev.id === SYS_STARTER_SUPPORT_EVENT_ID ? (
+                                <>
+                                  <div className="text-xs text-slate-300 leading-snug">
+                                    {lang === 'en'
+                                      ? ev.descriptionEn || ev.descriptionVi
+                                      : ev.descriptionVi}
+                                  </div>
+                                  <div
+                                    data-testid="event-hud-starter-support-cap"
+                                    className="text-[11px] text-slate-400"
+                                  >
+                                    {t('eventUi.starterSupportCapLine', {
+                                      maxLevel: getStarterSupportMaxLevel(
+                                        adminConfig.starterSupport,
+                                        getEffectiveStarterSupportWorldLevel(
+                                          pilot,
+                                          adminConfig
+                                        )
+                                      ),
+                                      gearLevel:
+                                        pilot.gears?.[pilot.activeGearId]
+                                          ?.level ?? 1,
+                                    })}
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="text-xs text-amber-200/90">
+                                    {formatEventModifiersWords(
+                                      ev.modifiers,
+                                      lang
+                                    )}
+                                  </div>
+                                  {(() => {
+                                    const remText = formatEventRemainingText(
+                                      ev,
+                                      pilot.eventState,
+                                      lang,
+                                      eventNowMs,
+                                      eventTimezone,
+                                      {
+                                        pilot,
+                                        adminConfig,
+                                        showAdditionalInfo,
+                                      }
+                                    );
+                                    return remText ? (
+                                      <div className="text-[11px] text-slate-400">
+                                        {remText}
+                                      </div>
+                                    ) : null;
+                                  })()}
+                                  {showAdditionalInfo &&
+                                    ev.duration.kind === 'worldMonths' &&
+                                    (ev.duration.cooldownMonths > 0 ||
+                                      ev.duration.repeat === false) && (
+                                      <div className="text-[11px] text-slate-400">
+                                        {t('eventUi.cycleLine', {
+                                          active: ev.duration.activeMonths,
+                                          cooldown: ev.duration.cooldownMonths,
+                                        })}
+                                      </div>
+                                    )}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })}

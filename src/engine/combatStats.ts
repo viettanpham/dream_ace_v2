@@ -73,8 +73,13 @@ export function getEffectiveUnitSpeed(unit: CombatUnit, round = 1): number {
   if (spdUp) {
     speed *= 1 + (spdUp.magnitude ?? 0.5);
   }
-  if (hasStatus(unit, 'slow')) {
-    speed *= 1 - BALANCE_CONFIG.slowSpeedPenalty;
+  const slowSt = getStatus(unit, 'slow');
+  if (slowSt) {
+    if (slowSt.sourceSkillId === '#13' && typeof slowSt.magnitude === 'number') {
+      speed -= slowSt.magnitude;
+    } else {
+      speed *= 1 - BALANCE_CONFIG.slowSpeedPenalty;
+    }
   }
   const regMod = getStatusStatModifier(unit, 'speed');
   if (regMod.pct !== 0 || regMod.flat !== 0) {
@@ -126,6 +131,9 @@ export function getEffectiveUnitDodge(unit: CombatUnit, round = 1): number {
   const admMods = getUnitAdmiralRoundMods(unit, round, true, { dynamicOnly: true });
   if (admMods.evaAdd !== 0) {
     baseRaw += admMods.evaAdd;
+  }
+  if (unit.eventStealthEvaPct && hasStatus(unit, 'stealth')) {
+    baseRaw += unit.eventStealthEvaPct;
   }
   const evaUp = getStatus(unit, 'eva_up');
   if (evaUp) {
@@ -404,6 +412,7 @@ export function buildCombatUnit(params: {
         evMods.defPct !== 0 ||
         evMods.spRegenPct !== 0 ||
         evMods.critRatePct !== 0 ||
+        (evMods.critAddPct ?? 0) !== 0 ||
         evEvaPct !== 0 ||
         evSpeedPct !== 0 ||
         evShieldRegenPct !== 0 ||
@@ -455,11 +464,13 @@ export function buildCombatUnit(params: {
               )
             : preEventDerived.spRegenPerTurn,
         critChance:
-          evMods.critRatePct !== 0
+          evMods.critRatePct !== 0 || (evMods.critAddPct ?? 0) !== 0
             ? Math.max(
                 0,
                 Math.round(
-                  preEventDerived.critChance * (1 + evMods.critRatePct / 100) * 10
+                  (preEventDerived.critChance * (1 + evMods.critRatePct / 100) +
+                    (evMods.critAddPct ?? 0)) *
+                    10
                 ) / 10
               )
             : preEventDerived.critChance,
@@ -514,8 +525,14 @@ export function buildCombatUnit(params: {
     usedOnceSkills: [],
     stats,
     derived,
-    hp: derived.maxHp,
+    hp:
+      evMods && evMods.startHpPct && evMods.startHpPct !== 0
+        ? Math.max(1, Math.round(derived.maxHp * (1 + evMods.startHpPct / 100)))
+        : derived.maxHp,
     shield: derived.maxShield,
+    ...(evMods && evMods.stealthEvaPct && evMods.stealthEvaPct !== 0
+      ? { eventStealthEvaPct: evMods.stealthEvaPct }
+      : {}),
     sp: derived.maxSp,
     isDefending: false,
     alive: true,
@@ -530,6 +547,12 @@ export function buildCombatUnit(params: {
     ...(evMods && evMods.damagePct !== 0 ? { eventDamagePct: evMods.damagePct } : {}),
     ...(evMods && evMods.damageVsPiratePct && evMods.damageVsPiratePct !== 0
       ? { eventDamageVsPiratePct: evMods.damageVsPiratePct }
+      : {}),
+    ...(evMods && evMods.accDeltaPct && evMods.accDeltaPct !== 0
+      ? { baseAccDeltaPct: evMods.accDeltaPct }
+      : {}),
+    ...(evMods && evMods.dmgVsStealthFastPct && evMods.dmgVsStealthFastPct !== 0
+      ? { baseDmgVsStealthFastPct: evMods.dmgVsStealthFastPct }
       : {}),
     ...(params.isPirate ? { isPirate: true } : {}),
     animState: 'idle',

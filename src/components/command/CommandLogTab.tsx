@@ -6,7 +6,7 @@ import { useGameStore } from '../../store/useGameStore';
 import type { WorldNewsKind } from '../../types/game';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
 
-export type CommandLogFilter = 'all' | 'raid' | 'clash' | 'mission';
+export type CommandLogFilter = 'all' | 'raid' | 'clash' | 'mission' | 'freelancer';
 
 const LOG_FILTER_CHIPS: readonly {
   id: CommandLogFilter;
@@ -16,6 +16,7 @@ const LOG_FILTER_CHIPS: readonly {
   { id: 'raid', labelKey: 'command.log.filter.raid' },
   { id: 'clash', labelKey: 'command.log.filter.clash' },
   { id: 'mission', labelKey: 'command.log.filter.mission' },
+  { id: 'freelancer', labelKey: 'civilForce.logFilter' },
 ];
 
 const RAID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
@@ -42,6 +43,7 @@ export function matchesCommandLogFilter(
   if (filter === 'raid') return RAID_NEWS_KINDS.has(kind);
   if (filter === 'clash') return CLASH_NEWS_KINDS.has(kind);
   if (filter === 'mission') return MISSION_NEWS_KINDS.has(kind);
+  if (filter === 'freelancer') return kind === 'freelancer';
   return true;
 }
 

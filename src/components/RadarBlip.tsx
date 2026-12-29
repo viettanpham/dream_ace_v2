@@ -2,6 +2,11 @@ import { memo } from 'react';
 import { useI18n } from '../i18n';
 import type { CapitalGuardianOverlordModeId } from '../types/game';
 import { computeLiquidFillMetrics } from '../utils/battleDisplay';
+import {
+  getBattleUnitRankMeta,
+  resolveBattleUnitRank,
+  type BattleUnitRank,
+} from '../utils/battleUnitRank';
 import { getGuardianModeAccentColor } from '../utils/guardianDisplay';
 import {
   getDiamondPoints,
@@ -30,6 +35,8 @@ export interface RadarBlipProps {
   isActor: boolean;
   isSelected: boolean;
   isTargeted: boolean;
+  isHovered?: boolean;
+  rank?: BattleUnitRank;
   hasBuff?: boolean;
   hasDebuff?: boolean;
   reducedMotion: boolean;
@@ -37,6 +44,8 @@ export interface RadarBlipProps {
   nameTagWidth: number;
   onHover?: (unitId: string | null) => void;
   onTap: (unitId: string) => void;
+  onLongPressStart?: (unitId: string) => void;
+  onLongPressCancel?: () => void;
 }
 
 function getHpBandColor(hp: number, maxHp: number): {
@@ -69,6 +78,8 @@ export const RadarBlip = memo(function RadarBlip({
   isActor,
   isSelected,
   isTargeted,
+  isHovered = false,
+  rank,
   hasBuff = false,
   hasDebuff = false,
   reducedMotion,
@@ -76,6 +87,8 @@ export const RadarBlip = memo(function RadarBlip({
   nameTagWidth,
   onHover,
   onTap,
+  onLongPressStart,
+  onLongPressCancel,
 }: RadarBlipProps) {
   const { t } = useI18n();
   const titleText = `${name} · HP ${hp}/${maxHp} · ${shieldLabel} ${shield}/${maxShield}`;
@@ -120,6 +133,9 @@ export const RadarBlip = memo(function RadarBlip({
   const modeAccent = getGuardianModeAccentColor(guardianMode);
   const guardianRingColor =
     modeAccent ?? (side === 'ally' ? '#38bdf8' : '#f97316');
+  const resolvedRank = rank ?? resolveBattleUnitRank({ isPlayer });
+  const rankMeta = getBattleUnitRankMeta(resolvedRank);
+  const showTag = shape !== 'guardian' && (isHovered || isSelected);
 
   return (
     <g
@@ -134,13 +150,20 @@ export const RadarBlip = memo(function RadarBlip({
       data-reduced-motion={reducedMotion ? 'true' : 'false'}
       data-selected={isSelected ? 'true' : 'false'}
       data-targeted={isTargeted ? 'true' : 'false'}
+      data-rank={resolvedRank}
       transform={`translate(${x}, ${y})`}
       role="button"
       tabIndex={0}
       aria-label={titleText}
       onClick={() => onTap(id)}
+      onPointerDown={onLongPressStart ? () => onLongPressStart(id) : undefined}
+      onPointerUp={onLongPressCancel}
+      onPointerCancel={onLongPressCancel}
       onMouseEnter={onHover ? () => onHover(id) : undefined}
-      onMouseLeave={onHover ? () => onHover(null) : undefined}
+      onMouseLeave={() => {
+        onLongPressCancel?.();
+        onHover?.(null);
+      }}
       onFocus={onHover ? () => onHover(id) : undefined}
       onBlur={onHover ? () => onHover(null) : undefined}
       onKeyDown={(e) => {
@@ -349,6 +372,26 @@ export const RadarBlip = memo(function RadarBlip({
           </g>
         )}
 
+        {/* Rank icon centered inside dot for ranked units */}
+        {shape !== 'guardian' && rankMeta.icon && (
+          <text
+            data-testid={`radar-blip-rank-icon-${id}`}
+            data-rank-icon={rankMeta.icon}
+            x="0"
+            y="0"
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="material-symbols-outlined select-none pointer-events-none"
+            fontSize={Math.max(8, Math.round(radius * 1.15))}
+            fill={rankMeta.color}
+            stroke="#020617"
+            strokeWidth="0.6"
+            paintOrder="stroke"
+          >
+            {rankMeta.icon}
+          </text>
+        )}
+
         {/* Four white corner brackets for acting unit */}
         {isActor && (
           <path
@@ -401,27 +444,55 @@ export const RadarBlip = memo(function RadarBlip({
           )}
         </g>
       ) : (
-        isPlayer && (
-          <g transform={`translate(0, ${radius + 2})`}>
-            <rect
-              x={-nameTagWidth / 2}
-              y="0"
-              width={nameTagWidth}
-              height="10"
-              rx="2.5"
-              fill="rgba(5, 10, 18, 0.92)"
-            />
-            <text
-              data-testid="radar-blip-player-name"
-              x="0"
-              y="7.6"
-              textAnchor="middle"
-              fontSize="8"
-              fontWeight="700"
-              fill={isActor ? '#fef08a' : '#f1f5f9'}
-            >
-              {shortName}
-            </text>
+        showTag && (
+          <g
+            data-testid={`radar-blip-name-tag-${id}`}
+            transform={`translate(0, ${radius + 3})`}
+            pointerEvents="none"
+          >
+            {(() => {
+              const iconPad = rankMeta.icon ? 10 : 0;
+              const tagW = Math.max(nameTagWidth + iconPad, shortName.length * 5.2 + 12 + iconPad);
+              return (
+                <>
+                  <rect
+                    x={-tagW / 2}
+                    y="0"
+                    width={tagW}
+                    height="12"
+                    rx="3"
+                    fill="rgba(5, 10, 18, 0.94)"
+                    stroke={rankMeta.color}
+                    strokeOpacity="0.45"
+                    strokeWidth="0.6"
+                  />
+                  {rankMeta.icon && (
+                    <text
+                      x={-tagW / 2 + 7}
+                      y="6"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="material-symbols-outlined select-none"
+                      fontSize="8.5"
+                      fill={rankMeta.color}
+                    >
+                      {rankMeta.icon}
+                    </text>
+                  )}
+                  <text
+                    data-testid={isPlayer ? 'radar-blip-player-name' : `radar-blip-name-${id}`}
+                    x={iconPad / 2}
+                    y="8.6"
+                    textAnchor="middle"
+                    fontSize="8"
+                    fontWeight="700"
+                    fill={rankMeta.color}
+                  >
+                    {shortName}
+                  </text>
+                </>
+              );
+            })()}
           </g>
         )
       )}

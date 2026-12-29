@@ -18,7 +18,7 @@ import {
   sanitizeBaseSiegeConfig,
   type SiegeBattleForceInput,
 } from './baseSiege';
-import { getBaseTypeRow } from './baseTypes';
+import { getBaseTypeRow, sanitizeBaseTypesConfig } from './baseTypes';
 import {
   addBaseBuffEvent,
   applyMonthlyBaseBuffDecay,
@@ -73,6 +73,16 @@ import {
   syncEnemyManagers,
 } from './enemyFaction';
 import { computeMonthlyTradeRoutes } from './tradeRoutes';
+import { applyMonthlyNanoMaterial } from './nanoMaterial';
+import { applyMonthlyBaseProduction } from './baseProduction';
+import {
+  applyMonthlyBaseJobsTick,
+  applyMonthlyNationInterest,
+} from './baseJobs';
+import { applyYearlySettlementPass, getLoyaltyPct } from './residentMood';
+import { runMonthlyRefugeePolicyTick } from './residentMigration';
+import { applyMonthlySocialFundTick } from './refugeeCamp';
+import { runMinistryAutoRelocation } from './relocation';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -814,6 +824,86 @@ export function advanceCampaignMonth(
     if (foeEconRes.changed) {
       nextPilotEcon = foeEconRes.pilot;
     }
+    const nmMonthRes = applyMonthlyNanoMaterial(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = nmMonthRes.pilot;
+    if (nmMonthRes.worldNews.length > 0) {
+      const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+      nextPilotEcon = {
+        ...nextPilotEcon,
+        worldNews: [
+          ...(nextPilotEcon.worldNews ?? []),
+          ...nmMonthRes.worldNews,
+        ].slice(-newsCap),
+      };
+    }
+    const prodMonthRes = applyMonthlyBaseProduction(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+        ...(baseTypesCfg ? { baseTypes: sanitizeBaseTypesConfig(baseTypesCfg) } : {}),
+      },
+      allNodes
+    );
+    nextPilotEcon = prodMonthRes.pilot;
+    if (prodMonthRes.worldNews.length > 0) {
+      const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+      nextPilotEcon = {
+        ...nextPilotEcon,
+        worldNews: [
+          ...(nextPilotEcon.worldNews ?? []),
+          ...prodMonthRes.worldNews,
+        ].slice(-newsCap),
+      };
+    }
+    const jobsTickRes = applyMonthlyBaseJobsTick(
+      nextPilotEcon,
+      Math.max(1, nextMonth - 1),
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = jobsTickRes.pilot;
+    const socialStartYear =
+      typeof worldTimeCfg?.startYear === 'number' &&
+      Number.isFinite(worldTimeCfg.startYear)
+        ? Math.floor(worldTimeCfg.startYear)
+        : 2150;
+    const socialWorldYear =
+      socialStartYear + Math.floor(Math.max(0, nextMonth - 1) / 12);
+    nextPilotEcon = applyMonthlySocialFundTick(
+      nextPilotEcon,
+      socialWorldYear,
+      resolvedLifeCfg,
+      {
+        nodes: allNodes,
+        getLoyaltyPctForBase: (l, bt) => getLoyaltyPct(l, bt, resolvedLifeCfg),
+      }
+    );
+    const interestRes = applyMonthlyNationInterest(
+      nextPilotEcon,
+      econWorldDay,
+      {
+        baseLife: resolvedLifeCfg,
+        nation: resolvedNationCfg,
+      },
+      allNodes
+    );
+    nextPilotEcon = interestRes.pilot;
     if (nationCfg?.switches?.enemyLeaders) {
       const foeRes = runMonthlyEnemyFactionTick(
         nextPilotEcon,
@@ -844,6 +934,30 @@ export function advanceCampaignMonth(
       baseLife: resolvedLifeCfg,
     });
     if (resolvedLifeCfg.switches.life) {
+      const refPolicyRes = runMonthlyRefugeePolicyTick(
+        nextPilotEcon,
+        econWorldDay,
+        resolvedLifeCfg,
+        { nodes: allNodes }
+      );
+      nextPilotEcon = refPolicyRes.pilot;
+      if (refPolicyRes.news.length > 0) {
+        const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+        nextPilotEcon = {
+          ...nextPilotEcon,
+          worldNews: [
+            ...(nextPilotEcon.worldNews ?? []),
+            ...refPolicyRes.news,
+          ].slice(-newsCap),
+        };
+      }
+      const ministryMonthRes = runMinistryAutoRelocation(
+        nextPilotEcon,
+        econWorldDay,
+        { baseLife: resolvedLifeCfg },
+        { nodes: allNodes }
+      );
+      nextPilotEcon = ministryMonthRes.pilot;
       nextPilotEcon = applyMonthlyPopReportRollover(
         nextPilotEcon,
         resolvedLifeCfg,
@@ -858,6 +972,32 @@ export function advanceCampaignMonth(
         worldTimeCfg,
         nextMonth - 1
       ).pilot;
+      if (nextMonth > 1 && (nextMonth - 1) % 12 === 0) {
+        const startYear =
+          typeof worldTimeCfg?.startYear === 'number' &&
+          Number.isFinite(worldTimeCfg.startYear)
+            ? Math.floor(worldTimeCfg.startYear)
+            : 2150;
+        const newYear = startYear + Math.floor((nextMonth - 1) / 12);
+        const settleRes = applyYearlySettlementPass(
+          nextPilotEcon,
+          newYear,
+          econWorldDay,
+          resolvedLifeCfg,
+          allNodes
+        );
+        nextPilotEcon = settleRes.pilot;
+        if (settleRes.news.length > 0) {
+          const newsCap = Math.max(1, resolvedLifeCfg.newsSize || 100);
+          nextPilotEcon = {
+            ...nextPilotEcon,
+            worldNews: [
+              ...(nextPilotEcon.worldNews ?? []),
+              ...settleRes.news,
+            ].slice(-newsCap),
+          };
+        }
+      }
     }
 
     // BR-5 ITEM 2: Apply monthly raid strike buff/flip consequences

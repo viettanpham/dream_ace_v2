@@ -281,6 +281,10 @@ export interface SkillDefinition {
   openingCardId?: string;
   tier?: SkillTierKind;
   registryTag?: SkillRegistryTag;
+  /** EVENT2-C: Optional skill owner tag (e.g. 'mothership'). */
+  owner?: 'mothership' | string;
+  /** EVENT2-C: Required MK tier (1..10) when owner === 'mothership'. */
+  mothershipMk?: number;
 }
 
 export interface SkillModDefinition extends SkillDefinition {
@@ -455,6 +459,10 @@ export interface BaseLifeBuildingState {
   buildPayer?: BaseBuildPayer;
   buildCost?: number;
   buildDays?: number;
+  buildNmCost?: number;
+  buildWpCost?: number;
+  buildWpNationPaid?: number;
+  buildWpCommanderPaid?: number;
 }
 
 export type BaseMissionKind =
@@ -462,14 +470,29 @@ export type BaseMissionKind =
   | 'ho_tong'
   | 'trinh_sat'
   | 'truy_quet'
-  | 'chong_pha_hoai';
+  | 'chong_pha_hoai'
+  | 'phan_cong'
+  | 'chan_doan_dich'
+  | 'sao_huyet'
+  | 'tau_me'
+  | 'ho_tong_gear';
 
 export interface BaseMission {
   id: string;
   kind: BaseMissionKind;
   targetId?: string;
-  /** STORY-1a: Links a `chong_pha_hoai` counter mission to its WorldOp id. */
+  /** STORY-1a: Links a `chong_pha_hoai` or `phan_cong` mission to its WorldOp id. */
   opId?: string;
+  /** EVENT2-A: Links a `ho_tong` ambush or `chan_doan_dich` intercept mission to its SupplyConvoy id. */
+  convoyId?: string;
+  /** GEAR-ECON-ALL: Links a `ho_tong_gear` ambush mission to its GearShipment id. */
+  gearShipmentId?: string;
+  /** EVENT2-B/C: Links a `sao_huyet` or `tau_me` mission to its ActiveFleetEvent id. */
+  fleetEventId?: string;
+  /** EVENT2-A: Assembled force count for a `phan_cong` counter-attack mission. */
+  forceCount?: number;
+  /** EVENT2-A/B/C: Optional reward multiplier override (e.g. 1.5, 5, 10). */
+  rewardMult?: number;
   expiresDay: number;
   size?: BattleSize;
   rewardCredits: number;
@@ -494,6 +517,134 @@ export interface BaseLifePopMonthCounters {
   died: number;
   arrived: number;
   left: number;
+  /** P2-5: Refugees accepted into this base during the month. */
+  refugeesIn?: number;
+  /** P2-5: Refugees refused at this base during the month. */
+  refugeesRefused?: number;
+  /** P2-5: Residents who moved out to another base during the month. */
+  movedOut?: number;
+  /** P2-5: Residents who moved in from another base during the month. */
+  movedIn?: number;
+}
+
+export type RefugeePolicyMode = 'auto' | 'manual';
+export type RefugeePolicyValue = 'nhan_dao' | 'can_bang' | 'dong_cua';
+
+export interface BaseRefugeePolicyState {
+  mode: RefugeePolicyMode;
+  value: RefugeePolicyValue;
+  /** P2-5: Active policy loyalty modifier (+/- policyLoyaltyPoints). */
+  loyaltyDelta?: number;
+  /** P2-5: Remaining world months for active policy loyalty modifier. */
+  loyaltyMonthsLeft?: number;
+}
+
+export type ResidentTransitKind = 'migrate' | 'refugee' | 'relocate';
+
+export interface ResidentTransitEntry {
+  faction: 'allied' | 'hostile';
+  from: string;
+  to: string;
+  count: number;
+  arriveDay: number;
+  kind: ResidentTransitKind;
+  /** Internal marker: true after a refugee group has already been redirected once. */
+  redirected?: boolean;
+  /** P2-6b: Final destination when waiting/transiting through a smart relay logistics hub. */
+  relayFinalTo?: string;
+  /** P2-6b: Days for the second relay leg D -> E. */
+  relayNextDays?: number;
+  /** P2-6b: Associated relocation order id for relay continuity. */
+  relayOrderId?: string;
+}
+
+export type RelocationOrderActor = 'chi_huy' | 'bo_an_dan';
+export type RelocationOrderStatus = 'active' | 'done' | 'cancelled';
+
+export interface RelocationOrderLeg {
+  from: string;
+  to: string;
+  kind: TravelLegKind;
+  days: number;
+  piratePenalty?: boolean;
+  dangerPenalty?: boolean;
+  /** Relay segment index (0 = direct or A->D, 1 = relay D->E). */
+  segmentIndex?: number;
+}
+
+export interface RelocationLentFleetRecord {
+  lenderId: string;
+  count: number;
+  arriveOriginDay: number;
+  returnHomeDay: number;
+}
+
+export interface RelocationOrder {
+  id: string;
+  faction: 'allied' | 'hostile';
+  from: string;
+  to: string;
+  /** Optional relay logistics base D for A -> D -> E smart relay. */
+  relayVia?: string;
+  legs: RelocationOrderLeg[];
+  /** Effective route days for first/direct segment (A->B or A->D). */
+  routeDays: number;
+  /** Effective route days for relay second segment (D->E) when relayVia is set. */
+  relaySecondLegDays?: number;
+  /** Origin + lent fleets committed to the first segment. */
+  fleets: number;
+  /** Fleets committed at relay base D for the second segment. */
+  relayFleets?: number;
+  /** Duration of the order in days (default 10). */
+  days: number;
+  /** Number of days already executed (0..days). */
+  daysDone?: number;
+  startDay: number;
+  endDay: number;
+  by: RelocationOrderActor;
+  status: RelocationOrderStatus;
+  /** Total movers dispatched so far. */
+  movedTotal?: number;
+  /** Fractional carry for daily movers. */
+  moverCarry?: number;
+  /** Lent fleet records supporting this order. */
+  lentFleets?: RelocationLentFleetRecord[];
+}
+
+export type ResidentsLogKind =
+  | 'settle'
+  | 'relocate'
+  | 'refugee'
+  | 'camp'
+  | 'policy'
+  | 'fleet';
+
+export interface ResidentsLogEntry {
+  day: number;
+  faction: 'allied' | 'hostile';
+  kind: ResidentsLogKind;
+  sectorId: string;
+  otherId?: string;
+  n: number;
+}
+
+export interface PilotResidentsState {
+  transit: ResidentTransitEntry[];
+  reputation: {
+    allied: number;
+    hostile: number;
+  };
+  /** Fractional carry for daily outside-refugee generation per base. */
+  outsideRefugeeCarry?: Record<string, number>;
+  /** Monthly counters for refugees refused or leaving the map (for news summary). */
+  refusedMonth?: { allied: number; hostile: number };
+  leftMapMonth?: { allied: number; hostile: number };
+  /** P2-6b: Relocation orders (di dân) across both factions. */
+  orders?: RelocationOrder[];
+  /** P2-6b: Allied Bộ An dân auto toggle (optional; defaults to config.relocation.ministryAuto). */
+  ministryAuto?: boolean;
+  /** P2-6b: Last 100 resident & transport fleet log entries. */
+  log?: ResidentsLogEntry[];
 }
 
 export interface BaseLifeLastPopMonth extends BaseLifePopMonthCounters {
@@ -510,6 +661,21 @@ export interface BaseLifeSecMonthCounters {
   pirateUnanswered: number;
 }
 
+export interface BaseLifeLastNmMonth {
+  mined: number;
+  industry: number;
+  loot: number;
+  shared: number;
+  spent: number;
+  sold: number;
+  month?: number;
+}
+
+export interface BaseBusyTransportFleet {
+  orderId: string;
+  untilDay: number;
+}
+
 export interface BaseLifeState {
   tier: number;
   pop: number;
@@ -523,6 +689,54 @@ export interface BaseLifeState {
   traits: string[];
   fund: number;
   fundWp?: number;
+  nmStock?: number;
+  lastNmMonth?: BaseLifeLastNmMonth;
+  /** P2-7a: Last monthly GEAR production summary for UI. */
+  lastGearMonth?: BaseLifeLastGearMonth;
+  /** P2-3: Manual per-group tax rate overrides (0..100). */
+  tax?: Partial<Record<BuildingJobGroup, number>>;
+  /** P2-3: Government auto per-group tax rates (autoTaxMin..autoTaxMax). */
+  taxAuto?: Partial<Record<BuildingJobGroup, number>>;
+  /** P2-3: Base social welfare level % (0..maxLevelPct, default 100). */
+  welfareLevelPct?: number;
+  /** P2-3: True when chỉ huy manually set welfare level (auto government leaves it unchanged). */
+  welfareManual?: boolean;
+  /** P2-3: Last monthly jobs/tax/welfare summary for UI. */
+  lastJobsMonth?: BaseLifeLastJobsMonth;
+  /** P2-4: Resident happiness (0..100, drifts daily toward target). */
+  happiness?: number;
+  /** P2-4: Settled residents count (attached to this base). */
+  settled?: number;
+  /** P2-4: Non-settled resident cohorts by year (cohorts[0] = arrived this year). */
+  cohorts?: number[];
+  /** P2-4: Unrest residents (former settled residents after owner change). */
+  unrest?: number;
+  /** P2-4: One-time flag marking initial settled/cohorts/unrest split applied. */
+  settledV1Applied?: boolean;
+  /** P2-5: Optional per-base refugee policy state. */
+  refugeePolicy?: BaseRefugeePolicyState;
+  /** P2-6a: Active refugee camp population and metadata (optional). */
+  camp?: BaseRefugeeCampState;
+  /** P2-6a: Separate base social fund (CR, >= 0, optional). */
+  socialFund?: number;
+  /** P2-6a: Remaining yearly resident donation pool (CR, >= 0, optional). */
+  socialFundPool?: number;
+  /** P2-6a: World year index when socialFundPool was last initialized/reset (optional). */
+  socialFundPoolYear?: number;
+  /** P2-6a: Share of daily camp feeding cost paid from socialFund (0..100, default 70). */
+  campSharePct?: number;
+  /** P2-6a: True when chỉ huy manually set campSharePct. */
+  campShareManual?: boolean;
+  /** P2-12: Active social fund campaign on this base (optional). */
+  socialFundCampaign?: BaseSocialFundCampaignState;
+  /** P2-12: worldDay when the last social fund campaign started (for cooldown, optional). */
+  lastSocialCampaignStartDay?: number;
+  /** P2K: worldDay when this base's cruise missile is next ready to fire (optional). */
+  cruiseReadyDay?: number;
+  /** P2-12: Cumulative CR raised into socialFund tagged by campaign purpose (optional). */
+  socialFundTags?: BaseSocialFundTags;
+  /** P2-6b: Busy transport fleets assigned to relocation/lending/relay orders. */
+  busyFleets?: BaseBusyTransportFleet[];
   battleMonth?: BaseLifeBattleMonthState;
   garrison: BaseLifeGarrisonState;
   support: BaseLifeGarrisonState;
@@ -550,6 +764,35 @@ export interface BaseLifeState {
   gov?: BaseLifeGovState;
   /** CV-MID-a: Dynamically adjusted home reserve percentage for chi viện (optional, computed daily). */
   chiVienKeepPct?: number;
+  /** GEAR-ECON-ALL: Unified Kho GEAR buckets [{ level, count }] migrated from spare dock. */
+  gearStock?: GearStockBucket[];
+  /** GEAR-ECON-ALL: Base government auto buy/sell switch (default true). */
+  gearMarketAuto?: boolean;
+  /** GEAR-ECON-ALL: Manual % price override set by base government (0/undefined = auto). */
+  gearPriceOverridePct?: number;
+  /** EVENT3-ALL: Separate per-base event fund ("Quỹ tổ chức sự kiện"); may go negative. */
+  eventFund?: number;
+  /** FX-CV-FREE-ALL PART C: Civil force (freelancers) per-base state (optional). */
+  freelancers?: BaseFreelancersState;
+  /** EVENT3-ALL: Cumulative discount CR paid from eventFund during active shopping month. */
+  shoppingDiscountUsedCr?: number;
+  /** EVENT3-ALL: World day until which a building is paused by su_co_cong_trinh self-fix. */
+  buildingPausedUntil?: Record<string, number>;
+  /** EVENT3-ALL: World day until which welfare is locked to override pct (dinh_cong). */
+  welfareOverrideUntil?: number;
+  /** EVENT3-ALL: Temporary welfare override % (e.g. 200 during dinh_cong). */
+  welfareOverridePct?: number;
+}
+
+/** P2-7a: Per-base monthly GEAR production summary (optional). */
+export interface BaseLifeLastGearMonth {
+  made: number;
+  toGarrison: number;
+  sent: number;
+  sold: number;
+  spentCr: number;
+  spentNm: number;
+  subsidy: number;
 }
 
 export type BaseGovPolicyId =
@@ -576,6 +819,12 @@ export interface BaseLifeGovManualOverride {
   untilDay: number;
 }
 
+export type BaseAidPriorityLevel =
+  | 'khan_cap'
+  | 'cao'
+  | 'binh_thuong'
+  | 'thap';
+
 export interface BaseLifeGovState {
   autoBuild?: boolean;
   pinned?: string;
@@ -594,6 +843,10 @@ export interface BaseLifeGovState {
   monthAidCr?: number;
   aidAskCr?: number;
   shortCr?: number;
+  /** P2-7b: Highest aid priority level received this month / currently requested & waiting start day. */
+  monthAidLevel?: BaseAidPriorityLevel;
+  aidAskLevel?: BaseAidPriorityLevel;
+  aidWaitSinceDay?: number;
 }
 
 export interface GovMonthlyReportEntry {
@@ -606,6 +859,9 @@ export interface GovMonthlyReportEntry {
   reliefCr: number;
   waiting: number;
   bases?: number;
+  /** P2-7b: Optional per-priority-level aid counts & CR totals for the month. */
+  aidByLevel?: Partial<Record<BaseAidPriorityLevel, number>>;
+  aidCrByLevel?: Partial<Record<BaseAidPriorityLevel, number>>;
 }
 
 export interface FactionGovAidMonthState {
@@ -664,7 +920,16 @@ export type WorldNewsKind =
   | 'guardian_killed'
   | 'fleet'
   | 'trade'
-  | 'world_op';
+  | 'world_op'
+  | 'residents'
+  | 'cruise_missile'
+  | 'convoy'
+  | 'fleet_event'
+  | 'gear_shipment'
+  | 'event3'
+  | 'world_fx'
+  | 'base_reinforce'
+  | 'freelancer';
 
 export interface WorldNewsEntry {
   day: number;
@@ -871,6 +1136,9 @@ export interface ForceCommitConfig {
   patrolPerMk: number;
   fixedSizeAllyPct?: number;
   muster?: ForceCommitMusterConfig;
+  /** FX-CV-FREE-ALL PART C: Civil force row (own budget 300%, each cell 0-90). */
+  civilRowBudget?: number;
+  civilRow?: ForceCommitRow;
 }
 
 export interface GearRecoveryConfig {
@@ -888,6 +1156,7 @@ export interface AutoMissionsConfig {
   lossPctLoser: number;
   lossPctWinner: number;
   defaultAutoPatrolOn: boolean;
+  baseLeadGear?: number;
 }
 
 export type AutoOrderKind = 'patrol' | 'pirate';
@@ -941,6 +1210,8 @@ export interface AutoMissionRun {
   paidCr?: number;
   paidWp?: number;
   paidExp?: number;
+  /** CMDR-SELF-1: Commander fleet id when this run was started by a fleet fighting on its own ("Tự đánh"). */
+  selfFleetId?: string;
   ourStart: number;
   enemyStart: number;
   enemyLevel: number;
@@ -982,6 +1253,7 @@ export interface AutoJoinBattleOverride {
 
 export interface NationForceCommitOverride {
   rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  civilRow?: ForceCommitRow;
   setBy: 'council' | 'commander';
 }
 
@@ -993,6 +1265,7 @@ export interface BaseForceCommitManagerAutoOverride {
 
 export interface BaseForceCommitOverride {
   rows?: Partial<Record<ForceCommitRowId, ForceCommitRow>>;
+  civilRow?: ForceCommitRow;
   setBy?: 'manager' | 'commander';
   managerShiftActive?: boolean;
   managerAuto?: BaseForceCommitManagerAutoOverride;
@@ -1031,8 +1304,10 @@ export interface BaseRuntimeState {
   attackCountdownMonths: number; // >0 when underAttack
   attackFromSectorId: string | null;
   raidDeadlineDay?: number;
-  /** STORY-1a: Raid spawned by a WorldOp (`tong_tan_cong`) does not count toward `computeRaidCap`. */
+  /** STORY-1a: Raid spawned by a WorldOp (`tong_tan_cong` / `phan_cong`) does not count toward `computeRaidCap`. */
   raidFromWorldOp?: boolean;
+  /** EVENT2-A: Assembled force count shown on enemy counter-attack (`phan_cong`) raids. */
+  raidForceCount?: number;
   siegeShield?: number;
   siegeHp?: number;
   siegeMaxSnapshot?: {
@@ -1449,6 +1724,8 @@ export interface WpMarketOffer {
   minRarity?: ItemRarity;
   bonusPct?: number;
   battlesCount?: number;
+  boxRowId?: string;
+  stock?: number;
 }
 
 export type InventorySlotFilter =
@@ -1885,6 +2162,21 @@ export interface PilotAccount {
   pirateIncidents?: PirateIncident[];
   tradeRoutes?: PilotTradeRoutesState;
   storyteller?: PilotStorytellerState;
+  worldFxOps?: WorldOp[];
+  /** FX-CV-FREE-ALL PART B: Active base reinforcement transfers & stationed lots (both factions). */
+  baseReinforcements?: BaseReinforcementLot[];
+  /** FX-CV-FREE-ALL PART C: Civil force job board openings & transit lots (both factions). */
+  civilForce?: PilotCivilForceState;
+  /** EVENT2-A: Active & recent supply convoys (both factions). */
+  supplyConvoys?: SupplyConvoy[];
+  /** EVENT2-B/C: Active & recent fleet events (Pirate Season, Mothership, custom rows). */
+  fleetEvents?: PilotFleetEventsState;
+  /** GEAR-ECON-ALL: Active & recent GEAR shipments (both factions). */
+  gearShipments?: GearShipment[];
+  /** GEAR-ECON-ALL: Manual % price override set by council for allied GEAR market. */
+  nationGearPriceOverridePct?: number;
+  /** GEAR-ECON-ALL: Manual % price override for hostile GEAR market (faction parity). */
+  enemyNationGearPriceOverridePct?: number;
   sectorSupply?: Record<string, number>;
   vouchers?: Record<string, number>;
   cards?: Record<string, number>;
@@ -1893,9 +2185,23 @@ export interface PilotAccount {
   activeBuffs?: Partial<Record<BuffCardKind, ActiveBuffEntry>>;
   starterEventGranted?: string[];
   eventState?: Record<string, PilotEventStateEntry>;
+  /** EVENT3-ALL: Active/recent 3-layer event instances (world / nation / base). */
+  eventInstances?: EventInstance[];
+  /** EVENT3-ALL: Cooldown tracker mapping key (e.g. faction:rowId or sectorId:rowId) -> last startDay. */
+  eventCooldowns?: Record<string, number>;
+  /** EVENT3-ALL: Bases lost in current world month per faction (for ung_ho_tien_tuyen). */
+  eventMonthlyLosses?: { month: number; allied: number; hostile: number };
+  /** EVENT3-ALL: Last world month index where random world/base events rolled. */
+  eventLastRollMonth?: number;
+  /** EVENT3-ALL: Last world year index where yearly nation events rolled. */
+  eventLastRollYear?: number;
+  /** EVENT3-ALL: Last world month index where council proposed a nation event. */
+  eventLastCouncilMonth?: number;
   nationFund?: number;
   nationWp?: number;
   nationInitApplied?: boolean;
+  coreBuildingsV2Applied?: boolean;
+  tramVanTaiV2Applied?: boolean;
   wpExchange?: PilotWpExchangeState;
   worldNews?: WorldNewsEntry[];
   managers?: PilotManagersState;
@@ -1926,6 +2232,8 @@ export interface PilotAccount {
   lastBattleSectorId?: string;
   /** AUTO-BUILD-1f: Monthly allied base government summary (last 12 months). */
   govReport?: GovMonthlyReportEntry[];
+  /** P2-5: Optional resident transit queue and faction refugee reputation. */
+  residents?: PilotResidentsState;
   /** AUTO-BUILD-1f: Monthly faction aid budgets and grant trackers (optional). */
   govAidState?: PilotGovAidState;
   /** CMDR-1a: Unpaid commander fleet upkeep covered by the national fund (optional). */
@@ -1943,6 +2251,15 @@ export interface PilotAccount {
 }
 
 export type TaskForceStatus = 'gathering' | 'active';
+
+export type TaskForceMission = 'border' | 'trade';
+
+export type TaskForceAssignedBy = 'commander' | 'auto';
+
+export interface TaskForceRouteRef {
+  a: string;
+  b: string;
+}
 
 export interface TaskForceOriginRecord {
   sectorId: string;
@@ -1964,6 +2281,7 @@ export interface TaskForcePendingMember {
 export interface TaskForce {
   id: string;
   name: string;
+  /** Optional single target base (may be empty string for mission task forces with no single target). */
   targetSectorId: string;
   role: FleetRole;
   days: number | null;
@@ -1978,6 +2296,18 @@ export interface TaskForce {
   originByFleetId?: Record<string, TaskForceOriginRecord>;
   /** Members queued via `whenBusy: 'after'` until their current job finishes. */
   pendingMembers?: TaskForcePendingMember[];
+  /** CMDR-AUTO-2: Optional standing mission ('border' | 'trade'). */
+  mission?: TaskForceMission;
+  /** CMDR-AUTO-2: Optional assigned allied base IDs for 'border' mission. */
+  assignedBases?: string[];
+  /** CMDR-AUTO-2: Optional assigned trade routes for 'trade' mission. */
+  assignedRoutes?: TaskForceRouteRef[];
+  /** CMDR-AUTO-2: Who created/assigned this task force ('commander' | 'auto'). */
+  assignedBy?: TaskForceAssignedBy;
+  /** CMDR-AUTO-2: Lost listed bases/routes already logged so we don't spam daily. */
+  lostListedLogged?: string[];
+  /** CMDR-AUTO-2: Remembered return sector when a mission member rests at a safe base. */
+  memberRestReturnByFleetId?: Record<string, string>;
 }
 
 export type CommanderLoanPurpose =
@@ -2055,6 +2385,29 @@ export interface BaseGearTransfer {
   orderedBy: TravelOrderSource;
 }
 
+export type FleetBattleType =
+  | 'defend'
+  | 'attack'
+  | 'patrol'
+  | 'pirate'
+  | 'escort'
+  | 'open_road'
+  | 'other';
+
+export interface FleetBattleRecord {
+  day: number;
+  fleetId: string;
+  fleetName: string;
+  taskForceId?: string;
+  taskForceName?: string;
+  baseId: string;
+  battleType: FleetBattleType;
+  won: boolean;
+  cr: number;
+  wp: number;
+  exp: number;
+}
+
 export interface FleetLogEntry {
   day: number;
   faction: FleetFaction;
@@ -2063,6 +2416,8 @@ export interface FleetLogEntry {
   params: Record<string, string | number | boolean>;
   textVi?: string;
   textEn?: string;
+  /** FLEET-LOG-1: Optional structured battle outcome fields for Commander fleet fights. */
+  battle?: FleetBattleRecord;
 }
 
 export interface FleetFlagshipConfig {
@@ -2204,6 +2559,52 @@ export interface CommanderFleetsConfig {
   orderPriority?: CommanderOrderPriorityConfig;
   /** CMDR-1e: Automatic open-road attack settings when a commander fleet is cut off. */
   openRoad?: CommanderOpenRoadConfig;
+  /** CMDR-SELF-1: Automatic self-fight settings for idle commander fleets at allied bases. */
+  selfFight?: CommanderSelfFightConfig;
+}
+
+export interface CommanderSelfFightConfig {
+  enabled: boolean;
+  minReadyPct: number;
+}
+
+export type FleetSelfFightMode = 'smart' | 'here' | 'base' | 'commander';
+
+export interface FleetSelfFightConfig {
+  off?: boolean;
+  mode: FleetSelfFightMode;
+  sectorId?: string;
+}
+
+export type FleetSmartReasonKey =
+  | 'under_attack'
+  | 'cmdr_help'
+  | 'route_raid'
+  | 'frontier_pressure'
+  | 'route_reduced'
+  | 'frontier_quiet'
+  | 'rest_safe'
+  | 'return_after_rest'
+  | 'attack_adjacent'
+  | 'hold_under_attack';
+
+export interface FleetSmartAutoState {
+  targetSectorId?: string;
+  reasonKey?: FleetSmartReasonKey;
+  reasonVi?: string;
+  reasonEn?: string;
+  priority?: number;
+  resting?: boolean;
+  returnSectorId?: string;
+  updatedDay?: number;
+}
+
+export interface FleetSelfFightStats {
+  month: number;
+  cr: number;
+  wp: number;
+  exp: number;
+  battles: number;
 }
 
 export interface FleetsConfig {
@@ -2338,6 +2739,16 @@ export interface Fleet {
   detachedFrom?: FleetDetachedFrom;
   /** CMDR-1g: Optional id of the commander task force this fleet currently belongs to. */
   taskForceId?: string;
+  /** CMDR-SELF-1 / CMDR-AUTO-1: Per-fleet self-fight setting (missing = ON, mode 'smart'). */
+  selfFight?: FleetSelfFightConfig;
+  /** CMDR-AUTO-1: Optional smart-auto tracking state (target, reason, rest/return). */
+  smartAuto?: FleetSmartAutoState;
+  /** CMDR-SELF-1: Current world month self-fight earnings summary. */
+  selfStats?: FleetSelfFightStats;
+  /** CMDR-SELF-1: Last campaign day this fleet started a self-fight patrol. */
+  lastSelfPatrolDay?: number;
+  /** EVENT3-ALL: Extended stationing day granted by Tháng trị an. */
+  stationedExtendUntil?: number;
 }
 
 export type AdmiralEffectScope = 'fleet' | 'side' | 'base' | 'nation' | 'commander';
@@ -2589,6 +3000,85 @@ export interface BattleCapitalDefenseState {
   lastSkill19Round: number | null;
   /** Highest round already processed by capitalDefense.onRoundStart. */
   lastProcessedRound: number;
+}
+
+export type BaseCombatSkillId =
+  | '#1'
+  | '#2'
+  | '#3'
+  | '#4'
+  | '#5'
+  | '#6'
+  | '#7'
+  | '#8'
+  | '#9'
+  | '#10'
+  | '#11'
+  | '#12'
+  | '#13'
+  | '#14'
+  | '#15'
+  | '#16'
+  | '#17'
+  | '#18';
+
+export interface BaseCombatSkillNumericConfig {
+  [key: string]: number | number[];
+}
+
+export interface BaseCombatSkillsConfig {
+  switchOn: boolean;
+  kinds: 'all' | BattleKind[];
+  perHitCapPct: number;
+  typeMult: Record<string, number>;
+  skills: Record<BaseCombatSkillId, Record<string, number | number[]>>;
+}
+
+export interface ActiveBaseCombatSkillInstance {
+  id: BaseCombatSkillId;
+  buildingId: string;
+  level: number;
+  bac: number;
+}
+
+export interface BattleBaseCombatSkillPassiveMods {
+  defPct: number;
+  atkPct: number;
+  critAddPct: number;
+  dmgVsStealthFastPct: number;
+  enemyEvaDeltaPct: number;
+  enemyAccDeltaPct: number;
+}
+
+export interface BattleBaseCombatSkillsState {
+  active: boolean;
+  sectorId: string;
+  baseName: string;
+  holderSide: CombatSide;
+  typeMult: number;
+  skills: ActiveBaseCombatSkillInstance[];
+  passiveMods: BattleBaseCombatSkillPassiveMods;
+  lastProcessedRound: number;
+  lastFiredRound: Partial<Record<BaseCombatSkillId, number>>;
+  usesCount: Partial<Record<BaseCombatSkillId, number>>;
+  usedOnce: Partial<Record<BaseCombatSkillId, boolean>>;
+  activeDrones?: {
+    remainingRounds: number;
+    count: number;
+    bac: number;
+    level: number;
+  } | null;
+}
+
+export interface CruiseMissileConfig {
+  switchOn: boolean;
+  rangeHops: number;
+  dmgPctPerBac: number;
+  cooldownDays: number;
+  cooldownMinusDaysPer3Levels: number;
+  nmPerBac: number;
+  interceptPctPerBac: number;
+  autoFire: boolean;
 }
 
 export type CapitalGuardianOverlordModeId = 'silver' | 'golden' | 'god';
@@ -2865,7 +3355,16 @@ export type NationLedgerKind =
   | 'evacuation'
   | 'build_aid'
   | 'emergency_aid'
-  | 'trade';
+  | 'trade'
+  | 'market_fee'
+  | 'purchase_tax'
+  | 'interest'
+  | 'welfare'
+  | 'gear_subsidy'
+  | 'gear_market_vat'
+  | 'gear_aid'
+  | 'khuyen_mai'
+  | 'nation_event';
 
 export interface NationLedgerSalaryDetail {
   name: string;
@@ -3176,6 +3675,7 @@ export interface CombatUnit {
   derived: DerivedStats;
   hp: number;
   shield: number;
+  eventStealthEvaPct?: number;
   sp: number;
   isDefending: boolean;
   alive: boolean;
@@ -3185,11 +3685,27 @@ export interface CombatUnit {
   lastActionWasBuff?: boolean;
   eventDamagePct?: number;
   eventDamageVsPiratePct?: number;
+  /** P2K: Base combat skill accuracy delta (can be negative, e.g. #11 Nhiễu sóng). */
+  baseAccDeltaPct?: number;
+  /** P2K: Base combat skill bonus damage % vs stealthed or fast targets (#9 Phòng không). */
+  baseDmgVsStealthFastPct?: number;
   isPirate?: boolean;
   garrisonFrom?: string;
   forceGroup?: ForceCommitGroupId | 'royal' | 'fleet';
   /** BR-18a: id of the regular fleet that spawned this unit. */
   fleetId?: string;
+  /** EVENT2-B/C: Fleet event leader metadata (pirate boss or mothership). */
+  fleetEventId?: string;
+  isMothership?: boolean;
+  mothershipMk?: number;
+  mothershipSkillIds?: string[];
+  mothershipTurnCount?: number;
+  mothershipHealUsed?: boolean;
+  mothershipUltimateUsed?: boolean;
+  /** EVENT2-C: True for mothership escorts so MK I/II/IX passives and retreat checks identify them. */
+  isMothershipEscort?: boolean;
+  /** EVENT2-B/C: Rear row pinned flag (unit stays in back row). */
+  pinnedRearRow?: boolean;
   /** BR-11: true when this committed base unit is flying a spare GEAR from Bến GEAR dự phòng. */
   spare?: boolean;
   /** BR-16b: true for the Capital Guardian SHIP unit ("[Thủ hộ <tên quốc gia>]"). */
@@ -3345,6 +3861,8 @@ export type CombatLogTemplateKey =
   | 'log.baseSiegeCaptured'
   | 'log.capitalDefenseStart'
   | 'log.capitalSkillCast'
+  | 'log.baseSkillsStart'
+  | 'log.baseSkillCast'
   | 'log.guardianOverlordMode'
   | 'log.guardianRewardSkipped';
 
@@ -3464,6 +3982,7 @@ export interface BattleFundSummary {
   sectorId: string | null;
   cr: number;
   wp: number;
+  nm?: number;
   taxCr: number;
   taxWp: number;
   capped: boolean;
@@ -3681,6 +4200,18 @@ export interface BattleState {
   kind?: BattleKind;
   sourceId?: string | null;
   rewardMult?: number;
+  /** EVENT2-A: Counter-attack op id when player joins a `phan_cong` assault. */
+  counterAttackOpId?: string;
+  /** EVENT2-A: Counter-attack assembled force joined up to battle ceiling. */
+  counterAttackForceCount?: number;
+  /** EVENT2-B/C: Active fleet event linked to this battle (pirate season or mothership). */
+  fleetEventId?: string;
+  /** EVENT2-B: True when launched via All-In ("Toàn lực xuất kích"). */
+  isAllIn?: boolean;
+  /** EVENT2-C: Remaining escort pool at battle start / during battle (for UI + MK IV summon + retreat). */
+  fleetEventPoolRemaining?: number;
+  /** EVENT2-C: True when a mothership retreated early after all battle escorts fell with pool > 0. */
+  mothershipRetreated?: boolean;
   deployedGearId: MechClassId;
   squadSize: BattleSize;
   allySize?: number;
@@ -3715,6 +4246,8 @@ export interface BattleState {
   startedAtWorldDay?: number;
   /** BR-16a: Capital defense thresholds & skill #19/#20 runtime state. */
   capitalDefense?: BattleCapitalDefenseState;
+  /** P2K: Base combat skills runtime state for this battle. */
+  baseCombatSkills?: BattleBaseCombatSkillsState;
   /** BR-16a -> BR-16b: Set true when capital starts below Tử thủ threshold (<30%). */
   capitalGuardianCall?: boolean;
   /** BR-16b: Set true while capital Thủ hộ is alive/present; triggers Enhanced skills #19/#20. */
@@ -3842,7 +4375,8 @@ export type IconCatalogGroupId =
   | 'CC'
   | 'IMM'
   | 'EV'
-  | 'RW';
+  | 'RW'
+  | 'MS';
 
 export type IconCatalogTag = 'sys' | 'mods';
 
@@ -4179,10 +4713,17 @@ export interface AdminConfig {
   nationBuffs?: NationBuffsConfig;
   capitalDefense?: CapitalDefenseConfig;
   capitalGuardian?: CapitalGuardianConfig;
+  baseCombatSkills?: BaseCombatSkillsConfig;
+  cruiseMissile?: CruiseMissileConfig;
   fleets?: FleetsConfig;
   travel?: TravelConfig;
   admirals?: AdmiralsConfig;
   storyteller?: StorytellerConfig;
+  baseReinforce?: BaseReinforceConfig;
+  civilForce?: CivilForceConfig;
+  supplyConvoys?: SupplyConvoysConfig;
+  fleetEvents?: FleetEventsConfig;
+  gearMarket?: GearMarketConfig;
   supplyLoadoutSlots?: number;
   supplyUsesPerTurn?: number;
   supplyBuffMultPct?: SupplyBuffMultPctConfig;
@@ -4239,6 +4780,10 @@ export interface AdminConfig {
   events?: GameEvent[];
   eventCaps?: Partial<Record<EventModifierTarget, EventCapRule>>;
   eventTimezone?: string;
+  eventScales?: EventScaleDef[];
+  eventSystem?: EventSystemConfig;
+  events3V1?: boolean;
+  worldFx?: WorldFxConfig;
   reinforcements?: ReinforcementsConfig;
   stun?: StunConfig;
   worldTime?: WorldTimeConfig;
@@ -4499,12 +5044,22 @@ export interface BaseLifeBuildingEffects {
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
   subGate?: number;
+  supplyCapPlus?: number;
+  siegeShieldMaxPct?: number;
+  siegeHpPlus?: number;
+  managerSeatsPlus?: number;
+  buildQueuePlus?: number;
+  marketTaxPct?: number;
+  nmStorageCapPlus?: number;
 }
 
 export interface BaseTypePassiveEffects
   extends Partial<BaseLifeBuildingEffects> {
   buildCostPct?: number;
   siegeDamageTakenPct?: number;
+  nmOutputPct?: number;
+  refugeeIntakePct?: number;
+  transportSpeedPct?: number;
 }
 
 export interface BaseTypeRow {
@@ -4544,17 +5099,59 @@ export interface BaseTypesConfig {
   customRows?: CustomBaseTypeRow[];
 }
 
+export type BuildingCategory =
+  | 'core'
+  | 'economy'
+  | 'welfare'
+  | 'military'
+  | 'logistics'
+  | 'capital'
+  | 'sub';
+
+export type BuildingJobGroup =
+  | 'mining'
+  | 'industry'
+  | 'trade'
+  | 'service'
+  | 'leisure'
+  | 'research'
+  | 'military';
+
+export interface BuildingEffectFormula {
+  key: string;
+  atL1: number;
+  perLevel: number;
+  perBac: number;
+  cap?: number;
+}
+
 export interface BaseLifeBuildingDef {
   id: string;
   nameVi: string;
   nameEn: string;
+  category?: BuildingCategory;
+  jobGroup?: BuildingJobGroup;
+  namesByBac?: string[];
+  namesByBacEn?: string[];
   maxLevel: number;
   minTier: number;
   capitalOnly: boolean;
   notForCapital?: boolean;
+  uniqueFaction?: 'allied' | 'hostile';
+  deployOnly?: boolean;
+  skillIds?: string[];
+  descriptionVi?: string;
+  descriptionEn?: string;
+  costL1?: number;
+  costGrowthPct?: number;
+  nmPerBac?: number;
+  wpPerBac?: number;
+  jobsPctPerLevel?: number;
+  minStaffPct?: number;
   costByLevel: number[];
   staffPerLevel?: number;
   effectsByLevel: BaseLifeBuildingEffects[];
+  effects?: BuildingEffectFormula[];
 }
 
 export type BaseLifePrebuiltByTier = Record<string, string[]>;
@@ -4565,6 +5162,15 @@ export interface BaseLifeBuildingsCrewsConfig {
   crewsPerMk: { default: number } & Partial<Record<BaseType, number>>;
 }
 
+export interface BaseLifeBuildingTypeRule {
+  buildTimePct: number;
+}
+
+export interface BaseLifeBuildingsRulesConfig {
+  bacTimeMult: number[];
+  byType: Partial<Record<BaseType, BaseLifeBuildingTypeRule>>;
+}
+
 export interface BaseLifeBuildingsConfig {
   baseBuildDays: number;
   discountFirstN: number;
@@ -4573,6 +5179,10 @@ export interface BaseLifeBuildingsConfig {
   catalog: BaseLifeBuildingDef[];
   prebuiltByTier: BaseLifePrebuiltByTier;
   crews: BaseLifeBuildingsCrewsConfig;
+  buildingRules?: BaseLifeBuildingsRulesConfig;
+  autoBuildSkipInactive?: boolean;
+  buildingsV2Applied?: boolean;
+  buildingsCatalogV2Applied?: boolean;
 }
 
 export interface BaseLifeTraitEffects {
@@ -4590,6 +5200,7 @@ export interface BaseLifeTraitEffects {
   shieldPctBoth?: number;
   siegeShieldRegenPct?: number;
   garrisonCapPlus?: number;
+  nmOutputPct?: number;
 }
 
 export interface BaseLifeTraitDef {
@@ -4629,6 +5240,19 @@ export interface BaseLifeAutoBuildPolicyConfig {
   holdDaysMigrated?: boolean;
 }
 
+export interface BaseLifeAutoBuildAidPriorityConfig {
+  enabled: boolean;
+  camp: number;
+  siegeHpPct: number;
+  supplyCritical: number;
+  housingHighPct: number;
+  supplyLow: number;
+  deathMult: number;
+  happinessBelow: number;
+  unemploymentPct: number;
+  basicLevel: number;
+}
+
 export interface BaseLifeAutoBuildAidConfig {
   enabled: boolean;
   budgetPctPerMonth: number;
@@ -4637,6 +5261,7 @@ export interface BaseLifeAutoBuildAidConfig {
   essentialLevel: number;
   emergencyLevel: number;
   reliefUpkeepMonths: number;
+  priority?: BaseLifeAutoBuildAidPriorityConfig;
 }
 
 export interface BaseLifeAutoBuildConfig {
@@ -4688,13 +5313,55 @@ export interface PilotTradeRoutesState {
 
 export type StorytellerMode = 'deu_dan' | 'don_dap' | 'ngau_nhien';
 export type WorldOpFaction = 'hostile' | 'allied';
-export type WorldOpKind = 'tong_tan_cong' | 'pha_hoai';
+export type WorldOpOrWorldFaction = WorldOpFaction | 'world';
+export type WorldOpKind =
+  | 'tong_tan_cong'
+  | 'pha_hoai'
+  | 'phan_cong'
+  | 'chan_doan_tiep_te'
+  | 'world_fx';
 export type SabotageSubKind =
   | 'phong_toa_tiep_te'
   | 'gay_nhieu_radar'
   | 'tang_vien_tien_tuyen';
 export type WorldOpSize = 'small' | 'big';
 export type WorldOpStatus = 'countdown' | 'active' | 'countered' | 'ended';
+
+export interface WorldFxEffects {
+  maxShieldPct?: number;
+  spRegenPct?: number;
+  battleStartHpPct?: number;
+  baseSiegeHpPerDayPct?: number;
+  nmOutputPct?: number;
+  critRatePct?: number;
+  stealthEvaPct?: number;
+  intelLevelDelta?: number;
+  shieldRegenPct?: number;
+  damagePct?: number;
+  evaPct?: number;
+  supplyDecayPct?: number;
+  pirateChancePct?: number;
+}
+
+export interface WorldFxRowConfig {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  iconId: string;
+  enabled: boolean;
+  weight: number;
+  durationDays: number;
+  radiusHops: number;
+  effects: WorldFxEffects;
+}
+
+export interface WorldFxConfig {
+  enabled: boolean;
+  chancePctPerDay: number;
+  /** 0 = no limit */
+  maxActive: number;
+  rows: WorldFxRowConfig[];
+}
 
 export interface WorldOpRowConfig {
   id: WorldOpKind | string;
@@ -4724,18 +5391,172 @@ export interface StorytellerConfig {
 
 export interface WorldOp {
   id: string;
-  faction: WorldOpFaction;
+  faction: WorldOpOrWorldFaction;
   kind: WorldOpKind | string;
   subKind?: SabotageSubKind;
+  /** FX-CV-FREE-ALL PART A: WorldFx row id when kind === 'world_fx'. */
+  fxId?: string;
   targetId: string;
   areaIds: string[];
   counterBaseId?: string;
   missionId?: string;
+  /** EVENT2-A: Base that triggered a counter-attack reaction or source base. */
+  sourceSectorId?: string;
+  /** EVENT2-A: Assembled force count for a `phan_cong` counter-attack op. */
+  forceCount?: number;
+  /** EVENT2-A: Target convoy id for a `chan_doan_tiep_te` op. */
+  convoyId?: string;
   startDay: number;
   activeFromDay: number;
   endDay: number;
   status: WorldOpStatus;
   params?: Record<string, number>;
+}
+
+export type SupplyConvoyStatus = 'in_transit' | 'ambushed' | 'arrived' | 'lost';
+
+export interface SupplyConvoyAmbushByBand {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface SupplyConvoy {
+  id: string;
+  faction: WorldOpFaction;
+  fromSectorId: string;
+  toSectorId: string;
+  path: string[];
+  currentStepIndex: number;
+  startDay: number;
+  arrivalDay: number;
+  totalDays: number;
+  cargo: number;
+  cargoInitial: number;
+  cargoValueCr: number;
+  status: SupplyConvoyStatus;
+  ambushMissionId?: string;
+  ambushBaseId?: string;
+  ambushExpiresDay?: number;
+  interceptMissionIds?: string[];
+  lastTickDay?: number;
+}
+
+export interface SupplyConvoysConfig {
+  enabled: boolean;
+  triggerBelowSupply: number;
+  targetSupply: number;
+  daysPerHop: number;
+  ambushByBand: SupplyConvoyAmbushByBand;
+  pirateAmbushBonusPct: number;
+  ambushMissionDays: number;
+  ambushLossCargoPct: number;
+  interceptLossCargoPct: number;
+  interceptCreditSharePct: number;
+}
+
+export type FleetEventLeaderKind = 'gear' | 'mothership';
+export type FleetEventLeaderAppears = 'final' | 'always';
+export type FleetEventLeaderRow = 'any' | 'rear';
+export type FleetEventFaction = 'pirate' | 'allied' | 'hostile';
+
+export interface FleetEventRowConfig {
+  id: string;
+  enabled: boolean;
+  name: string;
+  bannerTemplate: string;
+  leaderNames: string[];
+  fleetNames: string[];
+  leaderKind: FleetEventLeaderKind;
+  leaderAppears: FleetEventLeaderAppears;
+  leaderRow: FleetEventLeaderRow;
+  poolStartMin: number;
+  poolStartMax: number;
+  poolMaxMult: number;
+  battleMin: number;
+  battleMax: number;
+  battleCapMultOfBase: number;
+  poolLossOnWinPct: number;
+  poolGainOnLossPct: number;
+  finalAt: number;
+  growthAmount: number;
+  growthEveryDays: number;
+  defendWinBonus: number;
+  retreatBonus: number;
+  allowRetreat: boolean;
+  leaderLevelPlus: number;
+  leaderHpMult: number;
+  prizeMult: number;
+  escapePrizeMin: number;
+  escapePrizeMax: number;
+  stunStacks: number;
+  durationDays: number;
+  areaHops: number;
+  spawnChancePctPerDay: number;
+  pirateSpawnMult: number;
+  tradeMultPct: number;
+  convoyAmbushBonus: number;
+  pauseTangVien: boolean;
+  allowAllIn: boolean;
+  allInLabel: string;
+  /** EVENT2-C (mothership rows): world year gate, launch cost, max active per faction. */
+  minWorldYear?: number;
+  cost?: number;
+  maxPerFaction?: number;
+  /** EVENT2-C: Aura & defence & repair knobs (all editable in Admin). */
+  auraExtraGear?: number;
+  auraDmgPct?: number;
+  hostDefendJoinPct?: number;
+  hostDefendLowHpPct?: number;
+  repairHpPctPerDay?: number;
+  repairShieldPctPerDay?: number;
+  recentBattleDays?: number;
+  recentBattleRepairMultPct?: number;
+  deathShieldLossPct?: number;
+}
+
+export interface FleetEventsConfig {
+  enabled: boolean;
+  rows: FleetEventRowConfig[];
+}
+
+export interface ActiveFleetEvent {
+  id: string;
+  rowId: string;
+  faction: FleetEventFaction;
+  name: string;
+  leaderKind: FleetEventLeaderKind;
+  leaderName: string;
+  fleetName: string;
+  centreSectorId: string;
+  areaIds: string[];
+  startDay: number;
+  endDay: number;
+  pool: number;
+  poolStart: number;
+  poolMax: number;
+  /** Leader HP % carried over across attempts (1..100, 0 when killed). */
+  leaderHpPct: number;
+  /** Leader Shield % carried over (mothership, 0..100). */
+  leaderShieldPct?: number;
+  /** Mothership MK (1..10) when leaderKind === 'mothership'. */
+  mk?: number;
+  lastBattleDay?: number;
+  lastGrowthDay?: number;
+  finalMissionId?: string;
+  status: 'active' | 'ended';
+  endReason?: 'killed' | 'escaped' | 'expired';
+}
+
+export interface PilotFleetEventsState {
+  active: ActiveFleetEvent[];
+  history?: ActiveFleetEvent[];
+  mothershipMk?: {
+    allied: number;
+    hostile: number;
+  };
 }
 
 export interface StorytellerFactionState {
@@ -4750,6 +5571,7 @@ export interface PilotStorytellerState {
   quietUntilDay: number;
   ops: WorldOp[];
   history: WorldOp[];
+  worldFxOps?: WorldOp[];
   byFaction: {
     hostile: StorytellerFactionState;
     allied: StorytellerFactionState;
@@ -4760,9 +5582,210 @@ export interface BattleWorldOpTag {
   id: string;
   kind: WorldOpKind | string;
   subKind?: SabotageSubKind;
-  faction?: WorldOpFaction;
+  fxId?: string;
+  faction?: WorldOpOrWorldFaction;
 }
 
+
+export interface BaseLifeNanoConfig {
+  enabled: boolean;
+  nameVi: string;
+  shortVi: string;
+  storageBase: number;
+  capitalStorageBase: number;
+  lootPerEnemyLevelMin: number;
+  lootPerEnemyLevelMax: number;
+  crPerNm: number;
+  industryCrPerNm: number;
+  marketFeePct: number;
+  sharePctPerMonth: number;
+  shareBelowPct: number;
+}
+
+export type BaseLifeTaxMode = 'manual' | 'auto';
+
+export interface BaseLifeLastJobsGroupEntry {
+  jobs: number;
+  filled: number;
+  output: number;
+  rate: number;
+  mode: BaseLifeTaxMode;
+  tax: number;
+  heavyWarn?: boolean;
+}
+
+export interface BaseLifeLastJobsMonth {
+  workforce: number;
+  unemploymentPct: number;
+  stoppedBuildings: string[];
+  groups: Record<BuildingJobGroup, BaseLifeLastJobsGroupEntry>;
+  taxIncome: number;
+  welfareCost: number;
+  month?: number;
+}
+
+export interface BaseLifeJobsWelfareConfig {
+  costPer1000PerMonth: number;
+  cancelPctAt100: number;
+  extraHappinessPer100Above200: number;
+  maxLevelPct: number;
+}
+
+export interface BaseLifeJobsPurchaseTaxConfig {
+  basePct: number;
+  nationPct: number;
+}
+
+export interface BaseLifeJobsConfig {
+  enabled: boolean;
+  workforcePct: number;
+  minStaffPct: number;
+  outputPer1000: Record<BuildingJobGroup, number>;
+  nationalTaxPct: Record<BuildingJobGroup, number>;
+  localTaxMin: number;
+  localTaxMax: number;
+  autoTaxMin: number;
+  autoTaxMax: number;
+  heavyTaxWarnPct: number;
+  autoStepPerMonth: number;
+  autoLowerBelowHappiness: number;
+  autoRaiseAboveHappiness: number;
+  fundTargetMonths: number;
+  welfare: BaseLifeJobsWelfareConfig;
+  purchaseTax: BaseLifeJobsPurchaseTaxConfig;
+  nationInterestEnabled: boolean;
+}
+
+export interface BaseLifeMoodBandTerms {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface BaseLifeMoodConfig {
+  enabled: boolean;
+  startHappiness: number;
+  driftPerDay: number;
+  bandTerm: BaseLifeMoodBandTerms;
+  underAttackTerm: number;
+  supplyPerPoint: number;
+  taxPerPoint: number;
+  unemploymentStepPct: number;
+  unemploymentStepPoints: number;
+  unrestWeight: number;
+  strikeBelow: number;
+  strikeOutputPct: number;
+  enthusiasmAbove: number;
+  enthusiasmOutputPct: number;
+  attractionPerPoint: number;
+  unhappyPushBelow: number;
+  unhappyPushWeight: number;
+  settleMonths: number;
+  settledPushMult: number;
+  initialSettledPct: number;
+  unrestYearlyPct: number;
+}
+
+export interface BaseLifeMigration2Config {
+  enabled: boolean;
+  warStayPct: number;
+  warStayHappyBonusMax: number;
+  unemploymentPullPerPoint: number;
+  jobsPushWeight: number;
+  capitalBonusPct: number;
+  daysPerHop: number;
+  minTravelDays: number;
+  outsideRefugeePctPerMonth: number;
+  outsideRefugeeHops: number;
+  policyAuto: boolean;
+  reputationPerMonth: number;
+  reputationAttractionPct: number;
+  policyLoyaltyPoints: number;
+  policyLoyaltyMonths: number;
+}
+
+export interface BaseRefugeeCampState {
+  pop: number;
+  openedDay: number;
+  deathCarry?: number;
+  lastReliefMonth?: number;
+}
+
+export interface BaseLifeCampFeedTier {
+  upToPct: number;
+  peoplePerCr: number;
+}
+
+export type SocialFundCampaignPurpose = 'quoc_phong' | 'cuu_tro' | 'xay_dung';
+
+export type SocialFundCampaignActor = 'commander' | 'government';
+
+export interface BaseSocialFundCampaignState {
+  purpose: SocialFundCampaignPurpose;
+  by: SocialFundCampaignActor;
+  startDay: number;
+  endDay: number;
+  faction?: 'allied' | 'hostile';
+}
+
+export type BaseSocialFundTags = Partial<
+  Record<SocialFundCampaignPurpose, number>
+>;
+
+export interface BaseLifeSocialFundConfig {
+  enabled: boolean;
+  nameVi: string;
+  monthlyPoolPct: number;
+  bizDonationPct: number;
+  campShareDefaultPct: number;
+  /** P2-12: Social fund campaign ("Kêu gọi ủng hộ") settings */
+  campaignEnabled: boolean;
+  campaignTakePct: number;
+  campaignMonths: number;
+  cooldownMonths: number;
+  refuseBelowWillingness: number;
+}
+
+export interface BaseLifeCampConfig {
+  enabled: boolean;
+  feedTiers: BaseLifeCampFeedTier[];
+  socialFund: BaseLifeSocialFundConfig;
+  happinessPer10Pct: number;
+  supplyDecayPer10Pct: number;
+  deathRatePer10Pct: number;
+  autoUpgradeFrontlinePct: number;
+  autoUpgradeInteriorPct: number;
+}
+
+export interface BaseLifeTransportConfig {
+  enabled: boolean;
+  crewPerFleet: number;
+  fleetsPerMk: number;
+  logisticsTypes: BaseType[];
+  capitalStartFleets: number;
+  capitalPerModuleLevel: number;
+  capitalPerMk: number;
+  hubPerBac: number;
+  logisticsCenterAtBac: number[];
+}
+
+export interface BaseLifeRelocationConfig {
+  enabled: boolean;
+  pctPerFleetPerDay: number;
+  days: number;
+  costPer100: number;
+  consentBase: number;
+  consentLowLoyalty: number;
+  consentHappyTarget: number;
+  consentPerHopMinus: number;
+  consentMin: number;
+  pirateLegDays: number;
+  pirateLegPctMinus: number;
+  dangerLegDays: number;
+  ministryAuto: boolean;
+}
 
 export interface BaseLifeConfig {
   switches: BaseLifeSwitchesConfig;
@@ -4783,6 +5806,35 @@ export interface BaseLifeConfig {
   capitalScale?: BaseLifeCapitalScaleConfig;
   autoBuild?: BaseLifeAutoBuildConfig;
   trade?: BaseLifeTradeConfig;
+  nano?: BaseLifeNanoConfig;
+  jobs?: BaseLifeJobsConfig;
+  mood?: BaseLifeMoodConfig;
+  migration2?: BaseLifeMigration2Config;
+  camp?: BaseLifeCampConfig;
+  transport?: BaseLifeTransportConfig;
+  relocation?: BaseLifeRelocationConfig;
+  production?: BaseLifeProductionConfig;
+}
+
+export type BaseProductionSurplusMode = 'sell' | 'send';
+
+export interface BaseLifeProductionConfig {
+  enabled: boolean;
+  crPerLevel: number;
+  crPerHp: number;
+  crPerShield: number;
+  crPerAvg: number;
+  nmPctOfCr: number;
+  nmMin: number;
+  saleMultPct: number;
+  surplusMode: BaseProductionSurplusMode;
+}
+
+export interface NationGearSubsidyConfig {
+  enabled: boolean;
+  pct: number;
+  /** 0 = no monthly cap. */
+  budgetPerMonth: number;
 }
 
 export type NationRiskLevel = 'safe' | 'medium' | 'danger';
@@ -4814,7 +5866,38 @@ export type NationInboxKind =
   | 'council_policy'
   | 'council_op'
   | 'council_cmdr_share'
-  | 'cmdr_help';
+  | 'cmdr_help'
+  | 'gear_aid'
+  | 'base_event'
+  | 'nation_event'
+  | 'reinforce_request';
+
+export interface BaseReinforceConfig {
+  enabled: boolean;
+  triggerReadyBelowPct: number;
+  targetComfortPct: number;
+  maxHops: number;
+  stayDays: number;
+  daysPerHop: number;
+}
+
+export type BaseReinforcementSourceKind = 'base' | 'capital_pool' | 'fleet';
+
+export interface BaseReinforcementLot {
+  id: string;
+  fromSectorId: string;
+  toSectorId: string;
+  faction: 'allied' | 'hostile';
+  sourceKind: BaseReinforcementSourceKind;
+  sourceFleetId?: string;
+  sourceFleetName?: string;
+  count: number;
+  originalCount: number;
+  sentDay: number;
+  arriveDay: number;
+  departDay: number;
+  status: 'in_transit' | 'stationed';
+}
 
 export interface NationSwitchesConfig {
   managers: boolean;
@@ -4876,6 +5959,7 @@ export interface NationPoliciesConfig {
   domesticSlots: number;
   slots: number;
   autoOffensiveAvgPct?: number;
+  welfarePolicyApplied?: boolean;
   list: NationPolicyDef[];
 }
 
@@ -5064,6 +6148,7 @@ export interface NationConfig {
   intelBaseBuffRowsAdded?: boolean;
   intelMerchant?: NationIntelMerchantConfig;
   init?: NationInitConfig;
+  gearSubsidy?: NationGearSubsidyConfig;
 }
 
 export interface ReinforcementsRange {
@@ -5452,6 +6537,75 @@ export type EventDuration =
     }
   | { kind: 'untilOff' };
 
+export type EventLayer = 'world' | 'nation' | 'base';
+
+export type EventFactionScope = 'both' | 'allied' | 'hostile';
+
+export type EventTriggerKind =
+  | 'calendar'
+  | 'auto'
+  | 'random'
+  | 'paid'
+  | 'card'
+  | 'council';
+
+export interface EventCalendarRule {
+  /** 1..12 month of year */
+  month: number;
+  /** Optional 1..daysPerMonth inclusive start day (default 1) */
+  fromDay?: number;
+  /** Optional 1..daysPerMonth inclusive end day (default daysPerMonth) */
+  toDay?: number;
+}
+
+export interface EventScaleDef {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  effectMult: number;
+  feeMult: number;
+}
+
+export interface EventSystemConfig {
+  enabled: boolean;
+  councilIntervalMonths: number;
+  councilScandalEndFundPct: number;
+  aiMaxScaleFundPct: number;
+  frontlineLossThreshold: number;
+  baseEventChancePct: number;
+  baseEventCardDeadlineDays: number;
+  baseAutoFundMonthsUpkeep: number;
+  festivalPeoplePerCr: number;
+  medicinePeoplePerCr: number;
+  spyExchangeCr: number;
+  spyInterrogateIntelLevel: number;
+  spyInterrogateDays: number;
+  securityMonthBaseFee: number;
+  securityMonthStationedFee: number;
+  securityMonthEliteFee: number;
+  securityMonthExtendDays: number;
+  shoppingMonthFundMinNormal: number;
+  shoppingMonthFundMinBig: number;
+  shoppingMonthFundMinHuge: number;
+  quocKhanhMonth: number;
+}
+
+export interface EventInstance {
+  id: string;
+  rowId: string;
+  layer: EventLayer;
+  faction: EventFactionScope;
+  sectorId?: string;
+  affectedSectorIds?: string[];
+  startDay: number;
+  endDay: number;
+  scale?: string;
+  choice?: string;
+  targetBuildingId?: string;
+  extendedFleetIds?: string[];
+  meta?: Record<string, number | string | boolean>;
+}
+
 export interface GameEvent {
   id: string;
   nameVi: string;
@@ -5467,6 +6621,42 @@ export interface GameEvent {
   priority: number;
   winOnly?: boolean;
   startAfterMonths?: number;
+  /** EVENT3-ALL: Event layer (existing rows default 'world'; sys_national_support/starter default 'nation'). */
+  layer?: EventLayer;
+  /** EVENT3-ALL: Faction applicability ('both' | 'allied' | 'hostile'). */
+  faction?: EventFactionScope;
+  /** EVENT3-ALL: Trigger kind. */
+  trigger?: EventTriggerKind;
+  /** EVENT3-ALL: Base/nation/world effect rows routed through baseEffects provider 'event'. */
+  baseEffects?: NationPolicyEffect[];
+  /** EVENT3-ALL: Fixed annual calendar window (month 1..12, optional fromDay..toDay). */
+  calendar?: EventCalendarRule;
+  /** EVENT3-ALL: Duration in game months for random/auto/paid/council events. */
+  durationMonths?: number;
+  /** EVENT3-ALL: Duration in game days (overrides durationMonths when set, e.g. 15 or 30). */
+  durationDays?: number;
+  /** EVENT3-ALL: Monthly random trigger chance % (0..100). */
+  chancePerMonth?: number;
+  /** EVENT3-ALL: Yearly random trigger chance % (0..100). */
+  chancePerYear?: number;
+  /** EVENT3-ALL: Base opening fee in CR (before scale feeMult). */
+  feeCr?: number;
+  /** EVENT3-ALL: Cooldown in game months before same row can start again. */
+  cooldownMonths?: number;
+  /** EVENT3-ALL: Repeat penalty window in days (e.g. 90 days -> fee x2). */
+  repeatPenaltyDays?: number;
+  /** EVENT3-ALL: Selection weight for random base event roll (default 10). */
+  weight?: number;
+  /** EVENT3-ALL: Good/bad polarity for base event weight multipliers. */
+  polarity?: 'good' | 'bad' | 'neutral';
+  /** EVENT3-ALL: Hop radius around center sector (e.g. 2 for mua_thien_thach). */
+  radiusHops?: number;
+  /** EVENT3-ALL: True when baseEffects apply only to frontline bases (e.g. ung_ho_tien_tuyen). */
+  frontOnly?: boolean;
+  /** EVENT3-ALL: Building id required at base to open this paid event (e.g. xuong_che_tao). */
+  needsBuildingId?: string;
+  /** EVENT3-ALL: People per 1 CR for population-scaled fee (e.g. 100 for to_chuc_le_hoi). */
+  peoplePerCr?: number;
 }
 
 export interface EventCapRule {
@@ -5547,6 +6737,178 @@ export interface MysteryBoxesConfig {
   overflow: MysteryBoxOverflowMode;
   grades: Record<MysteryBoxGradeId, MysteryBoxGradeConfig>;
   rows: MysteryBoxRow[];
+  nanoTierRanges?: Record<number, { min: number; max: number }>;
+}
+
+export interface GearStockBucket {
+  level: number;
+  count: number;
+}
+
+export type GearBuyerKind = 'base' | 'chi_huy' | 'nation';
+
+export interface GearEscortComboConfig {
+  id: string;
+  nameVi: string;
+  nameEn: string;
+  count: number;
+  discountPct: number;
+  capitalOnly?: boolean;
+}
+
+export interface GearMarketConfig {
+  enabled: boolean;
+  baseMarkupPct: number;
+  minDemandMultPct: number;
+  maxDemandMultPct: number;
+  spareReservePct: number;
+  warehouseBaseCap: number;
+  warehouseCapPerLevel: number;
+  boardVisibilityHopsNoHub: number;
+  /** 0 = auto; > 0 = global Admin manual % price override until reset. */
+  manualPricePct: number;
+  vatPct: number;
+  escortNormalBase: number;
+  escortNormalPlusPct: number;
+  escortVssBase: number;
+  escortVssPlusPct: number;
+  escortExtraCostPerGear: number;
+  vssTravelPerGearHop: number;
+  vssTravelPlusPct: number;
+  vssDaysPerHop: number;
+  vssRatioStart: number;
+  vssRatioStep: number;
+  vssRatioStepYears: number;
+  vssRatioMax: number;
+  combos: GearEscortComboConfig[];
+  ambushStrengthMin: number;
+  ambushStrengthMax: number;
+  ambushLossCargoPct: number;
+  ambushMissionDays: number;
+  shipmentDaysPerHop: number;
+}
+
+export type GearShipmentStatus =
+  | 'waiting_transport'
+  | 'waiting_vss'
+  | 'in_transit'
+  | 'ambushed'
+  | 'arrived'
+  | 'lost';
+
+export interface GearShipment {
+  id: string;
+  faction: WorldOpFaction;
+  buyerKind: GearBuyerKind;
+  fromSectorId: string;
+  toSectorId: string;
+  gearLevel: number;
+  cargo: number;
+  cargoInitial: number;
+  unitPriceCr: number;
+  totalPaidCr: number;
+  path: string[];
+  currentStepIndex: number;
+  startDay: number;
+  departDay: number;
+  arrivalDay: number;
+  totalDays: number;
+  escortName: string;
+  escortComboId?: string;
+  escortSellerPatrolUsed: number;
+  escortHiredCount: number;
+  escortTotalCount: number;
+  escortRemaining: number;
+  vssFleetId?: string;
+  vssGearCount?: number;
+  vssStagingArrivalDay?: number;
+  transportOrderId?: string;
+  status: GearShipmentStatus;
+  ambushStrength?: number;
+  ambushMissionId?: string;
+  ambushBaseId?: string;
+  ambushExpiresDay?: number;
+  lastTickDay?: number;
+}
+
+// ---- FX-CV-FREE-ALL PART C: Civil Force (Freelancers) ----
+
+export type CivilHistoryCategory =
+  | 'tuyen'
+  | 'nghi_viec'
+  | 'dieu_chuyen'
+  | 'tot_nghiep'
+  | 'thue_nhiem_vu';
+
+export interface BaseFreelancersState {
+  idle: number;
+  contracted: number;
+  onMission: number;
+  wageMode?: 'auto' | 'manual';
+  manualWage?: number;
+  /** Default true: "Chính quyền tự tuyển dân sự" */
+  autoRecruit?: boolean;
+  /** Per-mission hires this month */
+  monthlyMissionHires?: number;
+  /** Consecutive unpaid wage months */
+  unpaidMonths?: number;
+  /** Monthly graduation counters for Base screen sources readout */
+  lastMonthAcademyGrad?: number;
+  lastMonthCivilGrad?: number;
+  /** Marks one-time migration from legacy life.support.ready completed */
+  migratedFromSupport?: boolean;
+}
+
+export interface CivilSecurityFactors {
+  rat_an_toan: number;
+  an_toan: number;
+  trung_binh: number;
+  nguy_hiem: number;
+  nguy_hiem_cao: number;
+}
+
+export interface CivilForceConfig {
+  enabled: boolean;
+  civilFirst: boolean;
+  graduatesPerLevelMonth: number;
+  civilGraduatesPerLevelMonth: number;
+  civilPromoteChancePct: number;
+  civilTargetPct: number;
+  civilLevelOffset: number;
+  missionFeePerGear: number;
+  securityFactors: CivilSecurityFactors;
+  hopPenalty: number;
+  daysPerHop: number;
+  nationBonusPct: number;
+}
+
+export interface CivilOpening {
+  id: string;
+  sectorId: string;
+  faction: 'allied' | 'hostile';
+  needCount: number;
+  wageMonth: number;
+  postedBy: 'government' | 'commander' | 'nation';
+  nationBonusPerPilot?: number;
+  createdDay: number;
+}
+
+export interface CivilTransitLot {
+  id: string;
+  kind: 'hire' | 'transfer';
+  fromSectorId: string;
+  toSectorId: string;
+  faction: 'allied' | 'hostile';
+  count: number;
+  wageMonth: number;
+  nationBonusPerPilot?: number;
+  sentDay: number;
+  arriveDay: number;
+}
+
+export interface PilotCivilForceState {
+  openings: CivilOpening[];
+  transit: CivilTransitLot[];
 }
 
 export type BaseTab = 'gear' | 'warehouse' | 'garage' | 'skill' | 'shop' | 'map' | 'command' | 'fleets' | 'library';

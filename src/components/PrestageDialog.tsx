@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
 import { getStatusKey, isDebuffType } from '../data/statusEffects';
 import { getCatalogRowForStatus } from '../data/statusIconMap';
+import { getBaseCombatSkillName } from '../data/baseCombatSkills';
 import { getBaseBuffView, getTangVienInfo } from '../engine/baseBuffs';
+import { evaluateBaseCombatSkillsAtBattleStart } from '../engine/baseCombatSkills';
 import {
   evaluateCapitalDefenseAtBattleStart,
   sanitizeCapitalDefenseConfig,
@@ -13,11 +15,21 @@ import {
   getEnemyIntelLevel,
   type EnemyIntelPilotSlice,
 } from '../engine/enemyFaction';
-import { getCommanderPickOptions } from '../engine/fleets';
-import { getForceCommitView } from '../engine/forceCommit';
+import { getCommanderPickOptions, isCommanderFleet } from '../engine/fleets';
+import {
+  getForceCommitView,
+  planBattleForceCommit,
+  releaseBaseGear,
+} from '../engine/forceCommit';
 import { sanitizeGearRecoveryConfig } from '../engine/gearRecovery';
 import { getBattleActingNationBuffs } from '../engine/nationBuffs';
 import { isPirateIncidentId } from '../engine/pirates';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import {
+  getWorldOpEffectLine,
+  getWorldOpKindLabel,
+  isSectorInWorldOp,
+} from '../utils/worldOpDisplay';
 import {
   buildAllySupplyBagSummary,
   buildEnemySupplyBagSummary,
@@ -33,6 +45,7 @@ import {
   isBattleKindInEnemyFloor,
   sanitizeWorldLevelConfig,
 } from '../engine/worldLevel';
+import { getAreaEffectsAt } from '../engine/worldFx';
 import { getClassName, getSectorName, getStatusLabel } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
@@ -364,6 +377,7 @@ export function PrestageDialog({
 
   const footerActions = (
     <div
+      data-testid="prestage-footer"
       className={
         isPhonePortrait
           ? 'grid grid-cols-2 gap-2 w-full'
@@ -400,19 +414,105 @@ export function PrestageDialog({
     if (info.garrisonJoined > 0) {
       parts.push(t('prestage.lifeGarrison', { n: info.garrisonJoined }));
     }
-    if (info.chiVien.length > 0) {
-      const items = info.chiVien
-        .map((c) => {
-          const name = getSectorName(lang, c.id);
-          return c.arrived
-            ? t('prestage.lifeChiVienArrived', { base: name, n: c.n })
-            : t('prestage.lifeChiVienMissed', { base: name });
-        })
-        .join(', ');
-      parts.push(t('prestage.lifeChiVien', { list: items }));
-    }
     return parts.join(' · ');
   }, [battle.lifeInfo, lang, t]);
+
+  const chiVienHeaderLines = useMemo(() => {
+    const info = battle.lifeInfo;
+    if (!info || info.chiVien.length === 0) return { ally: null, enemy: null };
+    const formatEntry = (c: (typeof info.chiVien)[number]) => {
+      const name = getSectorName(lang, c.id);
+      if (typeof c.arriveRound === 'number' && c.arriveRound > 0) {
+        return t('prestage.chiVien.round', {
+          base: name,
+          n: c.n,
+          round: c.arriveRound,
+        });
+      }
+      return c.arrived
+        ? t('prestage.chiVien.inTime', { base: name, n: c.n })
+        : t('prestage.chiVien.missed', { base: name });
+    };
+    const allyEntries = info.chiVien.filter((c) => (c.side ?? 'ally') === 'ally');
+    const enemyEntries = info.chiVien.filter((c) => c.side === 'enemy');
+    const allyLine =
+      allyEntries.length > 0
+        ? t('prestage.chiVien.summary', {
+            list: allyEntries.map(formatEntry).join(' · '),
+          })
+        : null;
+    let enemyLine: string | null = null;
+    if (enemyEntries.length > 0) {
+      const hasIntel =
+        battle.sectorId != null &&
+        pilotForEvents != null &&
+        getEnemyIntelLevel(pilotForEvents, battle.sectorId) >= 1;
+      enemyLine = hasIntel
+        ? t('prestage.chiVien.enemySummary', {
+            list: enemyEntries.map(formatEntry).join(' · '),
+          })
+        : t('prestage.chiVien.enemyHidden');
+    }
+    return { ally: allyLine, enemy: enemyLine };
+  }, [battle.lifeInfo, battle.sectorId, lang, pilotForEvents, t]);
+
+  const baseSkillHeaderLines = useMemo(() => {
+    const sectorDef = battle.sectorId
+      ? getMapNodeById(battle.sectorId)
+      : undefined;
+    const bcs =
+      battle.baseCombatSkills ??
+      (sectorDef && pilotForEvents
+        ? evaluateBaseCombatSkillsAtBattleStart({
+            pilot: pilotForEvents,
+            sector: sectorDef,
+            kind: battleKind,
+            sourceId: battle.sourceId,
+            adminConfig,
+          })
+        : null);
+    if (!bcs || !bcs.active || bcs.skills.length === 0) {
+      return { ally: null as string | null, enemy: null as string | null };
+    }
+    const skillNames = bcs.skills.map((s) =>
+      getBaseCombatSkillName(s.id, lang)
+    );
+    if (bcs.holderSide === 'ally') {
+      return {
+        ally: t('prestage.baseSkills.ally', { list: skillNames.join(', ') }),
+        enemy: null,
+      };
+    }
+    const enemyIntel =
+      battle.sectorId && pilotForEvents
+        ? getEnemyIntelLevel(pilotForEvents, battle.sectorId)
+        : 0;
+    const enemyText =
+      enemyIntel >= 1
+        ? t('prestage.baseSkills.enemy', { list: skillNames.join(', ') })
+        : t('prestage.baseSkills.enemyCountOnly', {
+            count: bcs.skills.length,
+          });
+    return { ally: null, enemy: enemyText };
+  }, [
+    battle.baseCombatSkills,
+    battle.sectorId,
+    battle.sourceId,
+    battleKind,
+    pilotForEvents,
+    adminConfig,
+    lang,
+    t,
+  ]);
+
+  const sectorWorldOps = useMemo(() => {
+    if (!battle.sectorId || !pilotForEvents) return [];
+    return getVisibleWorldOps(pilotForEvents).filter(
+      (op) =>
+        (op.status === 'active' || op.status === 'countdown') &&
+        isSectorInWorldOp(op, battle.sectorId)
+    );
+  }, [battle.sectorId, pilotForEvents]);
 
   const infoHeaderBlock = (
     <div className="space-y-0.5 min-w-0">
@@ -447,6 +547,62 @@ export function PrestageDialog({
           className="text-xs text-amber-200/90 truncate"
         >
           {lifeInfoLine}
+        </div>
+      )}
+      {chiVienHeaderLines.ally && (
+        <div
+          data-testid="prestage-info-chivien-ally"
+          className="text-xs text-sky-200 break-words"
+        >
+          {chiVienHeaderLines.ally}
+        </div>
+      )}
+      {chiVienHeaderLines.enemy && (
+        <div
+          data-testid="prestage-info-chivien-enemy"
+          className="text-xs text-rose-200 break-words"
+        >
+          {chiVienHeaderLines.enemy}
+        </div>
+      )}
+      {baseSkillHeaderLines.ally && (
+        <div
+          data-testid="prestage-base-skills-ally"
+          className="text-xs text-cyan-200 break-words"
+        >
+          {baseSkillHeaderLines.ally}
+        </div>
+      )}
+      {baseSkillHeaderLines.enemy && (
+        <div
+          data-testid="prestage-base-skills-enemy"
+          className="text-xs text-rose-200 break-words"
+        >
+          {baseSkillHeaderLines.enemy}
+        </div>
+      )}
+      {sectorWorldOps.length > 0 && (
+        <div
+          data-testid="prestage-info-worldops"
+          className="flex flex-col gap-0.5"
+        >
+          {sectorWorldOps.map((op) => (
+            <div
+              key={op.id}
+              data-testid={`prestage-worldop-${op.id}`}
+              className="text-xs text-rose-200/95 break-words"
+            >
+              {t('worldOp.prestage.line', {
+                kind: getWorldOpKindLabel(
+                  op.kind,
+                  t,
+                  adminConfig?.storyteller,
+                  lang
+                ),
+                effect: getWorldOpEffectLine(op.kind, op.subKind, t),
+              })}
+            </div>
+          ))}
         </div>
       )}
       {showWorldLevelLine && (
@@ -534,7 +690,7 @@ export function PrestageDialog({
     return (
       <div
         data-testid={`prestage-${side}-list`}
-        className="flex-1 min-h-0 overflow-y-auto tactical-scroll space-y-1.5 pr-0.5"
+        className="space-y-1.5 min-w-0"
       >
         {sideUnits.map((unit) => {
           const hpPct =
@@ -640,7 +796,7 @@ export function PrestageDialog({
     return (
       <div
         data-testid={`prestage-${side}-grouped`}
-        className="flex-1 min-h-0 overflow-y-auto tactical-scroll space-y-2 pr-0.5"
+        className="space-y-2 min-w-0"
       >
         <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-800/80 bg-slate-900/80 min-w-0">
           {summary.commander ? (
@@ -750,7 +906,7 @@ export function PrestageDialog({
     return (
       <div
         data-testid={`prestage-side-${side}`}
-        className="flex flex-col flex-1 min-h-0 min-w-0"
+        className="flex flex-col min-w-0"
       >
         {!isPhonePortrait && (
           <div className="shrink-0 flex items-start justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 min-w-0">
@@ -876,12 +1032,47 @@ export function PrestageDialog({
   const formatTangVienRange = (range: [number, number]): string =>
     range[0] === range[1] ? String(range[0]) : `${range[0]}-${range[1]}`;
 
+  const areaEffectsAtBattle = useMemo(
+    () =>
+      pilotForEvents
+        ? getAreaEffectsAt(pilotForEvents, battle.sectorId, adminConfig, lang)
+        : [],
+    [pilotForEvents, battle.sectorId, adminConfig, lang]
+  );
+
   const prestageBaseBuffsBlock =
-    baseBuffRows.length > 0 || enemyTangVienInfo || allyTangVienInfo ? (
+    baseBuffRows.length > 0 ||
+    enemyTangVienInfo ||
+    allyTangVienInfo ||
+    areaEffectsAtBattle.length > 0 ? (
       <div
         data-testid="prestage-base-buffs-block"
         className="pt-1 border-t border-slate-800/70 space-y-1 min-w-0"
       >
+        {areaEffectsAtBattle.length > 0 && (
+          <div
+            data-testid="prestage-world-fx-lines"
+            className="space-y-0.5 min-w-0"
+          >
+            {areaEffectsAtBattle.map((fx) => (
+              <div
+                key={fx.id}
+                data-testid={`prestage-world-fx-${fx.fxId}`}
+                className="flex items-start gap-1.5 text-xs font-medium text-cyan-200 break-words min-w-0"
+              >
+                <span
+                  className="material-symbols-outlined text-[14px] leading-none text-cyan-300 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                >
+                  cyclone
+                </span>
+                <span className="min-w-0 break-words">
+                  {t('worldFx.prestage.label')} {fx.summaryLine}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {baseBuffRows.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs">
             <span
@@ -947,7 +1138,7 @@ export function PrestageDialog({
           </div>
         )}
         {showBaseBuffDetails && baseBuffRows.length > 0 && (
-          <div className="max-h-36 overflow-y-auto tactical-scroll min-w-0">
+          <div className="min-w-0">
             <BaseBuffList
               rows={baseBuffRows}
               showReason={showBaseBuffReasons}
@@ -1018,11 +1209,14 @@ export function PrestageDialog({
         .filter((u) => u.side === 'ally' && u.forceGroup === 'fleet' && u.fleetId)
         .map((u) => u.fleetId as string)
     );
+    const releasedPilot = battle.forceRef
+      ? releaseBaseGear(pilotWithBases, battle.forceRef)
+      : pilotWithBases;
     const projectedPilot: PilotAccount = {
-      ...pilotWithBases,
+      ...releasedPilot,
       fleets: {
-        ...pilotWithBases.fleets,
-        ally: pilotWithBases.fleets.ally.map((f) =>
+        ...releasedPilot.fleets!,
+        ally: releasedPilot.fleets!.ally.map((f) =>
           inBattleFleetIds.has(f.id) &&
           f.status === 'in_battle' &&
           f.preBattleStatus
@@ -1036,25 +1230,82 @@ export function PrestageDialog({
       battle.sectorId,
       adminConfig
     );
-    if (pickOpts.escort <= 0) return null;
-    const escortFleetIds = new Set(
+    const available = Math.max(0, pickOpts.max);
+    if (available <= 0) return null;
+
+    const commanderFleetIds = new Set(
       projectedPilot.fleets!.ally
-        .filter((f) => f.status === 'escort')
+        .filter((f) => isCommanderFleet(f))
         .map((f) => f.id)
     );
-    const activeEscortCount = battle.units.filter(
+    const currentInBattle = battle.units.filter(
       (u) =>
         u.side === 'ally' &&
         u.forceGroup === 'fleet' &&
         u.fleetId !== undefined &&
-        escortFleetIds.has(u.fleetId)
+        commanderFleetIds.has(u.fleetId)
     ).length;
+
+    const allyNonBaseCount = Math.max(
+      1,
+      battle.units.filter(
+        (u) => u.side === 'ally' && !u.forceGroup && !u.spare
+      ).length
+    );
+    const enemyNonBaseCount = battle.units.filter(
+      (u) => u.side === 'enemy' && !u.forceGroup && !u.spare
+    ).length;
+
+    const maxPlan = planBattleForceCommit({
+      pilot: projectedPilot,
+      sectorId: battle.sectorId,
+      kind: battleKind,
+      sourceId: battle.sourceId ?? null,
+      allyNonBaseCount,
+      enemyNonBaseCount,
+      adminConfig,
+      cmdrPick: available,
+      rng: () => 0.5,
+      useAllySpares: useSpareGear,
+      ...(typeof battle.enemySize === 'number' && battle.enemySize > 0
+        ? { enemySizeForCap: battle.enemySize }
+        : {}),
+    });
+
+    const acceptedByBattle = maxPlan.active
+      ? maxPlan.ally.specs.filter(
+          (s) =>
+            s.group === 'fleet' &&
+            s.fleetId !== undefined &&
+            commanderFleetIds.has(s.fleetId)
+        ).length
+      : available;
+    const maxAccepted = Math.max(0, Math.min(available, acceptedByBattle));
+
     return {
-      max: pickOpts.escort,
-      posted: pickOpts.posted,
-      current: Math.max(0, Math.min(pickOpts.escort, activeEscortCount)),
+      available,
+      max: maxAccepted,
+      current: Math.max(0, Math.min(maxAccepted, currentInBattle)),
     };
-  }, [pilotWithBases, autoLoopActive, battle.units, battle.sectorId, adminConfig]);
+  }, [
+    pilotWithBases,
+    autoLoopActive,
+    battle.units,
+    battle.forceRef,
+    battle.sectorId,
+    battle.sourceId,
+    battle.enemySize,
+    battleKind,
+    useSpareGear,
+    adminConfig,
+  ]);
+  const [escortInputText, setEscortInputText] = useState<string>('');
+  useEffect(() => {
+    if (escortStepperInfo) {
+      setEscortInputText(String(escortStepperInfo.current));
+    }
+  }, [escortStepperInfo?.current, escortStepperInfo?.max]);
+
   const handleChangeCmdrPick = (nextPick: number | undefined) => {
     if (onChangeCmdrPick) {
       onChangeCmdrPick(nextPick);
@@ -1062,59 +1313,116 @@ export function PrestageDialog({
       storeSetPrestageCmdrPick(nextPick);
     }
   };
+  const applyEscortInput = () => {
+    if (!escortStepperInfo) return;
+    const parsed = parseInt(escortInputText.trim(), 10);
+    const nextVal = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(escortStepperInfo.max, parsed))
+      : escortStepperInfo.current;
+    setEscortInputText(String(nextVal));
+    handleChangeCmdrPick(nextVal);
+  };
+
   const prestageEscortLine = escortStepperInfo ? (
     <div
       data-testid="prestage-escort-line"
-      className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/70 text-xs min-w-0"
+      className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800/70 text-xs min-w-0"
     >
-      <span className="text-slate-200 font-medium break-words">
-        {t('prestage.escortJoinLabel')}
-      </span>
-      <div className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
-        <button
-          type="button"
-          data-testid="prestage-escort-dec"
-          aria-label={t('prestage.escortJoinDec')}
-          disabled={escortStepperInfo.current <= 0}
-          onClick={() =>
-            handleChangeCmdrPick(
-              escortStepperInfo.posted + Math.max(0, escortStepperInfo.current - 1)
-            )
-          }
-          className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
-        >
-          −
-        </button>
-        <span
-          data-testid="prestage-escort-count"
-          className="min-w-[48px] text-center font-mono-nums text-xs font-bold text-slate-100"
-        >
-          {escortStepperInfo.current} / {escortStepperInfo.max}
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <span className="text-slate-200 font-medium break-words">
+          {t('prestage.escortJoinLabel')}
         </span>
-        <button
-          type="button"
-          data-testid="prestage-escort-inc"
-          aria-label={t('prestage.escortJoinInc')}
-          disabled={escortStepperInfo.current >= escortStepperInfo.max}
-          onClick={() =>
-            handleChangeCmdrPick(
-              escortStepperInfo.posted +
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            data-testid="prestage-escort-min"
+            disabled={escortStepperInfo.current <= 0}
+            onClick={() => handleChangeCmdrPick(0)}
+            className="min-w-[44px] min-h-[44px] px-2 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold cursor-pointer"
+          >
+            {t('prestage.escortJoinMin')}
+          </button>
+          <button
+            type="button"
+            data-testid="prestage-escort-dec"
+            aria-label={t('prestage.escortJoinDec')}
+            disabled={escortStepperInfo.current <= 0}
+            onClick={() =>
+              handleChangeCmdrPick(Math.max(0, escortStepperInfo.current - 1))
+            }
+            className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+          >
+            −
+          </button>
+          <div className="inline-flex items-center gap-1 min-w-0">
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              data-testid="prestage-escort-input"
+              aria-label={t('prestage.escortJoinInput')}
+              value={escortInputText}
+              onChange={(e) => setEscortInputText(e.target.value)}
+              onBlur={applyEscortInput}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  applyEscortInput();
+                }
+              }}
+              className="w-14 min-h-[44px] px-2 rounded border border-slate-600 bg-slate-900 text-center font-mono-nums text-sm font-bold text-slate-100 focus:outline-none focus:border-sky-400"
+            />
+            <span
+              data-testid="prestage-escort-count"
+              className="font-mono-nums text-xs font-bold text-slate-300 shrink-0"
+            >
+              / {escortStepperInfo.max}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="prestage-escort-inc"
+            aria-label={t('prestage.escortJoinInc')}
+            disabled={escortStepperInfo.current >= escortStepperInfo.max}
+            onClick={() =>
+              handleChangeCmdrPick(
                 Math.min(escortStepperInfo.max, escortStepperInfo.current + 1)
-            )
-          }
-          className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
-        >
-          +
-        </button>
-        <button
-          type="button"
-          data-testid="prestage-escort-default"
-          onClick={() => handleChangeCmdrPick(undefined)}
-          className="min-h-[44px] px-2.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer shrink-0"
-        >
-          {t('prestage.escortJoinDefault')}
-        </button>
+              )
+            }
+            className="min-w-[44px] min-h-[44px] px-2.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-sm font-bold cursor-pointer"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            data-testid="prestage-escort-max"
+            disabled={escortStepperInfo.current >= escortStepperInfo.max}
+            onClick={() => handleChangeCmdrPick(escortStepperInfo.max)}
+            className="min-w-[44px] min-h-[44px] px-2 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold cursor-pointer"
+          >
+            {t('prestage.escortJoinMax')}
+          </button>
+          <button
+            type="button"
+            data-testid="prestage-escort-default"
+            onClick={() => handleChangeCmdrPick(undefined)}
+            className="min-h-[44px] px-2.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer shrink-0"
+          >
+            {t('prestage.escortJoinDefault')}
+          </button>
+        </div>
       </div>
+      {escortStepperInfo.available > escortStepperInfo.max && (
+        <div
+          data-testid="prestage-escort-cap-note"
+          className="text-xs text-amber-300 break-words"
+        >
+          {t('prestage.escortCapNote', {
+            available: escortStepperInfo.available,
+            max: escortStepperInfo.max,
+          })}
+        </div>
+      )}
     </div>
   ) : null;
   const effectiveSizeOverride =
@@ -1280,64 +1588,64 @@ export function PrestageDialog({
         testId="prestage-dialog"
         footer={footerActions}
       >
-        {/* Fixed overview + buff count ABOVE tabs */}
-        <div className="shrink-0 px-4 pt-2 pb-1.5 space-y-1 min-w-0">
-          {infoHeaderBlock}
-          <div
-            data-testid="prestage-phone-overview"
-            className="text-xs font-semibold text-slate-200 font-mono-nums truncate"
-          >
-            {t('prestage.overviewPhone', {
-              ally: allySummary.total,
-              enemy: enemySummary.total,
-            })}
+        <div
+          data-testid="prestage-scroll-body"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden tactical-scroll px-4 py-2.5 space-y-2.5 min-w-0"
+        >
+          <div className="space-y-1 min-w-0">
+            {infoHeaderBlock}
+            <div
+              data-testid="prestage-phone-overview"
+              className="text-xs font-semibold text-slate-200 font-mono-nums truncate"
+            >
+              {t('prestage.overviewPhone', {
+                ally: allySummary.total,
+                enemy: enemySummary.total,
+              })}
+            </div>
+            <div
+              data-testid="prestage-buff-count"
+              className="text-xs font-medium text-emerald-300 truncate"
+            >
+              {buffsHeaderText}
+            </div>
+            {prestageEventsBlock}
+            {prestageCapitalDefenseLine}
+            {prestageNationBuffsLine}
+            {forceCommitPanelBlock}
+            {prestageBaseBuffsBlock}
+            {prestageSpareGearLine}
+            {prestageEscortLine}
           </div>
-          <div
-            data-testid="prestage-buff-count"
-            className="text-xs font-medium text-emerald-300 truncate"
-          >
-            {buffsHeaderText}
+
+          <div className="pb-2 border-b border-slate-800/80 grid grid-cols-2 gap-1.5 min-w-0">
+            <button
+              type="button"
+              data-testid="prestage-tab-ally"
+              onClick={() => setPhoneTab('ally')}
+              className={`min-h-[44px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
+                phoneTab === 'ally'
+                  ? 'bg-emerald-500/20 border border-emerald-500/60 text-emerald-200'
+                  : 'bg-slate-900/70 border border-slate-800 text-slate-400'
+              }`}
+            >
+              {allyTabLabel} ({allySummary.total})
+            </button>
+            <button
+              type="button"
+              data-testid="prestage-tab-enemy"
+              onClick={() => setPhoneTab('enemy')}
+              className={`min-h-[44px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
+                phoneTab === 'enemy'
+                  ? 'bg-rose-500/20 border border-rose-500/60 text-rose-200'
+                  : 'bg-slate-900/70 border border-slate-800 text-slate-400'
+              }`}
+            >
+              {enemyTabLabel} ({enemySummary.total})
+            </button>
           </div>
-          {prestageEventsBlock}
-          {prestageCapitalDefenseLine}
-          {prestageNationBuffsLine}
-          {forceCommitPanelBlock}
-          {prestageBaseBuffsBlock}
-          {prestageSpareGearLine}
-          {prestageEscortLine}
-        </div>
 
-        {/* Fixed tabs [Ally | Enemy] */}
-        <div className="shrink-0 px-4 pb-2 border-b border-slate-800/80 grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            data-testid="prestage-tab-ally"
-            onClick={() => setPhoneTab('ally')}
-            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
-              phoneTab === 'ally'
-                ? 'bg-emerald-500/20 border border-emerald-500/60 text-emerald-200'
-                : 'bg-slate-900/70 border border-slate-800 text-slate-400'
-            }`}
-          >
-            {allyTabLabel} ({allySummary.total})
-          </button>
-          <button
-            type="button"
-            data-testid="prestage-tab-enemy"
-            onClick={() => setPhoneTab('enemy')}
-            className={`min-h-[40px] px-2 py-1 rounded-lg text-xs font-bold leading-tight whitespace-normal break-words transition-colors cursor-pointer ${
-              phoneTab === 'enemy'
-                ? 'bg-rose-500/20 border border-rose-500/60 text-rose-200'
-                : 'bg-slate-900/70 border border-slate-800 text-slate-400'
-            }`}
-          >
-            {enemyTabLabel} ({enemySummary.total})
-          </button>
-        </div>
-
-        {/* Scrollable body + side strip */}
-        <div className="flex-1 min-h-0 flex flex-col px-4 py-2.5 overflow-hidden">
-          {renderSidePanel(phoneTab)}
+          <div className="min-w-0">{renderSidePanel(phoneTab)}</div>
         </div>
       </BottomSheet>
     );
@@ -1355,57 +1663,63 @@ export function PrestageDialog({
         data-mode={isGrouped ? 'grouped' : 'list'}
         className="w-[min(820px,calc(100vw-16px))] max-w-[820px] max-h-[84vh] flex flex-col rounded-xl border border-slate-700 bg-[#0E1521] text-slate-100 shadow-2xl overflow-hidden"
       >
-        {/* Fixed Header */}
-        <div className="shrink-0 px-5 py-3.5 border-b border-slate-800/90 space-y-1 min-w-0">
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <h2
-              id="prestage-dialog-title"
-              className="text-base font-bold text-slate-100 truncate"
-            >
-              {t('prestage.title')}
-            </h2>
-            <span
-              data-testid="prestage-desktop-overview"
-              className="font-mono-nums text-xs font-semibold text-emerald-300 truncate"
-            >
-              {t('prestage.overviewDesktop', {
-                ally: allySummary.total,
-                enemy: enemySummary.total,
-              })}
-            </span>
-          </div>
-          {infoHeaderBlock}
-          <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap">
-            <div
-              data-testid="prestage-desktop-mix"
-              className="text-xs text-slate-400 whitespace-normal break-words min-w-0"
-            >
-              {allySideLabel}: {formatMixText(allySummary, lang, t)} ·{' '}
-              {enemySideLabel}: {formatMixText(enemySummary, lang, t)}
-            </div>
-            <div
-              data-testid="prestage-buff-count"
-              className="text-xs font-semibold text-emerald-300 shrink-0"
-            >
-              {buffsHeaderText}
-            </div>
-          </div>
-          {prestageEventsBlock}
-          {prestageCapitalDefenseLine}
-          {prestageNationBuffsLine}
-          {forceCommitPanelBlock}
-          {prestageBaseBuffsBlock}
-          {prestageSpareGearLine}
-          {prestageEscortLine}
+        {/* Pinned Title Row */}
+        <div className="shrink-0 px-5 py-3 border-b border-slate-800/90 flex items-center justify-between gap-3 min-w-0">
+          <h2
+            id="prestage-dialog-title"
+            className="text-base font-bold text-slate-100 truncate"
+          >
+            {t('prestage.title')}
+          </h2>
+          <span
+            data-testid="prestage-desktop-overview"
+            className="font-mono-nums text-xs font-semibold text-emerald-300 truncate"
+          >
+            {t('prestage.overviewDesktop', {
+              ally: allySummary.total,
+              enemy: enemySummary.total,
+            })}
+          </span>
         </div>
 
-        {/* 2 columns Ta | Địch */}
-        <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 px-5 py-3.5 overflow-hidden">
-          {renderSidePanel('ally')}
-          {renderSidePanel('enemy')}
+        {/* Single vertical scroll area containing all details + 2 side columns */}
+        <div
+          data-testid="prestage-scroll-body"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden tactical-scroll px-5 py-3.5 space-y-3 min-w-0"
+        >
+          <div className="space-y-1.5 pb-2.5 border-b border-slate-800/80 min-w-0">
+            {infoHeaderBlock}
+            <div className="flex items-center justify-between gap-3 min-w-0 flex-wrap">
+              <div
+                data-testid="prestage-desktop-mix"
+                className="text-xs text-slate-400 whitespace-normal break-words min-w-0"
+              >
+                {allySideLabel}: {formatMixText(allySummary, lang, t)} ·{' '}
+                {enemySideLabel}: {formatMixText(enemySummary, lang, t)}
+              </div>
+              <div
+                data-testid="prestage-buff-count"
+                className="text-xs font-semibold text-emerald-300 shrink-0"
+              >
+                {buffsHeaderText}
+              </div>
+            </div>
+            {prestageEventsBlock}
+            {prestageCapitalDefenseLine}
+            {prestageNationBuffsLine}
+            {forceCommitPanelBlock}
+            {prestageBaseBuffsBlock}
+            {prestageSpareGearLine}
+            {prestageEscortLine}
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 items-start min-w-0">
+            {renderSidePanel('ally')}
+            {renderSidePanel('enemy')}
+          </div>
         </div>
 
-        {/* Fixed Footer */}
+        {/* Pinned Footer */}
         <div className="shrink-0 px-5 py-3 border-t border-slate-800/90 bg-[#080C14]/95 flex justify-end">
           {footerActions}
         </div>

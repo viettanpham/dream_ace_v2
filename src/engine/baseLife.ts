@@ -13,6 +13,10 @@ import type {
   BaseLifeGarrisonState,
   BaseLifeGovState,
   BaseLifeHistory,
+  BaseLifeLastGearMonth,
+  BaseLifeLastJobsGroupEntry,
+  BaseLifeLastJobsMonth,
+  BaseLifeLastNmMonth,
   BaseLifeLastPopMonth,
   BaseLifePopMonthCounters,
   BaseLifePopSituationKey,
@@ -20,12 +24,14 @@ import type {
   BaseLifeSecurityBand,
   BaseLifeSecurityJumpsConfig,
   BaseLifeState,
+  BaseLifeTaxMode,
   BaseMission,
   BaseMissionKind,
   BaseRuntimeState,
   BaseSiegeConfig,
   BaseType,
   BaseTypesConfig,
+  BuildingJobGroup,
   ForceCommitConfig,
   NationConfig,
   PilotAccount,
@@ -34,17 +40,58 @@ import type {
   WorldTimeConfig,
 } from '../types/game';
 import {
+  ALL_JOB_GROUPS,
   DEFAULT_BASE_LIFE_CONFIG,
   DEFAULT_BASE_LIFE_SECURITY_V2,
   getTierPopCap,
+  NANO_MAX_STORAGE,
+  sanitizeBaseLifeCampConfig,
+  sanitizeBaseLifeJobsConfig,
+  sanitizeBaseLifeMigration2Config,
+  sanitizeBaseLifeMoodConfig,
   sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
 export { getTierPopCap } from './baseLifeConfig';
+import { computeBuildingJobAllocations } from './baseJobs';
+import {
+  applyPopulationDeltasToSettled,
+  ensureBaseSettledInitialized,
+  resolvePolicyWelfareCancelPct,
+  stepBaseHappiness,
+} from './residentMood';
+import {
+  ensurePilotResidents,
+  generateOutsideRefugeesForDay,
+  getReputationAttractionBonusPct,
+  isBaseWarFront,
+  mergeTransitEntry,
+  processResidentTransitArrivals,
+  routeBaseLeaversForDay,
+} from './residentMigration';
+import {
+  getCampEffectsForBase,
+  maybeQueueCampAutoUpgrade,
+  maybeRequestCampRelief,
+  runDailyCampStep,
+} from './refugeeCamp';
+import {
+  runGovernmentAutoSocialCampaigns,
+  tickSocialFundCampaignsForDay,
+} from './socialFundCampaign';
+import {
+  runDailyRelocationStep,
+  runMinistryAutoRelocation,
+} from './relocation';
 import { getBaseEffectivePopCap, getCapitalMkFloor } from './capitalScale';
-import { completeFinishedBuildingsForLife } from './baseBuildingsEngine';
+import {
+  completeFinishedBuildingsForLife,
+  ensureCoreBuildingsOnLife,
+  ensureTramVanTaiOnLife,
+} from './baseBuildingsEngine';
 import { runBaseGovernment } from './baseGovernment';
 import { tickTakeoversForDay } from './baseCapture';
 import {
+  applyReductionFloor,
   checkDailyCapitalGuardTrigger,
   getSupportRecruitCostPct,
 } from './nationBuffs';
@@ -103,6 +150,26 @@ import { syncEnemyManagers } from './enemyFaction';
 import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
+import { tickWorldFxForDay } from './worldFx';
+import { tickBaseReinforcementsForDay } from './baseReinforce';
+import {
+  sanitizeBaseFreelancersState,
+  tickCivilForceForDay,
+  tickCivilForceForMonth,
+} from './civilForce';
+import { runSupplyConvoysForDay } from './supplyConvoys';
+import { runFleetEventsForDay } from './fleetEvents';
+import {
+  sanitizeGearStockBuckets,
+  tickGearMarketAutoForDay,
+  tickGearShipmentsForDay,
+} from './gearMarket';
+import { runDailyCruiseMissileAutoFire } from './cruiseMissile';
+import {
+  getEventSecurityPresenceForMonth,
+  tickMonthlyWorldAndNationEvents,
+} from './event3';
+import { tickBaseEventsForDay } from './baseEvents';
 import type { RaidStrikeResult } from './mapWorld';
 
 registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
@@ -110,9 +177,14 @@ registerFleetSupportProvider(FLEET_SUPPORT_CLASH_PROVIDER);
 const VALID_MISSION_KINDS: ReadonlySet<BaseMissionKind> = new Set([
   'tuan_tra',
   'ho_tong',
+  'ho_tong_gear',
   'trinh_sat',
   'truy_quet',
   'chong_pha_hoai',
+  'phan_cong',
+  'chan_doan_dich',
+  'sao_huyet',
+  'tau_me',
 ]);
 
 const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
@@ -137,6 +209,11 @@ const VALID_NEWS_KINDS: ReadonlySet<WorldNewsKind> = new Set([
   'fleet',
   'trade',
   'world_op',
+  'residents',
+  'cruise_missile',
+  'convoy',
+  'fleet_event',
+  'gear_shipment',
 ]);
 
 const INITIAL_OWNER_THREAT_BASELINE = 25;
@@ -206,6 +283,30 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       typeof b.buildDays === 'number' && Number.isFinite(b.buildDays) && b.buildDays >= 0
         ? Math.round(b.buildDays)
         : undefined;
+    const buildNmCost =
+      typeof b.buildNmCost === 'number' &&
+      Number.isFinite(b.buildNmCost) &&
+      b.buildNmCost >= 0
+        ? Math.round(b.buildNmCost)
+        : undefined;
+    const buildWpCost =
+      typeof b.buildWpCost === 'number' &&
+      Number.isFinite(b.buildWpCost) &&
+      b.buildWpCost >= 0
+        ? Math.round(b.buildWpCost)
+        : undefined;
+    const buildWpNationPaid =
+      typeof b.buildWpNationPaid === 'number' &&
+      Number.isFinite(b.buildWpNationPaid) &&
+      b.buildWpNationPaid >= 0
+        ? Math.round(b.buildWpNationPaid)
+        : undefined;
+    const buildWpCommanderPaid =
+      typeof b.buildWpCommanderPaid === 'number' &&
+      Number.isFinite(b.buildWpCommanderPaid) &&
+      b.buildWpCommanderPaid >= 0
+        ? Math.round(b.buildWpCommanderPaid)
+        : undefined;
     out.push({
       id,
       level,
@@ -214,6 +315,10 @@ function sanitizeBuildingStates(raw: unknown): BaseLifeBuildingState[] {
       ...(buildPayer !== undefined ? { buildPayer } : {}),
       ...(buildCost !== undefined ? { buildCost } : {}),
       ...(buildDays !== undefined ? { buildDays } : {}),
+      ...(buildNmCost !== undefined ? { buildNmCost } : {}),
+      ...(buildWpCost !== undefined ? { buildWpCost } : {}),
+      ...(buildWpNationPaid !== undefined ? { buildWpNationPaid } : {}),
+      ...(buildWpCommanderPaid !== undefined ? { buildWpCommanderPaid } : {}),
     });
   }
   return out;
@@ -265,12 +370,41 @@ function sanitizeBaseMissions(raw: unknown): BaseMission[] | undefined {
       typeof m.opId === 'string' && m.opId.trim().length > 0
         ? m.opId.trim()
         : undefined;
+    const convoyId =
+      typeof m.convoyId === 'string' && m.convoyId.trim().length > 0
+        ? m.convoyId.trim()
+        : undefined;
+    const fleetEventId =
+      typeof m.fleetEventId === 'string' && m.fleetEventId.trim().length > 0
+        ? m.fleetEventId.trim()
+        : undefined;
+    const gearShipmentId =
+      typeof m.gearShipmentId === 'string' && m.gearShipmentId.trim().length > 0
+        ? m.gearShipmentId.trim()
+        : undefined;
+    const forceCount =
+      typeof m.forceCount === 'number' &&
+      Number.isFinite(m.forceCount) &&
+      m.forceCount >= 0
+        ? Math.round(m.forceCount)
+        : undefined;
+    const rewardMult =
+      typeof m.rewardMult === 'number' &&
+      Number.isFinite(m.rewardMult) &&
+      m.rewardMult > 0
+        ? m.rewardMult
+        : undefined;
     seen.add(id);
     out.push({
       id,
       kind: m.kind as BaseMissionKind,
       ...(targetId !== undefined ? { targetId } : {}),
       ...(opId !== undefined ? { opId } : {}),
+      ...(convoyId !== undefined ? { convoyId } : {}),
+      ...(fleetEventId !== undefined ? { fleetEventId } : {}),
+      ...(gearShipmentId !== undefined ? { gearShipmentId } : {}),
+      ...(forceCount !== undefined ? { forceCount } : {}),
+      ...(rewardMult !== undefined ? { rewardMult } : {}),
       expiresDay,
       ...(size !== undefined ? { size } : {}),
       rewardCredits,
@@ -493,6 +627,56 @@ export function sanitizeBaseLifeState(
     typeof src.fundWp === 'number' && Number.isFinite(src.fundWp)
       ? Math.max(0, Math.round(src.fundWp))
       : undefined;
+  const nmStock =
+    typeof src.nmStock === 'number' && Number.isFinite(src.nmStock)
+      ? Math.max(0, Math.min(NANO_MAX_STORAGE, Math.round(src.nmStock)))
+      : undefined;
+  const rawLastNm =
+    src.lastNmMonth && typeof src.lastNmMonth === 'object'
+      ? (src.lastNmMonth as Partial<BaseLifeLastNmMonth>)
+      : undefined;
+  const nonNegNm = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0
+      ? Math.min(NANO_MAX_STORAGE, Math.round(v))
+      : 0;
+  const signedNm = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v)
+      ? Math.max(-NANO_MAX_STORAGE, Math.min(NANO_MAX_STORAGE, Math.round(v)))
+      : 0;
+  const lastNmMonth: BaseLifeLastNmMonth | undefined = rawLastNm
+    ? {
+        mined: nonNegNm(rawLastNm.mined),
+        industry: nonNegNm(rawLastNm.industry),
+        loot: nonNegNm(rawLastNm.loot),
+        shared: signedNm(rawLastNm.shared),
+        spent: nonNegNm(rawLastNm.spent),
+        sold: nonNegNm(rawLastNm.sold),
+        ...(typeof rawLastNm.month === 'number' &&
+        Number.isFinite(rawLastNm.month) &&
+        rawLastNm.month >= 0
+          ? { month: Math.floor(rawLastNm.month) }
+          : {}),
+      }
+    : undefined;
+  const rawLastGear =
+    src.lastGearMonth && typeof src.lastGearMonth === 'object'
+      ? (src.lastGearMonth as Partial<BaseLifeLastGearMonth>)
+      : undefined;
+  const nonNegGearStat = (v: unknown): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0
+      ? Math.min(999_999_999, Math.round(v))
+      : 0;
+  const lastGearMonth: BaseLifeLastGearMonth | undefined = rawLastGear
+    ? {
+        made: nonNegGearStat(rawLastGear.made),
+        toGarrison: nonNegGearStat(rawLastGear.toGarrison),
+        sent: nonNegGearStat(rawLastGear.sent),
+        sold: nonNegGearStat(rawLastGear.sold),
+        spentCr: nonNegGearStat(rawLastGear.spentCr),
+        spentNm: nonNegGearStat(rawLastGear.spentNm),
+        subsidy: nonNegGearStat(rawLastGear.subsidy),
+      }
+    : undefined;
   const rawBm =
     src.battleMonth && typeof src.battleMonth === 'object'
       ? src.battleMonth
@@ -560,6 +744,12 @@ export function sanitizeBaseLifeState(
       died: num(obj.died),
       arrived: num(obj.arrived),
       left: num(obj.left),
+      ...(obj.refugeesIn !== undefined ? { refugeesIn: num(obj.refugeesIn) } : {}),
+      ...(obj.refugeesRefused !== undefined
+        ? { refugeesRefused: num(obj.refugeesRefused) }
+        : {}),
+      ...(obj.movedOut !== undefined ? { movedOut: num(obj.movedOut) } : {}),
+      ...(obj.movedIn !== undefined ? { movedIn: num(obj.movedIn) } : {}),
     };
   };
   const popMonth = sanitizePopCounters(src.popMonth);
@@ -598,6 +788,315 @@ export function sanitizeBaseLifeState(
       ? clamp(Math.round(src.chiVienKeepPct), 0, 100)
       : undefined;
 
+  // P2-3: Optional jobs/tax/welfare fields
+  const jobsCfg = sanitizeBaseLifeJobsConfig(cfg.jobs);
+  let tax: Partial<Record<BuildingJobGroup, number>> | undefined;
+  if (src.tax && typeof src.tax === 'object') {
+    const cleanTax: Partial<Record<BuildingJobGroup, number>> = {};
+    for (const g of ALL_JOB_GROUPS) {
+      const v = (src.tax as Record<string, unknown>)[g];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        cleanTax[g] = clamp(Math.round(v), jobsCfg.localTaxMin, jobsCfg.localTaxMax);
+      }
+    }
+    if (Object.keys(cleanTax).length > 0) tax = cleanTax;
+  }
+  let taxAuto: Partial<Record<BuildingJobGroup, number>> | undefined;
+  if (src.taxAuto && typeof src.taxAuto === 'object') {
+    const cleanAuto: Partial<Record<BuildingJobGroup, number>> = {};
+    for (const g of ALL_JOB_GROUPS) {
+      const v = (src.taxAuto as Record<string, unknown>)[g];
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        cleanAuto[g] = clamp(Math.round(v), jobsCfg.autoTaxMin, jobsCfg.autoTaxMax);
+      }
+    }
+    if (Object.keys(cleanAuto).length > 0) taxAuto = cleanAuto;
+  }
+  const welfareLevelPct =
+    typeof src.welfareLevelPct === 'number' &&
+    Number.isFinite(src.welfareLevelPct)
+      ? clamp(Math.round(src.welfareLevelPct), 0, jobsCfg.welfare.maxLevelPct)
+      : undefined;
+  const welfareManual =
+    typeof src.welfareManual === 'boolean' ? src.welfareManual : undefined;
+
+  let lastJobsMonth: BaseLifeLastJobsMonth | undefined;
+  if (src.lastJobsMonth && typeof src.lastJobsMonth === 'object') {
+    const rawJm = src.lastJobsMonth as Partial<BaseLifeLastJobsMonth>;
+    const rawGroups =
+      rawJm.groups && typeof rawJm.groups === 'object'
+        ? (rawJm.groups as Partial<Record<BuildingJobGroup, Partial<BaseLifeLastJobsGroupEntry>>>)
+        : {};
+    const cleanGroups = {} as Record<BuildingJobGroup, BaseLifeLastJobsGroupEntry>;
+    for (const g of ALL_JOB_GROUPS) {
+      const rg = rawGroups[g];
+      const mode: BaseLifeTaxMode = rg?.mode === 'manual' ? 'manual' : 'auto';
+      cleanGroups[g] = {
+        jobs:
+          typeof rg?.jobs === 'number' && Number.isFinite(rg.jobs) && rg.jobs >= 0
+            ? Math.floor(rg.jobs)
+            : 0,
+        filled:
+          typeof rg?.filled === 'number' && Number.isFinite(rg.filled) && rg.filled >= 0
+            ? Math.floor(rg.filled)
+            : 0,
+        output:
+          typeof rg?.output === 'number' && Number.isFinite(rg.output) && rg.output >= 0
+            ? round2(rg.output)
+            : 0,
+        rate:
+          typeof rg?.rate === 'number' && Number.isFinite(rg.rate)
+            ? clamp(Math.round(rg.rate), 0, 100)
+            : jobsCfg.nationalTaxPct[g],
+        mode,
+        tax:
+          typeof rg?.tax === 'number' && Number.isFinite(rg.tax) && rg.tax >= 0
+            ? Math.floor(rg.tax)
+            : 0,
+      };
+    }
+    lastJobsMonth = {
+      workforce:
+        typeof rawJm.workforce === 'number' &&
+        Number.isFinite(rawJm.workforce) &&
+        rawJm.workforce >= 0
+          ? Math.floor(rawJm.workforce)
+          : 0,
+      unemploymentPct:
+        typeof rawJm.unemploymentPct === 'number' &&
+        Number.isFinite(rawJm.unemploymentPct)
+          ? round2(clamp(rawJm.unemploymentPct, 0, 100))
+          : 0,
+      stoppedBuildings: Array.isArray(rawJm.stoppedBuildings)
+        ? rawJm.stoppedBuildings.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        : [],
+      groups: cleanGroups,
+      taxIncome:
+        typeof rawJm.taxIncome === 'number' &&
+        Number.isFinite(rawJm.taxIncome) &&
+        rawJm.taxIncome >= 0
+          ? Math.floor(rawJm.taxIncome)
+          : 0,
+      welfareCost:
+        typeof rawJm.welfareCost === 'number' &&
+        Number.isFinite(rawJm.welfareCost) &&
+        rawJm.welfareCost >= 0
+          ? Math.floor(rawJm.welfareCost)
+          : 0,
+      ...(typeof rawJm.month === 'number' &&
+      Number.isFinite(rawJm.month) &&
+      rawJm.month >= 0
+        ? { month: Math.floor(rawJm.month) }
+        : {}),
+    };
+  }
+
+  const happiness =
+    typeof src.happiness === 'number' && Number.isFinite(src.happiness)
+      ? clamp(src.happiness, 0, 100)
+      : undefined;
+  const settled =
+    typeof src.settled === 'number' && Number.isFinite(src.settled)
+      ? Math.max(0, Math.floor(src.settled))
+      : undefined;
+  const cohorts = Array.isArray(src.cohorts)
+    ? src.cohorts.map((c) =>
+        typeof c === 'number' && Number.isFinite(c) ? Math.max(0, Math.floor(c)) : 0
+      )
+    : undefined;
+  const unrest =
+    typeof src.unrest === 'number' && Number.isFinite(src.unrest)
+      ? Math.max(0, Math.floor(src.unrest))
+      : undefined;
+  const settledV1Applied = src.settledV1Applied === true ? true : undefined;
+  let refugeePolicy: BaseLifeState['refugeePolicy'] = undefined;
+  if (src.refugeePolicy && typeof src.refugeePolicy === 'object') {
+    const rp = src.refugeePolicy as Partial<NonNullable<BaseLifeState['refugeePolicy']>>;
+    const mode = rp.mode === 'manual' ? 'manual' : 'auto';
+    const value =
+      rp.value === 'nhan_dao' || rp.value === 'dong_cua' || rp.value === 'can_bang'
+        ? rp.value
+        : 'can_bang';
+    const loyaltyDelta =
+      typeof rp.loyaltyDelta === 'number' && Number.isFinite(rp.loyaltyDelta)
+        ? clamp(rp.loyaltyDelta, -100, 100)
+        : undefined;
+    const loyaltyMonthsLeft =
+      typeof rp.loyaltyMonthsLeft === 'number' &&
+      Number.isFinite(rp.loyaltyMonthsLeft) &&
+      rp.loyaltyMonthsLeft > 0
+        ? Math.floor(rp.loyaltyMonthsLeft)
+        : undefined;
+    refugeePolicy = {
+      mode,
+      value,
+      ...(loyaltyDelta !== undefined && loyaltyMonthsLeft !== undefined
+        ? { loyaltyDelta, loyaltyMonthsLeft }
+        : {}),
+    };
+  }
+  let camp: BaseLifeState['camp'] = undefined;
+  if (src.camp && typeof src.camp === 'object') {
+    const rawCamp = src.camp as Partial<NonNullable<BaseLifeState['camp']>>;
+    const campPop =
+      typeof rawCamp.pop === 'number' && Number.isFinite(rawCamp.pop)
+        ? Math.max(0, Math.floor(rawCamp.pop))
+        : 0;
+    if (campPop > 0) {
+      const openedDay =
+        typeof rawCamp.openedDay === 'number' && Number.isFinite(rawCamp.openedDay)
+          ? Math.max(0, Math.floor(rawCamp.openedDay))
+          : 0;
+      const deathCarry =
+        typeof rawCamp.deathCarry === 'number' &&
+        Number.isFinite(rawCamp.deathCarry) &&
+        rawCamp.deathCarry > 0
+          ? rawCamp.deathCarry
+          : undefined;
+      const lastReliefMonth =
+        typeof rawCamp.lastReliefMonth === 'number' &&
+        Number.isFinite(rawCamp.lastReliefMonth) &&
+        rawCamp.lastReliefMonth >= 0
+          ? Math.floor(rawCamp.lastReliefMonth)
+          : undefined;
+      camp = {
+        pop: campPop,
+        openedDay,
+        ...(deathCarry !== undefined ? { deathCarry } : {}),
+        ...(lastReliefMonth !== undefined ? { lastReliefMonth } : {}),
+      };
+    }
+  }
+  const socialFund =
+    typeof src.socialFund === 'number' && Number.isFinite(src.socialFund)
+      ? Math.max(0, Math.round(src.socialFund))
+      : undefined;
+  const socialFundPool =
+    typeof src.socialFundPool === 'number' && Number.isFinite(src.socialFundPool)
+      ? Math.max(0, Math.round(src.socialFundPool))
+      : undefined;
+  const socialFundPoolYear =
+    typeof src.socialFundPoolYear === 'number' &&
+    Number.isFinite(src.socialFundPoolYear)
+      ? Math.floor(src.socialFundPoolYear)
+      : undefined;
+  const campSharePct =
+    typeof src.campSharePct === 'number' && Number.isFinite(src.campSharePct)
+      ? clamp(src.campSharePct, 0, 100)
+      : undefined;
+  const campShareManual = src.campShareManual === true ? true : undefined;
+  let socialFundCampaign: BaseLifeState['socialFundCampaign'] = undefined;
+  if (src.socialFundCampaign && typeof src.socialFundCampaign === 'object') {
+    const rawC = src.socialFundCampaign as Partial<
+      NonNullable<BaseLifeState['socialFundCampaign']>
+    >;
+    const validPurpose =
+      rawC.purpose === 'quoc_phong' ||
+      rawC.purpose === 'cuu_tro' ||
+      rawC.purpose === 'xay_dung';
+    const validBy = rawC.by === 'commander' || rawC.by === 'government';
+    if (
+      validPurpose &&
+      validBy &&
+      typeof rawC.startDay === 'number' &&
+      Number.isFinite(rawC.startDay) &&
+      typeof rawC.endDay === 'number' &&
+      Number.isFinite(rawC.endDay)
+    ) {
+      const startDay = Math.max(0, Math.floor(rawC.startDay));
+      const endDay = Math.max(startDay, Math.floor(rawC.endDay));
+      const faction =
+        rawC.faction === 'allied' || rawC.faction === 'hostile'
+          ? rawC.faction
+          : undefined;
+      socialFundCampaign = {
+        purpose: rawC.purpose!,
+        by: rawC.by!,
+        startDay,
+        endDay,
+        ...(faction !== undefined ? { faction } : {}),
+      };
+    }
+  }
+  const lastSocialCampaignStartDay =
+    typeof src.lastSocialCampaignStartDay === 'number' &&
+    Number.isFinite(src.lastSocialCampaignStartDay) &&
+    src.lastSocialCampaignStartDay >= 0
+      ? Math.floor(src.lastSocialCampaignStartDay)
+      : undefined;
+  let socialFundTags: BaseLifeState['socialFundTags'] = undefined;
+  if (src.socialFundTags && typeof src.socialFundTags === 'object') {
+    const rawTags = src.socialFundTags as Record<string, unknown>;
+    const cleanedTags: NonNullable<BaseLifeState['socialFundTags']> = {};
+    for (const k of ['quoc_phong', 'cuu_tro', 'xay_dung'] as const) {
+      const v = rawTags[k];
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanedTags[k] = Math.round(v);
+      }
+    }
+    if (Object.keys(cleanedTags).length > 0) {
+      socialFundTags = cleanedTags;
+    }
+  }
+  let busyFleets: BaseLifeState['busyFleets'] = undefined;
+  if (Array.isArray(src.busyFleets) && src.busyFleets.length > 0) {
+    const cleanedBusy: NonNullable<BaseLifeState['busyFleets']> = [];
+    for (const item of src.busyFleets) {
+      if (!item || typeof item !== 'object') continue;
+      const b = item as { orderId?: unknown; untilDay?: unknown };
+      if (typeof b.orderId !== 'string' || b.orderId.length === 0) continue;
+      if (typeof b.untilDay !== 'number' || !Number.isFinite(b.untilDay)) continue;
+      cleanedBusy.push({
+        orderId: b.orderId,
+        untilDay: Math.max(0, Math.floor(b.untilDay)),
+      });
+    }
+    if (cleanedBusy.length > 0) busyFleets = cleanedBusy;
+  }
+
+  const eventFund =
+    typeof src.eventFund === 'number' && Number.isFinite(src.eventFund)
+      ? Math.round(src.eventFund)
+      : undefined;
+  const shoppingDiscountUsedCr =
+    typeof src.shoppingDiscountUsedCr === 'number' &&
+    Number.isFinite(src.shoppingDiscountUsedCr) &&
+    src.shoppingDiscountUsedCr >= 0
+      ? Math.round(src.shoppingDiscountUsedCr)
+      : undefined;
+  let buildingPausedUntil: Record<string, number> | undefined;
+  if (
+    src.buildingPausedUntil &&
+    typeof src.buildingPausedUntil === 'object' &&
+    !Array.isArray(src.buildingPausedUntil)
+  ) {
+    const cleanedPaused: Record<string, number> = {};
+    for (const [k, v] of Object.entries(
+      src.buildingPausedUntil as Record<string, unknown>
+    )) {
+      if (k.trim() && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        cleanedPaused[k.trim()] = Math.floor(v);
+      }
+    }
+    if (Object.keys(cleanedPaused).length > 0) {
+      buildingPausedUntil = cleanedPaused;
+    }
+  }
+  const welfareOverrideUntil =
+    typeof src.welfareOverrideUntil === 'number' &&
+    Number.isFinite(src.welfareOverrideUntil) &&
+    src.welfareOverrideUntil >= 0
+      ? Math.floor(src.welfareOverrideUntil)
+      : undefined;
+  const welfareOverridePct =
+    typeof src.welfareOverridePct === 'number' &&
+    Number.isFinite(src.welfareOverridePct) &&
+    src.welfareOverridePct >= 0
+      ? Math.round(src.welfareOverridePct)
+      : undefined;
+
   return {
     tier,
     pop,
@@ -611,7 +1110,41 @@ export function sanitizeBaseLifeState(
     traits,
     fund,
     ...(fundWp !== undefined ? { fundWp } : {}),
+    ...(nmStock !== undefined ? { nmStock } : {}),
+    ...(lastNmMonth !== undefined ? { lastNmMonth } : {}),
+    ...(lastGearMonth !== undefined ? { lastGearMonth } : {}),
+    ...(tax !== undefined ? { tax } : {}),
+    ...(taxAuto !== undefined ? { taxAuto } : {}),
+    ...(welfareLevelPct !== undefined ? { welfareLevelPct } : {}),
+    ...(welfareManual !== undefined ? { welfareManual } : {}),
+    ...(lastJobsMonth !== undefined ? { lastJobsMonth } : {}),
+    ...(happiness !== undefined ? { happiness } : {}),
+    ...(settled !== undefined ? { settled } : {}),
+    ...(cohorts !== undefined ? { cohorts } : {}),
+    ...(unrest !== undefined ? { unrest } : {}),
+    ...(settledV1Applied !== undefined ? { settledV1Applied } : {}),
+    ...(refugeePolicy !== undefined ? { refugeePolicy } : {}),
+    ...(camp !== undefined ? { camp } : {}),
+    ...(socialFund !== undefined ? { socialFund } : {}),
+    ...(socialFundPool !== undefined ? { socialFundPool } : {}),
+    ...(socialFundPoolYear !== undefined ? { socialFundPoolYear } : {}),
+    ...(campSharePct !== undefined ? { campSharePct } : {}),
+    ...(campShareManual !== undefined ? { campShareManual } : {}),
+    ...(socialFundCampaign !== undefined ? { socialFundCampaign } : {}),
+    ...(lastSocialCampaignStartDay !== undefined
+      ? { lastSocialCampaignStartDay }
+      : {}),
+    ...(socialFundTags !== undefined ? { socialFundTags } : {}),
+    ...(busyFleets !== undefined ? { busyFleets } : {}),
     ...(battleMonth !== undefined ? { battleMonth } : {}),
+    ...(eventFund !== undefined ? { eventFund } : {}),
+    ...(src.freelancers !== undefined
+      ? { freelancers: sanitizeBaseFreelancersState(src.freelancers, 0) }
+      : {}),
+    ...(shoppingDiscountUsedCr !== undefined ? { shoppingDiscountUsedCr } : {}),
+    ...(buildingPausedUntil !== undefined ? { buildingPausedUntil } : {}),
+    ...(welfareOverrideUntil !== undefined ? { welfareOverrideUntil } : {}),
+    ...(welfareOverridePct !== undefined ? { welfareOverridePct } : {}),
     garrison: sanitizeGarrisonState(src.garrison),
     support: sanitizeGarrisonState(src.support),
     ...(src.localSquad !== undefined
@@ -641,6 +1174,23 @@ export function sanitizeBaseLifeState(
     ...(mkFloor !== undefined ? { mkFloor } : {}),
     ...(gov !== undefined ? { gov } : {}),
     ...(chiVienKeepPct !== undefined ? { chiVienKeepPct } : {}),
+    ...(() => {
+      const cleanGearStock = sanitizeGearStockBuckets(src.gearStock);
+      return cleanGearStock ? { gearStock: cleanGearStock } : {};
+    })(),
+    ...(typeof src.gearMarketAuto === 'boolean'
+      ? { gearMarketAuto: src.gearMarketAuto }
+      : {}),
+    ...(typeof src.gearPriceOverridePct === 'number' &&
+    Number.isFinite(src.gearPriceOverridePct) &&
+    src.gearPriceOverridePct > 0
+      ? {
+          gearPriceOverridePct: Math.min(
+            999_999_999,
+            Math.max(1, Math.round(src.gearPriceOverridePct))
+          ),
+        }
+      : {}),
     ...(() => {
       const cleanHistory = sanitizeBaseLifeHistory(src.history);
       return cleanHistory ? { history: cleanHistory } : {};
@@ -829,6 +1379,29 @@ export function sanitizeBaseLifeGov(raw: unknown): BaseLifeGovState | undefined 
   ) {
     out.shortCr = Math.floor(src.shortCr);
   }
+  if (
+    src.monthAidLevel === 'khan_cap' ||
+    src.monthAidLevel === 'cao' ||
+    src.monthAidLevel === 'binh_thuong' ||
+    src.monthAidLevel === 'thap'
+  ) {
+    out.monthAidLevel = src.monthAidLevel;
+  }
+  if (
+    src.aidAskLevel === 'khan_cap' ||
+    src.aidAskLevel === 'cao' ||
+    src.aidAskLevel === 'binh_thuong' ||
+    src.aidAskLevel === 'thap'
+  ) {
+    out.aidAskLevel = src.aidAskLevel;
+  }
+  if (
+    typeof src.aidWaitSinceDay === 'number' &&
+    Number.isFinite(src.aidWaitSinceDay) &&
+    src.aidWaitSinceDay >= 0
+  ) {
+    out.aidWaitSinceDay = Math.floor(src.aidWaitSinceDay);
+  }
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
@@ -918,6 +1491,8 @@ export interface SecurityExtraEffects {
   securityPresencePct?: number;
   pirateUnansweredPct?: number;
   pirateUnansweredPenaltyPct?: number;
+  /** EVENT3-ALL: securityPerDay x active days in the rolled month added directly to presence. */
+  securityEventPoints?: number;
 }
 
 export function isSecurityV2Enabled(
@@ -1104,7 +1679,12 @@ export function computeMonthlySecurityV2Step(params: {
     (extra?.presencePct ?? 0) +
     (extra?.securityPresencePct ?? 0);
   const presenceMult = Math.max(0, 1 + presenceBonusPct / 100);
-  const presence = rawPresence * presenceMult;
+  const eventSecurityPts =
+    typeof extra?.securityEventPoints === 'number' &&
+    Number.isFinite(extra.securityEventPoints)
+      ? extra.securityEventPoints
+      : 0;
+  const presence = rawPresence * presenceMult + eventSecurityPts;
 
   const offsetBonus = -(extra?.securityOffset ?? 0) * 1000;
   const adjacentEnemies = countAdjacentOpposingBases(pilot, sectorId, faction);
@@ -1247,11 +1827,15 @@ export function resolveVssSecurityScore(
 }
 
 function toCompletedBuildingInputs(
-  buildings: readonly BaseLifeBuildingState[]
+  buildings: readonly BaseLifeBuildingState[],
+  pausedUntil?: Record<string, number>
 ): Array<{ id: string; level: number; prebuilt?: boolean }> {
   const out: Array<{ id: string; level: number; prebuilt?: boolean }> = [];
   for (const b of buildings) {
     if (b.level <= 0) continue;
+    if (pausedUntil && typeof pausedUntil[b.id] === 'number' && pausedUntil[b.id] > 0) {
+      continue;
+    }
     out.push({ id: b.id, level: b.level, prebuilt: b.prebuilt });
   }
   return out;
@@ -1365,7 +1949,7 @@ export function initBaseLife(
         )
       : 0;
 
-    const draftLife: BaseLifeState = ensureLifeLocalAndPatrolSquads(
+    const draftLifeBase: BaseLifeState = ensureLifeLocalAndPatrolSquads(
       {
         tier,
         pop: startPop,
@@ -1390,6 +1974,10 @@ export function initBaseLife(
       node,
       forceCommitCfg,
       baseTypesCfg
+    );
+    const draftLife: BaseLifeState = ensureTramVanTaiOnLife(
+      ensureCoreBuildingsOnLife(draftLifeBase, cfg),
+      cfg
     );
 
     const mods = getBaseModifiers(
@@ -1438,6 +2026,18 @@ export function initBaseLife(
       draftLife.pop,
       effectivePopCap
     );
+    const moodInitCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+    if (
+      moodInitCfg.enabled &&
+      (baseState.faction === 'allied' || baseState.faction === 'hostile')
+    ) {
+      draftLife.happiness = moodInitCfg.startHappiness;
+      const settledInit = ensureBaseSettledInitialized(draftLife, cfg);
+      draftLife.settled = settledInit.settled;
+      draftLife.cohorts = settledInit.cohorts;
+      draftLife.unrest = settledInit.unrest;
+      draftLife.settledV1Applied = true;
+    }
 
     baseState.life = draftLife;
     nextBaseStates[node.id] = baseState;
@@ -1448,6 +2048,8 @@ export function initBaseLife(
   return {
     ...pilot,
     baseStates: nextBaseStates,
+    coreBuildingsV2Applied: true,
+    tramVanTaiV2Applied: true,
   };
 }
 
@@ -1485,6 +2087,16 @@ export interface PopulationStepParams {
   attractionPct?: number;
   popGrowthPct?: number;
   deathPct?: number;
+  /** P2-4 ITEM 3: Base happiness 0..100 (used when cfg.mood.enabled). */
+  happiness?: number;
+  /** P2-4 ITEM 3: Settled residents count (used when cfg.mood.enabled). */
+  settled?: number;
+  /** P2-5 ITEM 2: Unemployment % 0..100 (used when cfg.migration2.enabled). */
+  unemploymentPct?: number;
+  /** P2-5 ITEM 6: Faction reputation attraction bonus % to outside arrivals. */
+  reputationAttractionBonusPct?: number;
+  /** P2-5 ITEM 3: True when base touches opposing faction or is under attack. */
+  isWarFront?: boolean;
 }
 
 export interface PopulationStepResult {
@@ -1496,6 +2108,14 @@ export interface PopulationStepResult {
   left: number;
   naturalDelta: number;
   migrationDelta: number;
+  /** P2-4 ITEM 3: Unhappy push term returned separately (0 when mood disabled or happy). */
+  pushUnhappy: number;
+  /** P2-5 ITEM 2: Jobs push term (0 when migration2 disabled). */
+  pushJobs?: number;
+  /** P2-5 ITEM 3: Portion of leavers driven by war danger at a front/attacked base. */
+  warLeft?: number;
+  /** P2-5 ITEM 3: Portion of leavers driven by living reasons (supply/unhappy/jobs/interior danger). */
+  livingLeft?: number;
 }
 
 export function getPopulationSituationMultipliers(params: {
@@ -1578,11 +2198,75 @@ export function computePopulationStep(
   const safePop = Math.max(0, pop);
   const safeCarry = Number.isFinite(popCarry) ? clamp(popCarry, 0, 1) : 0;
 
+  const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+  const moodActive = moodCfg.enabled;
+  const resolvedHappiness = moodActive
+    ? clamp(
+        typeof params.happiness === 'number' && Number.isFinite(params.happiness)
+          ? params.happiness
+          : moodCfg.startHappiness,
+        0,
+        100
+      )
+    : 50;
+  const effAttractionPct = moodActive
+    ? attractionPct + (resolvedHappiness - 50) * moodCfg.attractionPerPoint
+    : attractionPct;
+  const pushUnhappy =
+    moodActive && moodCfg.unhappyPushBelow > 0
+      ? Math.max(
+          0,
+          (moodCfg.unhappyPushBelow - resolvedHappiness) /
+            moodCfg.unhappyPushBelow
+        ) * moodCfg.unhappyPushWeight
+      : 0;
+  const safeSettled =
+    moodActive &&
+    typeof params.settled === 'number' &&
+    Number.isFinite(params.settled)
+      ? clamp(params.settled, 0, safePop)
+      : 0;
+  const pushPop = moodActive
+    ? Math.max(0, safePop - safeSettled * (1 - moodCfg.settledPushMult))
+    : safePop;
+
+  const m2Cfg = sanitizeBaseLifeMigration2Config(cfg.migration2);
+  const m2Active = m2Cfg.enabled;
+  const safeUnemploymentPct = m2Active
+    ? clamp(
+        typeof params.unemploymentPct === 'number' &&
+          Number.isFinite(params.unemploymentPct)
+          ? params.unemploymentPct
+          : 0,
+        0,
+        100
+      )
+    : 0;
+  const repBonusPct = m2Active
+    ? typeof params.reputationAttractionBonusPct === 'number' &&
+      Number.isFinite(params.reputationAttractionBonusPct)
+      ? params.reputationAttractionBonusPct
+      : 0
+    : 0;
+  const unempPullPenaltyPct = m2Active
+    ? Math.max(0, safeUnemploymentPct - 5) * m2Cfg.unemploymentPullPerPoint
+    : 0;
+  const pushJobs = m2Active
+    ? (safeUnemploymentPct / 100) * m2Cfg.jobsPushWeight
+    : 0;
+  const isWarFront = m2Active ? Boolean(params.isWarFront || underAttack) : false;
+
   const safetyTerm = clamp(1 - ownerScore / 50, -1, 1);
   const supplyTerm = (supply - 50) / 50;
   const freeShare =
     safeMaxPop > 0 ? clamp((safeMaxPop - safePop) / safeMaxPop, 0, 1) : 0;
-  const am = 1 + attractionPct / 100;
+  const am = 1 + effAttractionPct / 100;
+  const amPull = m2Active
+    ? Math.max(
+        0.01,
+        1 + (effAttractionPct + repBonusPct - unempPullPenaltyPct) / 100
+      )
+    : am;
 
   const sit = getPopulationSituationMultipliers({
     ownerScore,
@@ -1611,7 +2295,9 @@ export function computePopulationStep(
 
   if (cfg.population.migrationScalesWithPop === false) {
     const rawAttraction =
-      (0.5 * safetyTerm + 0.3 * supplyTerm + 0.2 * freeShare) * am;
+      (0.5 * safetyTerm + 0.3 * supplyTerm + 0.2 * freeShare) * amPull -
+      pushUnhappy -
+      pushJobs;
     const attraction = clamp(rawAttraction, -1, 1);
     const migrationDelta =
       Math.max(0, basePopCap) *
@@ -1621,15 +2307,18 @@ export function computePopulationStep(
     const nextPop = Math.round(
       clamp(safePop + naturalDelta + migrationDelta, 0, safeMaxPop)
     );
+    const leftVal = Math.max(0, -migrationDelta);
     return {
       pop: nextPop,
       popCarry: 0,
       births: rawBirths,
       deaths: rawDeaths,
       arrived: Math.max(0, migrationDelta),
-      left: Math.max(0, -migrationDelta),
+      left: leftVal,
       naturalDelta,
       migrationDelta,
+      pushUnhappy,
+      ...(m2Active ? { pushJobs, warLeft: isWarFront ? leftVal : 0, livingLeft: isWarFront ? 0 : leftVal } : {}),
     };
   }
 
@@ -1637,12 +2326,16 @@ export function computePopulationStep(
     (Math.max(0, 0.5 * safetyTerm) +
       Math.max(0, 0.3 * supplyTerm) +
       0.2 * freeShare) *
-    am;
-  const push =
-    (Math.max(0, -0.5 * safetyTerm) + Math.max(0, -0.3 * supplyTerm)) * am;
+    amPull;
+  const pushDanger = Math.max(0, -0.5 * safetyTerm) * am;
+  const pushSupply = Math.max(0, -0.3 * supplyTerm) * am;
+  const pushWar = m2Active && isWarFront ? pushDanger : 0;
+  const pushLiving =
+    pushSupply + pushUnhappy + pushJobs + (m2Active && isWarFront ? 0 : pushDanger);
+  const push = pushWar + pushLiving;
   const rawArrived =
     (migrationPctPerDay / 100) * safeDays * Math.max(0, safeMaxPop - safePop) * pull;
-  const rawLeft = (migrationPctPerDay / 100) * safeDays * safePop * push;
+  const rawLeft = (migrationPctPerDay / 100) * safeDays * pushPop * push;
   const migrationDelta = rawArrived - rawLeft;
 
   const rawExact = safePop + safeCarry + naturalDelta + migrationDelta;
@@ -1678,6 +2371,9 @@ export function computePopulationStep(
     }
   }
 
+  const warLeft = m2Active && push > 0 ? effLeft * (pushWar / push) : 0;
+  const livingLeft = m2Active ? Math.max(0, effLeft - warLeft) : 0;
+
   return {
     pop: nextPop,
     popCarry: nextCarry,
@@ -1687,6 +2383,8 @@ export function computePopulationStep(
     left: effLeft,
     naturalDelta,
     migrationDelta,
+    pushUnhappy,
+    ...(m2Active ? { pushJobs, warLeft, livingLeft } : {}),
   };
 }
 
@@ -1697,6 +2395,8 @@ export function computeSupplyStep(params: {
   cfg: BaseLifeConfig;
   supplyDecayPct: number;
   supplyCapPlus?: number;
+  /** P2-6a: Multiplier on daily supply decay from active refugee camp occupancy (default 1). */
+  supplyDecayMult?: number;
 }): number {
   const {
     supply,
@@ -1705,25 +2405,30 @@ export function computeSupplyStep(params: {
     cfg,
     supplyDecayPct,
     supplyCapPlus = 0,
+    supplyDecayMult = 1,
   } = params;
   const supplyCap = Math.max(0, 100 + supplyCapPlus);
   const safeDays = Math.max(0, days);
   const passiveLevel = clamp(cfg.supply.passiveLevel ?? 40, 0, 100);
   const passiveRefillPerDay = Math.max(0, cfg.supply.passiveRefillPerDay ?? 2);
+  const decayMult =
+    typeof supplyDecayMult === 'number' && Number.isFinite(supplyDecayMult)
+      ? Math.max(0, supplyDecayMult)
+      : 1;
 
   if (underAttack) {
-    const supplyDecay = Math.max(
-      0,
-      cfg.supply.decayUnderAttackPerDay * safeDays * (1 + supplyDecayPct / 100)
-    );
+    const supplyDecay =
+      applyReductionFloor(
+        cfg.supply.decayUnderAttackPerDay * safeDays,
+        supplyDecayPct
+      ) * decayMult;
     return round2(clamp(supply - supplyDecay, 0, supplyCap));
   }
 
   if (supply > passiveLevel) {
-    const supplyDecay = Math.max(
-      0,
-      cfg.supply.decayPerDay * safeDays * (1 + supplyDecayPct / 100)
-    );
+    const supplyDecay =
+      applyReductionFloor(cfg.supply.decayPerDay * safeDays, supplyDecayPct) *
+      decayMult;
     return round2(
       clamp(Math.max(passiveLevel, supply - supplyDecay), 0, supplyCap)
     );
@@ -1765,6 +2470,11 @@ export function applyMonthlyPopReportRollover(
   let sumDied = 0;
   let sumArrived = 0;
   let sumLeft = 0;
+  let sumRefugeesIn = 0;
+  let sumRefugeesRefused = 0;
+  let sumMovedOut = 0;
+  let sumMovedIn = 0;
+  const m2Enabled = sanitizeBaseLifeMigration2Config(cfg.migration2).enabled;
   const nextBaseStates: Record<string, BaseRuntimeState> = {
     ...pilot.baseStates,
   };
@@ -1782,6 +2492,10 @@ export function applyMonthlyPopReportRollover(
       sumDied += pm.died;
       sumArrived += pm.arrived;
       sumLeft += pm.left;
+      sumRefugeesIn += pm.refugeesIn ?? 0;
+      sumRefugeesRefused += pm.refugeesRefused ?? 0;
+      sumMovedOut += pm.movedOut ?? 0;
+      sumMovedIn += pm.movedIn ?? 0;
     }
     nextBaseStates[node.id] = {
       ...st,
@@ -1794,12 +2508,32 @@ export function applyMonthlyPopReportRollover(
                 died: Math.round(pm.died),
                 arrived: Math.round(pm.arrived),
                 left: Math.round(pm.left),
+                ...(m2Enabled ||
+                (pm.refugeesIn ?? 0) > 0 ||
+                (pm.refugeesRefused ?? 0) > 0 ||
+                (pm.movedOut ?? 0) > 0 ||
+                (pm.movedIn ?? 0) > 0
+                  ? {
+                      refugeesIn: Math.round(pm.refugeesIn ?? 0),
+                      refugeesRefused: Math.round(pm.refugeesRefused ?? 0),
+                      movedOut: Math.round(pm.movedOut ?? 0),
+                      movedIn: Math.round(pm.movedIn ?? 0),
+                    }
+                  : {}),
                 endPop: Math.round(life.pop),
                 monthIndex: reportMonth,
               },
             }
           : {}),
-        popMonth: { born: 0, died: 0, arrived: 0, left: 0 },
+        popMonth: {
+          born: 0,
+          died: 0,
+          arrived: 0,
+          left: 0,
+          ...(m2Enabled
+            ? { refugeesIn: 0, refugeesRefused: 0, movedOut: 0, movedIn: 0 }
+            : {}),
+        },
       },
     };
   }
@@ -1837,6 +2571,12 @@ export function applyMonthlyPopReportRollover(
       died: Math.round(sumDied),
       arrived: Math.round(sumArrived),
       left: Math.round(sumLeft),
+      ...(m2Enabled || sumRefugeesIn > 0 || sumMovedOut > 0
+        ? {
+            refugeesIn: Math.round(sumRefugeesIn),
+            movedOut: Math.round(sumMovedOut),
+          }
+        : {}),
     },
   };
 
@@ -1865,7 +2605,8 @@ export function applyMonthlySecurityRollover(
   cfg: BaseLifeConfig,
   day: number,
   worldTimeCfg?: Partial<WorldTimeConfig> | null,
-  explicitMonth?: number
+  explicitMonth?: number,
+  adminConfig?: Partial<AdminConfig> | null
 ): { pilot: PilotAccount; news: WorldNewsEntry[] } {
   if (!cfg.switches.life || !cfg.switches.security || !isSecurityV2Enabled(cfg)) {
     return { pilot, news: [] };
@@ -1917,6 +2658,14 @@ export function applyMonthlySecurityRollover(
         cfg
       );
       const oldBand = getSecurityBand(life.score, cfg);
+      const securityEventPoints = getEventSecurityPresenceForMonth(
+        workingPilot,
+        node.id,
+        faction,
+        (m - 1) * dpm,
+        m * dpm,
+        adminConfig ?? (worldTimeCfg ? { worldTime: worldTimeCfg as WorldTimeConfig } : undefined)
+      );
       const stepRes = computeMonthlySecurityV2Step({
         pilot: workingPilot,
         sectorId: node.id,
@@ -1924,7 +2673,10 @@ export function applyMonthlySecurityRollover(
         baseType: node.baseType,
         life,
         cfg,
-        extra: mods.extra,
+        extra: {
+          ...mods.extra,
+          securityEventPoints,
+        },
       });
       const newBand = getSecurityBand(stepRes.score, cfg);
 
@@ -2040,6 +2792,12 @@ export function runLifeUpdate(
     ...takeoverRes.news,
     ...guardDailyRes.news,
   ];
+  const m2Cfg = sanitizeBaseLifeMigration2Config(cfg.migration2);
+  let pendingResidentsTransit = m2Cfg.enabled
+    ? ensurePilotResidents(initialized).transit
+    : [];
+  const pendingLeftMap = { allied: 0, hostile: 0 };
+  let maxSteppedDays = 0;
 
   for (const node of nodes) {
     const baseState = initialized.baseStates[node.id];
@@ -2092,7 +2850,25 @@ export function runLifeUpdate(
     );
 
     // 1. Population
+    if (days > maxSteppedDays) maxSteppedDays = days;
     const ownerScore = getOwnerViewScore(lifeWithDoneBuilds, faction);
+    const moodCfg = sanitizeBaseLifeMoodConfig(cfg.mood);
+    const trackMoodForBase =
+      moodCfg.enabled && (faction === 'allied' || faction === 'hostile');
+    const settledBefore = trackMoodForBase
+      ? ensureBaseSettledInitialized(lifeWithDoneBuilds, cfg)
+      : null;
+    const m2ForBase =
+      m2Cfg.enabled && (faction === 'allied' || faction === 'hostile');
+    const jobAllocForBase = m2ForBase
+      ? computeBuildingJobAllocations(lifeWithDoneBuilds, node.baseType, cfg, {
+          baseTypesCfg,
+          baseTypeVariant: node.baseTypeVariant,
+        })
+      : null;
+    const baseHappiness = trackMoodForBase
+      ? (lifeWithDoneBuilds.happiness ?? moodCfg.startHappiness)
+      : moodCfg.startHappiness;
     const popStep = computePopulationStep({
       pop: lifeWithDoneBuilds.pop,
       popCarry: lifeWithDoneBuilds.popCarry ?? 0,
@@ -2106,10 +2882,102 @@ export function runLifeUpdate(
       attractionPct: mods.attractionPct,
       popGrowthPct: mods.popGrowthPct,
       deathPct: mods.extra.deathPct ?? 0,
+      ...(trackMoodForBase
+        ? {
+            happiness: baseHappiness,
+            settled: settledBefore!.settled,
+          }
+        : {}),
+      ...(m2ForBase
+        ? {
+            unemploymentPct: jobAllocForBase!.unemploymentPct,
+            reputationAttractionBonusPct: getReputationAttractionBonusPct(
+              initialized,
+              faction,
+              cfg
+            ),
+            isWarFront: isBaseWarFront(initialized, node.id, faction),
+          }
+        : {}),
     });
-    const nextPop = popStep.pop;
 
-    // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption)
+    let nextPop = popStep.pop;
+    let effLeftAfterRoute = popStep.left;
+    let movedOutDelta = 0;
+    if (m2ForBase && ((popStep.warLeft ?? 0) > 0 || (popStep.livingLeft ?? 0) > 0)) {
+      const originSpeedPct =
+        typeof mods.extra.transportSpeedPct === 'number' &&
+        Number.isFinite(mods.extra.transportSpeedPct)
+          ? mods.extra.transportSpeedPct
+          : 0;
+      const routeRes = routeBaseLeaversForDay({
+        pilot: initialized,
+        originId: node.id,
+        faction,
+        happiness: baseHappiness,
+        originTransportSpeedPct: originSpeedPct,
+        livingLeft: popStep.livingLeft ?? 0,
+        warLeft: popStep.warLeft ?? 0,
+        day: safeDay,
+        cfg,
+        baseTypesCfg,
+        nodes,
+      });
+      for (const entry of routeRes.transitEntries) {
+        pendingResidentsTransit = mergeTransitEntry(pendingResidentsTransit, entry);
+      }
+      if (routeRes.stayedBack > 0) {
+        nextPop = Math.min(maxPop, nextPop + routeRes.stayedBack);
+        effLeftAfterRoute = Math.max(0, effLeftAfterRoute - routeRes.stayedBack);
+      }
+      movedOutDelta = routeRes.movedOut;
+      if (routeRes.leftMap > 0) {
+        pendingLeftMap[faction] += routeRes.leftMap;
+      }
+    }
+
+    const campCfg = sanitizeBaseLifeCampConfig(cfg.camp);
+    const campEffects =
+      campCfg.enabled && (faction === 'allied' || faction === 'hostile')
+        ? getCampEffectsForBase(lifeWithDoneBuilds, maxPop, cfg)
+        : null;
+    const dailyCampRes =
+      campEffects?.active
+        ? runDailyCampStep({
+            life: lifeWithDoneBuilds,
+            sectorId: node.id,
+            maxPop,
+            popAfterStep: nextPop,
+            days,
+            day: safeDay,
+            deathPctMod: mods.extra.deathPct ?? 0,
+            cfg,
+          })
+        : null;
+    if (dailyCampRes) {
+      if (dailyCampRes.movedToHousing > 0) {
+        nextPop = Math.min(maxPop, nextPop + dailyCampRes.movedToHousing);
+      }
+      if (dailyCampRes.news.length > 0) {
+        emittedNews.push(...dailyCampRes.news);
+      }
+    }
+
+    const settledAfter = trackMoodForBase
+      ? applyPopulationDeltasToSettled(
+          lifeWithDoneBuilds,
+          {
+            nextPop,
+            births: popStep.births,
+            deaths: popStep.deaths,
+            arrived: popStep.arrived + (dailyCampRes?.movedToHousing ?? 0),
+            left: effLeftAfterRoute,
+          },
+          cfg
+        )
+      : null;
+
+    // 2. Supply (BR-20 Hậu cần hạm đội reduces base supply consumption; P2-6a camp occupancy scales decay)
     const admBaseMods = getBaseAdmiralMods(
       initialized,
       node.id,
@@ -2122,6 +2990,7 @@ export function runLifeUpdate(
       cfg,
       supplyDecayPct: mods.supplyDecayPct + admBaseMods.supplyUsePct,
       supplyCapPlus: mods.extra.supplyCapPlus ?? 0,
+      supplyDecayMult: campEffects?.supplyDecayMult ?? 1,
     });
 
     // 3. Garrison, support, local & patrol repairs + daily growth + auto-refill
@@ -2142,20 +3011,42 @@ export function runLifeUpdate(
     };
     const nextPopMonth: BaseLifePopMonthCounters = {
       born: prevPopMonth.born + popStep.births,
-      died: prevPopMonth.died + popStep.deaths,
+      died: prevPopMonth.died + popStep.deaths + (dailyCampRes?.campDeaths ?? 0),
       arrived: prevPopMonth.arrived + popStep.arrived,
-      left: prevPopMonth.left + popStep.left,
+      left: prevPopMonth.left + effLeftAfterRoute,
+      ...(m2Cfg.enabled ||
+      prevPopMonth.refugeesIn !== undefined ||
+      prevPopMonth.refugeesRefused !== undefined ||
+      prevPopMonth.movedOut !== undefined ||
+      prevPopMonth.movedIn !== undefined ||
+      movedOutDelta > 0
+        ? {
+            refugeesIn: prevPopMonth.refugeesIn ?? 0,
+            refugeesRefused: prevPopMonth.refugeesRefused ?? 0,
+            movedOut: (prevPopMonth.movedOut ?? 0) + movedOutDelta,
+            movedIn: prevPopMonth.movedIn ?? 0,
+          }
+        : {}),
     };
 
     const nextSpareDamagedUntil = recoverSpareSlotsForDay(
       lifeWithDoneBuilds.spareDamagedUntil,
       safeDay
     );
+    const lifeWithCamp = dailyCampRes ? dailyCampRes.life : lifeWithDoneBuilds;
     const baseAfterRepairs: BaseLifeState = {
-      ...lifeWithDoneBuilds,
+      ...lifeWithCamp,
       pop: nextPop,
       popCarry: popStep.popCarry,
       popMonth: nextPopMonth,
+      ...(settledAfter
+        ? {
+            settled: settledAfter.settled,
+            cohorts: settledAfter.cohorts,
+            unrest: settledAfter.unrest,
+            settledV1Applied: true,
+          }
+        : {}),
       supply: nextSupply,
       garrison: nextGarrison,
       support: nextSupport,
@@ -2314,6 +3205,29 @@ export function runLifeUpdate(
           )
         : interimLife.chiVienKeepPct;
 
+    const nextHappiness = trackMoodForBase
+      ? stepBaseHappiness(
+          {
+            ...interimLife,
+            score: nextScore,
+          },
+          days,
+          node.baseType,
+          cfg,
+          {
+            faction,
+            underAttack: baseState.underAttack,
+            policyWelfareCancelPct: resolvePolicyWelfareCancelPct(
+              initialized,
+              faction,
+              fullAdminConfig?.nation
+            ),
+            baseTypesCfg,
+            baseTypeVariant: node.baseTypeVariant,
+          }
+        )
+      : interimLife.happiness;
+
     nextBaseStates[node.id] = {
       ...baseState,
       life: {
@@ -2323,16 +3237,150 @@ export function runLifeUpdate(
         ...(nextChiVienKeepPct !== undefined
           ? { chiVienKeepPct: nextChiVienKeepPct }
           : {}),
+        ...(nextHappiness !== undefined ? { happiness: nextHappiness } : {}),
         lastPopMilestonePct: nextPopBucket,
       },
     };
   }
 
-  const fleetTickRes = tickFleetsForDayWithEvents(
+  let pilotAfterBases: PilotAccount = {
+    ...initialized,
+    baseStates: nextBaseStates,
+  };
+  if (m2Cfg.enabled) {
+    const baseRes = ensurePilotResidents(pilotAfterBases);
+    const nextLeftMap = {
+      allied: (baseRes.leftMapMonth?.allied ?? 0) + pendingLeftMap.allied,
+      hostile: (baseRes.leftMapMonth?.hostile ?? 0) + pendingLeftMap.hostile,
+    };
+    pilotAfterBases = {
+      ...pilotAfterBases,
+      residents: {
+        ...baseRes,
+        transit: pendingResidentsTransit,
+        ...(nextLeftMap.allied > 0 || nextLeftMap.hostile > 0
+          ? { leftMapMonth: nextLeftMap }
+          : {}),
+      },
+    };
+    if (maxSteppedDays > 0) {
+      pilotAfterBases = generateOutsideRefugeesForDay(
+        pilotAfterBases,
+        safeDay,
+        maxSteppedDays,
+        cfg,
+        { baseTypesCfg, nodes }
+      );
+    }
+    const relocDaily = runDailyRelocationStep(
+      pilotAfterBases,
+      safeDay,
+      Math.max(1, maxSteppedDays),
+      { ...(fullAdminConfig ?? {}), baseLife: cfg },
+      { nodes }
+    );
+    pilotAfterBases = relocDaily.pilot;
+    if (relocDaily.news.length > 0) {
+      emittedNews.push(...relocDaily.news);
+    }
+
+    const hadCampBefore = new Set<string>();
+    for (const node of nodes) {
+      if ((pilotAfterBases.baseStates?.[node.id]?.life?.camp?.pop ?? 0) > 0) {
+        hadCampBefore.add(node.id);
+      }
+    }
+
+    pilotAfterBases = processResidentTransitArrivals(
+      pilotAfterBases,
+      safeDay,
+      cfg,
+      { baseTypesCfg, nodes }
+    );
+
+    const newlyOpenedCampIds: string[] = [];
+    for (const node of nodes) {
+      if (
+        !hadCampBefore.has(node.id) &&
+        (pilotAfterBases.baseStates?.[node.id]?.life?.camp?.pop ?? 0) > 0
+      ) {
+        newlyOpenedCampIds.push(node.id);
+      }
+    }
+    if (newlyOpenedCampIds.length > 0) {
+      const ministryCampRes = runMinistryAutoRelocation(
+        pilotAfterBases,
+        safeDay,
+        { ...(fullAdminConfig ?? {}), baseLife: cfg },
+        { onlySectorIds: newlyOpenedCampIds, baseTypesCfg, nodes }
+      );
+      pilotAfterBases = ministryCampRes.pilot;
+    }
+  }
+
+  // P2-6a ITEM 3 & 4: Government auto-upgrade trai_tam_cu & monthly camp relief (both factions)
+  if (sanitizeBaseLifeCampConfig(cfg.camp).enabled) {
+    for (const node of nodes) {
+      const st = pilotAfterBases.baseStates?.[node.id];
+      if (
+        !st ||
+        (st.faction !== 'allied' && st.faction !== 'hostile') ||
+        st.status !== 'operational' ||
+        !st.life?.camp ||
+        st.life.camp.pop <= 0
+      ) {
+        continue;
+      }
+      pilotAfterBases = maybeQueueCampAutoUpgrade(
+        pilotAfterBases,
+        node.id,
+        safeDay,
+        cfg,
+        { nationBuffsCfg: fullAdminConfig?.nationBuffs }
+      ).pilot;
+      pilotAfterBases = maybeRequestCampRelief(
+        pilotAfterBases,
+        node.id,
+        safeDay,
+        cfg,
+        {
+          nationCfg: fullAdminConfig?.nation,
+          worldTimeCfg: fullAdminConfig?.worldTime,
+        }
+      ).pilot;
+    }
+  }
+
+  // P2-12 ITEM 2 & 3: Daily social fund campaign resolution + government auto campaigns (both factions)
+  const campaignTickRes = tickSocialFundCampaignsForDay(
+    pilotAfterBases,
+    safeDay,
+    cfg,
     {
-      ...initialized,
-      baseStates: nextBaseStates,
-    },
+      nodes,
+      baseTypesCfg,
+      worldTimeCfg,
+      skipWorldNewsAppend: true,
+    }
+  );
+  pilotAfterBases = campaignTickRes.pilot;
+  if (campaignTickRes.news.length > 0) {
+    emittedNews.push(...campaignTickRes.news);
+  }
+  const govCampaignRes = runGovernmentAutoSocialCampaigns(
+    pilotAfterBases,
+    safeDay,
+    cfg,
+    {
+      nodes,
+      baseTypesCfg,
+      worldTimeCfg,
+    }
+  );
+  pilotAfterBases = govCampaignRes.pilot;
+
+  const fleetTickRes = tickFleetsForDayWithEvents(
+    pilotAfterBases,
     safeDay,
     fullAdminConfig,
     { skipWorldNewsAppend: true }
@@ -2370,6 +3418,16 @@ export function runLifeUpdate(
     emittedNews.push(...managerAutoRes.news);
   }
 
+  const cruiseRes = runDailyCruiseMissileAutoFire(
+    managerAutoRes.pilot,
+    safeDay,
+    fullAdminConfig,
+    { rng, skipWorldNewsAppend: true }
+  );
+  if (cruiseRes.news.length > 0) {
+    emittedNews.push(...cruiseRes.news);
+  }
+
   const newsCap = Math.max(0, Math.floor(cfg.newsSize));
   const combinedNews =
     emittedNews.length > 0
@@ -2385,7 +3443,7 @@ export function runLifeUpdate(
       : undefined;
 
   const rawBasePilotAfterCore: PilotAccount = {
-    ...managerAutoRes.pilot,
+    ...cruiseRes.pilot,
     ...(nextWorldNews !== undefined ? { worldNews: nextWorldNews } : {}),
   };
 
@@ -2448,15 +3506,85 @@ export function runLifeUpdate(
     ...(forceCommitCfg ? { forceCommit: forceCommitCfg as AdminConfig['forceCommit'] } : {}),
   };
 
-  const storyRes = runStorytellerForDay(
+  const event3Res = tickMonthlyWorldAndNationEvents(
     clashRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+  if (event3Res.news.length > 0) {
+    emittedNews.push(...event3Res.news);
+  }
+
+  const baseEventRes = tickBaseEventsForDay(
+    event3Res.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+  if (baseEventRes.news.length > 0) {
+    emittedNews.push(...baseEventRes.news);
+  }
+
+  const storyRes = runStorytellerForDay(
+    baseEventRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const worldFxRes = tickWorldFxForDay(
+    storyRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const reinforceRes = tickBaseReinforcementsForDay(
+    worldFxRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+
+  const civilDayRes = tickCivilForceForDay(
+    reinforceRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+  const civilPilotAfterMonth =
+    safeDay > 0 && safeDay % daysPerMonth === 0
+      ? tickCivilForceForMonth(civilDayRes.pilot, safeDay, autoAdminCfg, rng).pilot
+      : civilDayRes.pilot;
+
+  const convoyRes = runSupplyConvoysForDay(
+    civilPilotAfterMonth,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const fleetEventRes = runFleetEventsForDay(
+    convoyRes.pilot,
+    safeDay,
+    autoAdminCfg,
+    rng
+  );
+
+  const gearAutoRes = tickGearMarketAutoForDay(
+    fleetEventRes.pilot,
+    safeDay,
+    autoAdminCfg
+  );
+
+  const gearShipRes = tickGearShipmentsForDay(
+    gearAutoRes.pilot,
     safeDay,
     autoAdminCfg,
     rng
   );
 
   const autoRes = tickAutoMissionsForDay(
-    storyRes.pilot,
+    gearShipRes.pilot,
     safeDay,
     autoAdminCfg,
     rng,
@@ -2509,8 +3637,17 @@ export function runLifeUpdate(
   const combinedDayNews =
     clashRes.news.length > 0 ||
     storyRes.news.length > 0 ||
+    convoyRes.news.length > 0 ||
+    gearShipRes.news.length > 0 ||
     autoRes.news.length > 0
-      ? [...emittedNews, ...clashRes.news, ...storyRes.news, ...autoRes.news]
+      ? [
+          ...emittedNews,
+          ...clashRes.news,
+          ...storyRes.news,
+          ...convoyRes.news,
+          ...gearShipRes.news,
+          ...autoRes.news,
+        ]
       : emittedNews;
 
   return {
