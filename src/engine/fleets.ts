@@ -85,6 +85,12 @@ import {
   getRallyDaysDeltaForFaction,
   isFleetMovementHiddenByAdmiral,
 } from './admirals';
+import {
+  computeSecretaryTravelHours,
+  getHighestActiveSecretaryForFleet,
+  pruneOrphanSecretaries,
+} from './secretaries';
+import type { SecretaryLevelDef } from '../types/game';
 
 export const FLEETS_MAX_NUM = 999_999_999;
 
@@ -2462,6 +2468,30 @@ function sanitizeSingleFleet(
     Number.isFinite(obj.lastSelfPatrolDay)
       ? Math.max(0, Math.floor(obj.lastSelfPatrolDay))
       : undefined;
+  const travelTotalHours =
+    typeof obj.travelTotalHours === 'number' &&
+    Number.isFinite(obj.travelTotalHours) &&
+    obj.travelTotalHours > 0
+      ? obj.travelTotalHours
+      : undefined;
+  const travelSavedHours =
+    typeof obj.travelSavedHours === 'number' &&
+    Number.isFinite(obj.travelSavedHours) &&
+    obj.travelSavedHours >= 0
+      ? obj.travelSavedHours
+      : undefined;
+  const travelStartWorldDay =
+    typeof obj.travelStartWorldDay === 'number' &&
+    Number.isFinite(obj.travelStartWorldDay) &&
+    obj.travelStartWorldDay >= 0
+      ? obj.travelStartWorldDay
+      : undefined;
+  const etaWorldDay =
+    typeof obj.etaWorldDay === 'number' &&
+    Number.isFinite(obj.etaWorldDay) &&
+    obj.etaWorldDay >= 0
+      ? obj.etaWorldDay
+      : undefined;
 
   const builtFleet: Fleet = {
     id,
@@ -2503,6 +2533,10 @@ function sanitizeSingleFleet(
     ...(smartAuto !== undefined ? { smartAuto } : {}),
     ...(selfStats !== undefined ? { selfStats } : {}),
     ...(lastSelfPatrolDay !== undefined ? { lastSelfPatrolDay } : {}),
+    ...(travelTotalHours !== undefined ? { travelTotalHours } : {}),
+    ...(travelSavedHours !== undefined ? { travelSavedHours } : {}),
+    ...(travelStartWorldDay !== undefined ? { travelStartWorldDay } : {}),
+    ...(etaWorldDay !== undefined ? { etaWorldDay } : {}),
   };
   return builtFleet.command
     ? reconcileFleetCommandSeats(builtFleet, cfg.ranks)
@@ -3654,6 +3688,8 @@ export interface FleetOrderOptions {
   skipBlockedFallback?: boolean;
   /** CMDR-1e internal: Preserve original action when building finalGoal/pendingOrder. */
   orderAction?: CommanderQueuedOrder['action'];
+  /** SEC-ALL: Explicit highest secretary override (used by task force dispatch so all member fleets share TF highest secretary). */
+  secretaryOverride?: SecretaryLevelDef | null;
 }
 
 function makeOrderLogEntry(
@@ -4139,6 +4175,10 @@ export function orderMove(
       moveStartDay: undefined,
       orderedBy: undefined,
       recallHomeAfterLeg: undefined,
+      travelTotalHours: undefined,
+      travelSavedHours: undefined,
+      travelStartWorldDay: undefined,
+      etaWorldDay: undefined,
       ...(isCmdr
         ? {
             currentOrder: nextCurrentOrder,
@@ -4161,18 +4201,50 @@ export function orderMove(
     return { ok: true, pilot: nextPilot, fleet: res.fleet };
   }
 
+  // SEC-ALL A5: Optional travel-hour calculation when an active 'with_fleet' secretary moves with this fleet / task force.
+  // Trips without a secretary remain completely unchanged.
+  const exactStartWorldDay = Math.max(
+    0,
+    currentDay !== undefined && Number.isFinite(currentDay)
+      ? currentDay
+      : synced.worldClock?.worldDay ?? today
+  );
+  const activeSecLevel: SecretaryLevelDef | null =
+    opts?.secretaryOverride !== undefined
+      ? opts.secretaryOverride
+      : isCmdr
+        ? getHighestActiveSecretaryForFleet(
+            synced,
+            fleet,
+            effectiveAdminCfg,
+            exactStartWorldDay
+          )?.levelDef ?? null
+        : null;
+  const secTrip =
+    activeSecLevel && route.totalDays > 0
+      ? computeSecretaryTravelHours(route.totalDays * 24, activeSecLevel)
+      : null;
+
   const res = updateFleetInPilot(synced, found.faction, fleetId, (f) => ({
     ...f,
     role,
     status: 'moving',
     targetId: targetSectorId,
-    etaDay: today + route.totalDays,
+    etaDay: secTrip
+      ? Math.ceil(exactStartWorldDay + secTrip.finalHours / 24)
+      : today + route.totalDays,
     route: route.legs,
     currentLegIndex: 0,
     legStartDay: today,
     moveStartDay: today,
     orderedBy,
     recallHomeAfterLeg: undefined,
+    travelTotalHours: secTrip ? secTrip.finalHours : undefined,
+    travelSavedHours: secTrip ? secTrip.savedHours : undefined,
+    travelStartWorldDay: secTrip ? exactStartWorldDay : undefined,
+    etaWorldDay: secTrip
+      ? exactStartWorldDay + secTrip.finalHours / 24
+      : undefined,
     ...(isCmdr
       ? {
           currentOrder: nextCurrentOrder,
@@ -5063,7 +5135,8 @@ export function tickFleetsForDayWithEvents(
   const state = synced.fleets;
   if (!state) return { pilot: synced, news: [] };
 
-  const safeDay = Math.max(0, Math.floor(currentDay));
+  const rawDay = Math.max(0, Number.isFinite(currentDay) ? currentDay : 0);
+  const safeDay = Math.floor(rawDay);
   let changed = synced !== pilot;
   const nextReserve = { ...state.reserve };
   const newLogEntries: FleetLogEntry[] = [];
@@ -5159,6 +5232,10 @@ export function tickFleetsForDayWithEvents(
     moveStartDay: undefined,
     orderedBy: undefined,
     recallHomeAfterLeg: undefined,
+    travelTotalHours: undefined,
+    travelSavedHours: undefined,
+    travelStartWorldDay: undefined,
+    etaWorldDay: undefined,
   });
 
   const joinedEscortIds: string[] = [];
@@ -5279,15 +5356,50 @@ export function tickFleetsForDayWithEvents(
           let legChanged = false;
 
           // 3a. Advance completed legs whose destination is still owned
-          while (legIdx < route.length) {
-            const leg = route[legIdx];
-            const legFinish = legStart + leg.days;
-            if (safeDay < legFinish) break;
-            if (getSectorFaction(synced, leg.to) !== ownBaseFaction) break;
-            legStart = legFinish;
-            locationId = leg.to;
-            legIdx += 1;
-            legChanged = true;
+          if (
+            typeof next.etaWorldDay === 'number' &&
+            Number.isFinite(next.etaWorldDay)
+          ) {
+            const startW =
+              typeof next.travelStartWorldDay === 'number' &&
+              Number.isFinite(next.travelStartWorldDay)
+                ? next.travelStartWorldDay
+                : next.moveStartDay ?? legStart;
+            const totalBaseDays = Math.max(
+              1,
+              route.reduce((s, l) => s + l.days, 0)
+            );
+            const totalSpanDays = Math.max(0, next.etaWorldDay - startW);
+            const elapsedBaseDays =
+              rawDay >= next.etaWorldDay - 1e-9
+                ? totalBaseDays
+                : totalSpanDays > 0
+                  ? ((rawDay - startW) / totalSpanDays) * totalBaseDays
+                  : totalBaseDays;
+            let accBaseDays = route
+              .slice(0, legIdx)
+              .reduce((s, l) => s + l.days, 0);
+            while (legIdx < route.length) {
+              const leg = route[legIdx];
+              const legBaseEnd = accBaseDays + leg.days;
+              if (elapsedBaseDays + 1e-9 < legBaseEnd) break;
+              if (getSectorFaction(synced, leg.to) !== ownBaseFaction) break;
+              accBaseDays = legBaseEnd;
+              locationId = leg.to;
+              legIdx += 1;
+              legChanged = true;
+            }
+          } else {
+            while (legIdx < route.length) {
+              const leg = route[legIdx];
+              const legFinish = legStart + leg.days;
+              if (safeDay < legFinish) break;
+              if (getSectorFaction(synced, leg.to) !== ownBaseFaction) break;
+              legStart = legFinish;
+              locationId = leg.to;
+              legIdx += 1;
+              legChanged = true;
+            }
           }
 
           // 3b. All legs finished
@@ -5630,6 +5742,9 @@ export function tickFleetsForDayWithEvents(
   if (tfHook) {
     nextPilot = tfHook(nextPilot, safeDay, effectiveAdminCfg);
   }
+
+  // SEC-ALL A7: Clean up secretaries whose seat was removed or fleet was lost
+  nextPilot = pruneOrphanSecretaries(nextPilot);
 
   return { pilot: nextPilot, news: emittedNews };
 }

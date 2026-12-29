@@ -8,6 +8,7 @@ import type {
   FleetRole,
   FleetStatus,
   PilotAccount,
+  SecretaryLevelDef,
   TaskForce,
   TaskForceAssignedBy,
   TaskForceMission,
@@ -21,6 +22,15 @@ import {
   sanitizeAdmiralsConfig,
   type ResolvedAdmiral,
 } from './admirals';
+import {
+  computeSecretaryTravelHours,
+  getHighestActiveSecretaryForFleet,
+  getLeaderSecretaryPriority,
+  getSecretaryAssignment,
+  getSecretaryLevelDef,
+  getSecretaryLevelPriority,
+  sanitizeSecretariesConfig,
+} from './secretaries';
 import { sanitizeBaseLifeConfig } from './baseLifeConfig';
 import { getBaseSiege, getSiegePct } from './baseSiege';
 import {
@@ -132,6 +142,9 @@ export interface TaskForceLeaderCandidate {
   role: 'captain' | 'detachment_leader';
   tier: 'legendary' | 'recruit';
   scale: number;
+  /** SEC-ALL A6: Optional seat rank and secretary level priority (L3=3, L2=2, L1=1, none=0). */
+  seatRank?: FleetRank;
+  secretaryPriority?: number;
 }
 
 export interface TaskForceMemberPreview {
@@ -143,6 +156,10 @@ export interface TaskForceMemberPreview {
   leaderId: string | null;
   leaderName: string | null;
   wholeFleet: boolean;
+  /** SEC-ALL A5: Optional travel hours when moving with an active secretary. */
+  travelHours?: number | null;
+  savedHours?: number;
+  baseHours?: number;
 }
 
 export interface TaskForcePreviewResult {
@@ -153,6 +170,10 @@ export interface TaskForcePreviewResult {
   groupArriveDays: number | null;
   defaultName: string;
   leaderCandidates: TaskForceLeaderCandidate[];
+  /** SEC-ALL A5: Group ETA in hours and saved hours when a secretary accelerates the task force. */
+  groupArriveHours?: number | null;
+  groupSavedHours?: number;
+  secretaryLevel?: SecretaryLevelDef | null;
 }
 
 export type BaseDispatchStatusKind = 'attack' | 'pirate' | 'request' | 'normal';
@@ -471,6 +492,7 @@ export function pickBestFreeDetachmentLeader(
     rank: FleetRank;
     resolved: ResolvedAdmiral;
     poolPrio: number;
+    secPrio: number;
   }> = [];
   const seen = new Set<string>();
 
@@ -480,7 +502,8 @@ export function pickBestFreeDetachmentLeader(
     const resolved = resolveAdmiralById(pilot, id, admCfg);
     if (!resolved) return;
     seen.add(id);
-    candidates.push({ admiralId: id, rank, resolved, poolPrio });
+    const secPrio = getLeaderSecretaryPriority(pilot, id, adminConfig);
+    candidates.push({ admiralId: id, rank, resolved, poolPrio, secPrio });
   };
 
   for (const id of fleet.command.vices) consider(id, 'vice', 3);
@@ -489,6 +512,7 @@ export function pickBestFreeDetachmentLeader(
 
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => {
+    if (b.secPrio !== a.secPrio) return b.secPrio - a.secPrio;
     const aLeg = a.resolved.tier === 'legendary' ? 1 : 0;
     const bLeg = b.resolved.tier === 'legendary' ? 1 : 0;
     if (bLeg !== aLeg) return bLeg - aLeg;
@@ -511,18 +535,32 @@ export function pickBestFreeDetachmentLeader(
   };
 }
 
+function candidateSeatScore(c: TaskForceLeaderCandidate): number {
+  if (c.seatRank === 'captain') return 3;
+  if (c.seatRank === 'vice') return 2;
+  if (c.seatRank === 'officer') return 1;
+  return c.role === 'captain' ? 3 : 2;
+}
+
 function pickBestLeaderCandidate(
   candidates: readonly TaskForceLeaderCandidate[]
 ): TaskForceLeaderCandidate | null {
   if (candidates.length === 0) return null;
+  const anySecretary = candidates.some((c) => (c.secretaryPriority ?? 0) > 0);
   const sorted = [...candidates].sort((a, b) => {
+    const aSec = a.secretaryPriority ?? 0;
+    const bSec = b.secretaryPriority ?? 0;
+    if (bSec !== aSec) return bSec - aSec;
+    if (anySecretary) {
+      const seatDiff = candidateSeatScore(b) - candidateSeatScore(a);
+      if (seatDiff !== 0) return seatDiff;
+    }
     const aLeg = a.tier === 'legendary' ? 1 : 0;
     const bLeg = b.tier === 'legendary' ? 1 : 0;
     if (bLeg !== aLeg) return bLeg - aLeg;
     if (b.scale !== a.scale) return b.scale - a.scale;
-    const aCap = a.role === 'captain' ? 1 : 0;
-    const bCap = b.role === 'captain' ? 1 : 0;
-    if (bCap !== aCap) return bCap - aCap;
+    const seatDiff = candidateSeatScore(b) - candidateSeatScore(a);
+    if (seatDiff !== 0) return seatDiff;
     return a.admiralId.localeCompare(b.admiralId);
   });
   return sorted[0];
@@ -616,6 +654,7 @@ interface ValidatedMemberPlan {
   wholeFleet: boolean;
   busy: boolean;
   waitDays: number | null;
+  travelDays: number;
   arriveDays: number | null;
   startSectorId: string;
   pickedLeader: {
@@ -639,6 +678,7 @@ function validateTaskForceMembers(
   memberPreviews: TaskForceMemberPreview[];
   leaderCandidates: TaskForceLeaderCandidate[];
   defaultName: string;
+  highestSecretary: SecretaryLevelDef | null;
 } {
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
   const cmdrCfg = sanitizeCommanderFleetsConfig(fleetsCfg.commander);
@@ -677,6 +717,7 @@ function validateTaskForceMembers(
       memberPreviews: [],
       leaderCandidates: [],
       defaultName,
+      highestSecretary: null,
     };
   }
   if (membersInput.length === 0) {
@@ -687,6 +728,7 @@ function validateTaskForceMembers(
       memberPreviews: [],
       leaderCandidates: [],
       defaultName,
+      highestSecretary: null,
     };
   }
   if (!mission && !cleanTarget) {
@@ -697,6 +739,7 @@ function validateTaskForceMembers(
       memberPreviews: [],
       leaderCandidates: [],
       defaultName,
+      highestSecretary: null,
     };
   }
 
@@ -868,9 +911,45 @@ function validateTaskForceMembers(
               role: 'captain',
               tier: cap.tier,
               scale: cap.scale,
+              seatRank: 'captain',
+              secretaryPriority: getLeaderSecretaryPriority(
+                pilot,
+                cap.id,
+                effectiveAdmin
+              ),
             });
           }
         }
+      }
+      // SEC-ALL A6: Seated vices/officers who are secretaries also qualify as TF leader candidates
+      const considerSeatedSecretary = (
+        id: string | null | undefined,
+        seatRank: FleetRank
+      ) => {
+        if (!id || seenCandidateIds.has(id)) return;
+        if (isFleetLeaderInTransit(allyFleet, id, currentDay)) return;
+        const secPrio = getLeaderSecretaryPriority(pilot, id, effectiveAdmin);
+        if (secPrio <= 0) return;
+        const resolved = resolveAdmiralById(pilot, id, admCfg);
+        if (!resolved) return;
+        seenCandidateIds.add(resolved.id);
+        leaderCandidates.push({
+          admiralId: resolved.id,
+          name: resolved.name,
+          fleetId: allyFleet.id,
+          fleetName: allyFleet.name,
+          role: 'detachment_leader',
+          tier: resolved.tier,
+          scale: resolved.scale,
+          seatRank,
+          secretaryPriority: secPrio,
+        });
+      };
+      for (const vId of allyFleet.command?.vices ?? []) {
+        considerSeatedSecretary(vId, 'vice');
+      }
+      for (const oId of allyFleet.command?.officers ?? []) {
+        considerSeatedSecretary(oId, 'officer');
       }
     } else {
       pickedLeader = pickBestFreeDetachmentLeader(
@@ -896,6 +975,12 @@ function validateTaskForceMembers(
             role: 'detachment_leader',
             tier: pickedLeader.resolved.tier,
             scale: pickedLeader.resolved.scale,
+            seatRank: pickedLeader.rank,
+            secretaryPriority: getLeaderSecretaryPriority(
+              pilot,
+              pickedLeader.admiralId,
+              effectiveAdmin
+            ),
           });
         }
       }
@@ -913,6 +998,7 @@ function validateTaskForceMembers(
       wholeFleet,
       busy: busyState.busy,
       waitDays,
+      travelDays,
       arriveDays,
       startSectorId,
       pickedLeader,
@@ -928,6 +1014,57 @@ function validateTaskForceMembers(
     });
   }
 
+  // SEC-ALL A3 + A5: Resolve single highest active 'with_fleet' secretary across all participating members
+  const secCfg = sanitizeSecretariesConfig(effectiveAdmin.secretaries);
+  let highestSecretary: SecretaryLevelDef | null = null;
+  let highestSecPrio = 0;
+  if (secCfg.switchOn) {
+    for (const plan of plans) {
+      if (plan.wholeFleet) {
+        const res = getHighestActiveSecretaryForFleet(
+          pilot,
+          plan.fleet,
+          effectiveAdmin,
+          currentDay
+        );
+        if (res) {
+          const prio = getSecretaryLevelPriority(res.levelDef.id);
+          if (prio > highestSecPrio) {
+            highestSecPrio = prio;
+            highestSecretary = res.levelDef;
+          }
+        }
+      } else if (plan.pickedLeader) {
+        const assign = getSecretaryAssignment(pilot, plan.pickedLeader.admiralId);
+        if (assign && assign.posting === 'with_fleet') {
+          const prio = getSecretaryLevelPriority(assign.levelId);
+          if (prio > highestSecPrio) {
+            highestSecPrio = prio;
+            highestSecretary = getSecretaryLevelDef(assign.levelId, secCfg);
+          }
+        }
+      }
+    }
+  }
+
+  if (highestSecretary) {
+    const planByFleet = new Map(plans.map((p) => [p.fleet.id, p]));
+    for (const preview of memberPreviews) {
+      if (!preview.ok) continue;
+      const plan = planByFleet.get(preview.fleetId);
+      if (!plan || plan.travelDays <= 0) continue;
+      const baseHours = plan.travelDays * 24;
+      const calc = computeSecretaryTravelHours(baseHours, highestSecretary);
+      preview.baseHours = calc.baseHours;
+      preview.savedHours = calc.savedHours;
+      preview.travelHours =
+        plan.waitDays === null ? null : plan.waitDays * 24 + calc.finalHours;
+      if (plan.waitDays !== null) {
+        preview.arriveDays = plan.waitDays + Math.ceil(calc.finalHours / 24);
+      }
+    }
+  }
+
   return {
     ok: firstReason === undefined && plans.length === membersInput.length,
     firstReason,
@@ -936,6 +1073,7 @@ function validateTaskForceMembers(
     memberPreviews,
     leaderCandidates,
     defaultName,
+    highestSecretary,
   };
 }
 
@@ -1122,7 +1260,10 @@ export function createTaskForce(
           effectiveRole,
           safeDay,
           effectiveAdmin,
-          { bypassPriorityCheck: true }
+          {
+            bypassPriorityCheck: true,
+            secretaryOverride: check.highestSecretary,
+          }
         );
         if (!leaveRes.ok) {
           return {
@@ -1144,6 +1285,7 @@ export function createTaskForce(
           {
             adminConfig: effectiveAdmin,
             bypassPriorityCheck: true,
+            secretaryOverride: check.highestSecretary,
           }
         );
         if (!moveRes.ok) {
@@ -1205,6 +1347,7 @@ export function createTaskForce(
           currentDay: safeDay,
           adminConfig: effectiveAdmin,
           rng: opts?.rng,
+          secretaryOverride: check.highestSecretary,
         }
       );
       if (!detRes.ok || !detRes.detachment) {
@@ -1567,22 +1710,42 @@ function resolveFallbackTaskForceLeaderId(
   const admCfg = sanitizeAdmiralsConfig(adminConfig?.admirals);
   const candidates: TaskForceLeaderCandidate[] = [];
   const seen = new Set<string>();
-  for (const fid of memberFleetIds) {
-    const f = pilot.fleets?.ally.find((fl) => fl.id === fid);
-    if (!f || !f.admiralId || seen.has(f.admiralId)) continue;
-    if (isFleetLeaderInTransit(f, f.admiralId, currentDay)) continue;
-    const adm = resolveAdmiralById(pilot, f.admiralId, admCfg);
-    if (!adm) continue;
+  const addCandidate = (
+    f: Fleet,
+    admId: string | null | undefined,
+    seatRank: FleetRank,
+    requireSecretary = false
+  ) => {
+    if (!admId || seen.has(admId)) return;
+    if (isFleetLeaderInTransit(f, admId, currentDay)) return;
+    const secPrio = getLeaderSecretaryPriority(pilot, admId, adminConfig);
+    if (requireSecretary && secPrio <= 0) return;
+    const adm = resolveAdmiralById(pilot, admId, admCfg);
+    if (!adm) return;
     seen.add(adm.id);
     candidates.push({
       admiralId: adm.id,
       name: adm.name,
       fleetId: f.id,
       fleetName: f.name,
-      role: f.detachedFrom ? 'detachment_leader' : 'captain',
+      role: seatRank === 'captain' && !f.detachedFrom ? 'captain' : 'detachment_leader',
       tier: adm.tier,
       scale: adm.scale,
+      seatRank,
+      secretaryPriority: secPrio,
     });
+  };
+  for (const fid of memberFleetIds) {
+    const f = pilot.fleets?.ally.find((fl) => fl.id === fid);
+    if (!f) continue;
+    const capSeat: FleetRank = f.detachedFrom
+      ? f.detachedFrom.leaderRank === 'vice'
+        ? 'vice'
+        : 'officer'
+      : 'captain';
+    addCandidate(f, f.admiralId, capSeat, false);
+    for (const vId of f.command?.vices ?? []) addCandidate(f, vId, 'vice', true);
+    for (const oId of f.command?.officers ?? []) addCandidate(f, oId, 'officer', true);
   }
   return pickBestLeaderCandidate(candidates)?.admiralId ?? null;
 }
@@ -1891,14 +2054,37 @@ export function previewTaskForce(
   );
 
   let groupArriveDays: number | null = null;
+  let groupArriveHours: number | null = null;
+  let groupSavedHours = 0;
   if (check.memberPreviews.length > 0 && check.memberPreviews.every((m) => m.ok)) {
     if (check.memberPreviews.some((m) => m.arriveDays === null)) {
       groupArriveDays = null;
+      groupArriveHours = null;
     } else {
       groupArriveDays = check.memberPreviews.reduce(
         (max, m) => Math.max(max, m.arriveDays ?? 0),
         0
       );
+      if (check.highestSecretary) {
+        let maxHours = 0;
+        let maxSaved = 0;
+        for (const m of check.memberPreviews) {
+          const h =
+            typeof m.travelHours === 'number'
+              ? m.travelHours
+              : (m.arriveDays ?? 0) * 24;
+          if (h > maxHours) {
+            maxHours = h;
+            maxSaved = m.savedHours ?? 0;
+          } else if (h === maxHours && (m.savedHours ?? 0) > maxSaved) {
+            maxSaved = m.savedHours ?? 0;
+          }
+        }
+        if (maxSaved > 0) {
+          groupArriveHours = maxHours;
+          groupSavedHours = maxSaved;
+        }
+      }
     }
   }
 
@@ -1910,6 +2096,9 @@ export function previewTaskForce(
     groupArriveDays,
     defaultName: check.defaultName,
     leaderCandidates: check.leaderCandidates,
+    ...(groupArriveHours !== null ? { groupArriveHours } : {}),
+    ...(groupSavedHours > 0 ? { groupSavedHours } : {}),
+    ...(check.highestSecretary ? { secretaryLevel: check.highestSecretary } : {}),
   };
 }
 

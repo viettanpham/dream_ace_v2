@@ -441,6 +441,13 @@ import {
   sanitizePilotAdmiralsState,
 } from './admirals';
 import {
+  cloneSecretariesConfig,
+  DEFAULT_SECRETARIES_CONFIG,
+  pruneOrphanSecretaries,
+  sanitizePilotSecretaries,
+  sanitizeSecretariesConfig,
+} from './secretaries';
+import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
   sanitizePilotEnemyManagers,
@@ -1312,6 +1319,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     fleets: cloneFleetsConfig(DEFAULT_FLEETS_CONFIG),
     travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
     admirals: cloneAdmiralsConfig(DEFAULT_ADMIRALS_CONFIG),
+    secretaries: cloneSecretariesConfig(DEFAULT_SECRETARIES_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -2724,6 +2732,7 @@ export function sanitizeAdminConfig(
     fleets: sanitizeFleetsConfig(rawAdmin.fleets),
     travel: sanitizeTravelConfig(rawAdmin.travel),
     admirals: sanitizeAdmiralsConfig(rawAdmin.admirals),
+    secretaries: sanitizeSecretariesConfig(rawAdmin.secretaries),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -3651,6 +3660,16 @@ export function migrateSaveData(
       rawPilot.gearTransfers
     );
     const sanitizedAdmirals = sanitizePilotAdmiralsState(rawPilot.admirals);
+    const sanitizedSecretariesRaw = sanitizePilotSecretaries(
+      rawPilot.secretaries
+    );
+    const sanitizedSecretaries =
+      sanitizedSecretariesRaw !== undefined
+        ? pruneOrphanSecretaries({
+            fleets: sanitizedFleets,
+            secretaries: sanitizedSecretariesRaw,
+          } as PilotAccount).secretaries
+        : undefined;
     const sanitizedCommanderDebt =
       typeof rawPilot.commanderDebt === 'number' &&
       Number.isFinite(rawPilot.commanderDebt) &&
@@ -3890,6 +3909,9 @@ export function migrateSaveData(
         : {}),
       ...(sanitizedAdmirals !== undefined
         ? { admirals: sanitizedAdmirals }
+        : {}),
+      ...(sanitizedSecretaries !== undefined
+        ? { secretaries: sanitizedSecretaries }
         : {}),
       ...(sanitizedLastBattleSectorId !== undefined
         ? { lastBattleSectorId: sanitizedLastBattleSectorId }

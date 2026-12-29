@@ -34,6 +34,12 @@ import {
   type FleetTravelMods,
   type TravelUnitLike,
 } from './travel';
+import {
+  getHighestActiveSecretaryForFleet,
+  getHighestActiveSecretaryForFleets,
+  getLeaderSecretaryPriority,
+  pruneOrphanSecretaries,
+} from './secretaries';
 
 export const ADMIRALS_MAX_NUM = 999_999_999;
 
@@ -595,6 +601,7 @@ export function computeBattleAdmiralPlan(params: {
   pilot: Pick<PilotAccount, 'baseStates' | 'fleets' | 'admirals'> & {
     worldClock?: PilotAccount['worldClock'];
     taskForces?: PilotAccount['taskForces'];
+    secretaries?: PilotAccount['secretaries'];
   };
   sectorId: string;
   battleKind: BattleKind;
@@ -681,6 +688,7 @@ export function computeBattleAdmiralPlan(params: {
       {
         leaders: Array<{ adm: ResolvedAdmiral; pct: number }>;
         leaderIds: Set<string>;
+        buffEffectPct: number;
       }
     >();
     if (faction === 'ally' && Array.isArray(params.pilot.taskForces) && params.pilot.taskForces.length > 0) {
@@ -695,29 +703,66 @@ export function computeBattleAdmiralPlan(params: {
         const memberCandidates: Array<{
           adm: ResolvedAdmiral;
           isDetachment: boolean;
+          seatRank: FleetRank;
+          secPrio: number;
+          isExtraSecretarySeat?: boolean;
         }> = [];
         const seenCand = new Set<string>();
-        for (const mf of tfFleets) {
-          if (!mf.admiralId || seenCand.has(mf.admiralId)) continue;
-          if (isLeaderInTransitLocal(mf, mf.admiralId, currentDay)) continue;
-          const resolved = resolveAdmiralById(params.pilot, mf.admiralId, cfg);
-          if (!resolved) continue;
+        const pushCandidate = (
+          mf: Fleet,
+          admId: string | null | undefined,
+          seatRank: FleetRank,
+          isExtraSecretarySeat = false
+        ) => {
+          if (!admId || seenCand.has(admId)) return;
+          if (isLeaderInTransitLocal(mf, admId, currentDay)) return;
+          const resolved = resolveAdmiralById(params.pilot, admId, cfg);
+          if (!resolved) return;
+          const secPrio = getLeaderSecretaryPriority(
+            params.pilot,
+            resolved.id,
+            params.adminConfig
+          );
+          if (isExtraSecretarySeat && secPrio <= 0) return;
           seenCand.add(resolved.id);
           memberCandidates.push({
             adm: resolved,
             isDetachment: Boolean(mf.detachedFrom),
+            seatRank,
+            secPrio,
+            isExtraSecretarySeat,
           });
+        };
+        for (const mf of tfFleets) {
+          const capSeatRank: FleetRank = mf.detachedFrom
+            ? mf.detachedFrom.leaderRank === 'vice'
+              ? 'vice'
+              : 'officer'
+            : 'captain';
+          pushCandidate(mf, mf.admiralId, capSeatRank, false);
+          for (const vId of mf.command?.vices ?? []) {
+            pushCandidate(mf, vId, 'vice', true);
+          }
+          for (const oId of mf.command?.officers ?? []) {
+            pushCandidate(mf, oId, 'officer', true);
+          }
         }
         if (memberCandidates.length === 0) continue;
 
-        // Effective leader: tf.leaderId if present among participating member captains/part leaders;
-        // otherwise promote the next best member captain/part leader.
+        // Effective leader: tf.leaderId (player's manual choice) wins if present among participating members;
+        // otherwise A6 priority: secretary (higher level first) > captain > vice > officer > tier > scale.
         let effectiveLeaderId: string | null =
           tf.leaderId && memberCandidates.some((c) => c.adm.id === tf.leaderId)
             ? tf.leaderId
             : null;
         if (!effectiveLeaderId) {
+          const seatScore = (r: FleetRank) =>
+            r === 'captain' ? 3 : r === 'vice' ? 2 : 1;
           const sorted = [...memberCandidates].sort((a, b) => {
+            if (b.secPrio !== a.secPrio) return b.secPrio - a.secPrio;
+            const bSeat = seatScore(b.seatRank);
+            const aSeat = seatScore(a.seatRank);
+            if (bSeat !== aSeat) return bSeat - aSeat;
             const aLeg = a.adm.tier === 'legendary' ? 1 : 0;
             const bLeg = b.adm.tier === 'legendary' ? 1 : 0;
             if (bLeg !== aLeg) return bLeg - aLeg;
@@ -733,6 +778,9 @@ export function computeBattleAdmiralPlan(params: {
         const tfLeaders: Array<{ adm: ResolvedAdmiral; pct: number }> = [];
         const tfLeaderIds = new Set<string>();
         for (const cand of memberCandidates) {
+          if (cand.isExtraSecretarySeat && cand.adm.id !== effectiveLeaderId) {
+            continue;
+          }
           const pct =
             cand.adm.id === effectiveLeaderId
               ? ranksCfg.captainPct
@@ -740,9 +788,16 @@ export function computeBattleAdmiralPlan(params: {
           tfLeaders.push({ adm: cand.adm, pct });
           tfLeaderIds.add(cand.adm.id);
         }
+        const tfHighestSec = getHighestActiveSecretaryForFleets(
+          params.pilot,
+          tfFleets,
+          params.adminConfig,
+          currentDay
+        );
         activeTfLeadersByTfId.set(tf.id, {
           leaders: tfLeaders,
           leaderIds: tfLeaderIds,
+          buffEffectPct: tfHighestSec?.levelDef.buffEffectPct ?? 0,
         });
       }
     }
@@ -823,6 +878,19 @@ export function computeBattleAdmiralPlan(params: {
       const ownFleetEffects: ActiveBattleAdmiralEffect[] = [];
       const bestLevelPlusByClass = new Map<string, number>();
 
+      // SEC-ALL A2/A3/A4: Highest active 'with_fleet' secretary raises officer buff strength
+      const secBuffEffectPct = tfEntry
+        ? tfEntry.buffEffectPct
+        : faction === 'ally'
+          ? getHighestActiveSecretaryForFleet(
+              params.pilot,
+              fleet,
+              params.adminConfig,
+              currentDay
+            )?.levelDef.buffEffectPct ?? 0
+          : 0;
+      const secBuffMult = secBuffEffectPct > 0 ? 1 + secBuffEffectPct / 100 : 1;
+
       for (const { adm, pct } of activeLeaders) {
         const rankMult = pct / 100;
         if (rankMult <= 0) continue;
@@ -831,8 +899,12 @@ export function computeBattleAdmiralPlan(params: {
           if (!doesBattleContextMatchWhen(eff.when, ctx)) continue;
 
           let val = getScaledEffectValue(eff, adm);
-          if (rankMult !== 1) {
-            val = Number((val * rankMult).toFixed(4));
+          const totalMult =
+            eff.key === 'gearLevelGrowthMonths' || eff.key === 'hideMoveBelowIntel'
+              ? rankMult
+              : rankMult * secBuffMult;
+          if (totalMult !== 1) {
+            val = Number((val * totalMult).toFixed(4));
           }
           let stacksApplied: number | undefined;
           if (eff.stack) {
@@ -1739,7 +1811,7 @@ export function assignAdmiral(
     ok: true,
     admiralId,
     displayName: formatAdmiralDisplayName(resolved, 'vi'),
-    pilot: {
+    pilot: pruneOrphanSecretaries({
       ...pilot,
       fleets: {
         ...pilot.fleets,
@@ -1747,7 +1819,7 @@ export function assignAdmiral(
         enemy: nextEnemy,
       },
       admirals: admState,
-    },
+    }),
   };
 }
 
@@ -1886,7 +1958,7 @@ export function assignFleetLeader(
   return {
     ok: true,
     admiralId,
-    pilot: {
+    pilot: pruneOrphanSecretaries({
       ...pilot,
       fleets: {
         ...pilot.fleets,
@@ -1894,7 +1966,7 @@ export function assignFleetLeader(
         enemy: nextEnemy,
       },
       admirals: admState,
-    },
+    }),
   };
 }
 
@@ -1926,14 +1998,14 @@ export function unassignAdmiral(
   return {
     ok: true,
     admiralId: prevAdmId,
-    pilot: {
+    pilot: pruneOrphanSecretaries({
       ...pilot,
       fleets: {
         ...pilot.fleets,
         [faction]: nextList,
       },
       admirals: admState,
-    },
+    }),
   };
 }
 

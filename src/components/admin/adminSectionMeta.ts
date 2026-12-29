@@ -1,5 +1,6 @@
 import {
   Archive,
+  Award,
   BadgeInfo,
   BatteryCharging,
   BellRing,
@@ -1216,6 +1217,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'nation',
     titleKey: 'civilForce.admin.sectionTitle',
     descKey: 'civilForce.admin.sectionDesc',
+  },
+  'nation-secretaries': {
+    icon: Award,
+    group: 'nation-inbox',
+    tab: 'nation',
+    titleKey: 'sec.admin.sectionTitle',
+    descKey: 'sec.admin.sectionDesc',
   },
 
   // nation / nation-policies

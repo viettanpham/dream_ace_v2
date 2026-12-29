@@ -280,10 +280,10 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
     ).toContain('Trận có thể đánh');
     expect(
       document.body.querySelector('[data-testid="map-option-row-defend"]')?.textContent
-    ).toContain('Phòng thủ 4v4');
+    ).toContain('Phòng thủ (Ta 4 · Địch 4)');
     expect(
       document.body.querySelector('[data-testid="map-option-row-patrol"]')?.textContent
-    ).toContain('Tuần tra 4v4');
+    ).toContain('Tuần tra (Ta 4 · Địch 4)');
     expect(document.body.querySelector('[data-testid="map-option-row-assault"]')).toBeNull();
 
     // Clicking [Xuất kích] on the Patrol row starts a patrol battle!
@@ -327,7 +327,7 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
 
     expect(
       document.body.querySelector('[data-testid="map-option-row-assault"]')?.textContent
-    ).toContain('Tấn công 6v6');
+    ).toContain('Tấn công (Ta 6 · Địch 6)');
     expect(document.body.querySelector('[data-testid="map-option-row-defend"]')).toBeNull();
     expect(document.body.querySelector('[data-testid="map-option-row-patrol"]')).toBeNull();
 

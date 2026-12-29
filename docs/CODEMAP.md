@@ -2743,3 +2743,24 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/components/__tests__/life9.test.tsx` — UI-PHONE-MAP updated tests 1–2 to open base dialog, expand Căn cứ section, and query portal `document.body`.
 - `src/components/__tests__/mapFrontlineF2.test.tsx` — UI-PHONE-MAP updated tests 4–5 to open base dialog and query portal `document.body`.
 
+
+- `src/engine/secretaries.ts` — SEC-ALL NEW secretary engine: 3 default levels (L3/L2/L1), appoint/posting/dismiss, highest-active resolution, hour-based travel calculation, unit `statPct` multiplier, orphan cleanup.
+- `src/types/game.ts` — SEC-ALL added optional secretary types/config/assignments, fleet optional travel-hour fields, and `CombatUnit` optional officer/secretary tags.
+- `src/engine/migration.ts` — SEC-ALL wired optional `secretaries` config & pilot sanitization (with orphan pruning); `CURRENT_SAVE_VERSION` stays 16.
+- `src/engine/fleets.ts` — SEC-ALL applied hour-based secretary travel in `orderMove`, fractional `etaWorldDay` arrival in `tickFleetsForDayWithEvents`, and orphan secretary cleanup.
+- `src/engine/admirals.ts` — SEC-ALL boosted fleet/TF officer buffs by highest active `'with_fleet'` secretary `buffEffectPct`, applied A6 leader priority, and pruned orphan secretaries on seat changes.
+- `src/engine/detachments.ts` — SEC-ALL forwarded optional `secretaryOverride` in `createDetachment` to `orderMove`.
+- `src/engine/taskForces.ts` — SEC-ALL applied A6 leader priority and TF single-highest secretary travel hours/savings across preview and dispatch.
+- `src/engine/combatInit.ts` — SEC-ALL mapped fleet GEAR index `i` to present seated officer `i`, spawned `'with_commander'` secretary GEAR beside `isPlayer`, and applied `statPct` only to her own GEAR.
+- `src/components/admin/SecretariesAdminBlock.tsx` — SEC-ALL NEW Admin editor for `secretaries` (`switchOn`, 3 editable level rows, live 48h trip example, reset).
+- `src/components/admin/adminSectionMeta.ts` — SEC-ALL registered `nation-secretaries` in Admin search metadata.
+- `src/components/AdminPanel.tsx` — SEC-ALL mounted `SecretariesAdminBlock` under `nation-secretaries`.
+- `src/components/command/CommandCmdrOfficerDialog.tsx` — SEC-ALL added "Chức kiêm" secretary section (appoint/level picker w/ effects & `x/max`, 3 postings, dismiss, refusal reasons).
+- `src/components/command/CommandCmdrFleetDetail.tsx` — SEC-ALL added fleet secretary summary line, icon+text badge on officer rows, and hour-based moving ETA.
+- `src/components/command/CommandCmdrTab.tsx` — SEC-ALL added "Thư ký" overview block (per-level `used/max`, list w/ fleet/posting/`[Xem]`) and hour-based moving ETA.
+- `src/components/command/CommandCmdrDispatch.tsx` — SEC-ALL displayed secretary-reduced travel hours & saved hours in step 1 fleet list and step 2 arrival summary.
+- `src/i18n/vi.ts` — SEC-ALL added Vietnamese strings (`sec.*`) for secretary UI, travel hours, errors, and Admin.
+- `src/i18n/en.ts` — SEC-ALL added matching English strings (`sec.*`) for secretary UI, travel hours, errors, and Admin.
+- `src/engine/__tests__/secretariesA.test.ts` — SEC-ALL PART A 6 engine tests (48/24/10h travel, highest-only, `statPct` own GEAR only, `buffEffectPct`, `at_hq`/`with_commander`, leader priority & cleanup).
+- `src/components/__tests__/secretariesUi.test.tsx` — SEC-ALL PART B 4 UI tests (appoint from dialog, max refusal reason, `CommandCmdrTab` Secretaries block + `[Xem]`, dispatch travel hours).
+- `src/components/__tests__/mapFrontlineF2.test.tsx` — SEC-ALL ITEM 0 updated tests 4–5 to match current `(Ta N · Địch M)` frontline garrison label.

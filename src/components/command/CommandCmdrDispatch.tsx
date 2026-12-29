@@ -1198,12 +1198,21 @@ export function CommandCmdrDispatch({
                             <span aria-hidden="true" className="text-slate-600">
                               ·
                             </span>
-                            <span className="font-mono-nums">
-                              {arriveDays !== null
-                                ? t('cmdr.tf.ui.arriveInDays', {
-                                    days: arriveDays,
+                            <span
+                              data-testid={`cmdr-tf-eta-${fleet.id}`}
+                              className="font-mono-nums"
+                            >
+                              {typeof mp?.travelHours === 'number' &&
+                              (mp?.savedHours ?? 0) > 0
+                                ? t('sec.travel.arriveHoursSaved', {
+                                    hours: mp.travelHours,
+                                    saved: mp.savedHours ?? 0,
                                   })
-                                : t('cmdr.tf.ui.arriveUnknown')}
+                                : arriveDays !== null
+                                  ? t('cmdr.tf.ui.arriveInDays', {
+                                      days: arriveDays,
+                                    })
+                                  : t('cmdr.tf.ui.arriveUnknown')}
                             </span>
                             {hasDeadlineEval && (
                               <span
@@ -1412,12 +1421,18 @@ export function CommandCmdrDispatch({
               data-testid="cmdr-tf-group-arrive"
               className="font-mono-nums font-semibold text-sky-200"
             >
-              {selectedPreview?.groupArriveDays !== null &&
-              selectedPreview?.groupArriveDays !== undefined
-                ? t('cmdr.tf.ui.groupArrive', {
-                    days: selectedPreview.groupArriveDays,
+              {typeof selectedPreview?.groupArriveHours === 'number' &&
+              (selectedPreview?.groupSavedHours ?? 0) > 0
+                ? t('sec.travel.groupArriveHoursSaved', {
+                    hours: selectedPreview.groupArriveHours,
+                    saved: selectedPreview.groupSavedHours ?? 0,
                   })
-                : t('cmdr.tf.ui.groupArriveUnknown')}
+                : selectedPreview?.groupArriveDays !== null &&
+                    selectedPreview?.groupArriveDays !== undefined
+                  ? t('cmdr.tf.ui.groupArrive', {
+                      days: selectedPreview.groupArriveDays,
+                    })
+                  : t('cmdr.tf.ui.groupArriveUnknown')}
             </p>
             <ul className="space-y-1.5 min-w-0">
               {selectedMembers.map((m) => {
@@ -1449,12 +1464,19 @@ export function CommandCmdrDispatch({
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 font-mono-nums text-slate-300 shrink-0">
-                      <span>
-                        {mp?.arriveDays !== null && mp?.arriveDays !== undefined
-                          ? t('cmdr.tf.ui.arriveInDays', {
-                              days: mp.arriveDays,
+                      <span data-testid={`cmdr-tf-member-eta-${m.fleetId}`}>
+                        {typeof mp?.travelHours === 'number' &&
+                        (mp?.savedHours ?? 0) > 0
+                          ? t('sec.travel.arriveHoursSaved', {
+                              hours: mp.travelHours,
+                              saved: mp.savedHours ?? 0,
                             })
-                          : t('cmdr.tf.ui.arriveUnknown')}
+                          : mp?.arriveDays !== null &&
+                              mp?.arriveDays !== undefined
+                            ? t('cmdr.tf.ui.arriveInDays', {
+                                days: mp.arriveDays,
+                              })
+                            : t('cmdr.tf.ui.arriveUnknown')}
                       </span>
                       {earlyWait > 0 && (
                         <span className="text-amber-200">
