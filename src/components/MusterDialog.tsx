@@ -8,7 +8,7 @@ import {
   getMusterView,
   type MusterViewRow,
 } from '../engine/forceCommit';
-import { useI18n } from '../i18n';
+import { getSectorName, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { useGameStore } from '../store/useGameStore';
 import type { MusterOrder, MusterRow } from '../types/game';
@@ -76,8 +76,17 @@ export function MusterDialog({
 
   if (!open || !targetSectorId || !view || !view.ok) return null;
 
+  const safeSectorName = (sid: string): string => {
+    try {
+      const loc = getSectorName(lang, sid);
+      if (loc && loc !== sid) return loc;
+    } catch {
+      // fall through
+    }
+    return getMapNodeById(sid)?.name ?? sid;
+  };
   const targetNode = getMapNodeById(targetSectorId);
-  const targetName = targetNode?.name ?? targetSectorId;
+  const targetName = safeSectorName(targetSectorId);
   const targetBaseState = pilot.baseStates?.[targetSectorId];
   const baseTier = targetBaseState?.life?.tier ?? 1;
   const targetTypeLabel = targetNode
@@ -207,7 +216,7 @@ export function MusterDialog({
       bySector.set(r.sectorId, list);
       baseGroups.push({
         sectorId: r.sectorId,
-        name: getMapNodeById(r.sectorId)?.name ?? r.sectorId,
+        name: safeSectorName(r.sectorId),
         rows: list,
       });
     }

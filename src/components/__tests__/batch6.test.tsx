@@ -259,7 +259,7 @@ describe('TASK BATCH-6 — Starter Support UI, Sidebar, Banner Config', () => {
     const toast1 = container!.querySelector<HTMLElement>('[data-testid="event-toast"]')!;
     expect(toast1).not.toBeNull();
     expect(toast1.textContent).toContain('Sự kiện 1');
-    expect(toast1.className).toContain('top-[60px]');
+    expect(toast1.className).toContain('bottom-[calc(4.75rem+env(safe-area-inset-bottom))]');
     expect(toast1.className).toContain('left-1/2');
     expect(toast1.style.backgroundColor).toBe('rgba(15, 23, 42, 0.8)');
 

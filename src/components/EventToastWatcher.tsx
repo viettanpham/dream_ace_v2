@@ -39,6 +39,7 @@ export function EventToastWatcher() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [queue, setQueue] = useState<EventToastItem[]>([]);
   const [visibleToast, setVisibleToast] = useState<EventToastItem | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(dismissSec);
 
   const prevActiveIdsRef = useRef<Set<string> | null>(null);
@@ -155,6 +156,7 @@ export function EventToastWatcher() {
     if (isBattleActive || visibleToast || queue.length === 0) return;
     const [next, ...rest] = queue;
     setVisibleToast(next);
+    setExpanded(false);
     setQueue(rest);
   }, [isBattleActive, visibleToast, queue]);
 
@@ -193,12 +195,18 @@ export function EventToastWatcher() {
     <div
       role="status"
       data-testid="event-toast"
+      data-expanded={expanded ? 'true' : 'false'}
       style={{
         backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
       }}
-      className="fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5 text-center"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2 text-xs text-amber-200 shadow-lg flex items-center gap-2.5 text-left"
     >
-      <span className="min-w-0 flex-1 break-words">
+      <span
+        onClick={() => setExpanded((prev) => !prev)}
+        className={`min-w-0 flex-1 break-words leading-snug cursor-pointer md:cursor-default ${
+          expanded ? '' : 'line-clamp-2 md:line-clamp-none'
+        }`}
+      >
         {message}
         {dismissSec > 0 && remainingSec > 0 && (
           <span
@@ -213,7 +221,7 @@ export function EventToastWatcher() {
         type="button"
         onClick={() => setVisibleToast(null)}
         aria-label="Close"
-        className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer shrink-0"
+        className="text-slate-400 hover:text-slate-100 min-w-[32px] min-h-[32px] md:min-w-0 md:min-h-0 px-1 inline-flex items-center justify-center cursor-pointer shrink-0"
       >
         ×
       </button>

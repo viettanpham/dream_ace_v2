@@ -8,6 +8,7 @@ import {
   Clock,
   Coins,
   Filter,
+  Info,
   KeyRound,
   Lock,
   Package,
@@ -229,6 +230,7 @@ export function ShopScreen() {
     text: string;
     isError: boolean;
   } | null>(null);
+  const [headerInfoOpen, setHeaderInfoOpen] = useState(false);
 
   const premiumStockView = useMemo(
     () => getPremiumStockView(pilot, adminConfig),
@@ -548,19 +550,38 @@ export function ShopScreen() {
     <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="mx-auto max-w-[1400px] p-3 sm:p-5 space-y-3.5 sm:space-y-4">
         {/* Header Bar */}
-        <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="space-y-1.5">
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">
+        <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
                 {t('shop.title')}
               </h1>
-              <p className="text-sm md:text-xs text-slate-400">
+              <button
+                type="button"
+                data-testid="shop-header-info-btn"
+                aria-expanded={headerInfoOpen}
+                aria-label={t('shop.title')}
+                onClick={() => setHeaderInfoOpen((v) => !v)}
+                className={`min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                  headerInfoOpen
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
+                }`}
+              >
+                <Info className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              </button>
+            </div>
+            {headerInfoOpen && (
+              <p
+                data-testid="shop-header-info-text"
+                className="text-xs text-slate-300 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 leading-snug"
+              >
                 {t('shop.subtitle', {
                   refreshCost: refreshCostCredits,
                   ratio: Math.round(SHOP_CONFIG.sellPriceRatio * 100),
                 })}
               </p>
-            </div>
+            )}
 
             {/* Restock Countdown, Shipyard Bonus & Cargo Status Tags */}
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">

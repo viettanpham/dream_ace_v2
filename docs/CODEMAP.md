@@ -2764,3 +2764,18 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/engine/__tests__/secretariesA.test.ts` — SEC-ALL PART A 6 engine tests (48/24/10h travel, highest-only, `statPct` own GEAR only, `buffEffectPct`, `at_hq`/`with_commander`, leader priority & cleanup).
 - `src/components/__tests__/secretariesUi.test.tsx` — SEC-ALL PART B 4 UI tests (appoint from dialog, max refusal reason, `CommandCmdrTab` Secretaries block + `[Xem]`, dispatch travel hours).
 - `src/components/__tests__/mapFrontlineF2.test.tsx` — SEC-ALL ITEM 0 updated tests 4–5 to match current `(Ta N · Địch M)` frontline garrison label.
+- `src/components/BattleScreen.tsx` — UI-FRAME-1 ITEM 1 fitted md+ battle layout inside viewport height (`overflow-hidden`, `min-h-0` on `battle-main-field` and `battle-desktop-docked-log`) so action row stays visible.
+- `src/components/MapView.tsx` — UI-FRAME-1 ITEM 2a/7 removed legend auto-open on first visit, added `computeFitVisibleBasesView` auto-center/zoom, compact single-row desktop toolbar, merged alert line + `+N` expand toggle, taller map viewport, and non-sticky phone action bar below map.
+- `src/components/EventToastWatcher.tsx` — UI-FRAME-1 ITEM 2b moved event toast to bottom above phone tab bar with 2-line clamp on phone and tap-to-expand.
+- `src/components/CaptureBannerWatcher.tsx` — UI-FRAME-1 ITEM 2b/3 moved capture banner to bottom above phone tab bar with tap-to-expand and localized catalog base names on `fleet_event` `start`.
+- `src/App.tsx` — UI-FRAME-1 ITEM 2b moved `battle-launch-toast` to bottom above phone tab bar with 2-line clamp on phone.
+- `src/components/MusterDialog.tsx` — UI-FRAME-1 ITEM 3 localized title and group header base names with `getSectorName`.
+- `src/utils/worldNewsFormat.ts` — UI-FRAME-1 ITEM 3 exported `localizeCatalogBaseNames` and applied it to `fleet_event` `start` `customBanner`.
+- `src/i18n/vi.ts` — UI-FRAME-1 ITEM 3/5 replaced `R{rank}` with `bậc {rank}` in `worldNews.nationBuff_*` and added `sidebar.commandShort`, `sidebar.more`, `sidebar.moreTitle`.
+- `src/i18n/en.ts` — UI-FRAME-1 ITEM 3/5 replaced `R{rank}` with `rank {rank}` in `worldNews.nationBuff_*` and added `sidebar.commandShort`, `sidebar.more`, `sidebar.moreTitle`.
+- `src/components/TopHud.tsx` — UI-FRAME-1 ITEM 4 locked phone outside-battle bar to 2 rows with compact clock (`title` holds full date) and made 768–1023px commander name/class/level readable by hiding EXP below `lg`.
+- `src/components/SidebarNav.tsx` — UI-FRAME-1 ITEM 5 replaced phone nav with 5 neutral tabs (`GEAR`, `Bản đồ`, `Hạm đội`, `Chỉ huy`, `Thêm` -> BottomSheet) preserving badges and battle lock.
+- `src/components/ShopScreen.tsx` — UI-FRAME-1 ITEM 6 one-line header with `(i)` toggle and `lg:flex-row` wrapping at 768–1023px.
+- `src/components/GarageView.tsx` — UI-FRAME-1 ITEM 6 one-line header with `(i)` toggle; removed repeated Credits block and `garage-active-gear-bar`.
+- `src/components/SkillView.tsx` — UI-FRAME-1 ITEM 6 one-line header with compact class/level badge and `(i)` toggle; fixed header flex closing `</div>`.
+- `src/components/__tests__/uiFrame1.test.tsx` — UI-FRAME-1 NEW tests covering ITEMs 2a, 3, 5, and 6.

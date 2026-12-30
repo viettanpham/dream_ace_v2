@@ -303,17 +303,24 @@ describe('TASK MAP-FORCES-1', () => {
       root!.render(createElement(MapView));
     });
 
-    // Legend opens automatically on first visit and persists legendSeen=true
+    // UI-FRAME-1 ITEM 2a: legend never opens automatically; opens only from (i) button
+    expect(
+      document.body.querySelector('[data-testid="map-forces-legend"]')
+    ).toBeNull();
+
+    const legendBtn = container!.querySelector(
+      '[data-testid="map-forces-legend-btn"]'
+    ) as HTMLButtonElement;
+    expect(legendBtn).not.toBeNull();
+    act(() => {
+      legendBtn.click();
+    });
     const legendModal = document.body.querySelector(
       '[data-testid="map-forces-legend"]'
     );
     expect(legendModal).not.toBeNull();
-    const prefsStored = JSON.parse(
-      window.localStorage.getItem(MAP_FORCES_PREFS_STORAGE_KEY) || '{}'
-    );
-    expect(prefsStored.legendSeen).toBe(true);
 
-    // Close legend and re-mount: should NOT auto-open again
+    // Close legend and re-mount: stays closed
     const closeBtn = document.body.querySelector(
       '[data-testid="map-forces-legend-close"]'
     ) as HTMLButtonElement;

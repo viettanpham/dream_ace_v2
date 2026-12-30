@@ -57,6 +57,9 @@ export const EN_TRANSLATIONS = {
   'sidebar.map': 'Map',
   'sidebar.command': 'Command',
   'sidebar.library': 'Library',
+  'sidebar.commandShort': 'Command',
+  'sidebar.more': 'More',
+  'sidebar.moreTitle': 'More sections',
 
   // Title / Pilot Creation
   'title.savedPilot': 'Saved Pilot:',
@@ -8356,7 +8359,7 @@ export const EN_TRANSLATIONS = {
   'nationBuffs.kindPolicy': 'Policy',
   'nationBuffs.kindBuff': 'Buff',
   'prestage.nationBuffsLabel': 'National buffs:',
-  'worldNews.nationBuff_on': '[{nation}] {buff} active (R{rank})',
+  'worldNews.nationBuff_on': '[{nation}] {buff} active (rank {rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} ended',
   'worldNews.guardian_killed': 'Guardian of {nation} was destroyed at {capital}',
   'worldNews.fleet_enemy_reinforce': '{nation} reinforced {sector}',
@@ -8387,7 +8390,7 @@ export const EN_TRANSLATIONS = {
     'Cruise missile from {sector} struck {other} (Shield -{shieldDmg}, HP -{hpDmg})',
   'worldNews.cruise_missile_intercepted':
     'Cruise missile from {sector} toward {other} was intercepted by air defense',
-  'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
+  'worldNews.nationBuff_change': '[{nation}] {buff} rank {from} → rank {to}',
   'admin.campaignSection.nationBuffs.title': 'National Buffs (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
     'Capital Guard, National Support, Momentum, Vengeance (commander), and global cost/time floor.',

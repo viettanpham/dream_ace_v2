@@ -888,8 +888,8 @@ export function TopHud() {
             </button>
           </div>
 
-          {/* Row 2: CR | WP | date/clock (full text) | event chip | nation buff chip (wraps, never clips) */}
-          <div className="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 pt-1.5 border-t border-slate-800/70 min-w-0">
+          {/* Row 2: CR | WP | clock | event chip | nation buff chip (strictly single row at 360-430px) */}
+          <div className="relative flex flex-nowrap items-center gap-1 pt-1 border-t border-slate-800/70 min-w-0 overflow-hidden">
             <button
               ref={creditsTriggerRef}
               type="button"
@@ -906,7 +906,7 @@ export function TopHud() {
                 setCreditsHoverOpen(false);
                 setCreditsClickOpen((v) => !v);
               }}
-              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+              className="min-h-[44px] px-1 inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
             >
               <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="font-mono-nums text-[12px] font-semibold text-amber-300">
@@ -930,7 +930,7 @@ export function TopHud() {
                 setCreditsHoverOpen(false);
                 setWpClickOpen((v) => !v);
               }}
-              className="min-h-[44px] px-1.5 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-400 rounded"
+              className="min-h-[44px] px-1 inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-purple-400 rounded"
             >
               <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span className="font-mono-nums text-[12px] font-semibold text-purple-300">
@@ -951,13 +951,13 @@ export function TopHud() {
                       seconds: worldTime.monthSeconds,
                     })}`
               }
-              className="min-h-[32px] px-2 py-1 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center max-w-full break-words leading-snug"
+              className="min-h-[30px] px-1.5 py-0.5 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center justify-center flex-1 min-w-0"
             >
-              {fullClockText}
+              <span className="truncate">{compactClock}</span>
             </span>
 
             {totalActiveEventCount > 0 && (
-              <div ref={eventPopoverRef} className="relative">
+              <div ref={eventPopoverRef} className="relative shrink-0">
                 <button
                   type="button"
                   data-testid="tophud-event-chip"
@@ -970,7 +970,7 @@ export function TopHud() {
                   aria-label={t('eventUi.chipText', {
                     count: totalActiveEventCount,
                   })}
-                  className="min-h-[44px] px-2.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="font-mono-nums font-bold">
@@ -981,7 +981,7 @@ export function TopHud() {
             )}
 
             {nationBuffView.totalCount > 0 && (
-              <div ref={nationBuffPopoverRef} className="relative">
+              <div ref={nationBuffPopoverRef} className="relative shrink-0">
                 <button
                   type="button"
                   data-testid="tophud-nation-buffs-chip"
@@ -996,7 +996,7 @@ export function TopHud() {
                   title={t('tophud.nationBuffsChip', {
                     count: nationBuffView.totalCount,
                   })}
-                  className="min-h-[44px] px-2.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="min-h-[44px] min-w-[44px] px-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-[12px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Shield className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                   <span className="font-mono-nums font-bold">
@@ -1097,18 +1097,18 @@ export function TopHud() {
             </div>
 
             {/* Desktop/Tablet Pilot + Gear Class Lv + EXP bar w/ numbers (md+) */}
-            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0 overflow-hidden">
-              <span className="font-semibold text-[13px] text-slate-100 truncate max-w-[110px] min-w-0">
+            <div className="hidden md:flex items-center gap-2 whitespace-nowrap min-w-0 shrink-0">
+              <span className="font-semibold text-[13px] text-slate-100 whitespace-nowrap shrink-0">
                 {pilotDisplayName}
               </span>
-              <span className="font-mono-nums text-[13px] font-semibold text-amber-400 truncate min-w-0">
+              <span className="font-mono-nums text-[13px] font-semibold text-amber-400 whitespace-nowrap shrink-0">
                 {getClassName(lang, activeGear.classId)} {t('common.levelShort')}
                 {activeGear.level}
               </span>
               {screen !== 'BATTLE' && (
                 <div
                   title={expText}
-                  className="hidden md:flex items-center gap-2 shrink-0"
+                  className="hidden lg:flex items-center gap-2 shrink-0"
                 >
                   <div className="w-24 xl:w-28" title={expText}>
                     <StatBar
@@ -1287,10 +1287,10 @@ export function TopHud() {
                   className="h-8 md:h-9 px-2 sm:px-2.5 rounded-lg md:rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="sm:hidden font-mono-nums font-bold">
+                  <span className="xl:hidden font-mono-nums font-bold">
                     {totalActiveEventCount}
                   </span>
-                  <span className="hidden sm:inline font-mono-nums">
+                  <span className="hidden xl:inline font-mono-nums">
                     {t('eventUi.chipText', { count: totalActiveEventCount })}
                   </span>
                 </button>

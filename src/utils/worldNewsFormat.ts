@@ -1,4 +1,4 @@
-import { getActiveMap } from '../data/maps';
+import { getActiveMap, getMapNodes } from '../data/maps';
 import { LEGACY_SECURITY_BAND_LABELS } from '../engine/baseLifeConfig';
 import { formatDotNumber } from '../engine/baseProduction';
 import { sanitizeWorldTimeConfig } from '../engine/migration';
@@ -15,6 +15,48 @@ import type {
 } from '../types/game';
 import { getEnemyNationName } from './battleDisplay';
 import { formatWorldDateFull, formatWorldMonthYear } from './worldDateFormat';
+
+export function localizeCatalogBaseNames(
+  text: string,
+  lang: Language,
+  rawBasesText?: string
+): string {
+  if (!text) return text;
+  const nodes = getMapNodes();
+  const byCatalogName = new Map<string, string>();
+  for (const n of nodes) {
+    if (!n.name) continue;
+    let localized = n.name;
+    try {
+      localized = getSectorName(lang, n.id) || n.name;
+    } catch {
+      localized = n.name;
+    }
+    if (localized !== n.name) {
+      byCatalogName.set(n.name, localized);
+    }
+  }
+  if (rawBasesText && rawBasesText.trim().length > 0 && text.includes(rawBasesText)) {
+    const replaced = rawBasesText
+      .split(',')
+      .map((part) => {
+        const trimmed = part.trim();
+        return byCatalogName.get(trimmed) ?? trimmed;
+      })
+      .join(', ');
+    return text.replace(rawBasesText, replaced);
+  }
+  let out = text;
+  const entries = [...byCatalogName.entries()].sort(
+    (a, b) => b[0].length - a[0].length
+  );
+  for (const [eng, loc] of entries) {
+    if (out.includes(eng)) {
+      out = out.split(eng).join(loc);
+    }
+  }
+  return out;
+}
 
 export type WorldNewsTranslateFn = (
   key: TranslationKey,
@@ -1009,7 +1051,11 @@ export function formatWorldNewsParts(
       const fleetName = String(params.fleetName ?? '');
       const eventName = String(params.eventName ?? '');
       if (subtype === 'start' && customBanner) {
-        body = customBanner;
+        body = localizeCatalogBaseNames(
+          customBanner,
+          lang,
+          typeof params.basesText === 'string' ? params.basesText : undefined
+        );
       } else if (subtype === 'killed') {
         body = t('worldNews.fleet_event_killed', {
           leader: leaderName,

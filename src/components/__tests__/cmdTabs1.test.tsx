@@ -179,9 +179,10 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
     const mobileBtns = Array.from(mobileNav.querySelectorAll('button'));
     expect(mobileNav.querySelector('[data-testid="nav-mobile-fleets"]')).not.toBeNull();
     expect(mobileNav.querySelector('[data-testid="nav-mobile-library"]')).toBeNull();
-    expect(mobileNav.firstElementChild?.className).toContain(
-      `grid-cols-${mobileBtns.length}`
-    );
+    expect(mobileNav.querySelector('[data-testid="nav-mobile-more"]')).not.toBeNull();
+    const gridEl = mobileNav.firstElementChild as HTMLElement;
+    expect(mobileBtns.length).toBe(5);
+    expect(gridEl.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(0(px)?, 1fr\)\)$/);
 
     expect(container!.querySelector('[data-testid="nav-desktop-library"]')).not.toBeNull();
     expect(container!.querySelector('[data-testid="nav-desktop-fleets"]')).not.toBeNull();

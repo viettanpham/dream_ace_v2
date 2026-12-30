@@ -179,9 +179,9 @@ function AppShell() {
           style={{
             backgroundColor: getBannerBackground(bannerOpacityPct, '15, 23, 42'),
           }}
-          className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-amber-500/60 px-3.5 py-2.5 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 z-50 w-max max-w-[min(92vw,24rem)] rounded-lg border border-amber-500/60 px-3.5 py-2 text-xs text-amber-200 shadow-lg flex items-center gap-2.5"
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 break-words leading-snug line-clamp-2 md:line-clamp-none">
             {t(battleLaunchToast.reasonKey)}
           </span>
           <button

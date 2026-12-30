@@ -3,6 +3,7 @@ import {
   BookOpen,
   Landmark,
   Map,
+  MoreHorizontal,
   Rocket,
   ShoppingBag,
   Sparkles,
@@ -10,7 +11,7 @@ import {
   Warehouse,
   Wrench,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
 import {
   sanitizeCommanderFleetsConfig,
@@ -20,6 +21,7 @@ import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type { AdminConfig, BaseTab } from '../types/game';
+import { BottomSheet } from './BottomSheet';
 import { handleBrandLogoTap } from './TopHud';
 
 const SIDEBAR_ITEMS: Array<{
@@ -122,11 +124,14 @@ const SIDEBAR_ITEM_COLORS: Record<
   },
 };
 
-const MOBILE_GRID_COLS: Record<number, string> = {
-  6: 'grid grid-cols-6',
-  7: 'grid grid-cols-7',
-  8: 'grid grid-cols-8',
-};
+const PHONE_PRIMARY_IDS: readonly BaseTab[] = ['gear', 'map', 'fleets', 'command'];
+const PHONE_MORE_IDS: readonly BaseTab[] = [
+  'warehouse',
+  'garage',
+  'skill',
+  'shop',
+  'library',
+];
 
 export function isCommandTabVisible(
   adminConfig?: Partial<AdminConfig> | null
@@ -160,6 +165,7 @@ export function SidebarNav() {
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const setScreen = useGameStore((s) => s.setScreen);
   const startBattle = useGameStore((s) => s.startBattle);
+  const [moreOpen, setMoreOpen] = useState(false);
   const showCommand = isCommandTabVisible(adminConfig);
   const showFleets = isFleetsTabVisible(adminConfig);
   const visibleItems = SIDEBAR_ITEMS.filter((item) => {
@@ -170,9 +176,12 @@ export function SidebarNav() {
   const desktopMainItems = visibleItems.filter((item) => item.id !== 'library');
   const libraryItem =
     visibleItems.find((item) => item.id === 'library') ?? null;
-  const mobileItems = visibleItems.filter((item) => item.id !== 'library');
-  const mobileGridClass =
-    MOBILE_GRID_COLS[mobileItems.length] ?? 'grid grid-cols-7';
+  const phonePrimaryItems = PHONE_PRIMARY_IDS.map((id) =>
+    visibleItems.find((it) => it.id === id)
+  ).filter((it): it is (typeof SIDEBAR_ITEMS)[number] => Boolean(it));
+  const phoneMoreItems = PHONE_MORE_IDS.map((id) =>
+    SIDEBAR_ITEMS.find((it) => it.id === id)
+  ).filter((it): it is (typeof SIDEBAR_ITEMS)[number] => Boolean(it));
 
   const openInboxCount = useMemo(() => {
     if (!showCommand) return 0;
@@ -280,15 +289,120 @@ export function SidebarNav() {
         </div>
       </aside>
 
-      {/* Mobile Fixed Bottom Tab Bar (< 768px) */}
+      {/* Mobile Fixed Bottom Tab Bar (< 768px): 5 neutral tabs */}
       <nav
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
       >
-        <div className={mobileGridClass}>
-          {mobileItems.map((item) => {
+        <div
+          style={{
+            gridTemplateColumns: `repeat(${phonePrimaryItems.length + 1}, minmax(0, 1fr))`,
+          }}
+          className="grid"
+        >
+          {phonePrimaryItems.map((item) => {
             const Icon = item.icon;
-            const colors = SIDEBAR_ITEM_COLORS[item.id];
+            const isActive = activeTab === item.id;
+            const label =
+              item.id === 'command'
+                ? t('sidebar.commandShort')
+                : t(item.labelKey);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`nav-mobile-${item.id}`}
+                onClick={() => {
+                  setMoreOpen(false);
+                  setActiveTab(item.id);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative min-w-0 min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-amber-300 bg-amber-500/10'
+                    : 'text-slate-400 hover:text-slate-200 active:bg-slate-800/70'
+                }`}
+              >
+                {isActive && (
+                  <span className="absolute top-0 inset-x-2 h-0.5 bg-amber-400 rounded-b" />
+                )}
+                <div className="relative">
+                  <Icon className="w-5 h-5" />
+                  {item.id === 'command' && openInboxCount > 0 && (
+                    <span
+                      data-testid="nav-mobile-command-badge"
+                      className="absolute -top-1.5 -right-2 px-1 min-w-[16px] h-4 rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold flex items-center justify-center"
+                    >
+                      {openInboxCount}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[12px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
+                    isActive ? 'font-bold' : 'font-medium'
+                  }`}
+                >
+                  {label}
+                </span>
+              </button>
+            );
+          })}
+
+          {(() => {
+            const isMoreActive = PHONE_MORE_IDS.includes(activeTab);
+            const moreHasBadge = unspentPoints > 0;
+            return (
+              <button
+                type="button"
+                data-testid="nav-mobile-more"
+                aria-expanded={moreOpen}
+                aria-haspopup="dialog"
+                onClick={() => setMoreOpen(true)}
+                className={`relative min-w-0 min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
+                  isMoreActive || moreOpen
+                    ? 'text-amber-300 bg-amber-500/10'
+                    : 'text-slate-400 hover:text-slate-200 active:bg-slate-800/70'
+                }`}
+              >
+                {isMoreActive && (
+                  <span className="absolute top-0 inset-x-2 h-0.5 bg-amber-400 rounded-b" />
+                )}
+                <div className="relative">
+                  <MoreHorizontal className="w-5 h-5" />
+                  {moreHasBadge && (
+                    <span
+                      data-testid="nav-mobile-more-badge"
+                      className="absolute -top-1.5 -right-2 px-1 min-w-[16px] h-4 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[10px] font-bold flex items-center justify-center"
+                    >
+                      {unspentPoints}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[12px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
+                    isMoreActive || moreOpen ? 'font-bold' : 'font-medium'
+                  }`}
+                >
+                  {t('sidebar.more')}
+                </span>
+              </button>
+            );
+          })()}
+        </div>
+      </nav>
+
+      {/* Mobile "Thêm" BottomSheet */}
+      <BottomSheet
+        open={moreOpen}
+        title={t('sidebar.moreTitle')}
+        onClose={() => setMoreOpen(false)}
+      >
+        <div
+          data-testid="nav-mobile-more-sheet"
+          className="flex flex-col gap-1.5 pb-safe"
+        >
+          {phoneMoreItems.map((item) => {
+            const Icon = item.icon;
             const isActive = activeTab === item.id;
             const isDisabled = item.id === 'warehouse' && warehouseLocked;
             return (
@@ -298,49 +412,44 @@ export function SidebarNav() {
                 data-testid={`nav-mobile-${item.id}`}
                 disabled={isDisabled}
                 title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
-                onClick={() => setActiveTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative min-w-0 min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                onClick={() => {
+                  if (isDisabled) return;
+                  setActiveTab(item.id);
+                  setMoreOpen(false);
+                }}
+                className={`min-h-[48px] px-3.5 rounded-lg border text-left text-sm transition-colors flex items-center justify-between gap-2 ${
                   isDisabled
-                    ? 'opacity-45 cursor-not-allowed text-slate-500 font-normal'
+                    ? 'opacity-45 cursor-not-allowed border-slate-800 bg-slate-950/60 text-slate-500'
                     : isActive
-                    ? `cursor-pointer ${colors.text} ${colors.bg}`
-                    : `cursor-pointer ${colors.text} active:bg-slate-800/70`
+                    ? 'cursor-pointer border-amber-400/70 bg-amber-500/12 text-amber-200 font-bold'
+                    : 'cursor-pointer border-slate-800 bg-slate-900/70 hover:bg-slate-800 text-slate-200 font-medium'
                 }`}
               >
-                {isActive && !isDisabled && (
-                  <span
-                    className={`absolute top-0 inset-x-1 h-0.5 ${colors.topBar} rounded-b`}
-                  />
-                )}
-                <div className="relative">
-                  <Icon className="w-4 h-4" />
+                <span className="inline-flex items-center gap-3 min-w-0">
+                  <Icon className="w-5 h-5 shrink-0" />
+                  <span className="truncate">{t(item.labelKey)}</span>
+                </span>
+                <span className="inline-flex items-center gap-2 shrink-0">
+                  {isDisabled && (
+                    <span className="text-[11px] text-slate-400">
+                      {t('sidebar.warehouseBaseOnly')}
+                    </span>
+                  )}
                   {item.id === 'garage' && unspentPoints > 0 && (
-                    <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[9px] font-bold flex items-center justify-center">
-                      {unspentPoints}
-                    </span>
-                  )}
-                  {item.id === 'command' && openInboxCount > 0 && (
                     <span
-                      data-testid="nav-mobile-command-badge"
-                      className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-600 text-white font-mono-nums text-[9px] font-bold flex items-center justify-center"
+                      data-testid="nav-mobile-garage-badge"
+                      className="px-1.5 min-w-[20px] h-5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[11px] font-bold inline-flex items-center justify-center"
                     >
-                      {openInboxCount}
+                      +{unspentPoints}
                     </span>
                   )}
-                </div>
-                <span
-                  className={`text-[9px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
-                    isActive && !isDisabled ? 'font-bold' : 'font-normal'
-                  }`}
-                >
-                  {t(item.labelKey)}
                 </span>
               </button>
             );
           })}
         </div>
-      </nav>
+      </BottomSheet>
     </>
   );
 }

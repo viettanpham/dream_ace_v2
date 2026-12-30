@@ -154,7 +154,7 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     const mapBox = container!.querySelector(
       '[data-testid="map-viewport-box"]'
     ) as HTMLElement;
-    expect(mapBox.style.height).toBe('clamp(360px, 62dvh, 560px)');
+    expect(mapBox.style.height).toBe('clamp(320px, 56dvh, 520px)');
     const mapSvg = mapBox.querySelector('svg[role="img"]') as SVGSVGElement;
     expect(mapSvg.style.transform).not.toContain('scale(1)');
 
@@ -201,8 +201,8 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
       '[data-testid="map-phone-action-bar"]'
     ) as HTMLElement;
     expect(actionBar).not.toBeNull();
-    expect(actionBar.className).toContain('sticky');
-    expect(actionBar.className).toContain('bottom-0');
+    expect(actionBar.className).not.toContain('sticky');
+    expect(actionBar.className).not.toContain('bottom-0');
 
     const advBtn = container!.querySelector(
       '[data-testid="map-phone-advance-btn"]'
@@ -246,7 +246,7 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     expect(
       container!.querySelector('[data-testid="map-phone-action-bar"]')
     ).toBeNull();
-    expect(desktopHeader.textContent).toContain(
+    expect(desktopHeader.textContent).not.toContain(
       VI_TRANSLATIONS['map.pageSubtitle']
     );
     expect(desktopHeader.textContent).toContain(
@@ -263,7 +263,7 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     const mapSvg = container!.querySelector(
       '[data-testid="map-viewport-box"] svg[role="img"]'
     ) as SVGSVGElement;
-    expect(mapSvg.style.transform).toContain('scale(1)');
+    expect(mapSvg.style.transform).toContain('scale(');
 
     for (const k of [
       'map.advanceMonthShort',

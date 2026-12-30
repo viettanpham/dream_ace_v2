@@ -89,23 +89,19 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
     const desktopWarehouse = container!.querySelector(
       '[data-testid="nav-desktop-warehouse"]'
     ) as HTMLButtonElement;
-    const mobileWarehouse = container!.querySelector(
-      '[data-testid="nav-mobile-warehouse"]'
-    ) as HTMLButtonElement;
     expect(desktopWarehouse).not.toBeNull();
-    expect(mobileWarehouse).not.toBeNull();
     expect(desktopWarehouse.textContent).toContain('KHO ĐỒ');
     expect(desktopWarehouse.disabled).toBe(false);
 
     const mobileGrid = container!.querySelector(
       'nav[aria-label="Mobile navigation"] > div'
-    );
-    const mobileBtns = Array.from(mobileGrid!.querySelectorAll('button'));
-    expect(mobileGrid?.className).toContain(`grid-cols-${mobileBtns.length}`);
-    expect(mobileBtns.length).toBeGreaterThanOrEqual(6);
+    ) as HTMLElement;
+    const mobileBtns = Array.from(mobileGrid.querySelectorAll('button'));
+    expect(mobileBtns.length).toBe(5);
+    expect(mobileGrid.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(0(px)?, 1fr\)\)$/);
     expect(mobileBtns[0].getAttribute('data-testid')).toBe('nav-mobile-gear');
-    expect(mobileBtns[1].getAttribute('data-testid')).toBe(
-      'nav-mobile-warehouse'
+    expect(mobileBtns[mobileBtns.length - 1].getAttribute('data-testid')).toBe(
+      'nav-mobile-more'
     );
     for (const btn of mobileBtns) {
       expect(btn.className).toContain('min-w-0');
@@ -113,6 +109,18 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
         'whitespace-nowrap'
       );
     }
+
+    // Open More sheet to verify warehouse entry lives inside
+    const moreBtn = container!.querySelector(
+      '[data-testid="nav-mobile-more"]'
+    ) as HTMLButtonElement;
+    act(() => {
+      moreBtn.click();
+    });
+    const mobileWarehouse = document.body.querySelector(
+      '[data-testid="nav-mobile-warehouse"]'
+    ) as HTMLButtonElement;
+    expect(mobileWarehouse).not.toBeNull();
 
     act(() => {
       useGameStore.setState({ language: 'en' });
@@ -132,7 +140,13 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
     const desktopWarehouse = container!.querySelector(
       '[data-testid="nav-desktop-warehouse"]'
     ) as HTMLButtonElement;
-    const mobileWarehouse = container!.querySelector(
+    const moreBtn = container!.querySelector(
+      '[data-testid="nav-mobile-more"]'
+    ) as HTMLButtonElement;
+    act(() => {
+      moreBtn.click();
+    });
+    const mobileWarehouse = document.body.querySelector(
       '[data-testid="nav-mobile-warehouse"]'
     ) as HTMLButtonElement;
 

@@ -109,7 +109,7 @@ describe('TASK BATCH-7 — CHAR-UI-1 (GearChooserBar + slim GarageView)', () => 
     expect(lockedChip.textContent).toContain(`${expectedCost} CR`);
   });
 
-  it('(c) GarageView removes roster section and shows "GEAR đang dùng" bar with button opening GEAR tab', () => {
+  it('(c) GarageView removes roster section and "GEAR đang dùng" redirect card (UI-FRAME-1)', () => {
     act(() => {
       root!.render(createElement(GarageView));
     });
@@ -117,19 +117,8 @@ describe('TASK BATCH-7 — CHAR-UI-1 (GearChooserBar + slim GarageView)', () => 
     expect(container!.textContent).not.toContain('Danh sách Gear (');
     expect(container!.textContent).not.toContain('Chọn Gear');
 
-    const bar = container!.querySelector('[data-testid="garage-active-gear-bar"]');
-    expect(bar).not.toBeNull();
-    expect(bar!.textContent).toContain('GEAR đang dùng:');
-    expect(bar!.textContent).toContain('Đổi GEAR ở menu GEAR');
-
-    const goBtn = container!.querySelector<HTMLButtonElement>(
-      '[data-testid="garage-go-gear-btn"]'
-    )!;
-    expect(goBtn).not.toBeNull();
-    act(() => {
-      goBtn.click();
-    });
-    expect(useGameStore.getState().activeTab).toBe('gear');
+    expect(container!.querySelector('[data-testid="garage-active-gear-bar"]')).toBeNull();
+    expect(container!.querySelector('[data-testid="garage-go-gear-btn"]')).toBeNull();
   });
 
   it('(d) stat detail rows are hidden until "Chi tiết" is toggled and aria-expanded flips', () => {

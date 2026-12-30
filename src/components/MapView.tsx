@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
   type WheelEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -450,6 +451,43 @@ export function computeInitialGeneratedMapView(
   };
 }
 
+export function computeFitVisibleBasesView(
+  positions: ReadonlyArray<{ x: number; y: number }>,
+  boxWidth: number,
+  boxHeight: number,
+  bounds: MapBounds = getActiveMap().bounds
+): { zoom: number; pan: { x: number; y: number } } {
+  const safeW = Math.max(120, boxWidth);
+  const safeH = Math.max(120, boxHeight);
+  const viewW = Math.max(1, bounds.width);
+  const viewH = Math.max(1, bounds.height);
+  const baseScale = Math.min(safeW / viewW, safeH / viewH);
+  if (positions.length === 0) {
+    return { zoom: 1, pan: { x: 0, y: 0 } };
+  }
+  const padX = 90;
+  const padY = 75;
+  const minX = Math.max(0, Math.min(...positions.map((p) => p.x)) - padX);
+  const maxX = Math.min(viewW, Math.max(...positions.map((p) => p.x)) + padX);
+  const minY = Math.max(0, Math.min(...positions.map((p) => p.y)) - padY);
+  const maxY = Math.min(viewH, Math.max(...positions.map((p) => p.y)) + padY);
+  const subW = Math.max(200, maxX - minX);
+  const subH = Math.max(150, maxY - minY);
+  const centerX = (minX + maxX) / 2;
+  const centerY = (minY + maxY) / 2;
+  const fitZoom = Math.min(
+    safeW / (subW * baseScale),
+    safeH / (subH * baseScale)
+  );
+  const zoom = clampMapZoom(Math.max(1, Math.min(3.5, Number(fitZoom.toFixed(2)))), bounds);
+  const rawPanX = -(centerX - viewW / 2) * baseScale * zoom;
+  const rawPanY = -(centerY - viewH / 2) * baseScale * zoom;
+  return {
+    zoom,
+    pan: clampMapPan(rawPanX, rawPanY, zoom, safeW, safeH, bounds),
+  };
+}
+
 function getFallbackMapBoxSize(phone: boolean): {
   width: number;
   height: number;
@@ -651,30 +689,42 @@ export function MapView() {
     .filter((n) => startNeighborIds.has(n.id))
     .map((n) => n.mapPos);
 
+  const initialVisiblePositions = activeMap.nodes
+    .filter((n) => isVisible(pilot, n.id))
+    .map((n) => n.mapPos);
   const initialSelectedSector = getSectorById(selectedSectorId);
   const initialFallbackSize = getFallbackMapBoxSize(isPhone);
-  const initialView = isGeneratedMap
-    ? computeInitialGeneratedMapView(
-        startNode.mapPos,
-        startNeighborPositions,
-        initialFallbackSize.width,
-        initialFallbackSize.height,
-        activeMapBounds
-      )
-    : isPhone
-      ? computeInitialPhoneMapView(
-          initialSelectedSector.mapPos,
+  const initialView =
+    initialVisiblePositions.length > 0
+      ? computeFitVisibleBasesView(
+          initialVisiblePositions,
           initialFallbackSize.width,
           initialFallbackSize.height,
           activeMapBounds
         )
-      : { zoom: 1, pan: { x: 0, y: 0 } };
+      : isGeneratedMap
+        ? computeInitialGeneratedMapView(
+            startNode.mapPos,
+            startNeighborPositions,
+            initialFallbackSize.width,
+            initialFallbackSize.height,
+            activeMapBounds
+          )
+        : isPhone
+          ? computeInitialPhoneMapView(
+              initialSelectedSector.mapPos,
+              initialFallbackSize.width,
+              initialFallbackSize.height,
+              activeMapBounds
+            )
+          : { zoom: 1, pan: { x: 0, y: 0 } };
 
   const [zoom, setZoom] = useState(initialView.zoom);
   const [pan, setPan] = useState(initialView.pan);
   const [mapBoxSize, setMapBoxSize] = useState(initialFallbackSize);
   const [hintFaded, setHintFaded] = useState(false);
   const [mapInfoOpen, setMapInfoOpen] = useState(false);
+  const [alertsExpanded, setAlertsExpanded] = useState(false);
   const [mobileBriefingOpen, setMobileBriefingOpen] = useState(false);
   const [dialogSectionsOpen, setDialogSectionsOpen] = useState<{
     missions: boolean;
@@ -741,13 +791,6 @@ export function MapView() {
   const [forceTooltip, setForceTooltip] = useState<string | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const didLongPressRef = useRef(false);
-
-  useEffect(() => {
-    if (!mapForcesPrefs.legendSeen) {
-      setForcesLegendOpen(true);
-      markLegendSeen();
-    }
-  }, [mapForcesPrefs.legendSeen, markLegendSeen]);
 
   useEffect(() => {
     if (!lastMonthTicks?.lastSummary || battleActive) return;
@@ -1103,6 +1146,17 @@ export function MapView() {
   };
 
   const computePreferredInitialView = (size: { width: number; height: number }) => {
+    const visiblePositions = activeMap.nodes
+      .filter((n) => isVisible(pilot, n.id))
+      .map((n) => n.mapPos);
+    if (visiblePositions.length > 0) {
+      return computeFitVisibleBasesView(
+        visiblePositions,
+        size.width,
+        size.height,
+        activeMapBounds
+      );
+    }
     if (isGeneratedMap) {
       return computeInitialGeneratedMapView(
         startNode.mapPos,
@@ -4165,70 +4219,59 @@ export function MapView() {
       ) : (
         <div
           data-testid="map-desktop-header"
-          className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+          className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2"
         >
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">
-                {t('map.pageTitle')}
-              </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs font-mono-nums font-semibold text-emerald-300">
-                {t('map.monthlyTotal', {
-                  cr: totalIncome.credits.toLocaleString(),
-                  wp: totalIncome.warPoints,
-                })}
-              </span>
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  data-testid="map-forces-toggle"
-                  aria-pressed={showMapForces}
-                  onClick={toggleShowMapForces}
-                  className={`px-2.5 py-0.5 rounded border text-xs font-semibold transition-colors cursor-pointer ${
-                    showMapForces
-                      ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
-                  }`}
-                >
-                  {t('map.forces.toggle')}
-                </button>
-                <button
-                  type="button"
-                  data-testid="map-forces-legend-btn"
-                  onClick={() => setForcesLegendOpen(true)}
-                  aria-label={t('map.forces.legendBtnAria')}
-                  className="w-7 h-7 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer"
-                >
-                  <Info className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  data-testid="map-trade-routes-toggle"
-                  aria-pressed={showTradeRoutes}
-                  onClick={toggleShowTradeRoutes}
-                  className={`px-2.5 py-0.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                    showTradeRoutes
-                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
-                      : 'border-slate-700 bg-slate-900 text-slate-400'
-                  }`}
-                >
-                  {t('map.tradeRoutes.toggle')}
-                </button>
-              </div>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {t('map.pageSubtitle')}
-            </p>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              data-testid="map-forces-toggle"
+              aria-pressed={showMapForces}
+              onClick={toggleShowMapForces}
+              className={`min-h-[34px] px-2.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                showMapForces
+                  ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-400'
+              }`}
+            >
+              {t('map.forces.toggle')}
+            </button>
+            <button
+              type="button"
+              data-testid="map-forces-legend-btn"
+              onClick={() => setForcesLegendOpen(true)}
+              aria-label={t('map.forces.legendBtnAria')}
+              className="w-[34px] h-[34px] rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="map-trade-routes-toggle"
+              aria-pressed={showTradeRoutes}
+              onClick={toggleShowTradeRoutes}
+              className={`min-h-[34px] px-2.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                showTradeRoutes
+                  ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-400'
+              }`}
+            >
+              {t('map.tradeRoutes.toggle')}
+            </button>
+            <span className="inline-flex items-center gap-1 min-h-[34px] px-2 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs font-mono-nums font-semibold text-emerald-300 whitespace-nowrap">
+              {t('map.monthlyTotal', {
+                cr: totalIncome.credits.toLocaleString(),
+                wp: totalIncome.warPoints,
+              })}
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleAdvanceMonth}
-              className="flex-1 sm:flex-none min-h-[44px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[34px] px-3 inline-flex items-center justify-center gap-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FastForward className="w-4 h-4" />
+              <FastForward className="w-3.5 h-3.5" />
               <span>{t('map.advanceMonth')}</span>
             </button>
 
@@ -4245,147 +4288,16 @@ export function MapView() {
                   selectedDefaultBattleKind
                 );
               }}
-              className="flex-1 sm:flex-none min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[34px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Rocket className="w-4 h-4" />
+              <Rocket className="w-3.5 h-3.5" />
               <span>{topDeployCtaLabel}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Active Pre-Battle Buffs & Bonus Mission Strip */}
-      {(pilot.hiredWingman ||
-        pilot.engineerShieldBoost ||
-        (pilot.activeBonusMission && !pilot.activeBonusMission.completed)) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {pilot.hiredWingman && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/50 bg-emerald-500/12 px-3 py-1.5 text-xs text-emerald-200 font-semibold">
-              <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {t('map.activeBuffWingman', {
-                  callsign: `${pilot.hiredWingman.callsign} (${getClassName(
-                    lang,
-                    pilot.hiredWingman.classId
-                  )})`,
-                })}
-              </span>
-            </div>
-          )}
-          {pilot.engineerShieldBoost && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-purple-500/50 bg-purple-500/12 px-3 py-1.5 text-xs text-purple-200 font-semibold">
-              <Wrench className="w-3.5 h-3.5 text-purple-400" />
-              <span>{t('map.activeBuffShield')}</span>
-            </div>
-          )}
-          {pilot.activeBonusMission &&
-            !pilot.activeBonusMission.completed &&
-            (() => {
-              const targetId = pilot.activeBonusMission.targetSectorId;
-              const missionVisible = isVisible(pilot, targetId);
-              const content = (
-                <>
-                  <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                  <span className="min-w-0 break-words">
-                    {t('map.activeMissionBanner', {
-                      sector: getSectorName(lang, targetId),
-                      cr: pilot.activeBonusMission.rewardCredits,
-                      wp: pilot.activeBonusMission.rewardWarPoints,
-                    })}
-                  </span>
-                </>
-              );
-              return missionVisible ? (
-                <button
-                  type="button"
-                  data-testid="map-mission-banner"
-                  onClick={() => handleJumpToBannerSector(targetId)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/12 hover:bg-sky-500/22 hover:border-sky-400/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 px-3 py-1.5 text-xs text-sky-200 font-semibold transition-colors cursor-pointer text-left max-w-full min-w-0"
-                >
-                  {content}
-                </button>
-              ) : (
-                <div
-                  data-testid="map-mission-banner"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/12 px-3 py-1.5 text-xs text-sky-200 font-semibold max-w-full min-w-0"
-                >
-                  {content}
-                </div>
-              );
-            })()}
-        </div>
-      )}
-
-      {lastRaidNotice && lastRaidNotice.length > 0 && (
-        <div
-          data-testid="map-raid-notice"
-          role="status"
-          className="rounded-lg border border-red-500/60 bg-red-950/50 px-3.5 py-2 text-xs text-red-200 flex items-start justify-between gap-2"
-        >
-          <div className="space-y-1 min-w-0 flex-1">
-            {lastRaidNotice.map((r) => {
-              const raidVisible = isVisible(pilot, r.sectorId);
-              const lineContent = (
-                <>
-                  <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                  <span className="min-w-0 break-words">
-                    {r.musterDaysLeft !== undefined
-                      ? t('map.raidNoticeIncoming', {
-                          sector: getSectorName(lang, r.sectorId),
-                          days: r.musterDaysLeft,
-                        })
-                      : r.flipped
-                        ? t('map.raidNoticeFlipped', {
-                            sector: getSectorName(lang, r.sectorId),
-                          })
-                        : r.capitalHeld
-                          ? t('map.raidNoticeCapitalHeld', {
-                              sector: getSectorName(lang, r.sectorId),
-                            })
-                          : t('map.raidNoticeDamaged', {
-                              sector: getSectorName(lang, r.sectorId),
-                              shieldBefore: r.shieldBefore,
-                              shieldAfter: r.shieldAfter,
-                              hpBefore: r.hpBefore,
-                              hpAfter: r.hpAfter,
-                            })}
-                  </span>
-                </>
-              );
-              return raidVisible ? (
-                <button
-                  key={r.sectorId}
-                  type="button"
-                  data-testid={`map-raid-notice-line-${r.sectorId}`}
-                  onClick={() => handleJumpToBannerSector(r.sectorId)}
-                  className="flex items-center gap-1.5 font-semibold text-left rounded px-1 -mx-1 py-0.5 hover:bg-red-500/20 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 transition-colors cursor-pointer max-w-full min-w-0"
-                >
-                  {lineContent}
-                </button>
-              ) : (
-                <div
-                  key={r.sectorId}
-                  data-testid={`map-raid-notice-line-${r.sectorId}`}
-                  className="flex items-center gap-1.5 font-semibold max-w-full min-w-0"
-                >
-                  {lineContent}
-                </div>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            data-testid="map-raid-notice-close"
-            onClick={clearRaidNotice}
-            aria-label="Close"
-            className="text-red-300 hover:text-white px-1 cursor-pointer shrink-0"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Compact Collapsible Running Auto Missions Strip */}
+      {/* Merged Single-Line Alerts & Banners (most urgent + "+N" tap to expand) */}
       {(() => {
         const allRunningAuto = (pilot.autoRuns ?? []).filter(
           (r) =>
@@ -4394,49 +4306,233 @@ export function MapView() {
             r.enemyLeft > 0 &&
             isVisible(pilot, r.sectorId)
         );
-        if (allRunningAuto.length === 0) return null;
-        return (
-          <div
-            data-testid="map-running-autoruns-strip"
-            className="rounded-lg border border-amber-500/40 bg-[#0D131D]/95 overflow-hidden"
-          >
-            <button
-              type="button"
-              data-testid="map-running-autoruns-strip-toggle"
-              aria-expanded={runningStripOpen}
-              onClick={() => setRunningStripOpen((v) => !v)}
-              className="w-full min-h-[44px] sm:min-h-[36px] px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-amber-200 hover:bg-slate-800/40 cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1.5 font-mono-nums">
+        const items: Array<{ key: string; node: ReactNode }> = [];
+        const hasRaid = Boolean(lastRaidNotice && lastRaidNotice.length > 0);
+
+        if (lastRaidNotice && lastRaidNotice.length > 0) {
+          for (const r of lastRaidNotice) {
+            const raidVisible = isVisible(pilot, r.sectorId);
+            const lineContent = (
+              <>
+                <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                <span className="min-w-0 truncate">
+                  {r.musterDaysLeft !== undefined
+                    ? t('map.raidNoticeIncoming', {
+                        sector: getSectorName(lang, r.sectorId),
+                        days: r.musterDaysLeft,
+                      })
+                    : r.flipped
+                      ? t('map.raidNoticeFlipped', {
+                          sector: getSectorName(lang, r.sectorId),
+                        })
+                      : r.capitalHeld
+                        ? t('map.raidNoticeCapitalHeld', {
+                            sector: getSectorName(lang, r.sectorId),
+                          })
+                        : t('map.raidNoticeDamaged', {
+                            sector: getSectorName(lang, r.sectorId),
+                            shieldBefore: r.shieldBefore,
+                            shieldAfter: r.shieldAfter,
+                            hpBefore: r.hpBefore,
+                            hpAfter: r.hpAfter,
+                          })}
+                </span>
+              </>
+            );
+            items.push({
+              key: `raid-${r.sectorId}`,
+              node: raidVisible ? (
+                <button
+                  type="button"
+                  data-testid={`map-raid-notice-line-${r.sectorId}`}
+                  onClick={() => handleJumpToBannerSector(r.sectorId)}
+                  className="flex items-center gap-1.5 font-semibold text-xs text-red-200 hover:text-red-100 text-left min-w-0 flex-1 cursor-pointer"
+                >
+                  {lineContent}
+                </button>
+              ) : (
+                <div
+                  data-testid={`map-raid-notice-line-${r.sectorId}`}
+                  className="flex items-center gap-1.5 font-semibold text-xs text-red-200 min-w-0 flex-1"
+                >
+                  {lineContent}
+                </div>
+              ),
+            });
+          }
+        }
+
+        if (pilot.activeBonusMission && !pilot.activeBonusMission.completed) {
+          const targetId = pilot.activeBonusMission.targetSectorId;
+          const missionVisible = isVisible(pilot, targetId);
+          const content = (
+            <>
+              <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="min-w-0 truncate">
+                {t('map.activeMissionBanner', {
+                  sector: getSectorName(lang, targetId),
+                  cr: pilot.activeBonusMission.rewardCredits,
+                  wp: pilot.activeBonusMission.rewardWarPoints,
+                })}
+              </span>
+            </>
+          );
+          items.push({
+            key: 'bonus-mission',
+            node: missionVisible ? (
+              <button
+                type="button"
+                data-testid="map-mission-banner"
+                onClick={() => handleJumpToBannerSector(targetId)}
+                className="flex items-center gap-1.5 text-xs text-sky-200 font-semibold text-left min-w-0 flex-1 cursor-pointer hover:text-sky-100"
+              >
+                {content}
+              </button>
+            ) : (
+              <div
+                data-testid="map-mission-banner"
+                className="flex items-center gap-1.5 text-xs text-sky-200 font-semibold min-w-0 flex-1"
+              >
+                {content}
+              </div>
+            ),
+          });
+        }
+
+        if (allRunningAuto.length > 0) {
+          items.push({
+            key: 'running-auto',
+            node: (
+              <button
+                type="button"
+                data-testid="map-running-autoruns-strip-toggle"
+                onClick={() => setAlertsExpanded((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-semibold text-amber-200 min-w-0 flex-1 text-left cursor-pointer"
+              >
                 <Swords className="w-3.5 h-3.5 shrink-0" />
-                <span>
+                <span className="truncate font-mono-nums">
                   {t('map.autoRun.runningHeader', { n: allRunningAuto.length })}
                 </span>
-              </span>
-              {runningStripOpen ? (
-                <ChevronUp className="w-4 h-4 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 shrink-0" />
-              )}
-            </button>
-            {runningStripOpen && (
-              <div className="border-t border-slate-800/80 divide-y divide-slate-800/70">
-                {allRunningAuto.map((run) => (
+              </button>
+            ),
+          });
+        }
+
+        if (pilot.hiredWingman) {
+          items.push({
+            key: 'wingman',
+            node: (
+              <div className="flex items-center gap-1.5 text-xs text-emerald-200 font-semibold min-w-0 flex-1">
+                <UserPlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">
+                  {t('map.activeBuffWingman', {
+                    callsign: `${pilot.hiredWingman.callsign} (${getClassName(
+                      lang,
+                      pilot.hiredWingman.classId
+                    )})`,
+                  })}
+                </span>
+              </div>
+            ),
+          });
+        }
+
+        if (pilot.engineerShieldBoost) {
+          items.push({
+            key: 'shield-boost',
+            node: (
+              <div className="flex items-center gap-1.5 text-xs text-purple-200 font-semibold min-w-0 flex-1">
+                <Wrench className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span className="truncate">{t('map.activeBuffShield')}</span>
+              </div>
+            ),
+          });
+        }
+
+        if (items.length === 0) return null;
+        const primary = items[0];
+        const extra = items.slice(1);
+
+        return (
+          <div
+            data-testid={hasRaid ? 'map-raid-notice' : 'map-alerts-bar'}
+            role="status"
+            className={`rounded-lg border px-2.5 py-1.5 text-xs overflow-hidden ${
+              hasRaid
+                ? 'border-red-500/60 bg-red-950/50 text-red-200'
+                : 'border-slate-700/90 bg-[#0D131D]/95 text-slate-200'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden">
+                {primary.node}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {extra.length > 0 && (
                   <button
-                    key={run.id}
                     type="button"
-                    onClick={() => handleJumpToBannerSector(run.sectorId)}
-                    className="w-full min-h-[44px] sm:min-h-[34px] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-left text-xs text-slate-200 hover:bg-slate-800/50 cursor-pointer"
+                    data-testid="map-alerts-expand-btn"
+                    aria-expanded={alertsExpanded}
+                    onClick={() => setAlertsExpanded((v) => !v)}
+                    className="min-h-[28px] px-2 rounded border border-slate-600/80 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-mono-nums font-bold text-slate-100 inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                   >
-                    <span className="font-semibold text-slate-100">
-                      {getSectorName(lang, run.sectorId)}
-                    </span>
-                    <span className="font-mono-nums text-slate-300">
-                      {t(`map.autoRun.kind.${run.kind}` as TranslationKey)} · R
-                      {run.round}/{run.rounds}
-                    </span>
+                    <span>+{extra.length}</span>
+                    {alertsExpanded ? (
+                      <ChevronUp className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3 shrink-0" />
+                    )}
                   </button>
+                )}
+                {hasRaid && (
+                  <button
+                    type="button"
+                    data-testid="map-raid-notice-close"
+                    onClick={() => {
+                      setAlertsExpanded(false);
+                      clearRaidNotice();
+                    }}
+                    aria-label="Close"
+                    className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center text-red-300 hover:text-white cursor-pointer shrink-0"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </div>
+            {alertsExpanded && (extra.length > 0 || allRunningAuto.length > 0) && (
+              <div
+                data-testid="map-alerts-expanded-list"
+                className="mt-1.5 pt-1.5 border-t border-slate-700/70 space-y-1.5"
+              >
+                {extra.map((it) => (
+                  <div key={it.key} className="flex items-center gap-1.5 min-w-0">
+                    {it.node}
+                  </div>
                 ))}
+                {allRunningAuto.length > 0 && (
+                  <div
+                    data-testid="map-running-autoruns-strip"
+                    className="border-t border-slate-800/80 pt-1 divide-y divide-slate-800/70"
+                  >
+                    {allRunningAuto.map((run) => (
+                      <button
+                        key={run.id}
+                        type="button"
+                        onClick={() => handleJumpToBannerSector(run.sectorId)}
+                        className="w-full min-h-[36px] px-2 py-1 flex flex-wrap items-center justify-between gap-2 text-left text-xs text-slate-200 hover:bg-slate-800/50 rounded cursor-pointer"
+                      >
+                        <span className="font-semibold text-slate-100">
+                          {getSectorName(lang, run.sectorId)}
+                        </span>
+                        <span className="font-mono-nums text-slate-300">
+                          {t(`map.autoRun.kind.${run.kind}` as TranslationKey)} · R
+                          {run.round}/{run.rounds}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -4453,11 +4549,11 @@ export function MapView() {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onWheel={handleWheel}
-          style={isPhone ? { height: 'clamp(360px, 62dvh, 560px)' } : undefined}
+          style={isPhone ? { height: 'clamp(320px, 56dvh, 520px)' } : undefined}
           className={
             isPhone
               ? 'relative w-full touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
-              : 'relative w-full h-[calc(100vh-15rem)] min-h-[360px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
+              : 'relative w-full h-[calc(100vh-12rem)] min-h-[380px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
           }
         >
           <div
@@ -5822,6 +5918,68 @@ export function MapView() {
         </div>
       </section>
 
+      {/* Phone Action Bar (< 640px, sits directly UNDER the map, not floating over it) */}
+      {isPhone && (
+        <div
+          data-testid="map-phone-action-bar"
+          className="px-0 py-1.5 flex items-center gap-2"
+        >
+          <button
+            type="button"
+            data-testid="map-phone-advance-btn"
+            onClick={handleAdvanceMonth}
+            className="flex-1 min-h-[44px] h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 active:bg-sky-500/25 text-sky-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <FastForward className="w-4 h-4 shrink-0" />
+            <span>{t('map.advanceMonthShort')}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="map-phone-deploy-btn"
+            disabled={!selectedCanDeploy}
+            title={
+              selectedCanDeploy
+                ? `${t('hangar.deploySquad')} (${getClassName(
+                    lang,
+                    activeGear.classId
+                  )} Lv.${activeGear.level})`
+                : selectedBlockedReasonText
+            }
+            onClick={() => {
+              if (!selectedDefaultBattleKind) return;
+              launchOrOpenMuster(
+                selectedSector.id,
+                undefined,
+                selectedDefaultBattleKind
+              );
+            }}
+            className={`flex-1 min-w-0 min-h-[44px] h-[44px] px-2.5 inline-flex flex-col items-center justify-center leading-tight rounded-lg font-semibold transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
+              selectedCanDeploy
+                ? 'bg-amber-500 active:bg-amber-600 text-slate-950 cursor-pointer'
+                : 'bg-slate-800 text-slate-400 border border-slate-700'
+            }`}
+          >
+            <span className="inline-flex items-center gap-1 text-xs font-bold">
+              <Rocket className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('map.deployShort')}</span>
+            </span>
+            {selectedCanDeploy ? (
+              <span className="text-[10px] font-mono-nums font-bold opacity-85">
+                Lv.{activeGear.level}
+              </span>
+            ) : (
+              <span
+                data-testid="map-phone-deploy-sublabel"
+                className="text-[10px] font-medium truncate max-w-full opacity-90"
+              >
+                {selectedBlockedReasonText}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
       {/* Base List + Desktop Inline Base Panel */}
       {(() => {
         const mapNodes = getMapNodes();
@@ -6404,67 +6562,7 @@ export function MapView() {
         );
       })()}
 
-      {/* Phone Sticky Bottom Action Bar (< 640px, sits above bottom tab bar) */}
-      {isPhone && (
-        <div
-          data-testid="map-phone-action-bar"
-          className="sticky bottom-0 z-20 -mx-3 px-3 py-2 border-t border-slate-800/95 bg-slate-900/95 flex items-center gap-2"
-        >
-          <button
-            type="button"
-            data-testid="map-phone-advance-btn"
-            onClick={handleAdvanceMonth}
-            className="flex-1 min-h-[44px] h-[44px] px-2.5 inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 active:bg-sky-500/25 text-sky-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <FastForward className="w-4 h-4 shrink-0" />
-            <span>{t('map.advanceMonthShort')}</span>
-          </button>
 
-          <button
-            type="button"
-            data-testid="map-phone-deploy-btn"
-            disabled={!selectedCanDeploy}
-            title={
-              selectedCanDeploy
-                ? `${t('hangar.deploySquad')} (${getClassName(
-                    lang,
-                    activeGear.classId
-                  )} Lv.${activeGear.level})`
-                : selectedBlockedReasonText
-            }
-            onClick={() => {
-              if (!selectedDefaultBattleKind) return;
-              launchOrOpenMuster(
-                selectedSector.id,
-                undefined,
-                selectedDefaultBattleKind
-              );
-            }}
-            className={`flex-1 min-w-0 min-h-[44px] h-[44px] px-2.5 inline-flex flex-col items-center justify-center leading-tight rounded-lg font-semibold transition-colors whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed ${
-              selectedCanDeploy
-                ? 'bg-amber-500 active:bg-amber-600 text-slate-950 cursor-pointer'
-                : 'bg-slate-800 text-slate-400 border border-slate-700'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1 text-xs font-bold">
-              <Rocket className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('map.deployShort')}</span>
-            </span>
-            {selectedCanDeploy ? (
-              <span className="text-[10px] font-mono-nums font-bold opacity-85">
-                Lv.{activeGear.level}
-              </span>
-            ) : (
-              <span
-                data-testid="map-phone-deploy-sublabel"
-                className="text-[10px] font-medium truncate max-w-full opacity-90"
-              >
-                {selectedBlockedReasonText}
-              </span>
-            )}
-          </button>
-        </div>
-      )}
 
       {/* Mobile Map Subtitle Info Sheet (< 640px) */}
       {isPhone && (

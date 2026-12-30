@@ -155,6 +155,15 @@ describe('TASK BATCH-11 — Formation Defaults, Clickable Map Banners, Type-Matc
       root!.render(createElement(MapView));
     });
 
+    const expandBtn = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="map-alerts-expand-btn"]'
+    );
+    if (expandBtn) {
+      act(() => {
+        expandBtn.click();
+      });
+    }
+
     const missionBtn = container!.querySelector<HTMLButtonElement>(
       'button[data-testid="map-mission-banner"]'
     );
@@ -232,6 +241,15 @@ describe('TASK BATCH-11 — Formation Defaults, Clickable Map Banners, Type-Matc
       });
       root!.render(createElement(MapView));
     });
+
+    const expandBtn = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="map-alerts-expand-btn"]'
+    );
+    if (expandBtn) {
+      act(() => {
+        expandBtn.click();
+      });
+    }
 
     const missionEl = container!.querySelector('[data-testid="map-mission-banner"]');
     expect(missionEl).not.toBeNull();

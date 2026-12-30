@@ -11,6 +11,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Info,
   Minus,
   Plus,
   Radar,
@@ -211,6 +212,7 @@ export function GarageView() {
   pendingRef.current = pending;
   const unspentRef = useRef(activeGear.unspentPoints);
   unspentRef.current = activeGear.unspentPoints;
+  const [headerInfoOpen, setHeaderInfoOpen] = useState(false);
 
   const holdDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdAccelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -696,55 +698,67 @@ export function GarageView() {
 
   return (
     <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3">
-      {/* Header + Pilot Callsign & Shared Wallet */}
-      <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-wide text-slate-100">
-            {t('garage.title')}
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
+      {/* Header + Pilot Callsign */}
+      <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
+              {t('garage.title')}
+            </h1>
+            <button
+              type="button"
+              data-testid="garage-header-info-btn"
+              aria-expanded={headerInfoOpen}
+              aria-label={t('garage.title')}
+              onClick={() => setHeaderInfoOpen((v) => !v)}
+              className={`min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                headerInfoOpen
+                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                  : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
+              }`}
+            >
+              <Info className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              data-testid="garage-open-library-btn"
+              onClick={() => setActiveTab('library')}
+              className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('sidebar.library')}</span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="garage-pilot-name"
+                className="text-xs text-slate-400 whitespace-nowrap"
+              >
+                {t('hangar.callsign')}:
+              </label>
+              <input
+                id="garage-pilot-name"
+                type="text"
+                maxLength={18}
+                value={pilot.name}
+                onChange={(e) => setPilotName(e.target.value)}
+                placeholder={t('hangar.callsignPlaceholder')}
+                className="min-h-[44px] sm:min-h-0 sm:h-9 w-36 px-2.5 rounded border border-slate-700 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+        </div>
+        {headerInfoOpen && (
+          <p
+            data-testid="garage-header-info-text"
+            className="text-xs text-slate-300 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 leading-snug"
+          >
             {t('garage.subtitle')}
           </p>
-        </div>
-
-        <button
-          type="button"
-          data-testid="garage-open-library-btn"
-          onClick={() => setActiveTab('library')}
-          className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-        >
-          <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{t('sidebar.library')}</span>
-        </button>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="garage-pilot-name"
-              className="text-xs text-slate-400 whitespace-nowrap"
-            >
-              {t('hangar.callsign')}:
-            </label>
-            <input
-              id="garage-pilot-name"
-              type="text"
-              maxLength={18}
-              value={pilot.name}
-              onChange={(e) => setPilotName(e.target.value)}
-              placeholder={t('hangar.callsignPlaceholder')}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 w-36 px-2.5 rounded border border-slate-700 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
-            />
-          </div>
-
-          <div className="pl-3 border-l border-slate-800 text-right">
-            <div className="text-[10px] text-slate-400">
-              {t('shop.availableCredits')}
-            </div>
-            <div className="font-mono-nums text-base font-bold text-amber-400 leading-tight">
-              {pilot.credits.toLocaleString()} CR
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* ACTIVE GEAR CHARACTER SUMMARY (single compact row) */}
@@ -815,29 +829,7 @@ export function GarageView() {
         </div>
       </section>
 
-      {/* SLIM ACTIVE GEAR LINE (roster moved to GEAR tab) */}
-      <div
-        data-testid="garage-active-gear-bar"
-        className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 min-w-0"
-      >
-        <div className="text-xs text-slate-300 min-w-0">
-          <span className="font-semibold text-slate-100">
-            {t('garage.activeGearLine', {
-              name: getClassName(lang, activeGear.classId),
-              level: activeGear.level,
-            })}
-          </span>
-          <span className="text-slate-400"> · {t('garage.changeGearHint')}</span>
-        </div>
-        <button
-          type="button"
-          data-testid="garage-go-gear-btn"
-          onClick={() => setActiveTab('gear')}
-          className="min-h-[44px] sm:min-h-0 sm:h-7 px-3 rounded border border-amber-400/50 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-semibold text-amber-300 transition-colors cursor-pointer shrink-0"
-        >
-          {t('sidebar.gear')}
-        </button>
-      </div>
+
 
       {/* TOTAL STATS WITH COLLAPSIBLE SOURCE BREAKDOWN */}
       <section

@@ -12,6 +12,7 @@ import type {
 } from '../types/game';
 import { getBannerBackground } from '../utils/bannerStyle';
 import { getEnemyNationName } from '../utils/battleDisplay';
+import { localizeCatalogBaseNames } from '../utils/worldNewsFormat';
 import {
   openEventMissionDialog,
   type EventMissionTarget,
@@ -100,6 +101,7 @@ export function CaptureBannerWatcher() {
   const [visibleItem, setVisibleItem] = useState<CaptureBannerItem | null>(
     null
   );
+  const [expanded, setExpanded] = useState(false);
   const [remainingSec, setRemainingSec] = useState<number>(dismissSec);
 
   const prevNewsRef = useRef<WorldNewsEntry[] | null>(null);
@@ -164,7 +166,13 @@ export function CaptureBannerWatcher() {
         const subtype = String(entry.params.subtype);
         const bannerText =
           subtype === 'start' && typeof entry.params.banner === 'string'
-            ? entry.params.banner
+            ? localizeCatalogBaseNames(
+                entry.params.banner,
+                lang,
+                typeof entry.params.basesText === 'string'
+                  ? entry.params.basesText
+                  : undefined
+              )
             : t('worldNews.fleet_event_retreat', {
                 leader: String(entry.params.leaderName ?? ''),
                 sector: (() => {
@@ -299,6 +307,7 @@ export function CaptureBannerWatcher() {
     }
     const [next, ...rest] = queue;
     setVisibleItem(next);
+    setExpanded(false);
     setQueue(rest);
   }, [isBattleActive, visibleItem, queue]);
 
@@ -411,7 +420,8 @@ export function CaptureBannerWatcher() {
       data-testid="capture-banner"
       data-kind={visibleItem.kind ?? 'capture'}
       data-winner={visibleItem.winnerFaction}
-      onClick={clickable ? handleBannerClick : undefined}
+      data-expanded={expanded ? 'true' : 'false'}
+      onClick={clickable ? handleBannerClick : () => setExpanded((prev) => !prev)}
       style={{
         backgroundColor: getBannerBackground(
           bannerOpacityPct,
@@ -422,15 +432,15 @@ export function CaptureBannerWatcher() {
               : '154, 52, 18'
         ),
       }}
-      className={`fixed top-[60px] md:top-[64px] left-1/2 -translate-x-1/2 ${
+      className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 left-1/2 -translate-x-1/2 ${
         isEventMissionBanner ? 'z-[80]' : 'z-[51]'
-      } w-max max-w-[min(92vw,26rem)] rounded-lg border px-3.5 py-2.5 text-xs shadow-lg flex items-center gap-2.5 text-left ${
+      } w-max max-w-[min(92vw,26rem)] rounded-lg border px-3.5 py-2 text-xs shadow-lg flex items-center gap-2.5 text-left ${
         isEventMissionBanner
           ? 'border-amber-400/85 text-amber-50'
           : isOurBanner
             ? 'border-emerald-400/80 text-emerald-50'
             : 'border-orange-400/80 text-orange-50'
-      } ${clickable ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+      } cursor-pointer ${clickable ? 'hover:brightness-110' : ''}`}
     >
       <span
         data-testid="capture-banner-icon"
@@ -446,7 +456,11 @@ export function CaptureBannerWatcher() {
         {isEventMissionBanner ? 'campaign' : iconName}
       </span>
 
-      <span className="min-w-0 flex-1 break-words leading-snug">
+      <span
+        className={`min-w-0 flex-1 break-words leading-snug ${
+          expanded ? '' : 'line-clamp-2 md:line-clamp-none'
+        }`}
+      >
         {isEventMissionBanner ? (
           <span className="flex flex-col gap-0.5">
             <span data-testid="capture-banner-event-text" className="font-semibold">

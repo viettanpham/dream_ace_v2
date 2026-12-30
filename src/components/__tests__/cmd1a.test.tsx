@@ -154,7 +154,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     expect(desktopBtn).not.toBeNull();
     expect(desktopBtn?.textContent).toContain('Bộ chỉ huy');
     expect(mobileBtn).not.toBeNull();
-    expect(mobileBtn?.textContent).toContain('Bộ chỉ huy');
+    expect(mobileBtn?.textContent).toContain('Chỉ huy');
 
     act(() => {
       useGameStore.setState({ adminConfig: makeAdmin({ economy: true }) });

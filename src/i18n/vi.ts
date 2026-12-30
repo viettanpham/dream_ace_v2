@@ -59,6 +59,9 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'sidebar.map': 'Bản đồ',
   'sidebar.command': 'Bộ chỉ huy',
   'sidebar.library': 'Thư viện',
+  'sidebar.commandShort': 'Chỉ huy',
+  'sidebar.more': 'Thêm',
+  'sidebar.moreTitle': 'Thêm mục điều hướng',
 
   // Title / Pilot Creation
   'title.savedPilot': 'Hồ sơ đã lưu:',
@@ -8351,7 +8354,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'nationBuffs.kindPolicy': 'Chính sách',
   'nationBuffs.kindBuff': 'Buff',
   'prestage.nationBuffsLabel': 'Buff quốc gia:',
-  'worldNews.nationBuff_on': '[{nation}] {buff} bật (R{rank})',
+  'worldNews.nationBuff_on': '[{nation}] {buff} bật (bậc {rank})',
   'worldNews.nationBuff_off': '[{nation}] {buff} tắt',
   'worldNews.guardian_killed': 'Thủ hộ {nation} đã bị hạ tại {capital}',
   'worldNews.fleet_enemy_reinforce': '{nation} tăng viện tới {sector}',
@@ -8382,7 +8385,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Tên lửa hành trình từ {sector} đánh trúng {other} (Khiên -{shieldDmg}, HP -{hpDmg})',
   'worldNews.cruise_missile_intercepted':
     'Tên lửa hành trình từ {sector} bắn tới {other} đã bị phòng không đánh chặn',
-  'worldNews.nationBuff_change': '[{nation}] {buff} R{from} → R{to}',
+  'worldNews.nationBuff_change': '[{nation}] {buff} bậc {from} → bậc {to}',
   'admin.campaignSection.nationBuffs.title': 'Buff quốc gia (BR-15)',
   'admin.campaignSection.nationBuffs.desc':
     'Thủ vệ Thủ đô, Hỗ trợ Quốc gia, Khí thế, Phục thù (chỉ huy) và sàn giảm tối thiểu toàn game.',

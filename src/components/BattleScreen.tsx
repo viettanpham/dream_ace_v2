@@ -2511,7 +2511,7 @@ export function BattleScreen() {
       className={
         isPhonePortrait
           ? 'relative flex-1 flex flex-col bg-tactical-grid'
-          : 'relative flex-1 min-h-0 flex flex-col bg-tactical-grid overflow-y-auto overflow-x-hidden'
+          : 'relative flex-1 min-h-0 flex flex-col bg-tactical-grid overflow-hidden'
       }
     >
       {isPhonePortrait ? (
@@ -2918,12 +2918,12 @@ export function BattleScreen() {
         /* ==================== TABLET (600-1023) & PC (>= 1024) & LANDSCAPE PHONE LAYOUT ==================== */
         <div
           data-testid="battle-desktop-layout"
-          className="flex-1 min-h-0 h-full w-full max-w-full grid grid-cols-[minmax(0,65fr)_minmax(260px,35fr)] gap-2 px-2.5 py-2 overflow-x-hidden"
+          className="flex-1 min-h-0 h-full w-full max-w-full grid grid-cols-[minmax(0,65fr)_minmax(260px,35fr)] gap-2 px-2.5 py-2 overflow-hidden"
         >
           {/* LEFT COLUMN (~65%): Controls + Balance Bar + Player Status + Field + Action Bar under field */}
           <div
             data-testid="battle-main-column"
-            className="min-w-0 max-w-full flex flex-col gap-1.5 overflow-x-hidden"
+            className="min-w-0 min-h-0 h-full max-w-full flex flex-col gap-1.5 overflow-hidden"
           >
             {/* Header stack: control row + force bar + player block (hard cap 150px alive with 1 status row) */}
             <div
@@ -3200,7 +3200,7 @@ export function BattleScreen() {
             {/* Main Field */}
             <div
               data-testid="battle-main-field"
-              className="flex-1 min-w-0 min-h-[420px] flex flex-col overflow-hidden"
+              className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden"
             >
               {renderFieldContent()}
             </div>
@@ -3518,7 +3518,7 @@ export function BattleScreen() {
               data-log-mode={sidebarLogMode}
               className={`${
                 sidebarLogMode === 'expanded'
-                  ? 'flex-1 min-h-[220px]'
+                  ? 'flex-1 min-h-0'
                   : 'shrink-0'
               } rounded-lg border border-slate-800 bg-[#070A10] flex flex-col overflow-hidden`}
             >
