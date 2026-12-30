@@ -154,7 +154,7 @@ describe('TASK MAP-M1 — Phone map layout vs Desktop unchanged', () => {
     const mapBox = container!.querySelector(
       '[data-testid="map-viewport-box"]'
     ) as HTMLElement;
-    expect(mapBox.style.height).toBe('clamp(320px, 56dvh, 520px)');
+    expect(mapBox.style.height).toMatch(/^clamp\(220px, (calc\()?100dvh - 340px\)?, 460px\)$/);
     const mapSvg = mapBox.querySelector('svg[role="img"]') as SVGSVGElement;
     expect(mapSvg.style.transform).not.toContain('scale(1)');
 

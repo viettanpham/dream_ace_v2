@@ -197,7 +197,7 @@ export const EN_TRANSLATIONS = {
   'formation.minShortfallAutoBtn': 'Auto-arrange squad',
 
   // Skill View (Full Gear Skill System)
-  'skill.pageTitle': '{gear} Skill Loadout & Shop',
+  'skill.pageTitle': 'Skills',
   'skill.pageSubtitle':
     'Only {gear} and General skills can be learned or equipped on this Gear. Upgrade Lv.1–{max} (+10% effect/lv) with Credits; unlock Special & Elite skills with Opening Cards from the War Point Shop.',
   'skill.activeBadge': 'Active Gear',
@@ -715,7 +715,7 @@ export const EN_TRANSLATIONS = {
     'Enchant failed ({rate}% chance). {item} remains +{level}; {cost} CR spent.',
 
   // Shop Screen + War Point Shop
-  'shop.title': 'Supply & War Point Exchange',
+  'shop.title': 'Market',
   'shop.subtitle':
     'Buy/sell randomized ship modules with Credits, or redeem War Points for Special & Elite Skill Opening Cards.',
   'shop.availableCredits': 'Shared Credits',
@@ -1303,7 +1303,7 @@ export const EN_TRANSLATIONS = {
   'map.advanceMonthShort': 'Next Month',
   'map.deployShort': 'Deploy',
   'map.monthlyTotal': 'Income: +{cr} CR · +{wp} WP / mo',
-  'map.monthlyTotalShort': '+{cr} CR · +{wp} WP/mo',
+  'map.monthlyTotalShort': '+{cr} CR · +{wp} WP',
   'map.infoBtnAria': 'Map info',
   'map.baseType.outpost': 'Outpost (4v4)',
   'map.baseType.colony': 'Colony (4v4)',
@@ -1366,6 +1366,7 @@ export const EN_TRANSLATIONS = {
   'map.raidNoticeCapitalHeld':
     'Capital {sector} was raided and held at 1 HP!',
   'map.legendTitle': 'Map Legend',
+  'map.legendToggleBtn': 'Legend',
   'map.legendRound': 'Round: Outpost / Colony / Relay (4v4)',
   'map.legendSquare': 'Square: Fortress / Shipyard (6v6) · Capital (8v8)',
   'map.legendIncoming': 'Animated lane: Incoming raid',

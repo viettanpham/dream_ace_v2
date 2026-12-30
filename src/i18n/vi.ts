@@ -199,7 +199,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'formation.minShortfallAutoBtn': 'Tự xếp đội hình',
 
   // Skill View (Full Gear Skill System)
-  'skill.pageTitle': 'Kỹ năng & Thanh Chiến Đấu — {gear}',
+  'skill.pageTitle': 'Kỹ năng',
   'skill.pageSubtitle':
     'Gear này chỉ học và lắp được kỹ năng lớp {gear} và kỹ năng Chung. Nâng Lv.1–{max} (+10% hiệu lực/cấp) bằng Credits; kỹ năng Đặc biệt & Tinh anh cần Thẻ Mở Khóa tại Chợ Chiến Trận (WP).',
   'skill.activeBadge': 'Gear đang chọn',
@@ -717,7 +717,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
     'Cường hóa thất bại ({rate}%). {item} giữ nguyên +{level}; đã tiêu {cost} CR.',
 
   // Shop Screen + War Point Shop
-  'shop.title': 'Chợ Linh Kiện & Điểm Chiến Trận',
+  'shop.title': 'Chợ',
   'shop.subtitle':
     'Mua/bán linh kiện ngẫu nhiên bằng Credits hoặc đổi Điểm Chiến Trận (WP) lấy Thẻ Mở Khóa kỹ năng Đặc biệt & Tinh anh.',
   'shop.availableCredits': 'Credits chung',
@@ -1305,7 +1305,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.advanceMonthShort': 'Qua tháng',
   'map.deployShort': 'Xuất kích',
   'map.monthlyTotal': 'Thu nhập: +{cr} CR · +{wp} WP / tháng',
-  'map.monthlyTotalShort': '+{cr} CR · +{wp} WP/th',
+  'map.monthlyTotalShort': '+{cr} CR · +{wp} WP',
   'map.infoBtnAria': 'Thông tin bản đồ',
   'map.baseType.outpost': 'Tiền đồn (4v4)',
   'map.baseType.colony': 'Thuộc địa (4v4)',
@@ -1368,6 +1368,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.raidNoticeCapitalHeld':
     'Thủ phủ {sector} bị tập kích và trụ vững ở 1 HP!',
   'map.legendTitle': 'Chú giải bản đồ',
+  'map.legendToggleBtn': 'Chú giải',
   'map.legendRound': 'Tròn: Tiền đồn / Thuộc địa / Tiếp sóng (4v4)',
   'map.legendSquare': 'Vuông: Pháo đài / Xưởng tàu (6v6) · Thủ phủ (8v8)',
   'map.legendIncoming': 'Tuyến chấm động: Địch đang tiến đánh',

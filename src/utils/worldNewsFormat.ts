@@ -407,8 +407,8 @@ export function formatWorldNewsParts(
           params.faction === 'hostile'
             ? t('worldNews.nm_share_hostile', {
                 nation:
-                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
-                  'Enemy',
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ||
+                  t('worldNews.captureFactionHostile'),
                 bases,
                 nm,
                 supply,
@@ -708,11 +708,11 @@ export function formatWorldNewsParts(
           )
         : String(
             lang === 'en'
-              ? (params.nationNameEn ??
-                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+              ? (params.nationNameEn ||
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ||
                   t('worldNews.captureFactionHostile'))
-              : (params.nationNameVi ??
-                  getEnemyNationName(undefined, undefined, getActiveMap()) ??
+              : (params.nationNameVi ||
+                  getEnemyNationName(undefined, undefined, getActiveMap()) ||
                   t('worldNews.captureFactionHostile'))
           );
       const phase = String(params.phase ?? 'on');
@@ -804,7 +804,7 @@ export function formatWorldNewsParts(
         break;
       }
       const fallbackNation =
-        getEnemyNationName(undefined, undefined, getActiveMap()) ??
+        getEnemyNationName(undefined, undefined, getActiveMap()) ||
         t('worldNews.captureFactionHostile');
       const nation = String(
         lang === 'en'
@@ -824,7 +824,7 @@ export function formatWorldNewsParts(
       const isHostile = params.faction === 'hostile';
       if (isHostile) {
         const nation =
-          getEnemyNationName(undefined, undefined, getActiveMap()) ??
+          getEnemyNationName(undefined, undefined, getActiveMap()) ||
           t('worldNews.captureFactionHostile');
         body =
           blocked > 0
@@ -847,8 +847,8 @@ export function formatWorldNewsParts(
       const faction = params.faction === 'allied' ? 'allied' : 'hostile';
       const nation =
         faction === 'allied'
-          ? getAlliedNationName(undefined)
-          : (getEnemyNationName(undefined, undefined, getActiveMap()) ??
+          ? getAlliedNationName(lang)
+          : (getEnemyNationName(undefined, undefined, getActiveMap()) ||
             t('worldNews.captureFactionHostile'));
       const kind = String(params.kind ?? 'pha_hoai');
       const subKind = String(params.subKind ?? '');
@@ -998,8 +998,8 @@ export function formatWorldNewsParts(
       const faction = params.faction === 'allied' ? 'allied' : 'hostile';
       const nation =
         faction === 'allied'
-          ? getAlliedNationName(undefined)
-          : (getEnemyNationName(undefined, undefined, getActiveMap()) ??
+          ? getAlliedNationName(lang)
+          : (getEnemyNationName(undefined, undefined, getActiveMap()) ||
             t('worldNews.captureFactionHostile'));
       const phase = String(params.phase ?? 'started');
       const cargo = Number(params.cargo ?? params.remainingCargo ?? 0);
@@ -1090,8 +1090,8 @@ export function formatWorldNewsParts(
       const faction = params.faction === 'hostile' ? 'hostile' : 'allied';
       const nation =
         faction === 'allied'
-          ? getAlliedNationName(undefined)
-          : (getEnemyNationName(undefined, undefined, getActiveMap()) ??
+          ? getAlliedNationName(lang)
+          : (getEnemyNationName(undefined, undefined, getActiveMap()) ||
             t('worldNews.captureFactionHostile'));
       const subtype = String(params.type ?? params.subtype ?? 'arrived');
       const count = Number(params.cargo ?? params.count ?? 0).toLocaleString(locale);
@@ -1239,7 +1239,11 @@ export function formatWorldNewsParts(
       break;
   }
 
-  return { dateText, bodyText: body };
+  const cleanedBody = body
+    .replace(/^\s*\[\s*\]\s*/, '')
+    .replace(/\s*\[\s*\]\s*/g, ' ')
+    .trim();
+  return { dateText, bodyText: cleanedBody };
 }
 
 export function formatWorldNewsEntry(

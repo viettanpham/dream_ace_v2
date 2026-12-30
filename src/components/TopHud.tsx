@@ -951,7 +951,7 @@ export function TopHud() {
                       seconds: worldTime.monthSeconds,
                     })}`
               }
-              className="min-h-[30px] px-1.5 py-0.5 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center justify-center flex-1 min-w-0"
+              className="min-h-[30px] px-1.5 py-0.5 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10.5px] sm:text-[11px] font-mono-nums font-semibold inline-flex items-center justify-center flex-1 min-w-0 whitespace-nowrap"
             >
               <span className="truncate">{compactClock}</span>
             </span>

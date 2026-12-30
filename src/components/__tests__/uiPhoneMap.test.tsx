@@ -78,7 +78,7 @@ describe('TASK UI-PHONE-MAP', () => {
 
     expect(crBtn.textContent).toContain('929k');
     expect(wpBtn.textContent).toContain('1,2M');
-    expect(clock.textContent).toMatch(/N\d+ T\d+ · \d{2}:\d{2}/);
+    expect(clock.textContent).toMatch(/\d{2}\/\d{2}\/\d{4} · \d{2}:\d{2}/);
     expect(clock.getAttribute('title')).toMatch(/\d{2}\/\d{2}\/\d{4}/);
 
     act(() => {

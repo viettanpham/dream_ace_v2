@@ -193,14 +193,16 @@ export function formatClockDateTime(
 }
 
 export function formatClockCompact(
-  view: Pick<WorldClockView, 'dayOfMonth' | 'monthOfYear' | 'hour' | 'minute'>,
-  lang: Language = 'vi'
+  view: Pick<
+    WorldClockView,
+    'dayOfMonth' | 'monthOfYear' | 'year' | 'hour' | 'minute'
+  >,
+  _lang: Language = 'vi'
 ): string {
   const hhmm = `${pad2(view.hour)}:${pad2(view.minute)}`;
-  if (lang === 'en') {
-    return `D${view.dayOfMonth} M${view.monthOfYear} · ${hhmm}`;
-  }
-  return `N${view.dayOfMonth} T${view.monthOfYear} · ${hhmm}`;
+  const dd = pad2(view.dayOfMonth);
+  const mo = pad2(view.monthOfYear);
+  return `${dd}/${mo}/${view.year} · ${hhmm}`;
 }
 
 export function formatWorldDuration(

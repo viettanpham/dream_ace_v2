@@ -451,40 +451,72 @@ export function computeInitialGeneratedMapView(
   };
 }
 
+export interface FitBaseItem {
+  x: number;
+  y: number;
+  label?: string;
+  radius?: number;
+}
+
 export function computeFitVisibleBasesView(
-  positions: ReadonlyArray<{ x: number; y: number }>,
+  items: ReadonlyArray<FitBaseItem>,
   boxWidth: number,
   boxHeight: number,
-  bounds: MapBounds = getActiveMap().bounds
+  bounds: MapBounds = getActiveMap().bounds,
+  options?: { padX?: number; padY?: number }
 ): { zoom: number; pan: { x: number; y: number } } {
   const safeW = Math.max(120, boxWidth);
   const safeH = Math.max(120, boxHeight);
   const viewW = Math.max(1, bounds.width);
   const viewH = Math.max(1, bounds.height);
   const baseScale = Math.min(safeW / viewW, safeH / viewH);
-  if (positions.length === 0) {
+  if (items.length === 0) {
     return { zoom: 1, pan: { x: 0, y: 0 } };
   }
-  const padX = 90;
-  const padY = 75;
-  const minX = Math.max(0, Math.min(...positions.map((p) => p.x)) - padX);
-  const maxX = Math.min(viewW, Math.max(...positions.map((p) => p.x)) + padX);
-  const minY = Math.max(0, Math.min(...positions.map((p) => p.y)) - padY);
-  const maxY = Math.min(viewH, Math.max(...positions.map((p) => p.y)) + padY);
-  const subW = Math.max(200, maxX - minX);
-  const subH = Math.max(150, maxY - minY);
+  const screenPadX = options?.padX ?? (safeW < 520 ? 12 : 24);
+  const screenPadY = options?.padY ?? (safeH < 420 ? 12 : 20);
+  const usableW = Math.max(100, safeW - screenPadX * 2);
+  const usableH = Math.max(100, safeH - screenPadY * 2);
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const item of items) {
+    const r = item.radius ?? 24;
+    const labelHalfW = item.label
+      ? (item.label.length * MAP_SVG_LABEL_FONT_SIZE * 0.68) / 2 + 16
+      : 58;
+    const extX = Math.max(r + 22, labelHalfW);
+    const extTop = r + 30;
+    const extBottom = r + 54;
+    if (item.x - extX < minX) minX = item.x - extX;
+    if (item.x + extX > maxX) maxX = item.x + extX;
+    if (item.y - extTop < minY) minY = item.y - extTop;
+    if (item.y + extBottom > maxY) maxY = item.y + extBottom;
+  }
+
+  const subW = Math.max(160, maxX - minX);
+  const subH = Math.max(120, maxY - minY);
   const centerX = (minX + maxX) / 2;
   const centerY = (minY + maxY) / 2;
   const fitZoom = Math.min(
-    safeW / (subW * baseScale),
-    safeH / (subH * baseScale)
+    usableW / (subW * baseScale),
+    usableH / (subH * baseScale)
   );
-  const zoom = clampMapZoom(Math.max(1, Math.min(3.5, Number(fitZoom.toFixed(2)))), bounds);
-  const rawPanX = -(centerX - viewW / 2) * baseScale * zoom;
-  const rawPanY = -(centerY - viewH / 2) * baseScale * zoom;
+  const zoom = clampMapZoom(
+    Math.min(2.4, Number(fitZoom.toFixed(2))),
+    bounds
+  );
+  const rawPanX = Number((-(centerX - viewW / 2) * baseScale * zoom).toFixed(2));
+  const rawPanY = Number((-(centerY - viewH / 2) * baseScale * zoom).toFixed(2));
+  const insideBounds =
+    minX >= 0 && maxX <= viewW && minY >= 0 && maxY <= viewH;
   return {
     zoom,
-    pan: clampMapPan(rawPanX, rawPanY, zoom, safeW, safeH, bounds),
+    pan: insideBounds
+      ? clampMapPan(rawPanX, rawPanY, zoom, safeW, safeH, bounds)
+      : { x: rawPanX, y: rawPanY },
   };
 }
 
@@ -493,17 +525,17 @@ function getFallbackMapBoxSize(phone: boolean): {
   height: number;
 } {
   if (typeof window === 'undefined') {
-    return phone ? { width: 364, height: 420 } : { width: 760, height: 320 };
+    return phone ? { width: 364, height: 420 } : { width: 760, height: 480 };
   }
   if (!phone) {
     return {
       width: Math.max(320, window.innerWidth - 220),
-      height: 320,
+      height: Math.max(340, window.innerHeight - 184),
     };
   }
   return {
-    width: Math.max(296, window.innerWidth - 26),
-    height: Math.max(360, Math.min(560, Math.round(window.innerHeight * 0.62))),
+    width: Math.max(296, window.innerWidth - 20),
+    height: Math.max(220, Math.min(460, Math.round(window.innerHeight - 340))),
   };
 }
 
@@ -689,15 +721,20 @@ export function MapView() {
     .filter((n) => startNeighborIds.has(n.id))
     .map((n) => n.mapPos);
 
-  const initialVisiblePositions = activeMap.nodes
+  const initialVisibleItems: FitBaseItem[] = activeMap.nodes
     .filter((n) => isVisible(pilot, n.id))
-    .map((n) => n.mapPos);
+    .map((n) => ({
+      x: n.mapPos.x,
+      y: n.mapPos.y,
+      label: getSectorName(lang, n.id),
+      radius: n.baseType === 'capital' ? 28 : 24,
+    }));
   const initialSelectedSector = getSectorById(selectedSectorId);
   const initialFallbackSize = getFallbackMapBoxSize(isPhone);
   const initialView =
-    initialVisiblePositions.length > 0
+    initialVisibleItems.length > 0
       ? computeFitVisibleBasesView(
-          initialVisiblePositions,
+          initialVisibleItems,
           initialFallbackSize.width,
           initialFallbackSize.height,
           activeMapBounds
@@ -725,6 +762,7 @@ export function MapView() {
   const [hintFaded, setHintFaded] = useState(false);
   const [mapInfoOpen, setMapInfoOpen] = useState(false);
   const [alertsExpanded, setAlertsExpanded] = useState(false);
+  const [legendStripOpen, setLegendStripOpen] = useState(false);
   const [mobileBriefingOpen, setMobileBriefingOpen] = useState(false);
   const [dialogSectionsOpen, setDialogSectionsOpen] = useState<{
     missions: boolean;
@@ -1145,13 +1183,27 @@ export function MapView() {
     );
   };
 
+  const visibleFitItems: FitBaseItem[] = useMemo(
+    () =>
+      activeMap.nodes
+        .filter((n) => isVisible(pilot, n.id))
+        .map((n) => ({
+          x: n.mapPos.x,
+          y: n.mapPos.y,
+          label: getSectorName(lang, n.id),
+          radius: n.baseType === 'capital' ? 28 : 24,
+        })),
+    [activeMap.nodes, pilot, lang]
+  );
+  const visibleFitKey = useMemo(
+    () => visibleFitItems.map((it) => `${it.x},${it.y},${it.label ?? ''}`).join('|'),
+    [visibleFitItems]
+  );
+
   const computePreferredInitialView = (size: { width: number; height: number }) => {
-    const visiblePositions = activeMap.nodes
-      .filter((n) => isVisible(pilot, n.id))
-      .map((n) => n.mapPos);
-    if (visiblePositions.length > 0) {
+    if (visibleFitItems.length > 0) {
       return computeFitVisibleBasesView(
-        visiblePositions,
+        visibleFitItems,
         size.width,
         size.height,
         activeMapBounds
@@ -1222,6 +1274,9 @@ export function MapView() {
     }
   }, [activeMap.mapId]);
 
+  const computePreferredViewRef = useRef(computePreferredInitialView);
+  computePreferredViewRef.current = computePreferredInitialView;
+
   useEffect(() => {
     const el = mapViewportRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -1229,8 +1284,8 @@ export function MapView() {
       if (el.clientWidth > 0 && el.clientHeight > 0) {
         const nextSize = { width: el.clientWidth, height: el.clientHeight };
         setMapBoxSize(nextSize);
-        if ((isPhone || isGeneratedMap) && !userInteractedRef.current) {
-          const view = computePreferredInitialView(nextSize);
+        if (!userInteractedRef.current) {
+          const view = computePreferredViewRef.current(nextSize);
           setZoom(view.zoom);
           setPan(view.pan);
         }
@@ -1247,6 +1302,7 @@ export function MapView() {
     selectedSector.mapPos,
     activeMapBounds.width,
     activeMapBounds.height,
+    visibleFitKey,
   ]);
 
   useEffect(() => {
@@ -4145,45 +4201,24 @@ export function MapView() {
       data-testid="map-scroll-container"
       className={
         isPhone
-          ? 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 pt-2.5 space-y-3'
-          : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3.5 sm:space-y-4'
+          ? 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-2.5 pt-1.5 pb-1 space-y-1.5'
+          : 'flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-2.5 sm:space-y-3'
       }
     >
-      {/* Header: Compact <=72px on Phone, Full Header + Actions on Desktop/Tablet */}
+      {/* Header: Compact single-toolbar on Phone and Desktop/Tablet */}
       {isPhone ? (
         <div
           data-testid="map-compact-header"
-          className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-2.5 py-1 space-y-1 max-h-[72px]"
+          className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-2 py-1 space-y-1 max-h-[72px]"
         >
-          <div className="flex items-center justify-between gap-2 h-8 min-w-0">
-            <h1 className="font-display text-base font-bold tracking-wide text-slate-100 truncate min-w-0">
-              {t('map.pageTitle')}
-            </h1>
-            <button
-              type="button"
-              data-testid="map-info-btn"
-              onClick={() => setMapInfoOpen(true)}
-              aria-label={t('map.infoBtnAria')}
-              title={t('map.pageSubtitle')}
-              className="w-10 h-10 -my-1 -mr-1.5 shrink-0 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-sky-300 hover:bg-slate-800/80 transition-colors cursor-pointer"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex items-center justify-between gap-1.5 min-w-0 overflow-hidden">
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-[11px] leading-4 font-mono-nums font-semibold text-emerald-300 truncate min-w-0">
-              {t('map.monthlyTotalShort', {
-                cr: totalIncome.credits.toLocaleString(),
-                wp: totalIncome.warPoints,
-              })}
-            </span>
-            <div className="inline-flex items-center gap-1 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-1 min-w-0">
+            <div className="inline-flex items-center gap-1 min-w-0">
               <button
                 type="button"
                 data-testid="map-forces-toggle"
                 aria-pressed={showMapForces}
                 onClick={toggleShowMapForces}
-                className={`px-2 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[28px] px-1.5 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   showMapForces
                     ? 'border-sky-400/70 bg-sky-500/20 text-sky-200'
                     : 'border-slate-700 bg-slate-900 text-slate-400'
@@ -4196,7 +4231,7 @@ export function MapView() {
                 data-testid="map-forces-legend-btn"
                 onClick={() => setForcesLegendOpen(true)}
                 aria-label={t('map.forces.legendBtnAria')}
-                className="w-6 h-6 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-sky-300 inline-flex items-center justify-center cursor-pointer shrink-0"
               >
                 <Info className="w-3.5 h-3.5" />
               </button>
@@ -4205,7 +4240,7 @@ export function MapView() {
                 data-testid="map-trade-routes-toggle"
                 aria-pressed={showTradeRoutes}
                 onClick={toggleShowTradeRoutes}
-                className={`px-2 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-h-[28px] px-1.5 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   showTradeRoutes
                     ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                     : 'border-slate-700 bg-slate-900 text-slate-400'
@@ -4213,7 +4248,45 @@ export function MapView() {
               >
                 {t('map.tradeRoutes.toggle')}
               </button>
+              <button
+                type="button"
+                data-testid="map-legend-toggle-btn"
+                aria-expanded={legendStripOpen}
+                onClick={() => setLegendStripOpen((v) => !v)}
+                className={`min-h-[28px] px-1.5 py-0.5 rounded border text-[11px] leading-4 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  legendStripOpen
+                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-300'
+                }`}
+              >
+                {t('map.legendToggleBtn')}
+              </button>
             </div>
+            <button
+              type="button"
+              data-testid="map-info-btn"
+              onClick={() => setMapInfoOpen(true)}
+              aria-label={t('map.infoBtnAria')}
+              title={t('map.pageSubtitle')}
+              className="w-10 h-10 -my-1.5 -mr-1 shrink-0 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-sky-300 hover:bg-slate-800/80 transition-colors cursor-pointer"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span
+              data-testid="map-income-chip"
+              title={t('map.monthlyTotal', {
+                cr: totalIncome.credits.toLocaleString(),
+                wp: totalIncome.warPoints,
+              })}
+              className="inline-flex items-center px-1.5 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-[11px] leading-4 font-mono-nums font-semibold text-emerald-300 whitespace-nowrap"
+            >
+              {t('map.monthlyTotalShort', {
+                cr: totalIncome.credits.toLocaleString(),
+                wp: totalIncome.warPoints,
+              })}
+            </span>
           </div>
         </div>
       ) : (
@@ -4257,7 +4330,23 @@ export function MapView() {
             >
               {t('map.tradeRoutes.toggle')}
             </button>
-            <span className="inline-flex items-center gap-1 min-h-[34px] px-2 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs font-mono-nums font-semibold text-emerald-300 whitespace-nowrap">
+            <button
+              type="button"
+              data-testid="map-legend-toggle-btn"
+              aria-expanded={legendStripOpen}
+              onClick={() => setLegendStripOpen((v) => !v)}
+              className={`min-h-[34px] px-2.5 rounded border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                legendStripOpen
+                  ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              {t('map.legendToggleBtn')}
+            </button>
+            <span
+              data-testid="map-income-chip"
+              className="inline-flex flex-wrap items-center gap-1 min-h-[34px] px-2 py-0.5 rounded border border-emerald-500/40 bg-emerald-500/10 text-xs font-mono-nums font-semibold text-emerald-300 whitespace-nowrap"
+            >
               {t('map.monthlyTotal', {
                 cr: totalIncome.credits.toLocaleString(),
                 wp: totalIncome.warPoints,
@@ -4549,11 +4638,15 @@ export function MapView() {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onWheel={handleWheel}
-          style={isPhone ? { height: 'clamp(320px, 56dvh, 520px)' } : undefined}
+          style={
+            isPhone
+              ? { height: 'clamp(220px, calc(100dvh - 340px), 460px)' }
+              : undefined
+          }
           className={
             isPhone
               ? 'relative w-full touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
-              : 'relative w-full h-[calc(100vh-12rem)] min-h-[380px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
+              : 'relative w-full h-[calc(100dvh-11.5rem)] min-h-[340px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
           }
         >
           <div
@@ -4632,7 +4725,7 @@ export function MapView() {
 
           <svg
             viewBox={`0 0 ${activeMapBounds.width} ${activeMapBounds.height}`}
-            className="w-full h-full select-none transition-transform duration-75"
+            className="w-full h-full overflow-visible select-none transition-transform duration-75"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
@@ -5848,74 +5941,79 @@ export function MapView() {
           </svg>
         </div>
 
-        {/* Map Legend Strip */}
-        <div className="border-t border-slate-800/90 bg-[#0A0F1A] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300">
-          <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">
-            {t('map.legendTitle')}:
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full border-2 border-slate-300 inline-block" />
-            <span>{t('map.legendRound')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-[3px] border-2 border-slate-300 inline-block" />
-            <span>{t('map.legendSquare')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-            <span>{t('map.faction.allied')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
-            <span>{t('map.faction.hostile')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
-            <span>{t('map.faction.neutral')}</span>
-          </span>
-          <span
-            data-testid="map-legend-contested"
-            className="inline-flex items-center gap-1.5 text-amber-300"
+        {/* Collapsible Map Legend Strip (closed by default, opened via "Chú giải" toggle) */}
+        {legendStripOpen && (
+          <div
+            data-testid="map-legend-strip"
+            className="border-t border-slate-800/90 bg-[#0A0F1A] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300"
           >
-            <span className="w-3 h-3 rounded-full border-2 border-amber-500 inline-block" />
-            <span>{t('map.legendContested')}</span>
-          </span>
-          <span
-            data-testid="map-legend-locked"
-            className="inline-flex items-center gap-1.5 text-slate-400 opacity-75"
-          >
-            <Lock className="w-3 h-3 shrink-0" />
-            <span>{t('map.legendLocked')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-orange-300">
-            <span className="w-4 border-t-2 border-dashed border-red-500 inline-block" />
-            <span>{t('map.legendIncoming')}</span>
-          </span>
-          <span
-            data-testid="map-legend-pirates"
-            className="inline-flex items-center gap-1.5 text-rose-300"
-          >
-            <span className="w-4 h-4 rounded-full bg-rose-950 border border-rose-400 inline-flex items-center justify-center shrink-0">
-              <Skull className="w-2.5 h-2.5 text-rose-200" />
+            <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">
+              {t('map.legendTitle')}:
             </span>
-            <span>{t('map.legendPirates')}</span>
-          </span>
-          {securityEnabled && (
-            <button
-              type="button"
-              data-testid="map-tension-toggle"
-              aria-pressed={showTensionLines}
-              onClick={() => setShowTensionLines((prev) => !prev)}
-              className={`ml-auto min-h-[44px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                showTensionLines
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                  : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
-              }`}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-full border-2 border-slate-300 inline-block" />
+              <span>{t('map.legendRound')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-3 h-3 rounded-[3px] border-2 border-slate-300 inline-block" />
+              <span>{t('map.legendSquare')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
+              <span>{t('map.faction.allied')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
+              <span>{t('map.faction.hostile')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+              <span>{t('map.faction.neutral')}</span>
+            </span>
+            <span
+              data-testid="map-legend-contested"
+              className="inline-flex items-center gap-1.5 text-amber-300"
             >
-              <span>{t('map.life.tensionToggle')}</span>
-            </button>
-          )}
-        </div>
+              <span className="w-3 h-3 rounded-full border-2 border-amber-500 inline-block" />
+              <span>{t('map.legendContested')}</span>
+            </span>
+            <span
+              data-testid="map-legend-locked"
+              className="inline-flex items-center gap-1.5 text-slate-400 opacity-75"
+            >
+              <Lock className="w-3 h-3 shrink-0" />
+              <span>{t('map.legendLocked')}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-orange-300">
+              <span className="w-4 border-t-2 border-dashed border-red-500 inline-block" />
+              <span>{t('map.legendIncoming')}</span>
+            </span>
+            <span
+              data-testid="map-legend-pirates"
+              className="inline-flex items-center gap-1.5 text-rose-300"
+            >
+              <span className="w-4 h-4 rounded-full bg-rose-950 border border-rose-400 inline-flex items-center justify-center shrink-0">
+                <Skull className="w-2.5 h-2.5 text-rose-200" />
+              </span>
+              <span>{t('map.legendPirates')}</span>
+            </span>
+            {securityEnabled && (
+              <button
+                type="button"
+                data-testid="map-tension-toggle"
+                aria-pressed={showTensionLines}
+                onClick={() => setShowTensionLines((prev) => !prev)}
+                className={`ml-auto min-h-[44px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  showTensionLines
+                    ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+                    : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                }`}
+              >
+                <span>{t('map.life.tensionToggle')}</span>
+              </button>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Phone Action Bar (< 640px, sits directly UNDER the map, not floating over it) */}

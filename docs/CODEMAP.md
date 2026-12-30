@@ -2779,3 +2779,12 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/components/GarageView.tsx` — UI-FRAME-1 ITEM 6 one-line header with `(i)` toggle; removed repeated Credits block and `garage-active-gear-bar`.
 - `src/components/SkillView.tsx` — UI-FRAME-1 ITEM 6 one-line header with compact class/level badge and `(i)` toggle; fixed header flex closing `</div>`.
 - `src/components/__tests__/uiFrame1.test.tsx` — UI-FRAME-1 NEW tests covering ITEMs 2a, 3, 5, and 6.
+- `src/components/MapView.tsx` — UI-FIX-2 ITEM 1/2/6 switched phone header to compact toolbar (no `h1` row), hid legend strip behind closed-by-default `map-legend-toggle-btn`, sized phone viewport to `clamp(220px, calc(100dvh - 340px), 460px)` so `map-phone-action-bar` fits at `390x800`, upgraded `computeFitVisibleBasesView` to include node radius + label width + screen padding with `ResizeObserver` refit across all viewports (`svg overflow-visible`), and removed `truncate` on `map-income-chip`.
+- `src/components/SkillView.tsx` — UI-FIX-2 ITEM 3 removed `truncate` on `h1` title so `"Kỹ năng"` / `"Skills"` never clips.
+- `src/components/ShopScreen.tsx` — UI-FIX-2 ITEM 3 removed `truncate` on `h1` title so `"Chợ"` / `"Market"` never clips.
+- `src/components/TopHud.tsx` — UI-FIX-2 ITEM 4 tightened phone clock pill font/padding for `DD/MM/YYYY · HH:MM` readability at `360px`.
+- `src/utils/worldClockView.ts` — UI-FIX-2 ITEM 4 changed `formatClockCompact` to `DD/MM/YYYY · HH:MM` (with year) instead of `N{day} T{month}`.
+- `src/utils/worldNewsFormat.ts` — UI-FIX-2 ITEM 5 switched `getEnemyNationName(...) ??` to `||` fallback and stripped any empty `[]` brackets from formatted news bodies.
+- `src/i18n/vi.ts` — UI-FIX-2 ITEM 1/3/6 shortened `skill.pageTitle` (`'Kỹ năng'`), `shop.title` (`'Chợ'`), `map.monthlyTotalShort` (`'+{cr} CR · +{wp} WP'`), and added `map.legendToggleBtn`.
+- `src/i18n/en.ts` — UI-FIX-2 ITEM 1/3/6 shortened `skill.pageTitle` (`'Skills'`), `shop.title` (`'Market'`), `map.monthlyTotalShort` (`'+{cr} CR · +{wp} WP'`), and added `map.legendToggleBtn`.
+- `src/components/__tests__/uiFix2.test.tsx` — UI-FIX-2 NEW tests covering ITEMs 1–6.

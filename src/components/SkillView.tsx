@@ -345,7 +345,7 @@ export function SkillView() {
               />
             </div>
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap shrink-0">
                 {t('skill.pageTitle', { gear: activeGearName })}
               </h1>
               <span className="hidden sm:inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0">
