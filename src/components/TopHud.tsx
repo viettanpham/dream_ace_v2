@@ -11,6 +11,8 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  PanelTopClose,
+  PanelTopOpen,
   Radar,
   Settings,
   Shield,
@@ -63,6 +65,10 @@ import {
   getEventLocalizedName,
   getMsUntilUpcomingStart,
 } from '../utils/eventUi';
+import {
+  TOP_HUD_LEAVE_BATTLE_EVENT,
+  useNavLayoutPrefs,
+} from '../utils/hubNav';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { BottomSheet } from './BottomSheet';
 import { CloudSaveSection } from './CloudSaveSection';
@@ -698,6 +704,31 @@ export function TopHud() {
     }
   };
 
+  const { bucket, bucketPrefs, cycleTopBarMode, setTopBarMode } =
+    useNavLayoutPrefs();
+  const requestExitBattleRef = useRef(requestExitBattle);
+  requestExitBattleRef.current = requestExitBattle;
+
+  useEffect(() => {
+    const onRequestLeave = () => {
+      requestExitBattleRef.current('HANGAR');
+    };
+    window.addEventListener(TOP_HUD_LEAVE_BATTLE_EVENT, onRequestLeave);
+    return () => {
+      window.removeEventListener(TOP_HUD_LEAVE_BATTLE_EVENT, onRequestLeave);
+    };
+  }, []);
+
+  const topBarMode = bucketPrefs.topBarMode;
+  const topBarModeLabel = t(
+    topBarMode === 'full'
+      ? 'nav.topBarMode.full'
+      : topBarMode === 'mini'
+        ? 'nav.topBarMode.mini'
+        : 'nav.topBarMode.hidden'
+  );
+  const isDesktopLikeBar = !isPhoneBattle && layoutMode !== 'phone-portrait';
+
   const confirmExitBattle = () => {
     const dest = leaveConfirmDest;
     setLeaveConfirmDest(null);
@@ -1050,10 +1081,133 @@ export function TopHud() {
             )}
           </div>
         </header>
+      ) : isDesktopLikeBar && topBarMode === 'hidden' ? (
+        /* HIDDEN TOP BAR HANDLE (>= 768px): small top-edge handle restores top bar */
+        <div
+          data-testid="tophud-hidden-bar"
+          data-topbar-mode="hidden"
+          data-nav-bucket={bucket}
+          className="h-4 shrink-0 border-b border-slate-800/70 bg-[#0A0F18]/90 flex items-center justify-center relative z-20"
+        >
+          <button
+            type="button"
+            data-testid="tophud-restore-btn"
+            onClick={() => setTopBarMode('full')}
+            aria-label={t('nav.topBarRestore')}
+            title={t('nav.topBarRestore')}
+            className="relative h-4 px-4 rounded-b border border-t-0 border-slate-700/80 bg-slate-900/95 text-slate-300 hover:text-amber-300 hover:border-amber-400/70 inline-flex items-center justify-center gap-1 text-[10px] leading-none transition-colors cursor-pointer before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-[44px]"
+          >
+            <PanelTopOpen className="w-3 h-3 shrink-0" />
+            <span>{t('nav.topBarRestore')}</span>
+          </button>
+        </div>
+      ) : isDesktopLikeBar && topBarMode === 'mini' ? (
+        /* MINI TOP BAR (>= 768px): single ~32px row (name, level, CR, WP, date, settings, switch) */
+        <header
+          data-testid="tophud-standard"
+          data-topbar-mode="mini"
+          data-nav-bucket={bucket}
+          className="relative h-8 max-h-[32px] shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-3 flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden text-[12px] leading-none">
+            <span className="font-semibold text-slate-100 truncate">
+              {pilotDisplayName}
+            </span>
+            <span className="font-mono-nums font-semibold text-amber-400 whitespace-nowrap shrink-0">
+              {t('common.levelShort')}
+              {activeGear.level}
+            </span>
+            <button
+              ref={creditsTriggerRef}
+              type="button"
+              data-testid="tophud-credits"
+              aria-expanded={isCreditsInfoOpen}
+              aria-label={t('tophud.creditsWalletAria', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              title={t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+              onClick={() => setCreditsClickOpen((v) => !v)}
+              className="flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
+            >
+              <Coins className="w-3 h-3 text-amber-400 shrink-0" />
+              <span className="font-mono-nums font-semibold text-amber-300">
+                {pilot.credits.toLocaleString(locale)}
+              </span>
+            </button>
+            <div
+              data-testid="tophud-war-points"
+              aria-label={`${t('common.warPoints')}: ${(pilot.warPoints ?? 0).toLocaleString(locale)}`}
+              title={t('common.warPoints')}
+              className="flex items-center gap-1 whitespace-nowrap shrink-0"
+            >
+              <Award className="w-3 h-3 text-purple-400 shrink-0" />
+              <span className="font-mono-nums font-semibold text-purple-300">
+                {(pilot.warPoints ?? 0).toLocaleString(locale)}
+              </span>
+            </div>
+          </div>
+
+          {isCreditsInfoOpen && (
+            <div
+              ref={creditsPopoverRef}
+              data-testid="tophud-credits-popover"
+              role="status"
+              className="absolute left-32 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
+            >
+              {t('tophud.creditsWalletTooltip', {
+                amount: pilot.credits.toLocaleString(locale),
+              })}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              data-testid="tophud-world-clock"
+              title={fullClockText}
+              className="h-6 px-2 rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center whitespace-nowrap shrink-0"
+            >
+              {narrowDesktopClockText}
+            </span>
+            {screen === 'BATTLE' && (
+              <button
+                type="button"
+                data-testid="tophud-return-hangar"
+                onClick={() => requestExitBattle('HANGAR')}
+                className="h-6 px-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-medium text-[11px] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t('nav.returnHangar')}
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="tophud-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t('mobile.settings')}
+              title={t('mobile.settingsTitle')}
+              className="h-6 w-6 flex items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              data-testid="tophud-mode-btn"
+              onClick={cycleTopBarMode}
+              aria-label={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              title={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              className="h-6 w-6 flex items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+            >
+              <PanelTopClose className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </header>
       ) : (
         /* STANDARD TOP BAR (Hangar / Shop / Tablet & PC Battle) */
         <header
           data-testid="tophud-standard"
+          data-topbar-mode="full"
+          data-nav-bucket={bucket}
           className={`relative ${
             screen === 'BATTLE' ? 'h-12 max-h-[48px]' : 'min-h-[52px] md:h-14'
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
@@ -1710,6 +1864,17 @@ export function TopHud() {
               <span className="hidden xl:inline text-[12px] font-semibold">
                 {t('fx.sectionTitle')}
               </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="tophud-mode-btn"
+              onClick={cycleTopBarMode}
+              aria-label={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              title={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              className="hidden md:flex h-9 w-9 items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+            >
+              <PanelTopClose className="w-4 h-4" />
             </button>
           </div>
         </header>

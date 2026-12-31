@@ -13,6 +13,7 @@ import {
   ChevronUp,
   Info,
   Minus,
+  Pencil,
   Plus,
   Radar,
   RotateCcw,
@@ -214,6 +215,8 @@ export function GarageView() {
   const unspentRef = useRef(activeGear.unspentPoints);
   unspentRef.current = activeGear.unspentPoints;
   const [headerInfoOpen, setHeaderInfoOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [activePanel, setActivePanel] = useState<'alloc' | 'formation'>('alloc');
 
   const holdDelayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdAccelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -710,28 +713,7 @@ export function GarageView() {
         }}
       />
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3">
-        {/* Pilot Callsign compact row */}
-        <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2 flex flex-wrap items-center justify-end gap-2.5">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="garage-pilot-name"
-              className="text-xs text-slate-400 whitespace-nowrap"
-            >
-              {t('hangar.callsign')}:
-            </label>
-            <input
-              id="garage-pilot-name"
-              type="text"
-              maxLength={18}
-              value={pilot.name}
-              onChange={(e) => setPilotName(e.target.value)}
-              placeholder={t('hangar.callsignPlaceholder')}
-              className="min-h-[44px] sm:min-h-0 sm:h-9 w-36 px-2.5 rounded border border-slate-700 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
-            />
-          </div>
-        </div>
-
-      {/* ACTIVE GEAR CHARACTER SUMMARY (single compact row) */}
+      {/* ACTIVE GEAR CHARACTER SUMMARY (single compact row with inline pilot rename) */}
       <section
         data-testid="character-summary"
         className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-3"
@@ -748,9 +730,53 @@ export function GarageView() {
               />
             </div>
 
-            <h2 className="font-display text-lg font-bold text-slate-100 leading-none truncate">
-              {activeGearDisplayName}
-            </h2>
+            {editingName ? (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <label htmlFor="garage-pilot-name" className="sr-only">
+                  {t('hangar.callsign')}
+                </label>
+                <input
+                  id="garage-pilot-name"
+                  type="text"
+                  maxLength={18}
+                  autoFocus
+                  value={pilot.name}
+                  onChange={(e) => setPilotName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === 'Escape') {
+                      setEditingName(false);
+                    }
+                  }}
+                  placeholder={t('hangar.callsignPlaceholder')}
+                  className="min-h-[44px] sm:min-h-0 sm:h-8 w-36 px-2.5 rounded border border-amber-400 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  data-testid="garage-pilot-rename-done"
+                  aria-label={t('common.confirm')}
+                  onClick={() => setEditingName(false)}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 inline-flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 min-w-0">
+                <h2 className="font-display text-lg font-bold text-slate-100 leading-none truncate">
+                  {activeGearDisplayName}
+                </h2>
+                <button
+                  type="button"
+                  data-testid="garage-pilot-rename-btn"
+                  aria-label={t('hangar.callsign')}
+                  title={t('hangar.callsign')}
+                  onClick={() => setEditingName(true)}
+                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 rounded border border-transparent hover:border-slate-700 hover:bg-slate-800/70 text-slate-400 hover:text-amber-300 inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             <span className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-xs font-semibold text-slate-200 shrink-0">
               <ClassIcon
@@ -997,10 +1023,54 @@ export function GarageView() {
         )}
       </section>
 
+      {/* 2-BUTTON SWITCH: Cộng điểm (default) / Đội hình */}
+      <div
+        role="tablist"
+        data-testid="garage-panel-switch"
+        className="grid grid-cols-2 gap-1.5 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          data-testid="garage-tab-alloc"
+          aria-selected={activePanel === 'alloc'}
+          onClick={() => {
+            soundFx.playClick();
+            setActivePanel('alloc');
+          }}
+          className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-md border text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            activePanel === 'alloc'
+              ? 'bg-amber-500/15 border-amber-400/75 text-amber-300'
+              : 'bg-transparent border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+          }`}
+        >
+          {t('garage.tabAlloc')}
+          {pendingTotal > 0 ? ` (+${pendingTotal})` : ''}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="garage-tab-formation"
+          aria-selected={activePanel === 'formation'}
+          onClick={() => {
+            soundFx.playClick();
+            setActivePanel('formation');
+          }}
+          className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-md border text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            activePanel === 'formation'
+              ? 'bg-amber-500/15 border-amber-400/75 text-amber-300'
+              : 'bg-transparent border-transparent text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+          }`}
+        >
+          {t('garage.tabFormation')}
+        </button>
+      </div>
+
       {/* 3-ROW SQUAD FORMATION EDITOR */}
-      <FormationEditor />
+      {activePanel === 'formation' && <FormationEditor />}
 
       {/* ACTIVE GEAR STAT ALLOCATION PANEL */}
+      {activePanel === 'alloc' && (
       <section className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
           <div>
@@ -1296,6 +1366,7 @@ export function GarageView() {
           </div>
         </div>
       </section>
+      )}
 
       {/* Phone Stat Breakdown BottomSheet (no nested scroll box) */}
       <BottomSheet

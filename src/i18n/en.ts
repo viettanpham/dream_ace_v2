@@ -10819,6 +10819,22 @@ export const EN_TRANSLATIONS = {
   'sec.admin.colBuffEffectPct': 'Buff effect (%)',
   'sec.admin.colMax': 'Max',
   'sec.admin.liveExample': '48h trip with {name}: {hours}h left',
+
+  // UI-PHICO
+  'nav.sidebarModeSwitch': 'Cycle left menu mode',
+  'nav.sidebarMode.full': 'Full',
+  'nav.sidebarMode.mini': 'Mini',
+  'nav.sidebarMode.hidden': 'Hidden',
+  'nav.sidebarRestore': 'Show left menu',
+  'nav.topBarModeSwitch': 'Cycle top bar mode',
+  'nav.topBarMode.full': 'Full',
+  'nav.topBarMode.mini': 'Mini',
+  'nav.topBarMode.hidden': 'Hidden',
+  'nav.topBarRestore': 'Show top bar',
+  'garage.tabAlloc': 'Allocate',
+  'garage.tabFormation': 'Formation',
+  'skill.passiveLockedSummary': '{count} locked slots left, next unlocks at Lv.{level}',
+  'skill.passiveLockedSummaryNone': '{count} locked slots left',
 } as const;
 
 

@@ -157,16 +157,11 @@ describe('TASK U2c-1 — GEAR 12-slot paper-doll', () => {
       'radar',
       'cpu',
       'armor',
-      'ext2',
-      'ext4',
     ]);
     expect(getOrder('gear-phone-right')).toEqual([
       'sub_weapon',
       'accessory',
       'engine',
-      'ext1',
-      'ext3',
-      'ext5',
     ]);
   });
 
@@ -264,7 +259,10 @@ describe('TASK U2c-1 — GEAR 12-slot paper-doll', () => {
     expect(phoneSlots).not.toBeNull();
     expect(phoneSlots!.querySelector('.grid-cols-3')).toBeNull();
     expect(phoneSlots!.querySelector('.grid-cols-2')).not.toBeNull();
-    expect(phoneSlots!.querySelectorAll('[data-slot-key]')).toHaveLength(12);
+    expect(phoneSlots!.querySelectorAll('[data-slot-key]')).toHaveLength(7);
+    expect(
+      container!.querySelector('[data-testid="gear-ext-locked-collapsed"]')
+    ).not.toBeNull();
 
     // Ensure no equipment slot tile anywhere sits inside a 3-column grid
     for (const tile of Array.from(

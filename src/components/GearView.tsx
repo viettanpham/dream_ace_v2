@@ -1544,7 +1544,7 @@ export function GearView() {
             {/* Ship box: radar rings and glow stay strictly inside and centered on the ship */}
             <div
               data-testid="gear-ship-box"
-              className="relative w-full min-h-[210px] sm:min-h-[260px] lg:min-h-[300px] flex items-center justify-center overflow-hidden rounded-lg"
+              className="relative w-full min-h-[130px] h-[130px] lg:min-h-[220px] lg:h-[220px] flex items-center justify-center overflow-hidden rounded-lg"
             >
               <div
                 data-testid="gear-radar-rings"
@@ -1553,7 +1553,7 @@ export function GearView() {
               >
                 <svg
                   viewBox="0 0 280 280"
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[240px] h-[240px] sm:w-[270px] sm:h-[270px] lg:w-[300px] lg:h-[300px] opacity-25"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[150px] h-[150px] lg:w-[220px] lg:h-[220px] opacity-25"
                 >
                   <circle
                     cx="140"
@@ -1584,7 +1584,7 @@ export function GearView() {
 
                 <div
                   data-testid="gear-radar-glow"
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full blur-3xl opacity-20"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 lg:w-44 lg:h-44 rounded-full blur-3xl opacity-20"
                   style={{ backgroundColor: activeClass.accentHex }}
                 />
               </div>
@@ -1595,7 +1595,7 @@ export function GearView() {
                 facing="right"
                 size="lg"
                 heroHover
-                className="relative z-10 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 xl:w-64 xl:h-64 shrink-0"
+                className="relative z-10 w-28 h-28 lg:w-44 lg:h-44 shrink-0"
               />
             </div>
           </div>
@@ -1629,7 +1629,7 @@ export function GearView() {
                 data-testid="gear-phone-left"
                 className="flex flex-col gap-1.5 min-w-0"
               >
-                {PAPER_DOLL_LEFT_SLOTS.map((slotKey) =>
+                {PAPER_DOLL_LEFT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
                   renderPaperDollTile(slotKey, 'phone')
                 )}
               </div>
@@ -1637,7 +1637,7 @@ export function GearView() {
                 data-testid="gear-phone-right"
                 className="flex flex-col gap-1.5 min-w-0"
               >
-                {PAPER_DOLL_RIGHT_SLOTS.map((slotKey) =>
+                {PAPER_DOLL_RIGHT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
                   renderPaperDollTile(slotKey, 'phone')
                 )}
               </div>
@@ -1653,10 +1653,10 @@ export function GearView() {
               <SupplyLoadoutBar variant="phone" gear={activeGear} />
             </div>
 
-            {/* Desktop Collapsed Ext 1-5 Locked Tile (>= lg) */}
+            {/* Collapsed Ext 1-5 Locked Tile (all sizes) */}
             <div
               data-testid="gear-ext-locked-collapsed"
-              className="hidden lg:flex items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75"
+              className="flex items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75"
             >
               <Lock className="w-3 h-3 shrink-0 text-slate-500" aria-hidden="true" />
               <span>{t('slot.extCollapsedSoon')}</span>

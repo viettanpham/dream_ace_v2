@@ -90,6 +90,11 @@ describe('TASK PIRATE-1b — Map skull badge, briefing option & PirateAdminBlock
         '[data-testid="map-node-border_outpost"] [data-pirate="true"]'
       )
     ).toBeNull();
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-legend-toggle-btn"]')!
+        .click();
+    });
     expect(
       container.querySelector('[data-testid="map-legend-pirates"]')
     ).not.toBeNull();

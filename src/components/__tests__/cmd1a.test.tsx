@@ -140,7 +140,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
 
     expect(
-      container!.querySelector('[data-testid="nav-desktop-command"]')
+      container!.querySelector('[data-testid="nav-item-command"]')
     ).toBeNull();
     expect(
       container!.querySelector('[data-testid="nav-mobile-command"]')
@@ -151,13 +151,13 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
 
     const desktopBtn = container!.querySelector(
-      '[data-testid="nav-desktop-command"]'
+      '[data-testid="nav-item-command"]'
     );
     const mobileBtn = container!.querySelector(
       '[data-testid="nav-mobile-command"]'
     );
     expect(desktopBtn).not.toBeNull();
-    expect(desktopBtn?.textContent).toContain('Chỉ huy');
+    expect(desktopBtn?.textContent).toContain('Bộ chỉ huy');
     expect(mobileBtn).not.toBeNull();
     expect(mobileBtn?.textContent).toContain('Chỉ huy');
 
@@ -165,7 +165,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       useGameStore.setState({ adminConfig: makeAdmin({ economy: true }) });
     });
     expect(
-      container!.querySelector('[data-testid="nav-desktop-command"]')
+      container!.querySelector('[data-testid="nav-item-command"]')
     ).not.toBeNull();
   });
 

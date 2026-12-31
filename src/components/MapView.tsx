@@ -2409,7 +2409,7 @@ export function MapView() {
                 : t(`map.status.${selectedBaseState.status}` as never)}
             </span>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 leading-tight truncate">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-50 leading-tight line-clamp-2 break-words sm:truncate">
             {getSectorName(lang, selectedSector.id)}
           </h2>
           <div className="text-xs text-slate-400 mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -3732,7 +3732,7 @@ export function MapView() {
                                 {t('map.optionRow.allyPrefix')}
                                 {optForce.allyText}
                               </span>
-                              <span className="text-slate-500">{' · '}</span>
+                              <span className="text-slate-500 whitespace-pre px-1">{' · '}</span>
                               <span>
                                 {t('map.optionRow.enemyPrefix')}
                                 <span
@@ -3745,14 +3745,14 @@ export function MapView() {
                                   {optForce.enemyText}
                                 </span>
                               </span>
-                              <span className="text-slate-500">{' · '}</span>
+                              <span className="text-slate-500 whitespace-pre px-1">{' · '}</span>
                               <span
                                 className={`font-semibold ${rangeColorClass}`}
                               >
                                 {t('common.levelShort')} {optMinLv}-{optMaxLv}
                               </span>
                               {isBoss && (
-                                <span className="px-1.5 py-0.5 rounded bg-red-950/80 border border-red-500/40 text-red-300 text-[10px] font-bold uppercase">
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-red-950/80 border border-red-500/40 text-red-300 text-[10px] font-bold uppercase">
                                   {t('map.preview.bossTag')}
                                 </span>
                               )}

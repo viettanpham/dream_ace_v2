@@ -192,7 +192,7 @@ describe('TASK BATCH-6 — Starter Support UI, Sidebar, Banner Config', () => {
     ).toBe('Thua mất 400 HP → +1.200 EXP · Thắng nhận 1.260 EXP → +630 EXP');
   });
 
-  it('(3) SidebarNav places Thư viện in bottom group after nav list and gives selected hub/library font-bold + active amber color', () => {
+  it('(3) SidebarNav keeps Thư viện in main nav list, launch/brand in bottom group, and gives selected item/library font-bold + active amber color', () => {
     act(() => {
       useGameStore.getState().setActiveTab('gear');
       root!.render(createElement(SidebarNav));
@@ -200,27 +200,27 @@ describe('TASK BATCH-6 — Starter Support UI, Sidebar, Banner Config', () => {
 
     const mainNav = container!.querySelector('[data-testid="nav-desktop-sidebar"] nav[aria-label="Base navigation"]')!;
     const bottomGroup = container!.querySelector('[data-testid="sidebar-bottom-group"]')!;
-    const desktopAircraft = container!.querySelector<HTMLButtonElement>('[data-testid="nav-desktop-aircraft"]')!;
+    const desktopGear = container!.querySelector<HTMLButtonElement>('[data-testid="nav-item-gear"]')!;
     const desktopLibrary = container!.querySelector<HTMLButtonElement>('[data-testid="nav-desktop-library"]')!;
 
-    expect(mainNav.contains(desktopLibrary)).toBe(false);
-    expect(bottomGroup.contains(desktopLibrary)).toBe(true);
-    expect(desktopAircraft.className).toContain('font-bold');
-    expect(desktopAircraft.className).toContain('border-amber-400/75');
-    expect(desktopAircraft.className).toContain('text-amber-300');
+    expect(mainNav.contains(desktopLibrary)).toBe(true);
+    expect(bottomGroup.contains(desktopLibrary)).toBe(false);
+    expect(desktopGear.className).toContain('font-bold');
+    expect(desktopGear.className).toContain('border-amber-400/75');
+    expect(desktopGear.className).toContain('text-amber-300');
     expect(desktopLibrary.className).toContain('font-normal');
-    expect(desktopLibrary.className).toContain('text-slate-400');
+    expect(desktopLibrary.className).toContain('text-slate-300');
 
     act(() => {
       desktopLibrary.click();
     });
 
-    const aircraftAfter = container!.querySelector<HTMLButtonElement>('[data-testid="nav-desktop-aircraft"]')!;
+    const gearAfter = container!.querySelector<HTMLButtonElement>('[data-testid="nav-item-gear"]')!;
     const libraryAfter = container!.querySelector<HTMLButtonElement>('[data-testid="nav-desktop-library"]')!;
     expect(libraryAfter.className).toContain('font-bold');
     expect(libraryAfter.className).toContain('border-amber-400/75');
     expect(libraryAfter.className).toContain('bg-amber-500/10');
-    expect(aircraftAfter.className).toContain('font-normal');
+    expect(gearAfter.className).toContain('font-normal');
   });
 
   it('(4) EventToastWatcher auto-dismisses after default 5s via fake timers and shows next queued toast at top-center', () => {

@@ -213,49 +213,69 @@ export function GearStatsBox({
         data-expanded={expanded ? 'true' : 'false'}
         className="w-full min-w-0 rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3 py-2"
       >
-        <button
-          type="button"
-          data-testid="gear-stats-toggle"
-          aria-expanded={expanded}
-          onClick={toggle}
-          className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between gap-2 text-left cursor-pointer"
+        <div
+          className={
+            expanded
+              ? 'flex items-center justify-between gap-2'
+              : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-nowrap sm:items-center sm:justify-between sm:gap-2'
+          }
         >
-          <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 shrink-0">
+          <h2
+            className={`${
+              expanded
+                ? 'text-base sm:text-lg'
+                : 'col-start-1 row-start-1 sm:order-1 text-sm sm:text-base whitespace-nowrap'
+            } font-display font-bold tracking-wide text-slate-100 shrink-0`}
+          >
             {t('gear.statsHeading')}
           </h2>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-slate-100 shrink-0">
+          <button
+            type="button"
+            data-testid="gear-stats-toggle"
+            aria-expanded={expanded}
+            aria-label={`${t('gear.statsHeading')} — ${
+              expanded ? t('gear.ui.collapse') : t('gear.ui.expand')
+            }`}
+            onClick={toggle}
+            className={`${
+              expanded
+                ? 'min-h-[44px] sm:min-h-[36px]'
+                : 'col-start-2 row-start-1 sm:order-3 min-h-[36px] sm:min-h-[28px]'
+            } px-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-300 hover:text-slate-100 shrink-0 cursor-pointer whitespace-nowrap`}
+          >
             <span>{expanded ? t('gear.ui.collapse') : t('gear.ui.expand')}</span>
             {expanded ? (
               <ChevronUp className="w-4 h-4 text-amber-400" aria-hidden="true" />
             ) : (
               <ChevronDown className="w-4 h-4 text-slate-400" aria-hidden="true" />
             )}
-          </span>
-        </button>
+          </button>
+          {!expanded && (
+            <div
+              data-testid="gear-stats-summary"
+              className="col-span-2 row-start-2 sm:order-2 sm:flex-1 sm:min-w-0 grid grid-cols-3 gap-x-1 gap-y-0.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-1.5 sm:gap-y-0.5 text-[11px] sm:text-xs font-mono-nums"
+            >
+              {summaryItems.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  data-testid={`gear-stat-btn-${item.key}`}
+                  onClick={() => setSelectedKey(item.key)}
+                  className="min-h-[36px] sm:min-h-[26px] px-1 rounded inline-flex items-center justify-between sm:justify-start gap-1 whitespace-nowrap min-w-0 hover:bg-slate-800/70 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400 transition-colors cursor-pointer"
+                >
+                  <span className="font-sans text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
+                    {item.label}
+                  </span>
+                  <span className={`font-bold shrink-0 ${item.colorClass}`}>
+                    {item.value}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
-        {!expanded ? (
-          <div
-            data-testid="gear-stats-summary"
-            className="pt-1 pb-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono-nums min-w-0"
-          >
-            {summaryItems.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                data-testid={`gear-stat-btn-${item.key}`}
-                onClick={() => setSelectedKey(item.key)}
-                className="min-h-[44px] sm:min-h-[28px] px-1.5 rounded inline-flex items-center gap-1 whitespace-nowrap hover:bg-slate-800/70 focus-visible:outline focus-visible:outline-1 focus-visible:outline-sky-400 transition-colors cursor-pointer"
-              >
-                <span className="font-sans text-[11px] font-medium text-slate-400">
-                  {item.label}
-                </span>
-                <span className={`font-bold ${item.colorClass}`}>
-                  {item.value}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : (
+        {expanded && (
           <div
             data-testid="gear-stats-grid"
             className="pt-2.5 mt-1 border-t border-slate-800/80 grid grid-cols-2 lg:grid-cols-4 gap-2 min-w-0"

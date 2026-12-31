@@ -10815,6 +10815,22 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'sec.admin.colBuffEffectPct': 'Tăng buff sĩ quan (%)',
   'sec.admin.colMax': 'Giới hạn',
   'sec.admin.liveExample': 'Chuyến 48 giờ với {name}: còn {hours} giờ',
+
+  // UI-PHICO
+  'nav.sidebarModeSwitch': 'Đổi chế độ thanh menu trái',
+  'nav.sidebarMode.full': 'Đầy đủ',
+  'nav.sidebarMode.mini': 'Thu gọn',
+  'nav.sidebarMode.hidden': 'Ẩn',
+  'nav.sidebarRestore': 'Mở menu trái',
+  'nav.topBarModeSwitch': 'Đổi chế độ thanh trên',
+  'nav.topBarMode.full': 'Đầy đủ',
+  'nav.topBarMode.mini': 'Thu gọn',
+  'nav.topBarMode.hidden': 'Ẩn',
+  'nav.topBarRestore': 'Mở thanh trên',
+  'garage.tabAlloc': 'Cộng điểm',
+  'garage.tabFormation': 'Đội hình',
+  'skill.passiveLockedSummary': 'Còn {count} ô khóa, ô kế mở ở Lv.{level}',
+  'skill.passiveLockedSummaryNone': 'Còn {count} ô khóa',
 };
 
 

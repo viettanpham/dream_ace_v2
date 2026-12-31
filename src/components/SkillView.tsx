@@ -170,6 +170,9 @@ export function SkillView() {
   const [mobileSkillId, setMobileSkillId] = useState<string | null>(null);
   const [cardDialogSkillId, setCardDialogSkillId] = useState<string | null>(null);
   const [headerInfoOpen, setHeaderInfoOpen] = useState(false);
+  const [ownedCardsInfoOpen, setOwnedCardsInfoOpen] = useState(false);
+  const [barInfoOpen, setBarInfoOpen] = useState(false);
+  const [passiveInfoOpen, setPassiveInfoOpen] = useState(false);
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const activeGearName = getClassName(lang, activeGear.classId);
@@ -410,16 +413,28 @@ export function SkillView() {
           data-testid="owned-skill-cards-bar"
           className="rounded-lg border border-pink-500/30 bg-[#0C121D]/95 p-3 sm:p-3.5 space-y-2"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5 min-w-0">
               <KeyRound className="w-4 h-4 text-pink-300 shrink-0" />
-              <h2 className="text-xs sm:text-sm font-bold text-slate-100">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-100 whitespace-nowrap truncate">
                 {t('skill.ownedCardsTitle', { count: ownedCardEntries.length })}
               </h2>
+              <button
+                type="button"
+                data-testid="skill-owned-cards-info-btn"
+                aria-expanded={ownedCardsInfoOpen}
+                aria-label={t('skill.ownedCardsTitle', { count: ownedCardEntries.length })}
+                onClick={() => setOwnedCardsInfoOpen((v) => !v)}
+                className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
             </div>
-            <span className="text-[11px] text-slate-400">
-              {t('skill.ownedCardsHint')}
-            </span>
+            {ownedCardsInfoOpen && (
+              <p className="text-[11px] text-slate-400">
+                {t('skill.ownedCardsHint')}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {ownedCardEntries.map((entry) => {
@@ -478,24 +493,46 @@ export function SkillView() {
             : null;
         return (
           <section className="rounded-lg border border-amber-500/40 bg-[#0C121D]/95 p-3.5 sm:p-4 space-y-3 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
-                  {t('skill.barTitle', {
-                    used: activeGear.equippedSkillBar.length,
-                    max: unlockedActiveSlots,
-                  })}
-                </h2>
-                <p className="text-xs text-slate-400">{t('skill.barHint')}</p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-nowrap">
+                  <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
+                    {t('skill.barTitle', {
+                      used: activeGear.equippedSkillBar.length,
+                      max: unlockedActiveSlots,
+                    })}
+                  </h2>
+                  <button
+                    type="button"
+                    data-testid="skill-bar-info-btn"
+                    aria-expanded={barInfoOpen}
+                    aria-label={t('skill.barTitle', {
+                      used: activeGear.equippedSkillBar.length,
+                      max: unlockedActiveSlots,
+                    })}
+                    onClick={() => setBarInfoOpen((v) => !v)}
+                    className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
+                  >
+                    <Info className="w-4 h-4" />
+                  </button>
+                </div>
+                {barInfoOpen && (
+                  <p
+                    data-testid="skill-bar-info-text"
+                    className="text-xs text-slate-400 mt-0.5"
+                  >
+                    {t('skill.barHint')}
+                  </p>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => setTacticsModalOpen(true)}
-                  className="min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-0 md:h-8 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0"
                 >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  <span>
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
                     {t('auto.tacticsBtn')} ({activeGear.tactics.rules.length})
                   </span>
                 </button>
@@ -503,15 +540,15 @@ export function SkillView() {
                   <button
                     type="button"
                     onClick={openWarPointShop}
-                    className="min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 text-xs font-semibold transition-colors cursor-pointer"
+                    className="min-h-[44px] md:min-h-0 md:h-8 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap min-w-0"
                   >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{t('skill.getCardInWpShop')}</span>
+                    <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{t('skill.getCardInWpShop')}</span>
                   </button>
                 ) : (
-                  <span className="min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900/50 text-slate-400 text-xs">
-                    <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{t('skill.cardNotInWpShop')}</span>
+                  <span className="min-h-[44px] md:min-h-0 md:h-8 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900/50 text-slate-400 text-xs whitespace-nowrap min-w-0">
+                    <KeyRound className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span className="truncate">{t('skill.cardNotInWpShop')}</span>
                   </span>
                 )}
               </div>
@@ -560,12 +597,8 @@ export function SkillView() {
               <div
                 key={skill.id}
                 title={slotSummary.tooltipText}
-                onClick={() => {
-                  if (window.innerWidth < 768) {
-                    setMobileSkillId(skill.id);
-                  }
-                }}
-                className={`min-h-[76px] md:min-h-[88px] rounded-md border p-2.5 flex flex-col justify-between gap-1.5 bg-[#080C14] relative cursor-pointer md:cursor-default ${
+                onClick={() => setMobileSkillId(skill.id)}
+                className={`min-h-[76px] md:min-h-[88px] rounded-md border p-2.5 flex flex-col justify-between gap-1.5 bg-[#080C14] relative cursor-pointer hover:bg-[#0D1422] transition-colors ${
                   skill.category === 'elite'
                     ? 'border-amber-400/70'
                     : skill.category === 'special'
@@ -633,168 +666,168 @@ export function SkillView() {
       })()}
 
       {/* 2. PASSIVE MODULES */}
-      {passiveSkills.length > 0 && (
+      {passiveSkills.length > 0 && (() => {
+        const lockedPassiveCount = Math.max(
+          0,
+          passiveSlotsCfg.max - unlockedPassiveSlots
+        );
+        const nextPassiveUnlockGearLv =
+          lockedPassiveCount > 0
+            ? getPassiveSlotUnlockGearLevel(
+                unlockedPassiveSlots,
+                passiveSlotsCfg
+              )
+            : null;
+        return (
         <section className="rounded-lg border border-emerald-500/35 bg-[#0C121D]/95 p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-nowrap">
+              <div className="flex items-center gap-1.5 min-w-0 flex-nowrap">
+                <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
                   {t('skill.passivesTitle', {
                     used: activeEquippedPassives.length,
                     max: unlockedPassiveSlots,
                   })}
                 </h2>
+                <button
+                  type="button"
+                  data-testid="skill-passive-info-btn"
+                  aria-expanded={passiveInfoOpen}
+                  aria-label={t('skill.passivesTitle', {
+                    used: activeEquippedPassives.length,
+                    max: unlockedPassiveSlots,
+                  })}
+                  onClick={() => setPassiveInfoOpen((v) => !v)}
+                  className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 sm:w-6 sm:h-6 rounded inline-flex items-center justify-center text-slate-400 hover:text-amber-300 cursor-pointer shrink-0"
+                >
+                  <Info className="w-4 h-4" />
+                </button>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <span className="text-[11px] sm:text-xs font-mono-nums text-emerald-300 shrink-0 whitespace-nowrap">
+                {activeEquippedPassives.length}/{unlockedPassiveSlots}
+              </span>
+            </div>
+            {passiveInfoOpen && (
+              <p
+                data-testid="skill-passive-info-text"
+                className="text-xs text-slate-400 mt-0.5"
+              >
                 {t('skill.passiveSlotsHint')}
               </p>
-            </div>
-            <span className="text-xs font-mono-nums text-emerald-300">
-              {t('skill.passiveSlotsTitle', {
-                used: activeEquippedPassives.length,
-                unlocked: unlockedPassiveSlots,
-                max: passiveSlotsCfg.max,
-              })}
-            </span>
+            )}
           </div>
 
-          {/* Passive Slot Row */}
-          <div
-            data-testid="passive-slots-row"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
-          >
-            {Array.from({ length: passiveSlotsCfg.max }).map((_, idx) => {
-              const isUnlocked = idx < unlockedPassiveSlots;
-              const slotSkillId = isUnlocked ? equippedPassives[idx] : undefined;
-              const slotSkill = slotSkillId ? getSkillById(slotSkillId, adminConfig) : undefined;
-              const unlockGearLv = getPassiveSlotUnlockGearLevel(
-                idx,
-                passiveSlotsCfg
-              );
+          {/* Open Passive Slots */}
+          {unlockedPassiveSlots > 0 && (
+            <div
+              data-testid="passive-slots-row"
+              className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+            >
+              {Array.from({ length: unlockedPassiveSlots }).map((_, idx) => {
+                const slotSkillId = equippedPassives[idx];
+                const slotSkill = slotSkillId
+                  ? getSkillById(slotSkillId, adminConfig)
+                  : undefined;
 
-              if (!isUnlocked) {
-                return (
-                  <div
-                    key={`passive-locked-${idx}`}
-                    data-testid={`passive-slot-${idx}`}
-                    className="min-h-[68px] rounded-md border border-dashed border-slate-800/80 bg-[#070B12]/70 p-2 flex flex-col items-center justify-center text-slate-500 text-[11px] font-mono-nums text-center gap-1"
-                  >
-                    <Lock className="w-3.5 h-3.5 text-slate-600" />
-                    <span>
-                      {t('skill.passiveSlotLocked', { level: unlockGearLv })}
-                    </span>
-                  </div>
-                );
-              }
-
-              if (!slotSkill) {
-                return (
-                  <div
-                    key={`passive-empty-${idx}`}
-                    data-testid={`passive-slot-${idx}`}
-                    className="min-h-[68px] rounded-md border border-dashed border-emerald-500/30 bg-[#08120F]/60 p-2 flex flex-col items-center justify-center text-slate-500 text-xs"
-                  >
-                    <span className="font-mono-nums text-[10px] mb-0.5">
-                      P#{idx + 1}
-                    </span>
-                    <span>{t('skill.passiveSlotEmpty')}</span>
-                  </div>
-                );
-              }
-
-              const slotRawLv = activeGear.skillLevels[slotSkill.id] ?? 1;
-              const slotEffLv = Math.min(skillMaxLevel, slotRawLv);
-              const slotSummary = formatSkillRealSummary(
-                slotSkill,
-                slotRawLv,
-                lang,
-                adminConfig,
-                0
-              );
-
-              return (
-                <div
-                  key={`passive-filled-${slotSkill.id}`}
-                  data-testid={`passive-slot-${idx}`}
-                  title={slotSummary.tooltipText}
-                  className="min-h-[68px] rounded-md border border-emerald-500/60 bg-[#08120F] p-2 flex flex-col justify-between gap-1"
-                >
-                  <div className="flex items-start justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-6 h-6 rounded bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0">
-                        <SkillIcon icon={slotSkill.icon} className="w-3.5 h-3.5" />
+                if (!slotSkill) {
+                  return (
+                    <div
+                      key={`passive-empty-${idx}`}
+                      data-testid={`passive-slot-${idx}`}
+                      className="min-h-[60px] rounded-md border border-dashed border-emerald-500/30 bg-[#08120F]/60 p-2 flex flex-col items-center justify-center text-slate-500 text-xs"
+                    >
+                      <span className="font-mono-nums text-[10px] mb-0.5">
+                        P#{idx + 1}
                       </span>
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-slate-100 leading-tight truncate">
-                          {getSkillName(slotSkill, lang)}
-                        </div>
-                        <div className="text-[10px] font-mono-nums text-emerald-300">
-                          Lv.{slotEffLv}
+                      <span>{t('skill.passiveSlotEmpty')}</span>
+                    </div>
+                  );
+                }
+
+                const slotRawLv = activeGear.skillLevels[slotSkill.id] ?? 1;
+                const slotEffLv = Math.min(skillMaxLevel, slotRawLv);
+                const slotSummary = formatSkillRealSummary(
+                  slotSkill,
+                  slotRawLv,
+                  lang,
+                  adminConfig,
+                  0
+                );
+
+                return (
+                  <div
+                    key={`passive-filled-${slotSkill.id}`}
+                    data-testid={`passive-slot-${idx}`}
+                    title={slotSummary.tooltipText}
+                    onClick={() => setMobileSkillId(slotSkill.id)}
+                    className="min-h-[60px] rounded-md border border-emerald-500/60 bg-[#08120F] p-2 flex flex-col justify-between gap-1 cursor-pointer hover:bg-[#0D1A16] transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-6 h-6 rounded bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-300 shrink-0">
+                          <SkillIcon icon={slotSkill.icon} className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-slate-100 leading-tight truncate">
+                            {getSkillName(slotSkill, lang)}
+                          </div>
+                          <div className="text-[10px] font-mono-nums text-emerald-300">
+                            Lv.{slotEffLv}
+                          </div>
                         </div>
                       </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleUnequipPassive(slotSkill.id);
+                        }}
+                        title={t('skill.passiveUnequipBtn')}
+                        className="w-6 h-6 md:w-5 md:h-5 rounded bg-slate-800 hover:bg-red-500/80 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleUnequipPassive(slotSkill.id)}
-                      title={t('skill.passiveUnequipBtn')}
-                      className="w-6 h-6 md:w-5 md:h-5 rounded bg-slate-800 hover:bg-red-500/80 text-slate-400 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
                   </div>
-                  <SkillSummaryInline
-                    summary={slotSummary}
-                    mods={adminConfig.iconCatalogMods}
-                    compact
-                  />
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* One-line locked passive slots summary */}
+          {lockedPassiveCount > 0 && (
+            <div
+              data-testid="passive-slots-locked-summary"
+              className="flex items-center gap-1.5 rounded-md border border-dashed border-slate-800/80 bg-[#070B12]/70 px-3 py-1.5 text-xs text-slate-400 font-mono-nums"
+            >
+              <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <span>
+                {nextPassiveUnlockGearLv !== null
+                  ? t('skill.passiveLockedSummary', {
+                      count: lockedPassiveCount,
+                      level: nextPassiveUnlockGearLv,
+                    })
+                  : t('skill.passiveLockedSummaryNone', {
+                      count: lockedPassiveCount,
+                    })}
+              </span>
+            </div>
+          )}
+
+          {/* Compact Passive Skill Rows (2 cols PC / 1 col phone) -> Detail Dialog */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {passiveSkills.map((skill) => {
               const currentLv = activeGear.skillLevels[skill.id] ?? 0;
               const effectiveLv =
                 currentLv >= 1 ? Math.min(skillMaxLevel, currentLv) : 0;
               const isLearned = currentLv >= 1;
-              const isMax = currentLv >= skillMaxLevel;
-              const nextLv = Math.min(skillMaxLevel, currentLv + 1);
-              const reqGearLv = getRequiredGearLevelForSkillLevel(
-                skill,
-                nextLv,
-                skillMaxLevel
-              );
-              const cost = getSkillLearnOrUpgradeCost(skill, nextLv);
               const tier = getSkillTier(skill, activeGear.classId, adminConfig);
-              const wpCost =
-                tier === 'wp'
-                  ? getSkillWpLearnOrUpgradeCost(skill, nextLv, adminConfig)
-                  : 0;
-              const requiredCardId =
-                tier === 'card' ? getSkillCardId(skill) : undefined;
-              const hasCard = Boolean(
-                requiredCardId &&
-                  pilot.ownedOpeningCards.includes(requiredCardId)
-              );
-              const needsCard = Boolean(requiredCardId && !hasCard);
-              const validation = validateLearnOrUpgradeSkill(
-                pilot,
-                activeGear.classId,
-                skill.id,
-                adminConfig
-              );
               const isEquippedInActiveSlot = activeEquippedPassives.includes(
                 skill.id
               );
               const isEquippedInOverflowSlot =
                 !isEquippedInActiveSlot && equippedPassives.includes(skill.id);
-              const equipPassiveVal = validateEquipPassiveSkill(
-                activeGear,
-                skill.id,
-                adminConfig
-              );
               const summary = formatSkillRealSummary(
                 skill,
                 currentLv,
@@ -804,229 +837,83 @@ export function SkillView() {
               );
 
               return (
-                <div
+                <button
                   key={skill.id}
+                  type="button"
+                  data-testid={`skill-row-${skill.id}`}
                   title={summary.tooltipText}
-                  onClick={() => {
-                    if (window.innerWidth < 768) setMobileSkillId(skill.id);
-                  }}
-                  className={`rounded-md border p-3.5 flex flex-col justify-between gap-3 cursor-pointer md:cursor-default ${
+                  onClick={() => setMobileSkillId(skill.id)}
+                  className={`w-full min-h-[60px] rounded-md border px-3 py-2 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
                     isEquippedInActiveSlot
-                      ? 'border-emerald-500/60 bg-[#08120F]'
+                      ? 'border-emerald-500/60 bg-[#08120F] hover:bg-[#0D1A16]'
                       : isLearned
-                      ? 'border-emerald-500/25 bg-[#0A111A]'
-                      : 'border-slate-800 bg-[#080C14]/80 opacity-85'
+                      ? 'border-emerald-500/25 bg-[#0A111A] hover:bg-[#0E1723]'
+                      : 'border-slate-800 bg-[#080C14]/80 hover:bg-slate-900/80 opacity-85'
                   }`}
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 flex items-center justify-center shrink-0">
-                          <SkillIcon icon={skill.icon} className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-lg font-bold text-slate-100 leading-tight">
-                              {getSkillName(skill, lang)}
-                            </h3>
-                            <span
-                              data-testid={`skill-tier-badge-${skill.id}`}
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${getTierBadgeStyle(
-                                tier
-                              )}`}
-                            >
-                              {t(`skill.tier.${tier}`)}
-                            </span>
-                            {isEquippedInActiveSlot && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                                {t('skill.passiveSlotActive')}
-                              </span>
-                            )}
-                            {isEquippedInOverflowSlot && (
-                              <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                {t('skill.passiveOverCapTag')}
-                              </span>
-                            )}
-                            {isLearned &&
-                              !isEquippedInActiveSlot &&
-                              !isEquippedInOverflowSlot && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">
-                                  {t('skill.passiveUnequippedTag')}
-                                </span>
-                              )}
-                          </div>
-                          <p className="text-sm md:text-xs text-slate-400 mt-1">
-                            {getSkillDesc(skill, lang)}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="font-mono-nums text-xs font-bold text-emerald-300 block">
-                          {isLearned
-                            ? t('skill.levelLabel', {
-                                level: effectiveLv,
-                                max: skillMaxLevel,
-                              })
-                            : t('skill.notLearned')}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 flex items-center justify-center shrink-0">
+                      <SkillIcon icon={skill.icon} className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-bold text-slate-100 truncate">
+                          {getSkillName(skill, lang)}
                         </span>
-                        {currentLv > skillMaxLevel && (
-                          <span className="font-mono-nums text-[10px] text-amber-300 block">
-                            ({t('skill.storedLevelNote', { stored: currentLv })})
+                        <span
+                          data-testid={`skill-tier-badge-${skill.id}`}
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border shrink-0 ${getTierBadgeStyle(
+                            tier
+                          )}`}
+                        >
+                          {t(`skill.tier.${tier}`)}
+                        </span>
+                        {isEquippedInActiveSlot && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">
+                            {t('skill.passiveSlotActive')}
                           </span>
                         )}
-                      </div>
-                    </div>
-
-                    <SkillSummaryInline
-                      summary={summary}
-                      mods={adminConfig.iconCatalogMods}
-                    />
-
-                    {!isMax && (needsCard || hasCard) && (
-                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                        {needsCard && (
-                          <span className="px-2 py-0.5 rounded bg-pink-500/15 border border-pink-500/40 text-pink-200 inline-flex items-center gap-1">
-                            <KeyRound className="w-3 h-3" />
-                            <span>
-                              {t('skill.needSpecificCard', {
-                                name: getSkillName(skill, lang),
-                              })}
-                            </span>
+                        {isEquippedInOverflowSlot && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                            {t('skill.passiveOverCapTag')}
                           </span>
                         )}
-                        {hasCard && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setCardDialogSkillId(skill.id);
-                            }}
-                            className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Check className="w-3 h-3" />
-                            <span>{t('skill.cardOwned')}</span>
-                          </button>
-                        )}
+                        {isLearned &&
+                          !isEquippedInActiveSlot &&
+                          !isEquippedInOverflowSlot && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700 shrink-0">
+                              {t('skill.passiveUnequippedTag')}
+                            </span>
+                          )}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-xs">
-                    <span className="text-slate-400 font-mono-nums">
-                      {isMax
-                        ? t('skill.maxLevel', { max: skillMaxLevel })
-                        : t('skill.reqGearLv', { level: reqGearLv })}
-                    </span>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!isMax &&
-                        (needsCard ? (
-                          isCardInWpShopStock(
-                            requiredCardId,
-                            cardShopStockWp,
-                            adminConfig
-                          ) ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openWarPointShop();
-                              }}
-                              className="min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold text-xs transition-colors cursor-pointer"
-                            >
-                              <KeyRound className="w-3.5 h-3.5" />
-                              <span>{t('skill.getCardInWpShop')}</span>
-                            </button>
-                          ) : (
-                            <span className="min-h-[44px] md:min-h-0 md:h-8 inline-flex items-center text-xs text-slate-400">
-                              {t('skill.cardNotInWpShop')}
-                            </span>
-                          )
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={!validation.ok}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleLearnOrUpgrade(skill);
-                            }}
-                            className={`min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded font-semibold text-xs transition-colors cursor-pointer disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed ${
-                              tier === 'wp'
-                                ? 'bg-purple-500 hover:bg-purple-400 text-white'
-                                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                            }`}
-                          >
-                            <ArrowUpCircle className="w-3.5 h-3.5" />
-                            <span>
-                              {tier === 'wp'
-                                ? isLearned
-                                  ? t('skill.upgradeWpBtn', {
-                                      next: nextLv,
-                                      cost: wpCost.toLocaleString(),
-                                    })
-                                  : t('skill.learnWpBtn', {
-                                      cost: wpCost.toLocaleString(),
-                                    })
-                                : isLearned
-                                ? t('skill.upgradeBtn', {
-                                    next: nextLv,
-                                    cost: cost.toLocaleString(),
-                                  })
-                                : t('skill.learnBtn', {
-                                    cost: cost.toLocaleString(),
-                                  })}
-                            </span>
-                          </button>
-                        ))}
-
-                      {isLearned &&
-                        (isEquippedInActiveSlot || isEquippedInOverflowSlot ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleUnequipPassive(skill.id);
-                            }}
-                            className="min-h-[44px] md:min-h-0 md:h-8 px-2.5 inline-flex items-center gap-1 rounded-lg md:rounded border border-emerald-400/60 bg-emerald-500/15 hover:bg-red-500/20 hover:border-red-400/60 text-emerald-200 hover:text-red-200 text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>{t('skill.passiveEquippedBtn')}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={!equipPassiveVal.ok}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEquipPassive(skill);
-                            }}
-                            className="min-h-[44px] md:min-h-0 md:h-8 px-2.5 inline-flex items-center gap-1 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>
-                              {equipPassiveVal.reason === 'passive_slots_full'
-                                ? t('skill.passiveSlotsFull', {
-                                    used: equippedPassives.length,
-                                    max: unlockedPassiveSlots,
-                                  })
-                                : t('skill.passiveEquipBtn')}
-                            </span>
-                          </button>
-                        ))}
+                      <div className="text-[11px] font-mono-nums text-emerald-300 truncate">
+                        {isLearned
+                          ? t('skill.levelLabel', {
+                              level: effectiveLv,
+                              max: skillMaxLevel,
+                            })
+                          : t('skill.notLearned')}
+                      </div>
+                      <SkillSummaryInline
+                        summary={summary}
+                        mods={adminConfig.iconCatalogMods}
+                        compact
+                      />
                     </div>
                   </div>
-                </div>
+                  <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+                </button>
               );
             })}
           </div>
         </section>
-      )}
+        );
+      })()}
 
       {/* 3. ACTIVE SKILL CATALOG */}
       <section className="space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-          <h2 className="font-display text-lg font-bold tracking-wide text-slate-100">
+          <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
             {t('skill.catalogTitle', { gear: activeGearName })}
           </h2>
 
@@ -1093,8 +980,8 @@ export function SkillView() {
           </div>
         </div>
 
-        {/* Mobile List Rows (< md) -> Detail + Actions in BottomSheet */}
-        <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#0C121D]/95 overflow-hidden">
+        {/* Unified Compact Skill Shop Rows (2 cols PC / 1 col phone) -> Detail + Actions in Dialog */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {filteredActiveSkills.map((skill) => {
             const currentLv = activeGear.skillLevels[skill.id] ?? 0;
             const effectiveLv =
@@ -1134,15 +1021,20 @@ export function SkillView() {
               <button
                 key={skill.id}
                 type="button"
+                data-testid={`skill-row-${skill.id}`}
                 title={summary.tooltipText}
                 onClick={() => setMobileSkillId(skill.id)}
-                className={`w-full min-h-[68px] px-3.5 py-3 flex items-center justify-between gap-3 text-left active:bg-slate-800/70 cursor-pointer ${
-                  isGreyedOut ? 'opacity-70' : ''
+                className={`w-full min-h-[64px] rounded-lg border px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                  isEquipped
+                    ? 'border-amber-400/70 bg-[#0D1524] hover:bg-[#111C30]'
+                    : isGreyedOut
+                    ? 'border-slate-800/80 bg-[#080B12]/75 hover:bg-slate-900/70 opacity-75'
+                    : 'border-slate-800 bg-[#0C121D]/95 hover:bg-[#111927]'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
                       isGreyedOut
                         ? 'border-slate-800 bg-slate-900 text-slate-500'
                         : skill.category === 'elite'
@@ -1155,15 +1047,16 @@ export function SkillView() {
                     {isGreyedOut ? (
                       <Lock className="w-4 h-4" />
                     ) : (
-                      <SkillIcon icon={skill.icon} className="w-5 h-5" />
+                      <SkillIcon icon={skill.icon} className="w-4 h-4" />
                     )}
                   </div>
                   <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-sm font-bold text-slate-100 truncate">
                         {getSkillName(skill, lang)}
                       </span>
                       <span
+                        data-testid={`skill-tier-badge-${skill.id}`}
                         className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border shrink-0 ${getTierBadgeStyle(
                           tier
                         )}`}
@@ -1176,7 +1069,7 @@ export function SkillView() {
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-400 truncate">
+                    <div className="text-[11px] font-mono-nums text-slate-400 truncate">
                       {getSkillCategoryLabel(lang, skill.category)} · {spCost} SP ·{' '}
                       {isLearned ? `Lv.${effectiveLv}/${skillMaxLevel}` : t('skill.notLearned')}
                     </div>
@@ -1193,290 +1086,13 @@ export function SkillView() {
             );
           })}
         </div>
-
-        {/* Desktop Multi-Column Grid (>= md) */}
-        <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {filteredActiveSkills.map((skill) => {
-            const currentLv = activeGear.skillLevels[skill.id] ?? 0;
-            const effectiveLv =
-              currentLv >= 1 ? Math.min(skillMaxLevel, currentLv) : 0;
-            const isLearned = currentLv >= 1;
-            const isMax = currentLv >= skillMaxLevel;
-            const nextLv = Math.min(skillMaxLevel, currentLv + 1);
-            const reqGearLv = getRequiredGearLevelForSkillLevel(
-              skill,
-              nextLv,
-              skillMaxLevel
-            );
-            const cost = getSkillLearnOrUpgradeCost(skill, nextLv);
-            const tier = getSkillTier(skill, activeGear.classId, adminConfig);
-            const wpCost =
-              tier === 'wp'
-                ? getSkillWpLearnOrUpgradeCost(skill, nextLv, adminConfig)
-                : 0;
-            const learnVal = validateLearnOrUpgradeSkill(
-              pilot,
-              activeGear.classId,
-              skill.id,
-              adminConfig
-            );
-            const isEquipped = activeGear.equippedSkillBar.includes(skill.id);
-            const equipVal = validateEquipSkillOnBar(activeGear, skill.id, adminConfig);
-            const requiredCardId =
-              tier === 'card' ? getSkillCardId(skill) : undefined;
-            const hasCard = Boolean(
-              requiredCardId && pilot.ownedOpeningCards.includes(requiredCardId)
-            );
-            const needsCard = Boolean(requiredCardId && !hasCard);
-            const isLevelLocked = activeGear.level < reqGearLv;
-            const isGreyedOut = !isLearned && (needsCard || isLevelLocked);
-            const spCost = getEffectiveSpCost(skill, activeGear, adminConfig);
-            const effCd = getEffectiveSkillCooldown(
-              skill,
-              activeHealCooldownReduction
-            );
-            const summary = formatSkillRealSummary(
-              skill,
-              currentLv,
-              lang,
-              adminConfig,
-              spCost,
-              effCd
-            );
-
-            return (
-              <div
-                key={skill.id}
-                title={summary.tooltipText}
-                className={`rounded-lg border p-4 flex flex-col justify-between gap-3 transition-colors ${
-                  isEquipped
-                    ? 'border-amber-400/70 bg-[#0D1524]'
-                    : isGreyedOut
-                    ? 'border-slate-800/70 bg-[#080B12]/70 opacity-75'
-                    : 'border-slate-800 bg-[#0C121D]/95'
-                }`}
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-md border flex items-center justify-center shrink-0 ${
-                          isGreyedOut
-                            ? 'border-slate-800 bg-slate-900 text-slate-500'
-                            : skill.category === 'elite'
-                            ? 'border-amber-400/60 bg-amber-500/15 text-amber-300'
-                            : skill.category === 'special'
-                            ? 'border-purple-400/60 bg-purple-500/15 text-purple-300'
-                            : 'border-sky-500/40 bg-sky-500/10 text-sky-300'
-                        }`}
-                      >
-                        {isGreyedOut ? (
-                          <Lock className="w-4 h-4" />
-                        ) : (
-                          <SkillIcon icon={skill.icon} className="w-5 h-5" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${getCategoryStyle(
-                              skill.category
-                            )}`}
-                          >
-                            {getSkillCategoryLabel(lang, skill.category)}
-                          </span>
-                          <span
-                            data-testid={`skill-tier-badge-${skill.id}`}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${getTierBadgeStyle(
-                              tier
-                            )}`}
-                          >
-                            {t(`skill.tier.${tier}`)}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {skill.classScope === 'general'
-                              ? t('skill.scope.general')
-                              : activeGearName}
-                          </span>
-                        </div>
-                        <h3 className="font-display text-lg font-bold text-slate-100 leading-tight mt-0.5">
-                          {getSkillName(skill, lang)}
-                        </h3>
-                      </div>
-                    </div>
-
-                    <div className="text-right font-mono-nums shrink-0">
-                      <div className="text-xs font-bold text-amber-400">
-                        {spCost} SP
-                      </div>
-                      <div
-                        className={`text-[11px] font-semibold ${
-                          isLearned ? 'text-sky-300' : 'text-slate-500'
-                        }`}
-                      >
-                        {isLearned
-                          ? t('skill.levelLabel', {
-                              level: effectiveLv,
-                              max: skillMaxLevel,
-                            })
-                          : t('skill.notLearned')}
-                      </div>
-                      {currentLv > skillMaxLevel && (
-                        <div className="text-[10px] text-amber-300">
-                          ({t('skill.storedLevelNote', { stored: currentLv })})
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    {getSkillDesc(skill, lang)}
-                  </p>
-
-                  <SkillSummaryInline
-                    summary={summary}
-                    mods={adminConfig.iconCatalogMods}
-                  />
-
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono-nums text-slate-400">
-                    <span>{summary.targetText}</span>
-                    <span>·</span>
-                    <span>{summary.cooldownText}</span>
-                  </div>
-
-                  {!isMax && (needsCard || isLevelLocked || hasCard) && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      {isLevelLocked && (
-                        <span className="px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-red-300 font-mono-nums">
-                          {t('common.reqLevel', { level: reqGearLv })}
-                        </span>
-                      )}
-                      {needsCard && (
-                        <span className="px-2 py-0.5 rounded bg-pink-500/15 border border-pink-500/40 text-pink-200 inline-flex items-center gap-1">
-                          <KeyRound className="w-3 h-3" />
-                          <span>
-                            {t('skill.needSpecificCard', {
-                              name: getSkillName(skill, lang),
-                            })}
-                          </span>
-                        </span>
-                      )}
-                      {hasCard && (
-                        <button
-                          type="button"
-                          onClick={() => setCardDialogSkillId(skill.id)}
-                          className="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>{t('skill.cardOwned')}</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-                  {isMax ? (
-                    <span className="h-8 px-2.5 inline-flex items-center rounded border border-emerald-500/40 bg-emerald-500/10 text-emerald-300 font-semibold text-xs">
-                      {t('skill.maxLevel', { max: skillMaxLevel })}
-                    </span>
-                  ) : needsCard ? (
-                    isCardInWpShopStock(
-                      requiredCardId,
-                      cardShopStockWp,
-                      adminConfig
-                    ) ? (
-                      <button
-                        type="button"
-                        onClick={openWarPointShop}
-                        className="h-8 px-3 inline-flex items-center gap-1 rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold text-xs transition-colors cursor-pointer"
-                      >
-                        <KeyRound className="w-3.5 h-3.5" />
-                        <span>{t('skill.getCardInWpShop')}</span>
-                      </button>
-                    ) : (
-                      <span className="h-8 inline-flex items-center text-xs text-slate-400">
-                        {t('skill.cardNotInWpShop')}
-                      </span>
-                    )
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={!learnVal.ok}
-                      onClick={() => handleLearnOrUpgrade(skill)}
-                      className={`h-8 px-3 inline-flex items-center gap-1.5 rounded font-semibold text-xs transition-colors cursor-pointer disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed ${
-                        tier === 'wp'
-                          ? 'bg-purple-500 hover:bg-purple-400 text-white'
-                          : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                      }`}
-                    >
-                      <ArrowUpCircle className="w-3.5 h-3.5" />
-                      <span>
-                        {tier === 'wp'
-                          ? isLearned
-                            ? t('skill.upgradeWpBtn', {
-                                next: nextLv,
-                                cost: wpCost.toLocaleString(),
-                              })
-                            : t('skill.learnWpBtn', {
-                                cost: wpCost.toLocaleString(),
-                              })
-                          : isLearned
-                          ? t('skill.upgradeBtn', {
-                              next: nextLv,
-                              cost: cost.toLocaleString(),
-                            })
-                          : t('skill.learnBtn', {
-                              cost: cost.toLocaleString(),
-                            })}
-                      </span>
-                    </button>
-                  )}
-
-                  {isLearned &&
-                    (isEquipped ? (
-                      <button
-                        type="button"
-                        onClick={() => handleUnequip(skill.id)}
-                        className="h-8 px-2.5 inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-500/15 hover:bg-red-500/20 hover:border-red-400/60 text-amber-200 hover:text-red-200 text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>{t('skill.equippedBtn')}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={!equipVal.ok}
-                        onClick={() => handleEquip(skill)}
-                        className="h-8 px-2.5 inline-flex items-center gap-1 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>
-                          {equipVal.reason === 'bar_full'
-                            ? t('skill.barFull', {
-                                used: activeGear.equippedSkillBar.length,
-                                max: getUnlockedActiveSlots(
-                                  activeGear.level,
-                                  adminConfig.activeSlots
-                                ),
-                              })
-                            : t('skill.equipBtn')}
-                        </span>
-                      </button>
-                    ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </section>
 
-      {/* Mobile Skill Detail BottomSheet (< md) */}
-      <div className="md:hidden">
-        <BottomSheet
-          open={Boolean(mobileSelectedSkill)}
-          onClose={() => setMobileSkillId(null)}
+      {/* Skill Detail Dialog (all sizes) */}
+      <BottomSheet
+        open={Boolean(mobileSelectedSkill)}
+        onClose={() => setMobileSkillId(null)}
+        testId="skill-detail-dialog"
           title={
             mobileSelectedSkill
               ? getSkillName(mobileSelectedSkill, lang)
@@ -1737,7 +1353,6 @@ export function SkillView() {
             );
           })()}
         </BottomSheet>
-      </div>
 
       {/* Skill Card Detail Dialog */}
       <BottomSheet

@@ -8,6 +8,7 @@ import {
   ChevronsUpDown,
   Crosshair,
   HeartHandshake,
+  Home,
   Info,
   LayoutGrid,
   Mail,
@@ -106,6 +107,10 @@ import {
   type SidebarCombatLogMode,
 } from '../utils/combatLogFormat';
 import { useStatusDisplaySettings } from '../utils/statusDisplayPrefs';
+import {
+  requestTopHudLeaveBattle,
+  useNavLayoutPrefs,
+} from '../utils/hubNav';
 import { useAutoVoucherPref } from '../utils/voucherAutoPrefs';
 import { ActionStage, resolveStageFxActorAndTargets } from './ActionStage';
 import { BattleEventStrip } from './BattleEventStrip';
@@ -210,6 +215,8 @@ export function BattleScreen() {
   const redeemVouchers = useGameStore((s) => s.redeemVouchers);
 
   const layoutMode = useBattleLayoutMode();
+  const { bucketPrefs: navBucketPrefs } = useNavLayoutPrefs();
+  const topBarHidden = navBucketPrefs.topBarMode === 'hidden';
   const isPhonePortrait = layoutMode === 'phone-portrait';
   const {
     settings: statusSettings,
@@ -3093,6 +3100,17 @@ export function BattleScreen() {
 
                 <div className="flex items-center gap-1 shrink-0">
                   {renderRadioButton(false)}
+                  {topBarHidden && (
+                    <button
+                      type="button"
+                      data-testid="battle-toolbar-return-hangar"
+                      onClick={() => requestTopHudLeaveBattle()}
+                      className="h-[34px] min-h-[34px] px-2.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
+                    >
+                      <Home className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('nav.returnHangar')}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="battle-more-btn"

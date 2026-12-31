@@ -253,6 +253,13 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
         ?.getAttribute('data-kind')
     ).toBe('allied-to-contested');
 
+    // Open "Chú giải" legend toggle (closed by default) before checking entries
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="map-legend-toggle-btn"]')!
+        .click();
+    });
+
     // Legend includes both new entries
     expect(
       container.querySelector('[data-testid="map-legend-contested"]')?.textContent

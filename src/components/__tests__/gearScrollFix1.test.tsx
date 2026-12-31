@@ -53,8 +53,10 @@ describe('TASK BUG-GEAR-SCROLL-1 — GEAR outer scroll + sticky/cargo containmen
 
     const gearRoot = container!.firstElementChild as HTMLElement;
     expect(gearRoot).not.toBeNull();
-    expect(hasToken(gearRoot, 'overflow-y-auto')).toBe(true);
-    expect(hasToken(gearRoot, 'min-h-0')).toBe(true);
+    const gearScroller = gearRoot.children[1] as HTMLElement;
+    expect(gearScroller).not.toBeNull();
+    expect(hasToken(gearScroller, 'overflow-y-auto')).toBe(true);
+    expect(hasToken(gearScroller, 'min-h-0')).toBe(true);
 
     // No element inside GearView keeps the unprefixed max-h-[calc(100dvh-2rem)]
     const allEls = Array.from(gearRoot.querySelectorAll('*'));
@@ -64,8 +66,8 @@ describe('TASK BUG-GEAR-SCROLL-1 — GEAR outer scroll + sticky/cargo containmen
 
     // Right column lg:col-span-5 is removed in GEAR-UI-2a; layout is single full-width column
     expect(gearRoot.querySelector('section.hidden.lg\\:flex.lg\\:col-span-5')).toBeNull();
-    expect(gearRoot.lastElementChild?.className).toContain('flex-col');
-    expect(gearRoot.querySelector(':scope > div.lg\\:hidden')).toBeNull();
+    expect(gearScroller.lastElementChild?.className).toContain('flex-col');
+    expect(gearScroller.querySelector(':scope > div.lg\\:hidden')).toBeNull();
   });
 
   it('2) cargo list card has exactly one scroll container per tab and sticky detail wrapper has no viewport-height min-height', () => {
