@@ -136,7 +136,7 @@ describe('LOAD-FIX-1 — UI: flying-ship loading screen, error recovery, fleetle
     ).not.toBeNull();
     expect(
       el.querySelector('[data-testid="campaign-loading-status"]')?.textContent
-    ).toContain('Đang cập nhật thế giới: còn 12 ngày');
+    ).toBe('Khởi động động cơ');
     expect(
       el.querySelector('[data-testid="campaign-loading-progress"]')
     ).not.toBeNull();
@@ -238,7 +238,7 @@ describe('LOAD-FIX-1 — UI: flying-ship loading screen, error recovery, fleetle
     ).toBeNull();
     const banner = el.querySelector('[data-testid="world-catchup-banner"]');
     expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain('Đang cập nhật thế giới: còn 12 ngày');
+    expect(banner?.textContent).toContain('Đang cập nhật tin chiến trường');
   });
 
   it('4) CmdrHelpInboxCard without a valid fleet hides stepper & approve buttons and offers prefilled task force dispatch + reject', () => {

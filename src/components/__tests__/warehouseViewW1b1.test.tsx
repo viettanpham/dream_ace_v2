@@ -325,7 +325,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
       '[data-testid="warehouse-sheet-move-btn"]'
     ) as HTMLButtonElement;
     expect(moveToWhBtn.disabled).toBe(false);
-    expect(moveToWhBtn.textContent).toContain('Chuyển sang Kho');
+    expect(moveToWhBtn.textContent).toContain('Cất vào kho');
     act(() => {
       moveToWhBtn.click();
     });
@@ -349,7 +349,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
     const moveToBoxBtn = document.querySelector(
       '[data-testid="warehouse-sheet-move-btn"]'
     ) as HTMLButtonElement;
-    expect(moveToBoxBtn.textContent).toContain('Lấy ra Hòm');
+    expect(moveToBoxBtn.textContent).toContain('Lấy về hòm đồ');
     act(() => {
       moveToBoxBtn.click();
     });

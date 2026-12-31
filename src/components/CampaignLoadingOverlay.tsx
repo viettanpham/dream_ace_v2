@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getClassCode, getClassName, useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import { getEnvPrefersReducedMotion, usePerfMode } from '../utils/perfPrefs';
@@ -34,6 +34,39 @@ function buildStarLayer(count: number, seed: number): StarDot[] {
 const FAR_STARS = buildStarLayer(36, 1337);
 const NEAR_STARS = buildStarLayer(22, 4242);
 
+// Quadratic Bézier path from lower-left (40,180) via (180,30) to base at upper-right (340,50)
+const PATH_VIEW_W = 380;
+const PATH_VIEW_H = 220;
+const P0 = { x: 40, y: 180 };
+const P1 = { x: 180, y: 30 };
+const P2 = { x: 340, y: 50 };
+const FLIGHT_PATH_D = `M ${P0.x} ${P0.y} Q ${P1.x} ${P1.y} ${P2.x} ${P2.y}`;
+
+export function getLoadingStageIndex(progressPct: number): 0 | 1 | 2 | 3 {
+  if (progressPct < 25) return 0;
+  if (progressPct < 60) return 1;
+  if (progressPct < 85) return 2;
+  return 3;
+}
+
+function getBezierPointAndAngle(t: number): { x: number; y: number; angleDeg: number } {
+  const clamped = Math.max(0, Math.min(1, t));
+  const inv = 1 - clamped;
+  const x = inv * inv * P0.x + 2 * inv * clamped * P1.x + clamped * clamped * P2.x;
+  const y = inv * inv * P0.y + 2 * inv * clamped * P1.y + clamped * clamped * P2.y;
+  const dx = 2 * inv * (P1.x - P0.x) + 2 * clamped * (P2.x - P1.x);
+  const dy = 2 * inv * (P1.y - P0.y) + 2 * clamped * (P2.y - P1.y);
+  const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+  return { x, y, angleDeg };
+}
+
+const STAGE_KEYS = [
+  'loading.stage1',
+  'loading.stage2',
+  'loading.stage3',
+  'loading.stage4',
+] as const;
+
 export function CampaignLoadingOverlay() {
   const { lang, t } = useI18n();
   const worldCatchUp = useGameStore((s) => s.worldCatchUp);
@@ -45,21 +78,71 @@ export function CampaignLoadingOverlay() {
     [resolvedPerf]
   );
 
+  const isActive = Boolean(worldCatchUp && worldCatchUp.active);
+  const hasCatchUpDays = Boolean(worldCatchUp && worldCatchUp.totalDays > 0);
+  const progressRatio = !worldCatchUp
+    ? 0
+    : hasCatchUpDays
+      ? Math.max(0, Math.min(1, worldCatchUp.doneDays / worldCatchUp.totalDays))
+      : worldCatchUp.phase === 'exiting'
+        ? 1
+        : 0.65;
+  const progressPct = Math.round(progressRatio * 100);
+  const rawStage = getLoadingStageIndex(progressPct);
+
+  // Monotonic stage text that changes at most once per second while loading
+  const maxStageRef = useRef<0 | 1 | 2 | 3>(0);
+  const lastStageChangeMsRef = useRef<number>(0);
+  const [displayedStage, setDisplayedStage] = useState<0 | 1 | 2 | 3>(rawStage);
+
+  useEffect(() => {
+    if (!isActive) {
+      maxStageRef.current = 0;
+      lastStageChangeMsRef.current = 0;
+      setDisplayedStage(0);
+      return;
+    }
+    if (rawStage <= maxStageRef.current) return;
+    const now = Date.now();
+    if (lastStageChangeMsRef.current === 0 || now - lastStageChangeMsRef.current >= 1000) {
+      maxStageRef.current = rawStage;
+      lastStageChangeMsRef.current = now;
+      setDisplayedStage(rawStage);
+      return;
+    }
+    const waitMs = Math.max(0, 1000 - (now - lastStageChangeMsRef.current));
+    const timer = window.setTimeout(() => {
+      if (rawStage > maxStageRef.current) {
+        maxStageRef.current = rawStage;
+        lastStageChangeMsRef.current = Date.now();
+        setDisplayedStage(rawStage);
+      }
+    }, waitMs);
+    return () => window.clearTimeout(timer);
+  }, [isActive, rawStage]);
+
+  // If the first render already starts at a higher progress stage, show it immediately without going back
+  const effectiveStage: 0 | 1 | 2 | 3 =
+    !hasCatchUpDays
+      ? 0
+      : rawStage > maxStageRef.current && lastStageChangeMsRef.current === 0
+        ? rawStage
+        : displayedStage;
+
+  useEffect(() => {
+    if (isActive && hasCatchUpDays && lastStageChangeMsRef.current === 0) {
+      maxStageRef.current = rawStage;
+      lastStageChangeMsRef.current = Date.now();
+      setDisplayedStage(rawStage);
+    }
+  }, [isActive, hasCatchUpDays, rawStage]);
+
   if (!worldCatchUp || !worldCatchUp.active) {
     return null;
   }
 
-  const hasCatchUpDays = worldCatchUp.totalDays > 0;
-  const progressRatio = hasCatchUpDays
-    ? Math.max(0, Math.min(1, worldCatchUp.doneDays / worldCatchUp.totalDays))
-    : worldCatchUp.phase === 'exiting'
-      ? 1
-      : 0.65;
-  const progressPct = Math.round(progressRatio * 100);
-
   // Subtle non-blocking top line when returning to an already-open tab after a long absence
   if (worldCatchUp.mode === 'banner') {
-    const daysLeft = Math.max(1, worldCatchUp.remainingDays);
     return (
       <div
         role="status"
@@ -67,15 +150,8 @@ export function CampaignLoadingOverlay() {
         data-testid="world-catchup-banner"
         className="pointer-events-none fixed top-2 left-1/2 -translate-x-1/2 z-[70] w-[min(92vw,24rem)] px-3.5 py-2 rounded-lg border border-sky-500/45 bg-[#080E18]/92 shadow-lg"
       >
-        <div className="flex items-center justify-between gap-2 text-xs text-sky-100 font-medium">
-          <span className="truncate">
-            {t('loading.updatingWorld', { days: daysLeft })}
-          </span>
-          {hasCatchUpDays && (
-            <span className="font-mono-nums text-[11px] text-sky-300 shrink-0">
-              {worldCatchUp.doneDays}/{worldCatchUp.totalDays}
-            </span>
-          )}
+        <div className="text-xs text-sky-100 font-medium truncate">
+          {t('loading.banner')}
         </div>
         <div
           role="progressbar"
@@ -97,10 +173,12 @@ export function CampaignLoadingOverlay() {
   const shipClassId = worldCatchUp.classId ?? activeGearId ?? 'striker';
   const isExiting = worldCatchUp.phase === 'exiting';
   const statusText = hasCatchUpDays
-    ? t('loading.updatingWorld', {
-        days: Math.max(0, worldCatchUp.remainingDays),
-      })
+    ? t(STAGE_KEYS[effectiveStage])
     : t('loading.enteringCampaign');
+
+  const shipPos = getBezierPointAndAngle(progressRatio);
+  const shipLeftPct = (shipPos.x / PATH_VIEW_W) * 100;
+  const shipTopPct = (shipPos.y / PATH_VIEW_H) * 100;
 
   return (
     <div
@@ -167,68 +245,98 @@ export function CampaignLoadingOverlay() {
         </div>
       </div>
 
-      {/* Flying ship + engine trail */}
+      {/* Curved flight trajectory from lower-left toward base planet at upper-right */}
       <div className="relative z-10 flex flex-col items-center justify-center w-full max-w-md">
-        <div
-          data-testid="campaign-loading-ship"
-          className={`relative flex items-center justify-center ${
-            isExiting
-              ? isStill
-                ? ''
-                : 'anim-loading-ship-exit'
-              : isStill
-                ? ''
-                : 'anim-loading-ship-drift'
-          }`}
-        >
-          {/* Engine exhaust trail behind ship (left of right-facing fighter) */}
-          <div
+        <div className="relative w-full aspect-[380/220] max-w-[380px]">
+          <svg
+            viewBox={`0 0 ${PATH_VIEW_W} ${PATH_VIEW_H}`}
+            className="absolute inset-0 w-full h-full overflow-visible"
             aria-hidden="true"
-            className={`pointer-events-none absolute right-[62%] top-1/2 -translate-y-1/2 flex flex-col items-end gap-1.5 origin-right ${
-              isStill ? '' : 'anim-loading-trail'
-            }`}
           >
-            <span
-              className="block h-[3px] w-24 sm:w-32 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(to left, rgba(56, 189, 248, 0.9), rgba(56, 189, 248, 0.25) 55%, transparent)',
-              }}
+            {/* Unflown route */}
+            <path
+              d={FLIGHT_PATH_D}
+              fill="none"
+              stroke="rgba(148, 163, 184, 0.28)"
+              strokeWidth="2.5"
+              strokeDasharray="6 6"
+              strokeLinecap="round"
             />
-            <span
-              className="block h-[5px] w-32 sm:w-44 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(to left, rgba(224, 242, 254, 0.95), rgba(56, 189, 248, 0.5) 45%, transparent)',
-              }}
+            {/* Flown bright route */}
+            <path
+              d={FLIGHT_PATH_D}
+              fill="none"
+              pathLength={1}
+              stroke="rgba(56, 189, 248, 0.95)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={`${Math.max(0.01, progressRatio)} 1`}
+              style={
+                isStill
+                  ? undefined
+                  : { transition: 'stroke-dasharray 280ms ease-out' }
+              }
             />
-            <span
-              className="block h-[3px] w-20 sm:w-28 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(to left, rgba(245, 158, 11, 0.75), rgba(56, 189, 248, 0.2) 55%, transparent)',
-              }}
-            />
-          </div>
+            {/* Origin beacon */}
+            <circle cx={P0.x} cy={P0.y} r="4" fill="#38bdf8" opacity="0.85" />
+            {/* Destination base planet at upper right */}
+            <g transform={`translate(${P2.x}, ${P2.y})`}>
+              <circle r="22" fill="rgba(56, 189, 248, 0.14)" />
+              <circle
+                r="14"
+                fill="#0f172a"
+                stroke="#38bdf8"
+                strokeWidth="2"
+              />
+              <ellipse
+                rx="22"
+                ry="5"
+                transform="rotate(-18)"
+                fill="none"
+                stroke="rgba(251, 191, 36, 0.7)"
+                strokeWidth="1.5"
+              />
+              <circle cx="-4" cy="-3" r="3" fill="rgba(56, 189, 248, 0.55)" />
+            </g>
+          </svg>
 
-          <FighterSvg
-            classId={shipClassId}
-            side="ally"
-            facing="right"
-            size="lg"
-            className="w-40 h-40 sm:w-52 sm:h-52"
-          />
+          {/* Moving ship anchored via CSS transform only */}
+          <div
+            data-testid="campaign-loading-ship"
+            className="absolute left-0 top-0 pointer-events-none"
+            style={{
+              width: '100%',
+              height: '100%',
+              transform: `translate(${shipLeftPct}%, ${shipTopPct}%)`,
+              transition: isStill ? 'none' : 'transform 280ms ease-out',
+            }}
+          >
+            <div
+              className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2"
+              style={{
+                transform: `translate(-50%, -50%) rotate(${shipPos.angleDeg.toFixed(1)}deg)`,
+              }}
+            >
+              <FighterSvg
+                classId={shipClassId}
+                side="ally"
+                facing="right"
+                size="md"
+                className="w-16 h-16 sm:w-20 sm:h-20"
+              />
+            </div>
+          </div>
         </div>
 
         {/* Ship class caption */}
-        <div className="mt-2 text-center">
+        <div className="mt-1 text-center">
           <div className="font-display text-sm tracking-[0.2em] uppercase text-sky-300/90">
             {getClassCode(lang, shipClassId)} · {getClassName(lang, shipClassId)}
           </div>
         </div>
 
-        {/* Status line + real progress bar */}
-        <div className="mt-5 w-full max-w-xs space-y-2.5 text-center">
+        {/* Milestone status line + thin progress bar (no digits) */}
+        <div className="mt-4 w-full max-w-xs space-y-2.5 text-center">
           <p
             data-testid="campaign-loading-status"
             className="text-sm font-semibold text-slate-100 tracking-wide"
@@ -243,22 +351,13 @@ export function CampaignLoadingOverlay() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progressPct}
-            className="h-2 w-full rounded-full bg-slate-800/90 border border-slate-700/80 overflow-hidden"
+            className="h-1.5 w-full rounded-full bg-slate-800/90 border border-slate-700/80 overflow-hidden"
           >
             <div
               className="h-full w-full bg-gradient-to-r from-sky-500 via-sky-300 to-amber-300 origin-left transition-transform duration-200 ease-out"
               style={{ transform: `scaleX(${progressRatio})` }}
             />
           </div>
-
-          {hasCatchUpDays && (
-            <div className="flex items-center justify-between text-[11px] font-mono-nums text-slate-400">
-              <span>
-                {worldCatchUp.doneDays} / {worldCatchUp.totalDays}
-              </span>
-              <span>{progressPct}%</span>
-            </div>
-          )}
         </div>
       </div>
     </div>

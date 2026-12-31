@@ -314,7 +314,7 @@ export function BattleScreen() {
   const [actionStageEnabled] = useActionStageEnabled();
   const osReducedMotion = usePrefersReducedMotion();
   const [sidebarLogMode, setSidebarLogMode] = useState<SidebarCombatLogMode>(
-    () => readSidebarLogMode()
+    () => readSidebarLogMode(isPhonePortrait ? 'line' : 'expanded')
   );
   const [logChannel, setLogChannel] = useState<CombatLogChannel>('all');
   const [logOrder, setLogOrder] = useState<CombatLogOrder>(() =>
@@ -2515,17 +2515,13 @@ export function BattleScreen() {
 
   return (
     <div
-      className={
-        isPhonePortrait
-          ? 'relative flex-1 flex flex-col bg-tactical-grid'
-          : 'relative flex-1 min-h-0 flex flex-col bg-tactical-grid overflow-hidden'
-      }
+      className="relative flex-1 min-h-0 flex flex-col bg-tactical-grid overflow-hidden"
     >
       {isPhonePortrait ? (
         /* ==================== PHONE PORTRAIT LAYOUT (<= 640px portrait) ==================== */
         <div
           data-testid="battle-phone-layout"
-          className="flex-1 flex flex-col"
+          className="flex-1 min-h-0 flex flex-col overflow-hidden"
         >
           {/* 2) One-line turn queue strip (max 44px) */}
           <TurnQueueBar
@@ -2544,7 +2540,7 @@ export function BattleScreen() {
           {/* 3) Sticky compact control row (max 48px): Auto, Speed Cycle, View Switch (icon-only), Loop (icon+num / running chip), "..." More */}
           <div
             data-testid="battle-phone-controls"
-            className="sticky top-0 z-30 h-12 max-h-[48px] shrink-0 border-b border-slate-800/80 bg-slate-900/95 px-1.5 flex items-center justify-between gap-1 flex-nowrap overflow-x-hidden"
+            className="z-30 h-11 max-h-[44px] shrink-0 border-b border-slate-800/80 bg-slate-900/95 px-1.5 flex items-center justify-between gap-1 flex-nowrap overflow-x-hidden"
           >
             <button
               type="button"
@@ -2740,13 +2736,16 @@ export function BattleScreen() {
             </div>
           )}
 
-          {/* 4) Battlefield — natural page flow, zero inner scroll & zero clipping */}
-          <div className="flex flex-col px-2 pt-2">
+          {/* 4) Battlefield — takes remaining height (at least 38%), card view scrolls inside */}
+          <div
+            data-testid="battle-phone-field"
+            className="flex-1 min-h-[38%] overflow-y-auto overflow-x-hidden flex flex-col px-2 pt-1.5"
+          >
             {renderFieldContent()}
           </div>
 
           {effectiveViewMode === 'radar' && (
-            <div className="px-2 pt-2">
+            <div className="shrink min-h-0 max-h-[16dvh] overflow-y-auto px-2 pt-1">
               <RadarStatusBoard
                 units={battle.units}
                 variant="phone"
@@ -2781,15 +2780,18 @@ export function BattleScreen() {
             className="shrink-0"
           />
 
-          {/* 5) Combat log: flows inside page scroll with zero nested scroll box; Dòng = 1 line, Mở rộng = full flow, Cửa sổ = bottom sheet */}
-          <div className="shrink-0 px-2 pb-1">
+          {/* 5) Combat log: line = ~2 lines, expanded = max 30dvh inner scroll, never pushes dock */}
+          <div className="shrink min-h-0 px-2 pb-1">
             <div
               data-testid="battle-phone-docked-log"
-              className="rounded-lg border border-slate-800 bg-[#070A10] flex flex-col"
+              data-log-mode={sidebarLogMode}
+              className={`rounded-lg border border-slate-800 bg-[#070A10] flex flex-col min-h-0 overflow-hidden ${
+                sidebarLogMode === 'expanded' ? 'max-h-[30dvh]' : ''
+              }`}
             >
               <div
                 data-testid="combat-log-header-row-1"
-                className="shrink-0 h-[36px] min-h-[36px] max-h-[36px] px-2 border-b border-slate-800/90 flex items-center justify-between gap-1.5 flex-nowrap text-[11px] text-slate-400"
+                className="shrink-0 h-[32px] min-h-[32px] max-h-[32px] px-2 border-b border-slate-800/90 flex items-center justify-between gap-1.5 flex-nowrap text-[11px] text-slate-400"
               >
                 <div className="inline-flex items-center gap-1 min-w-0 shrink">
                   <ScrollText className="w-3.5 h-3.5 text-sky-400 shrink-0" />
@@ -2825,7 +2827,7 @@ export function BattleScreen() {
               {sidebarLogMode === 'line' ? (
                 <div
                   data-testid="battle-phone-log-line"
-                  className="px-2.5 py-1.5 text-[12px] text-slate-200 truncate"
+                  className="px-2.5 py-1 text-[12px] leading-snug text-slate-200 line-clamp-2"
                 >
                   {latestLog
                     ? parseStructuredCombatLogRow(lang, latestLog, battle.units)
@@ -2833,22 +2835,23 @@ export function BattleScreen() {
                     : t('log.emptyChannel')}
                 </div>
               ) : (
-                <CombatLogList
-                  entries={battle.log}
-                  units={battle.units}
-                  active={isPhonePortrait}
-                  density="compact"
-                  mode="docked"
-                  channel={logChannel}
-                  onChannelChange={setLogChannel}
-                  order={logOrder}
-                  onOrderChange={handleSetLogOrder}
-                  expandAll={logExpandAll}
-                  expandNonce={logExpandNonce}
-                  onExpandAll={handleExpandAllLogs}
-                  onCollapseAll={handleCollapseAllLogs}
-                  inlineFlow
-                />
+                <div className="flex-1 min-h-0 overflow-y-auto">
+                  <CombatLogList
+                    entries={battle.log}
+                    units={battle.units}
+                    active={isPhonePortrait}
+                    density="compact"
+                    mode="docked"
+                    channel={logChannel}
+                    onChannelChange={setLogChannel}
+                    order={logOrder}
+                    onOrderChange={handleSetLogOrder}
+                    expandAll={logExpandAll}
+                    expandNonce={logExpandNonce}
+                    onExpandAll={handleExpandAllLogs}
+                    onCollapseAll={handleCollapseAllLogs}
+                  />
+                </div>
               )}
             </div>
           </div>

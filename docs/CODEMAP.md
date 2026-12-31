@@ -2863,3 +2863,33 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/types/game.ts + src/data/battleKinds.ts + src/engine/{combatTurnOrder,combatTargeting,statusEngine,skills,migration,configLoader,nationConfig,npcSupply,worldLevel}.ts — `'raid'` `BattleKind`, optional `pilot.ifPoints`/`pilot.raids`, Kemete combat hooks, v16 save migration (`galacticFederationEventV1`).
 - src/store/useGameStore.ts + src/components/{AdminPanel,PrestageDialog}.tsx + src/components/admin/adminSectionMeta.ts + src/i18n/{vi,en}.ts — Isolated raid battle finalize/loop, store actions (`startRaid`, `launchRaidStage`, `abandonRaid`, `adminSetRaidMk`, `adminSetRaidBar`), i18n keys.
 - src/engine/__tests__/raid1.test.ts — 13 Vitest tests for event reactivation, raid gates, retries, Belt Cannon, NPC gear, Wave 2, Kemete phases/shield break, HIGHER CLASS bar, supplies, rewards, bonus wins, and isolated finalize.
+
+## UI-REVIEW-1
+- src/components/RowActionButton.tsx — reusable inline row action button with optional sub-label, tone, and blocked state.
+- src/components/CampaignLoadingOverlay.tsx — monotonic milestone text (no digits/day counts/percent) and curved Bézier ship flight path.
+- src/components/BattleScreen.tsx — phone fixed `h-[100dvh] overflow-hidden` layout, dock always visible outside log, `min-h-0` chain.
+- src/components/BattleRadarView.tsx — removed outer `overflow-hidden` on `radarBox` while clamping speech bubbles and keeping inner VFX clipping.
+- src/App.tsx — phone battle shell layout height clamping for `UI-REVIEW-1`.
+- src/utils/combatLogFormat.ts — default `'line'` log mode on phone battle.
+- src/components/SkillView.tsx — split rows with inline learn/upgrade/equip/WP shop actions, bottom toast, collapsed empty slots on phone, compact PC slots, `formatNumber`.
+- src/components/ShopScreen.tsx — inline `RowActionButton` for equipment/WP offers/WP cards, removed duplicate price, `"Trang bị ngay"` notice button, short phone tabs.
+- src/components/WarehouseView.tsx — item sheet with compare, Equip, Sell, Lock/Unlock, and Move actions.
+- src/components/HubTabs.tsx — short phone tab labels and command tab overflow fade.
+- src/components/HubTabBars.tsx — tab bar adjustments matching `HubTabs`.
+- src/components/MapView.tsx — startable vs blocked sortie split, dead deploy button replaced with reason, default actionable base, phone zoom & tablet fit.
+- src/components/command/CommandBasesTab.tsx — compact card list below `1800px` (`lg:grid-cols-2`) with 3-line cards; table at `min-[1800px]:block`.
+- src/components/BattleResultDialog.tsx — `formatNumber`, `line-clamp-2` item names, salvaged drops in PC left grid column.
+- src/components/TopHud.tsx — `formatNumber`, floor `>=1M` compact HUD number (`29,8M`/`29.8M`), PC `"Cài đặt"` label, Sound/Cloud/Transfer moved above Effects panel.
+- src/components/EffectsSettingsPanel.tsx — uniform `role="switch"` rows and 3 collapsed groups by default.
+- src/components/base/BaseScreen.tsx — localized `base.levelLabel` instead of hardcoded `"Level"`.
+- src/components/base/BaseSection.tsx — `ChevronDown`/`ChevronRight` replacing `[-]`/`[+]`.
+- src/components/base/BaseResidentsSection.tsx — `ChevronDown`/`ChevronRight` replacing `[-]`/`[+]`.
+- src/components/base/BaseMissionsTab.tsx — single uniform `role="switch"` pill toggle for auto-order.
+- src/components/GearView.tsx — short `"Thay"`/`"Tháo"` labels and removed duplicate preview unequip button.
+- src/components/TitleScreen.tsx — `formatNumber` for pilot credits.
+- src/components/SupplyShopPanel.tsx — `formatNumber` across supply prices and balances.
+- src/i18n/index.ts — `formatNumber(lang, n, options?)` locale number helper.
+- src/i18n/vi.ts — `UI-REVIEW-1` Vietnamese strings (`loading.*`, `rowAction.*`, `settings.*`, `hud.settingsLabel`, `base.levelLabel`, `gear.slot*Short`).
+- src/i18n/en.ts — `UI-REVIEW-1` English strings matching `vi.ts`.
+- src/components/__tests__/uiReview1.test.tsx — 14 UI-REVIEW-1 regression tests covering phone battle, loading, row actions, skill, shop, warehouse, map sortie, and cards.
+

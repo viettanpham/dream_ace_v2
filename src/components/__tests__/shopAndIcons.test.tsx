@@ -146,9 +146,9 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     ) as HTMLButtonElement;
     expect(soldCard).not.toBeNull();
     expect(
-      soldCard.querySelector('[data-testid="shop-sold-out-badge"]')
+      soldCard.parentElement?.querySelector('[data-testid="shop-sold-out-badge"]')
         ?.textContent
-    ).toBe('SOLD OUT');
+    ).toBe('Sold');
     act(() => {
       soldCard.click();
     });
@@ -345,9 +345,9 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
       '[data-testid="wp-offer-card-wp_stone_1"]'
     ) as HTMLButtonElement;
     expect(
-      soldWpCard?.querySelector('[data-testid="shop-sold-out-badge"]')
+      soldWpCard?.parentElement?.querySelector('[data-testid="shop-sold-out-badge"]')
         ?.textContent
-    ).toBe('SOLD OUT');
+    ).toBe('Sold');
     act(() => {
       soldWpCard.click();
     });
@@ -356,11 +356,14 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     ) as HTMLButtonElement;
     expect(soldWpBtn.disabled).toBe(true);
 
-    // Opening cards section marks owned cards
+    // Opening cards section marks owned cards with inline 'To skills' action
     const cardsSection = container!.querySelector(
       '[data-testid="shop-wp-cards-section"]'
     );
-    expect(cardsSection?.textContent).toContain('Owned');
+    expect(cardsSection?.textContent).toContain('To skills');
+    expect(
+      cardsSection?.querySelector('[data-testid^="wp-card-skill-btn-"]')
+    ).not.toBeNull();
 
     // Free WP refresh (#1..#10 cost 0 WP, show remaining free 10/10 -> 9/10)
     const wpRefreshBtn = container!.querySelector(

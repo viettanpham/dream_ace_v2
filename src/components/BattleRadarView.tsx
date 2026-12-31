@@ -3426,11 +3426,7 @@ export function BattleRadarView({
       data-animations-skipped={animationsSkipped ? 'true' : 'false'}
       data-reduced-motion={resolvedReducedMotion ? 'true' : 'false'}
       style={{ touchAction: 'pan-y' }}
-      className={
-        layoutMode === 'phone-portrait'
-          ? 'relative w-full aspect-[380/500] flex items-center justify-center rounded-lg border border-slate-800/90 bg-[#050A12] select-none touch-pan-y'
-          : 'relative flex-1 min-w-0 min-h-0 w-full h-full flex items-center justify-center overflow-hidden rounded-lg border border-slate-800/90 bg-[#050A12] select-none touch-pan-y'
-      }
+      className="relative flex-1 min-w-0 min-h-0 w-full h-full flex items-center justify-center rounded-lg border border-slate-800/90 bg-[#050A12] select-none touch-pan-y"
     >
       {/* Main Tactical 3-Row Radar SVG — static geometry only (zero animated SVG transforms) */}
       <svg
@@ -4396,8 +4392,9 @@ export function BattleRadarView({
           style={{
             left: `${bubble.leftPct}%`,
             top: `${bubble.topPct}%`,
+            transform: `translateX(-${Math.min(100, Math.max(0, bubble.leftPct))}%)`,
           }}
-          className="pointer-events-none absolute z-30 -translate-x-1/2 max-w-[205px] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
+          className="pointer-events-none absolute z-30 max-w-[min(205px,calc(100%-16px))] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
         >
           <Radio className="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true" />
           <span

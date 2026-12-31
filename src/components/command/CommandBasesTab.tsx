@@ -574,8 +574,8 @@ export function CommandBasesTab() {
         </div>
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/75">
+          {/* Wide desktop table (>= 1800px) */}
+          <div className="hidden min-[1800px]:block overflow-x-auto rounded-lg border border-slate-800 bg-slate-900/75">
             <table
               data-testid="command-bases-table"
               className="w-full text-left border-collapse text-xs sm:text-sm"
@@ -784,10 +784,10 @@ export function CommandBasesTab() {
             </table>
           </div>
 
-          {/* ITEM 2: Compact 2-line phone rows (< 768px), zero horizontal overflow at 360px */}
+          {/* ITEM 8: Compact card list below 1800px (2 cols >= 1024px), zero sideways scroll */}
           <div
             data-testid="command-bases-cards"
-            className="md:hidden flex flex-col gap-2 min-w-0"
+            className="min-[1800px]:hidden grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0"
           >
             {filteredRows.map((row) => {
               const isExpanded = expandedDetailSectorId === row.sectorId;
@@ -811,8 +811,8 @@ export function CommandBasesTab() {
                       onClick={() => setOpenInfoSectorId(row.sectorId)}
                       className="flex-1 min-w-0 min-h-[44px] py-2 pl-3 pr-2 text-left flex flex-col justify-center gap-0.5 cursor-pointer hover:bg-slate-800/40 transition-colors"
                     >
-                      <span className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="inline-flex items-center gap-1 min-w-0 text-xs font-semibold text-slate-100">
+                      <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 min-w-0 text-xs font-semibold text-slate-100">
                           <span className="underline decoration-slate-500 underline-offset-2 truncate">
                             {row.name}
                           </span>
@@ -820,17 +820,46 @@ export function CommandBasesTab() {
                             className="h-3 w-3 shrink-0 text-slate-400"
                             aria-hidden="true"
                           />
+                          <span className="font-mono-nums text-[11px] font-medium text-amber-300 whitespace-nowrap shrink-0">
+                            ★ {row.tier}
+                          </span>
                         </span>
-                        <PolicyBadge
-                          policy={row.govLine.policy}
-                          label={policyLabel}
-                        />
+                        <span className="inline-flex flex-wrap items-center gap-1.5 shrink-0">
+                          <PolicyBadge
+                            policy={row.govLine.policy}
+                            label={policyLabel}
+                          />
+                          <span
+                            style={{
+                              borderColor: row.bandColor,
+                              color: row.bandColor,
+                            }}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded border bg-slate-950/70 text-[10px] font-medium font-mono-nums whitespace-nowrap"
+                          >
+                            {row.bandLabel} ({row.score})
+                          </span>
+                        </span>
                       </span>
                       <span
                         data-testid={`command-base-card-line2-${row.sectorId}`}
-                        className="font-mono-nums text-[11px] text-slate-300 truncate block"
+                        className="font-mono-nums text-[11px] text-slate-300 break-words block"
                       >
-                        {renderGovLine2Text(row)}
+                        {t('command.bases.fundCrWp', {
+                          cr: row.fund.toLocaleString(locale),
+                          wp: row.fundWp.toLocaleString(locale),
+                        })}{' '}
+                        ·{' '}
+                        {t('command.bases.incomeCrWp', {
+                          cr: row.monthlyCr.toLocaleString(locale),
+                          wp: row.monthlyWp.toLocaleString(locale),
+                        })}{' '}
+                        · {row.garrisonReady}/{row.garrisonCap}
+                      </span>
+                      <span
+                        data-testid={`command-base-card-line3-${row.sectorId}`}
+                        className="text-[11px] text-slate-400 break-words block"
+                      >
+                        {t('command.bases.colBuilding')}: {row.buildingText}
                       </span>
                     </button>
 

@@ -638,42 +638,44 @@ export function BaseMissionsTab({
                   className="rounded border border-slate-800 bg-slate-950/75 p-3 space-y-2 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <span className="text-xs font-bold text-slate-100 truncate">
-                        {t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
-                      </span>
-                      <span
-                        data-testid={`auto-order-state-${kind}`}
-                        className={`text-[11px] font-semibold ${
-                          entry.on ? 'text-teal-300' : 'text-slate-400'
-                        }`}
-                      >
-                        {t(
-                          entry.on
-                            ? 'baseScreen.missions.autoOrders.stateOn'
-                            : 'baseScreen.missions.autoOrders.stateOff'
-                        )}
-                      </span>
-                    </div>
+                    <span className="text-xs font-bold text-slate-100 truncate min-w-0">
+                      {t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
+                    </span>
                     <button
                       type="button"
                       role="switch"
                       aria-checked={entry.on}
+                      aria-label={t(`baseScreen.missions.autoOrders.${kind}` as TranslationKey)}
                       data-testid={`auto-order-switch-${kind}`}
                       onClick={() =>
                         setAutoOrder(sector.id, kind, !entry.on, selectedMonths)
                       }
-                      className={`min-h-[44px] sm:min-h-[36px] px-3 py-1 rounded border text-xs font-bold cursor-pointer shrink-0 transition-colors ${
+                      className={`min-h-[44px] sm:min-h-[36px] px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer shrink-0 inline-flex items-center gap-2 transition-colors ${
                         entry.on
-                          ? 'border-slate-300 bg-slate-800 text-slate-100'
+                          ? 'border-sky-400/70 bg-sky-500/15 text-sky-100'
                           : 'border-slate-700 bg-slate-900 text-slate-400'
                       }`}
                     >
-                      {t(
-                        entry.on
-                          ? 'baseScreen.missions.autoOrders.on'
-                          : 'baseScreen.missions.autoOrders.off'
-                      )}
+                      <span
+                        data-testid={`auto-order-state-${kind}`}
+                        className="font-mono-nums text-[11px] font-bold"
+                      >
+                        {entry.on ? 'ON' : 'OFF'}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                          entry.on
+                            ? 'border-sky-400 bg-sky-500'
+                            : 'border-slate-600 bg-slate-800'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                            entry.on ? 'translate-x-4' : 'translate-x-0.5'
+                          }`}
+                        />
+                      </span>
                     </button>
                   </div>
 

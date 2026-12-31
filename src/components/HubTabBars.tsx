@@ -107,6 +107,7 @@ export function LogisticsHubTabs({
         buyCount !== undefined
           ? t('shop.tabBuy', { count: buyCount })
           : t('shop.tabBuyShort'),
+      mobileLabel: t('shop.tabShort.buy'),
       active: isShop && shopSubTab === 'buy',
       testId: 'shop-tab-buy',
       onClick: () => selectShop('buy'),
@@ -117,6 +118,7 @@ export function LogisticsHubTabs({
         sellCount !== undefined
           ? t('shop.tabSell', { count: sellCount })
           : t('shop.tabSellShort'),
+      mobileLabel: t('shop.tabShort.sell'),
       active: isShop && shopSubTab === 'sell',
       testId: 'shop-tab-sell',
       onClick: () => selectShop('sell'),
@@ -127,6 +129,7 @@ export function LogisticsHubTabs({
         wpCount !== undefined
           ? t('shop.tabWpShort', { count: wpCount })
           : t('shop.tabWpOnly'),
+      mobileLabel: t('shop.tabShort.wp'),
       active: isShop && shopSubTab === 'warpoints',
       testId: 'shop-tab-wp',
       onClick: () => selectShop('warpoints'),
@@ -134,6 +137,7 @@ export function LogisticsHubTabs({
     {
       id: 'supply',
       label: t('shop.tabSupply'),
+      mobileLabel: t('shop.tabShort.supply'),
       active: isShop && shopSubTab === 'supply',
       testId: 'shop-tab-supply',
       onClick: () => selectShop('supply'),
@@ -141,6 +145,7 @@ export function LogisticsHubTabs({
     {
       id: 'warehouse',
       label: t('hub.tab.warehouse'),
+      mobileLabel: t('shop.tabShort.warehouse'),
       active: activeTab === 'warehouse',
       disabled: warehouseLocked,
       title: warehouseLocked ? t('sidebar.warehouseBaseOnly') : undefined,

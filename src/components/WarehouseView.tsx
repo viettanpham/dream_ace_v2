@@ -11,14 +11,22 @@ import {
 } from 'lucide-react';
 import { STAT_KEYS } from '../data/classes';
 import { ITEM_SLOTS, RARITY_META } from '../data/items';
-import { getEffectiveItemStats, getItemEquippedByGear } from '../engine/equipment';
+import {
+  getEffectiveItemStats,
+  getGearEquippedInstances,
+  getItemEquippedByGear,
+  getSellPrice,
+  validateEquipOnGear,
+} from '../engine/equipment';
 import {
   getBoxCapacity,
   sanitizeWarehouseCapacity,
 } from '../engine/migration';
 import type { WarehouseTransferResult } from '../engine/warehouse';
 import {
+  formatEquipValidationReason,
   formatItemTraitsList,
+  formatNumber,
   getClassName,
   getItemInstanceDesc,
   getItemInstanceName,
@@ -246,6 +254,9 @@ export function WarehouseView() {
   const moveAllUnusedToWarehouse = useGameStore(
     (s) => s.moveAllUnusedToWarehouse
   );
+  const equipItem = useGameStore((s) => s.equipItem);
+  const sellItem = useGameStore((s) => s.sellItem);
+  const toggleItemLock = useGameStore((s) => s.toggleItemLock);
 
   const [mobilePanel, setMobilePanel] = useState<WarehouseContainer>('box');
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('all');
@@ -279,13 +290,59 @@ export function WarehouseView() {
     [warehouseItems, slotFilter]
   );
 
-  const selectedEquippedBy = selected
-    ? getItemEquippedByGear(pilot.gears, selected.item.instanceId)
-    : null;
+  const liveSelectedItem = useMemo(() => {
+    if (!selected) return null;
+    const pool = selected.container === 'box' ? boxItems : warehouseItems;
+    return (
+      pool.find((it) => it.instanceId === selected.item.instanceId) ??
+      selected.item
+    );
+  }, [selected, boxItems, warehouseItems]);
 
-  const selectedStats = selected ? getEffectiveItemStats(selected.item) : null;
-  const selectedTraits = selected
-    ? formatItemTraitsList(lang, selected.item)
+  const activeGear = pilot.gears[pilot.activeGearId];
+  const activeGearName = getClassName(lang, pilot.activeGearId);
+  const selectedEquippedBy = liveSelectedItem
+    ? getItemEquippedByGear(pilot.gears, liveSelectedItem.instanceId)
+    : null;
+  const selectedEquipVal = useMemo(() => {
+    if (!liveSelectedItem || selected?.container !== 'box') return null;
+    return validateEquipOnGear(liveSelectedItem, activeGear, pilot.gears);
+  }, [liveSelectedItem, selected?.container, activeGear, pilot.gears]);
+  const selectedCompareMeta = useMemo(() => {
+    if (!liveSelectedItem || selected?.container !== 'box') return null;
+    if (liveSelectedItem.slot === 'module') return null;
+    const equippedMap = getGearEquippedInstances(activeGear, pilot.inventory);
+    const cur = equippedMap[liveSelectedItem.slot];
+    if (!cur) {
+      return { label: t('shop.cmpEmptySlot'), cls: 'text-emerald-400' };
+    }
+    const itemStats = getEffectiveItemStats(liveSelectedItem);
+    const curStats = getEffectiveItemStats(cur);
+    let up = 0;
+    let down = 0;
+    for (const k of STAT_KEYS) {
+      const d = itemStats[k] - curStats[k];
+      if (d > 0) up += 1;
+      else if (d < 0) down += 1;
+    }
+    if (up > 0 && down === 0) return { label: t('shop.cmpBetter'), cls: 'text-emerald-400' };
+    if (down > 0 && up === 0) return { label: t('shop.cmpWorse'), cls: 'text-red-400' };
+    if (up > 0 && down > 0) return { label: t('shop.cmpMixed'), cls: 'text-amber-300' };
+    return { label: t('shop.cmpSame'), cls: 'text-slate-400' };
+  }, [liveSelectedItem, selected?.container, activeGear, pilot.inventory, t]);
+  const selectedSellPrice = liveSelectedItem ? getSellPrice(liveSelectedItem) : 0;
+  const selectedCanSell = Boolean(
+    liveSelectedItem &&
+      selected?.container === 'box' &&
+      !selectedEquippedBy &&
+      !liveSelectedItem.locked
+  );
+
+  const selectedStats = liveSelectedItem
+    ? getEffectiveItemStats(liveSelectedItem)
+    : null;
+  const selectedTraits = liveSelectedItem
+    ? formatItemTraitsList(lang, liveSelectedItem)
     : [];
 
   const handleBulkMoveUnused = () => {
@@ -690,71 +747,158 @@ export function WarehouseView() {
         <CardVoucherPanel />
       </div>
 
-      {/* Item Info & Single-Move Sheet */}
+      {/* Item Info & Actions Sheet */}
       <BottomSheet
-        open={selected !== null}
+        open={selected !== null && liveSelectedItem !== null}
         onClose={() => setSelected(null)}
         title={
-          selected ? (
-            <span className={RARITY_META[selected.item.rarity].textClass}>
-              {getItemInstanceName(lang, selected.item)}
-              {selected.item.enchantLevel > 0
-                ? ` +${selected.item.enchantLevel}`
+          liveSelectedItem ? (
+            <span className={RARITY_META[liveSelectedItem.rarity].textClass}>
+              {getItemInstanceName(lang, liveSelectedItem)}
+              {liveSelectedItem.enchantLevel > 0
+                ? ` +${liveSelectedItem.enchantLevel}`
                 : ''}
             </span>
           ) : null
         }
         subtitle={
-          selected
-            ? `${getSlotLabel(lang, selected.item.slot)} · T${selected.item.tier} · ${getRarityLabel(
+          liveSelectedItem
+            ? `${getSlotLabel(lang, liveSelectedItem.slot)} · T${liveSelectedItem.tier} · ${getRarityLabel(
                 lang,
-                selected.item.rarity
-              )} · ${t('common.levelShort')}${selected.item.requiredLevel} · ${
-                selected.item.rollQuality
+                liveSelectedItem.rarity
+              )} · ${t('common.levelShort')}${liveSelectedItem.requiredLevel} · ${
+                liveSelectedItem.rollQuality
               }%`
             : undefined
         }
         footer={
-          selected ? (
-            <div className="flex flex-col gap-2">
-              {selectedEquippedBy && (
-                <div
-                  data-testid="warehouse-sheet-equipped-reason"
-                  className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/40 rounded px-2.5 py-1.5"
+          selected && liveSelectedItem ? (
+            selected.container === 'box' ? (
+              <div className="flex flex-col gap-2">
+                {selectedEquipVal && !selectedEquipVal.canEquip && (
+                  <div
+                    data-testid="warehouse-sheet-equip-reason"
+                    className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/40 rounded px-2.5 py-1.5"
+                  >
+                    {formatEquipValidationReason(lang, selectedEquipVal)}
+                  </div>
+                )}
+                {selectedEquippedBy && (
+                  <div
+                    data-testid="warehouse-sheet-equipped-reason"
+                    className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/40 rounded px-2.5 py-1.5"
+                  >
+                    {t('warehouse.equippedCannotMove', {
+                      gear: getClassName(lang, selectedEquippedBy),
+                    })}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="warehouse-sheet-equip-btn"
+                  disabled={!selectedEquipVal?.canEquip || selectedEquippedBy === pilot.activeGearId}
+                  onClick={() => {
+                    const res = equipItem(liveSelectedItem.instanceId);
+                    if (res.canEquip) {
+                      setToastText(
+                        t('warehouse.equipForGear', { gear: activeGearName })
+                      );
+                      setSelected(null);
+                    }
+                  }}
+                  className="min-h-[44px] w-full rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  {t('warehouse.equippedCannotMove', {
-                    gear: getClassName(lang, selectedEquippedBy),
-                  })}
+                  {t('warehouse.equipForGear', { gear: activeGearName })}
+                </button>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    data-testid="warehouse-sheet-sell-btn"
+                    disabled={!selectedCanSell}
+                    onClick={() => {
+                      const res = sellItem(liveSelectedItem.instanceId);
+                      if (res.ok) {
+                        setToastText(
+                          t('shop.soldMsg', {
+                            item: getItemInstanceName(lang, liveSelectedItem),
+                            price: formatNumber(lang, res.creditsEarned),
+                          })
+                        );
+                        setSelected(null);
+                      }
+                    }}
+                    className="min-h-[44px] px-2 rounded-lg border border-red-500/45 bg-red-500/15 hover:bg-red-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-red-200 font-semibold text-xs flex flex-col items-center justify-center leading-tight cursor-pointer"
+                  >
+                    <span>{t('warehouse.sellBtn')}</span>
+                    <span className="text-[10px] font-mono-nums opacity-85">
+                      {liveSelectedItem.locked
+                        ? t('warehouse.lockedCannotSell')
+                        : selectedEquippedBy
+                        ? t('warehouse.equippedCannotSell')
+                        : `+${formatNumber(lang, selectedSellPrice)} CR`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="warehouse-sheet-lock-btn"
+                    onClick={() => toggleItemLock(liveSelectedItem.instanceId)}
+                    className="min-h-[44px] px-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {liveSelectedItem.locked
+                        ? t('warehouse.unlockBtn')
+                        : t('warehouse.lockBtn')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="warehouse-sheet-move-btn"
+                    disabled={Boolean(selectedEquippedBy) || transferLocked}
+                    onClick={handleSingleMove}
+                    className="min-h-[44px] px-2 rounded-lg border border-sky-500/45 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-100 font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('warehouse.moveToWarehouse')}</span>
+                  </button>
                 </div>
-              )}
-              <button
-                type="button"
-                data-testid="warehouse-sheet-move-btn"
-                disabled={Boolean(selectedEquippedBy) || transferLocked}
-                onClick={handleSingleMove}
-                className={`h-10 w-full rounded font-semibold text-xs inline-flex items-center justify-center gap-2 transition-colors ${
-                  selectedEquippedBy || transferLocked
-                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
-                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-                }`}
-              >
-                <ArrowLeftRight className="w-4 h-4 shrink-0" />
-                <span>
-                  {selected.container === 'box'
-                    ? t('warehouse.moveToWarehouseBtn')
-                    : t('warehouse.moveToBoxBtn')}
-                </span>
-              </button>
-            </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  data-testid="warehouse-sheet-move-btn"
+                  disabled={transferLocked}
+                  onClick={handleSingleMove}
+                  className={`min-h-[44px] w-full rounded-lg font-bold text-xs inline-flex items-center justify-center gap-2 transition-colors ${
+                    transferLocked
+                      ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
+                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
+                  }`}
+                >
+                  <ArrowLeftRight className="w-4 h-4 shrink-0" />
+                  <span>{t('warehouse.moveToBox')}</span>
+                </button>
+              </div>
+            )
           ) : undefined
         }
       >
-        {selected && (
+        {liveSelectedItem && (
           <div className="flex flex-col gap-3 text-xs text-slate-200">
+            {selectedCompareMeta && (
+              <div
+                data-testid="warehouse-sheet-compare"
+                className={`text-xs font-semibold ${selectedCompareMeta.cls}`}
+              >
+                {selectedCompareMeta.label}
+              </div>
+            )}
+
             {/* Status badges */}
             {(selectedEquippedBy ||
-              selected.item.locked ||
-              selected.item.favorited) && (
+              liveSelectedItem.locked ||
+              liveSelectedItem.favorited) && (
               <div className="flex flex-wrap gap-1.5">
                 {selectedEquippedBy && (
                   <span
@@ -771,13 +915,13 @@ export function WarehouseView() {
                     })}
                   </span>
                 )}
-                {selected.item.locked && (
+                {liveSelectedItem.locked && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-200">
                     <Lock className="w-3 h-3" />
                     {t('inv.badgeLocked')}
                   </span>
                 )}
-                {selected.item.favorited && (
+                {liveSelectedItem.favorited && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-yellow-500/15 border border-yellow-400/40 text-yellow-200">
                     <Star className="w-3 h-3 fill-yellow-400" />
                     {t('inv.badgeFavorited')}
@@ -786,9 +930,9 @@ export function WarehouseView() {
               </div>
             )}
 
-            {getItemInstanceDesc(lang, selected.item) && (
+            {getItemInstanceDesc(lang, liveSelectedItem) && (
               <p className="text-slate-400 leading-relaxed">
-                {getItemInstanceDesc(lang, selected.item)}
+                {getItemInstanceDesc(lang, liveSelectedItem)}
               </p>
             )}
 

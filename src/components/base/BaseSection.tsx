@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 export const BASE_SECTION_STORAGE_KEY = 'dreamAce.baseScreen.sections.v1';
 
@@ -69,7 +70,6 @@ export function BaseSection({
   children,
 }: BaseSectionProps) {
   const toneClass = SECTION_TONE_CLASSES[tone] ?? SECTION_TONE_CLASSES[0];
-  const prefix = isOpen ? '[-]' : '[+]';
 
   return (
     <section
@@ -84,8 +84,12 @@ export function BaseSection({
         onClick={onToggle}
         className="w-full min-h-[44px] px-3 sm:px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 text-left hover:bg-slate-800/40 transition-colors cursor-pointer min-w-0"
       >
-        <span className="font-mono-nums text-xs font-bold text-slate-300 shrink-0">
-          {prefix}
+        <span className="text-slate-300 shrink-0 inline-flex items-center" aria-hidden="true">
+          {isOpen ? (
+            <ChevronDown className="w-4 h-4" />
+          ) : (
+            <ChevronRight className="w-4 h-4" />
+          )}
         </span>
         <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-slate-100 shrink-0">
           {title}

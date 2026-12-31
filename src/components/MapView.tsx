@@ -733,8 +733,14 @@ export function MapView() {
     }));
   const initialSelectedSector = getSectorById(selectedSectorId);
   const initialFallbackSize = getFallbackMapBoxSize(isPhone);
-  const initialView =
-    initialVisibleItems.length > 0
+  const initialView = isPhone
+    ? computeInitialPhoneMapView(
+        initialSelectedSector.mapPos,
+        initialFallbackSize.width,
+        initialFallbackSize.height,
+        activeMapBounds
+      )
+    : initialVisibleItems.length > 0
       ? computeFitVisibleBasesView(
           initialVisibleItems,
           initialFallbackSize.width,
@@ -749,18 +755,12 @@ export function MapView() {
             initialFallbackSize.height,
             activeMapBounds
           )
-        : isPhone
-          ? computeInitialPhoneMapView(
-              initialSelectedSector.mapPos,
-              initialFallbackSize.width,
-              initialFallbackSize.height,
-              activeMapBounds
-            )
-          : { zoom: 1, pan: { x: 0, y: 0 } };
+        : { zoom: 1, pan: { x: 0, y: 0 } };
 
   const [zoom, setZoom] = useState(initialView.zoom);
   const [pan, setPan] = useState(initialView.pan);
   const [mapBoxSize, setMapBoxSize] = useState(initialFallbackSize);
+  const autoSelectedActionableRef = useRef(false);
   const [hintFaded, setHintFaded] = useState(false);
   const [mapInfoOpen, setMapInfoOpen] = useState(false);
   const [alertsExpanded, setAlertsExpanded] = useState(false);
@@ -1055,17 +1055,44 @@ export function MapView() {
     selectedSector.id,
     adminConfig
   );
+  const MAP_OPTION_KINDS = ['assault', 'defend', 'patrol', 'event', 'mission'] as const;
+  const isMapOptionKind = (k: string) =>
+    (MAP_OPTION_KINDS as readonly string[]).includes(k);
   const selectedAllowedMapOptions = selectedBattleOptions.filter(
-    (opt) =>
-      opt.allowed &&
-      (opt.kind === 'assault' ||
-        opt.kind === 'defend' ||
-        opt.kind === 'patrol' ||
-        opt.kind === 'event' ||
-        opt.kind === 'mission')
+    (opt) => opt.allowed && isMapOptionKind(opt.kind)
+  );
+  const selectedBlockedMapOptions = selectedBattleOptions.filter(
+    (opt) => !opt.allowed && isMapOptionKind(opt.kind)
   );
   const selectedDefaultBattleKind = pickDefaultBattle(selectedBattleOptions);
   const selectedCanDeploy = selectedDefaultBattleKind !== null;
+
+  // On initial entry, prefer a visible base that can be attacked or defended right now
+  useEffect(() => {
+    if (autoSelectedActionableRef.current) return;
+    autoSelectedActionableRef.current = true;
+    if (mapFocusRequest) return;
+    const curOpts = getBattleOptions(pilot, selectedSectorId, adminConfig);
+    const curHasAction = curOpts.some(
+      (o) => o.allowed && (o.kind === 'defend' || o.kind === 'assault')
+    );
+    if (curHasAction) return;
+    const candidates = activeMap.nodes.filter((n) => isVisible(pilot, n.id));
+    const actionable =
+      candidates.find((n) =>
+        getBattleOptions(pilot, n.id, adminConfig).some(
+          (o) => o.allowed && o.kind === 'defend'
+        )
+      ) ??
+      candidates.find((n) =>
+        getBattleOptions(pilot, n.id, adminConfig).some(
+          (o) => o.allowed && o.kind === 'assault'
+        )
+      );
+    if (actionable && actionable.id !== selectedSectorId) {
+      selectSector(actionable.id);
+    }
+  }, [activeMap.nodes, adminConfig, mapFocusRequest, pilot, selectSector, selectedSectorId]);
   const selectedBlockedReasonKey = !selectedCanDeploy
     ? selectedBattleOptions.find((opt) => !opt.allowed && opt.reasonKey)
         ?.reasonKey ?? 'map.reason.notFrontline'
@@ -1184,6 +1211,14 @@ export function MapView() {
   );
 
   const computePreferredInitialView = (size: { width: number; height: number }) => {
+    if (isPhone) {
+      return computeInitialPhoneMapView(
+        selectedSector.mapPos,
+        size.width,
+        size.height,
+        activeMapBounds
+      );
+    }
     if (visibleFitItems.length > 0) {
       return computeFitVisibleBasesView(
         visibleFitItems,
@@ -1201,21 +1236,21 @@ export function MapView() {
         activeMapBounds
       );
     }
-    if (isPhone) {
-      return computeInitialPhoneMapView(
-        selectedSector.mapPos,
-        size.width,
-        size.height,
-        activeMapBounds
-      );
-    }
     return { zoom: 1, pan: { x: 0, y: 0 } };
   };
 
   const resetMapView = () => {
     userInteractedRef.current = false;
     const size = getCurrentMapBoxSize();
-    const view = computePreferredInitialView(size);
+    const view =
+      visibleFitItems.length > 0
+        ? computeFitVisibleBasesView(
+            visibleFitItems,
+            size.width,
+            size.height,
+            activeMapBounds
+          )
+        : computePreferredInitialView(size);
     setZoom(view.zoom);
     setPan(view.pan);
   };
@@ -2228,21 +2263,28 @@ export function MapView() {
       };
     });
 
+    const startablePreparedOptions = preparedOptions.filter(
+      (item) => canDeploy && item.opt.allowed
+    );
+    const blockedPreparedOptions = preparedOptions.filter(
+      (item) => !canDeploy || !item.opt.allowed
+    );
+
     const selectedPreparedOption = (() => {
-      if (preparedOptions.length === 0) return null;
+      if (startablePreparedOptions.length === 0) return null;
       if (selectedOption && selectedOption.sectorId === selectedSector.id) {
-        const matched = preparedOptions.find(
+        const matched = startablePreparedOptions.find(
           (item) => item.optionKey === selectedOption.key
         );
         if (matched) return matched;
       }
       if (defaultBattleKind) {
-        const defaultMatch = preparedOptions.find(
+        const defaultMatch = startablePreparedOptions.find(
           (item) => item.opt.kind === defaultBattleKind
         );
         if (defaultMatch) return defaultMatch;
       }
-      return preparedOptions[0];
+      return startablePreparedOptions[0];
     })();
 
     const selectedCanAuto = Boolean(
@@ -2251,6 +2293,17 @@ export function MapView() {
         selectedPreparedOption.supportsAuto &&
         selectedPreparedOption.autoMissionRef
     );
+
+    const fallbackAutoOption =
+      !selectedPreparedOption
+        ? preparedOptions.find(
+            (item) =>
+              !item.matchingAutoRun &&
+              item.supportsAuto &&
+              item.autoMissionRef &&
+              !item.autoNoReadyGear
+          ) ?? null
+        : null;
 
     const footerDeployLabel = selectedPreparedOption
       ? selectedPreparedOption.matchingAutoRun
@@ -2262,69 +2315,78 @@ export function MapView() {
           })
       : deployCtaLabel;
 
+    const activeAutoOption = selectedPreparedOption ?? fallbackAutoOption;
+    const showAutoOptionBtn = Boolean(
+      (selectedPreparedOption && selectedCanAuto) || fallbackAutoOption
+    );
+
     const deployActionBlock = (
       <>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          {/* Single Sticky Footer Launch / Join Button */}
-          <button
-            type="button"
-            data-testid="map-deploy-btn"
-            disabled={!canDeploy || !selectedPreparedOption}
-            title={!selectedPreparedOption ? blockedReasonText : undefined}
-            onClick={() => {
-              if (!selectedPreparedOption) return;
-              setMobileBriefingOpen(false);
-              if (selectedPreparedOption.matchingAutoRun) {
-                joinAutoRun(selectedPreparedOption.matchingAutoRun.id);
-              } else {
-                launchOrOpenMuster(
-                  selectedSector.id,
-                  {
-                    kind: selectedPreparedOption.opt.kind,
-                    sourceId: selectedPreparedOption.opt.sourceId ?? null,
-                    ...(selectedPreparedOption.showEscortStepper &&
-                    !selectedPreparedOption.willOpenMuster
-                      ? {
-                          escortCount:
-                            selectedPreparedOption.effectiveManualCount,
-                          cmdrPick:
-                            selectedPreparedOption.effectiveManualCount,
-                        }
-                      : {}),
-                  },
-                  selectedPreparedOption.opt.kind
-                );
-              }
-            }}
-            className={`flex-1 min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
-              !canDeploy || !selectedPreparedOption
-                ? 'bg-slate-800 text-slate-400 border border-slate-700'
-                : selectedPreparedOption.opt.kind === 'defend'
-                ? 'bg-red-500 hover:bg-red-400 text-white cursor-pointer'
-                : 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer'
-            }`}
-          >
-            <Rocket className="w-4 h-4 shrink-0" />
-            <span className="truncate">{footerDeployLabel}</span>
-          </button>
-
-          {/* Secondary Auto Mission Button for Selected Row Only */}
-          {selectedPreparedOption && selectedCanAuto && (
+          {/* Single Sticky Footer Launch / Join Button (replaced by reason line when no option can start) */}
+          {canDeploy && selectedPreparedOption ? (
             <button
               type="button"
-              data-testid={`map-option-auto-${selectedPreparedOption.opt.kind}`}
-              disabled={selectedPreparedOption.autoNoReadyGear}
+              data-testid="map-deploy-btn"
+              onClick={() => {
+                setMobileBriefingOpen(false);
+                if (selectedPreparedOption.matchingAutoRun) {
+                  joinAutoRun(selectedPreparedOption.matchingAutoRun.id);
+                } else {
+                  launchOrOpenMuster(
+                    selectedSector.id,
+                    {
+                      kind: selectedPreparedOption.opt.kind,
+                      sourceId: selectedPreparedOption.opt.sourceId ?? null,
+                      ...(selectedPreparedOption.showEscortStepper &&
+                      !selectedPreparedOption.willOpenMuster
+                        ? {
+                            escortCount:
+                              selectedPreparedOption.effectiveManualCount,
+                            cmdrPick:
+                              selectedPreparedOption.effectiveManualCount,
+                          }
+                        : {}),
+                    },
+                    selectedPreparedOption.opt.kind
+                  );
+                }
+              }}
+              className={`flex-1 min-h-[48px] px-4 inline-flex items-center justify-center gap-2 rounded-lg font-bold text-sm transition-colors cursor-pointer ${
+                selectedPreparedOption.opt.kind === 'defend'
+                  ? 'bg-red-500 hover:bg-red-400 text-white'
+                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+              }`}
+            >
+              <Rocket className="w-4 h-4 shrink-0" />
+              <span className="truncate">{footerDeployLabel}</span>
+            </button>
+          ) : (
+            <p
+              data-testid="map-deploy-blocked-reason"
+              className="flex-1 min-h-[44px] px-3 py-2 rounded-lg border border-slate-800 bg-slate-900/70 text-xs text-slate-300 flex items-center justify-center text-center"
+            >
+              {blockedReasonText ?? t('map.reason.notFrontline')}
+            </p>
+          )}
+
+          {/* Secondary Auto Mission Button */}
+          {showAutoOptionBtn && activeAutoOption && (
+            <button
+              type="button"
+              data-testid={`map-option-auto-${activeAutoOption.opt.kind}`}
+              disabled={activeAutoOption.autoNoReadyGear}
               onClick={() => {
                 if (
-                  selectedPreparedOption.autoNoReadyGear ||
-                  !selectedPreparedOption.autoMissionRef
+                  activeAutoOption.autoNoReadyGear ||
+                  !activeAutoOption.autoMissionRef
                 ) {
                   return;
                 }
                 const res = startAutoRun(
-                  selectedPreparedOption.autoMissionRef,
-                  selectedPreparedOption.hasManualEscort
-                    ? { cmdrPick: selectedPreparedOption.effectiveAutoCount }
+                  activeAutoOption.autoMissionRef,
+                  activeAutoOption.hasManualEscort
+                    ? { cmdrPick: activeAutoOption.effectiveAutoCount }
                     : undefined
                 );
                 if (res.ok) {
@@ -2349,14 +2411,6 @@ export function MapView() {
             </button>
           )}
         </div>
-        {(!canDeploy || !selectedPreparedOption) && blockedReasonText && (
-          <p
-            data-testid="map-deploy-blocked-reason"
-            className="text-xs text-slate-400 text-center"
-          >
-            {blockedReasonText}
-          </p>
-        )}
         {autoRunFeedback && (
           <p
             data-testid="map-autorun-feedback"
@@ -3528,13 +3582,13 @@ export function MapView() {
                     {baseReadinessText}
                   </p>
                 )}
-                {preparedOptions.length > 0 ? (
+                {startablePreparedOptions.length > 0 ? (
                   <div
                     role="radiogroup"
                     aria-label={t('map.briefingOptionsTitle')}
                     className="space-y-1.5 min-w-0"
                   >
-                    {preparedOptions.map((item, idx) => {
+                    {startablePreparedOptions.map((item, idx) => {
                       const {
                         opt,
                         OptionIcon,
@@ -3658,22 +3712,27 @@ export function MapView() {
                         }
                         if (
                           (e.key === 'ArrowDown' || e.key === 'ArrowRight') &&
-                          preparedOptions.length > 1
+                          startablePreparedOptions.length > 1
                         ) {
                           e.preventDefault();
-                          const nextIdx = (idx + 1) % preparedOptions.length;
-                          selectRowByKey(preparedOptions[nextIdx].optionKey);
+                          const nextIdx =
+                            (idx + 1) % startablePreparedOptions.length;
+                          selectRowByKey(
+                            startablePreparedOptions[nextIdx].optionKey
+                          );
                           return;
                         }
                         if (
                           (e.key === 'ArrowUp' || e.key === 'ArrowLeft') &&
-                          preparedOptions.length > 1
+                          startablePreparedOptions.length > 1
                         ) {
                           e.preventDefault();
                           const prevIdx =
-                            (idx - 1 + preparedOptions.length) %
-                            preparedOptions.length;
-                          selectRowByKey(preparedOptions[prevIdx].optionKey);
+                            (idx - 1 + startablePreparedOptions.length) %
+                            startablePreparedOptions.length;
+                          selectRowByKey(
+                            startablePreparedOptions[prevIdx].optionKey
+                          );
                         }
                       };
 
@@ -4046,6 +4105,52 @@ export function MapView() {
                   >
                     {selectedBriefingBlockedReasonText}
                   </p>
+                )}
+
+                {(blockedPreparedOptions.length > 0 ||
+                  selectedBlockedMapOptions.length > 0) && (
+                  <div
+                    data-testid="map-briefing-blocked-options"
+                    className="pt-2 border-t border-slate-800/80 space-y-1.5"
+                  >
+                    <div className="text-[11px] font-semibold text-slate-400">
+                      {t('map.blockedOptionsTitle')}
+                    </div>
+                    {blockedPreparedOptions.map((item) => (
+                      <div
+                        key={`blocked-${item.optionKey}`}
+                        data-testid={`map-option-blocked-${item.opt.kind}`}
+                        className="rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-400 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-medium text-slate-300 truncate">
+                          {item.battleName}
+                        </span>
+                        <span className="text-[11px] text-amber-300/85 text-right">
+                          {item.opt.reasonKey
+                            ? t(item.opt.reasonKey)
+                            : blockedReasonText ?? t('map.reason.notFrontline')}
+                        </span>
+                      </div>
+                    ))}
+                    {selectedBlockedMapOptions.map((opt) => (
+                      <div
+                        key={`unavail-${opt.kind}-${opt.sourceId ?? 'default'}`}
+                        data-testid={`map-option-blocked-${opt.kind}`}
+                        className="rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-400 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-medium text-slate-300 truncate">
+                          {opt.labelKey
+                            ? t(opt.labelKey as TranslationKey)
+                            : t(`map.optionKind.${opt.kind}` as TranslationKey)}
+                        </span>
+                        <span className="text-[11px] text-amber-300/85 text-right">
+                          {opt.reasonKey
+                            ? t(opt.reasonKey)
+                            : t('map.reason.notFrontline')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -4741,7 +4846,7 @@ export function MapView() {
           className={
             isPhone
               ? 'relative w-full touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
-              : 'relative w-full h-[calc(100dvh-11.5rem)] min-h-[340px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
+              : 'relative w-full h-[min(56dvh,560px)] lg:h-[calc(100dvh-11.5rem)] min-h-[300px] touch-none cursor-grab active:cursor-grabbing overflow-hidden flex items-center justify-center'
           }
         >
           <div

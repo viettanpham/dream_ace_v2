@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Clapperboard, Eye, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Clapperboard, Eye, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
@@ -60,6 +60,17 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
     resetToDefaults: resetStatusDefaults,
   } = useStatusDisplaySettings(adminStatusDefaults);
   const [iconCatalogOpen, setIconCatalogOpen] = useState(false);
+  const [openGroups, setOpenGroups] = useState<{
+    battleDisplay: boolean;
+    effects: boolean;
+    advanced: boolean;
+  }>({
+    battleDisplay: false,
+    effects: false,
+    advanced: false,
+  });
+  const toggleGroup = (key: 'battleDisplay' | 'effects' | 'advanced') =>
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
 
   const osReducedMotion = usePrefersReducedMotion();
   const resolvedReducedMotion = resolveReducedMotion(
@@ -112,15 +123,140 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
     { id: 'on', label: t('fx.reducedMotionOn') },
   ];
 
+  const renderSwitchRow = (opts: {
+    testId: string;
+    checked: boolean;
+    onToggle: () => void;
+    icon: ReactNode;
+    label: string;
+    hint?: string;
+    accent?: 'sky' | 'amber' | 'emerald';
+  }) => {
+    const activeBorder =
+      opts.accent === 'amber'
+        ? 'border-amber-400/70 bg-amber-500/15 text-amber-100'
+        : opts.accent === 'emerald'
+        ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-100'
+        : 'border-sky-400/70 bg-sky-500/15 text-sky-100';
+    return (
+      <div className="space-y-1">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={opts.checked}
+          data-testid={opts.testId}
+          onClick={opts.onToggle}
+          className={`w-full min-h-[44px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+            opts.checked ? activeBorder : 'border-slate-700 bg-slate-900 text-slate-300'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2.5 min-w-0 text-left">
+            {opts.icon}
+            <span className="truncate">{opts.label}</span>
+          </span>
+          <span className="inline-flex items-center gap-2 shrink-0">
+            <span className="font-mono-nums text-[11px] font-bold">
+              {opts.checked ? 'ON' : 'OFF'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+                opts.checked
+                  ? 'border-sky-400 bg-sky-500'
+                  : 'border-slate-600 bg-slate-800'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                  opts.checked ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+          </span>
+        </button>
+        {opts.hint && (
+          <p className="px-1 text-[11px] leading-snug text-slate-400">{opts.hint}</p>
+        )}
+      </div>
+    );
+  };
+
+  const renderGroup = (
+    key: 'battleDisplay' | 'effects' | 'advanced',
+    title: string,
+    children: ReactNode
+  ) => {
+    const isOpen = openGroups[key];
+    return (
+      <div
+        data-testid={`settings-group-${key}`}
+        className="rounded-lg border border-slate-800 bg-slate-900/50 overflow-hidden"
+      >
+        <button
+          type="button"
+          data-testid={`settings-group-toggle-${key}`}
+          aria-expanded={isOpen}
+          onClick={() => toggleGroup(key)}
+          className="w-full min-h-[44px] px-3.5 py-2 flex items-center justify-between gap-2 text-left text-[13px] font-semibold text-slate-100 hover:bg-slate-800/40 transition-colors cursor-pointer"
+        >
+          <span>{title}</span>
+          {isOpen ? (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+          )}
+        </button>
+        {isOpen && (
+          <div className="border-t border-slate-800/80 p-3 space-y-3">{children}</div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
       data-testid="battle-effects-setting"
-      className={
-        compact
-          ? 'space-y-3'
-          : 'p-3 rounded-lg border border-slate-800 bg-slate-900/50 space-y-3'
-      }
+      className={compact ? 'space-y-2.5' : 'space-y-2.5'}
     >
+      {/* Group 1: Battle display */}
+      {renderGroup(
+        'battleDisplay',
+        t('settings.groupBattleDisplay'),
+        <div className="grid grid-cols-1 gap-2">
+          {renderSwitchRow({
+            testId: 'battle-toggle-action-stage',
+            checked: actionStageEnabled,
+            onToggle: () => setActionStageEnabled(!actionStageEnabled),
+            icon: <Clapperboard className="w-4 h-4 text-emerald-400 shrink-0" />,
+            label: t('fx.actionStageLabel'),
+            accent: 'emerald',
+          })}
+          {renderSwitchRow({
+            testId: 'battle-toggle-status-labels',
+            checked: fxSettings.showStatusLabels,
+            onToggle: () =>
+              updateFxSettings({ showStatusLabels: !fxSettings.showStatusLabels }),
+            icon: <Tag className="w-4 h-4 text-sky-400 shrink-0" />,
+            label: t('battle.showStatusLabels'),
+            accent: 'sky',
+          })}
+          {renderSwitchRow({
+            testId: 'battle-toggle-reduce-flash',
+            checked: reduceFlash,
+            onToggle: () => setReduceFlash(!reduceFlash),
+            icon: <Eye className="w-4 h-4 shrink-0 text-sky-400" />,
+            label: t('fx.reduceFlashLabel'),
+            hint: t('fx.reduceFlashHint'),
+            accent: 'sky',
+          })}
+        </div>
+      )}
+
+      {/* Group 2: Effects */}
+      {renderGroup(
+        'effects',
+        t('settings.groupEffects'),
+        <>
       {/* 0. Global Performance / Effects Mode (Auto / Đầy đủ / Tiết kiệm) */}
       <button
         type="button"
@@ -199,119 +335,32 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
         </div>
       </div>
 
-      {/* 3. Show Status Labels + Effects Debug toggles */}
-      <div className="grid grid-cols-1 gap-2">
-        <button
-          type="button"
-          data-testid="battle-toggle-status-labels"
-          onClick={() =>
-            updateFxSettings({ showStatusLabels: !fxSettings.showStatusLabels })
-          }
-          aria-pressed={fxSettings.showStatusLabels}
-          className={`w-full min-h-[42px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between cursor-pointer ${
-            fxSettings.showStatusLabels
-              ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-              : 'border-slate-700 bg-slate-900 text-slate-300'
-          }`}
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <Tag className="w-4 h-4 text-sky-400" />
-            <span>{t('battle.showStatusLabels')}</span>
-          </span>
-          <span className="font-mono-nums text-[12px]">
-            {fxSettings.showStatusLabels ? 'ON' : 'OFF'}
-          </span>
-        </button>
+      {renderSwitchRow({
+        testId: 'battle-toggle-minimal-fx-large',
+        checked: fxSettings.minimalFxOnLarge,
+        onToggle: () =>
+          updateFxSettings({ minimalFxOnLarge: !fxSettings.minimalFxOnLarge }),
+        icon: <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />,
+        label: t('fx.minimalOnLarge'),
+        accent: 'sky',
+      })}
+        </>
+      )}
 
-        <button
-          type="button"
-          data-testid="battle-toggle-effects-debug"
-          onClick={() =>
-            updateFxSettings({ effectsDebug: !fxSettings.effectsDebug })
-          }
-          aria-pressed={fxSettings.effectsDebug}
-          className={`w-full min-h-[42px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between cursor-pointer ${
-            fxSettings.effectsDebug
-              ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-              : 'border-slate-700 bg-slate-900 text-slate-300'
-          }`}
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <Info className="w-4 h-4 text-amber-400" />
-            <span>{t('battle.effectsDebug')}</span>
-          </span>
-          <span className="font-mono-nums text-[12px]">
-            {fxSettings.effectsDebug ? 'ON' : 'OFF'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="battle-toggle-minimal-fx-large"
-          onClick={() =>
-            updateFxSettings({ minimalFxOnLarge: !fxSettings.minimalFxOnLarge })
-          }
-          aria-pressed={fxSettings.minimalFxOnLarge}
-          className={`w-full min-h-[42px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between cursor-pointer ${
-            fxSettings.minimalFxOnLarge
-              ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-              : 'border-slate-700 bg-slate-900 text-slate-300'
-          }`}
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-sky-400" />
-            <span>{t('fx.minimalOnLarge')}</span>
-          </span>
-          <span className="font-mono-nums text-[12px]">
-            {fxSettings.minimalFxOnLarge ? 'ON' : 'OFF'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="battle-toggle-action-stage"
-          onClick={() => setActionStageEnabled(!actionStageEnabled)}
-          aria-pressed={actionStageEnabled}
-          className={`w-full min-h-[42px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between cursor-pointer ${
-            actionStageEnabled
-              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-              : 'border-slate-700 bg-slate-900 text-slate-300'
-          }`}
-        >
-          <span className="inline-flex items-center gap-2.5">
-            <Clapperboard className="w-4 h-4 text-emerald-400" />
-            <span>{t('fx.actionStageLabel')}</span>
-          </span>
-          <span className="font-mono-nums text-[12px]">
-            {actionStageEnabled ? t('fx.actionStageOn') : t('fx.actionStageOff')}
-          </span>
-        </button>
-
-        <div className="space-y-1">
-          <button
-            type="button"
-            data-testid="battle-toggle-reduce-flash"
-            onClick={() => setReduceFlash(!reduceFlash)}
-            aria-pressed={reduceFlash}
-            className={`w-full min-h-[44px] px-3.5 rounded-lg border text-[13px] font-semibold flex items-center justify-between gap-2 cursor-pointer ${
-              reduceFlash
-                ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-300'
-            }`}
-          >
-            <span className="inline-flex items-center gap-2.5 min-w-0">
-              <Eye className="w-4 h-4 shrink-0 text-sky-400" />
-              <span className="truncate">{t('fx.reduceFlashLabel')}</span>
-            </span>
-            <span className="font-mono-nums text-[12px] shrink-0">
-              {reduceFlash ? 'ON' : 'OFF'}
-            </span>
-          </button>
-          <p className="px-1 text-[11px] leading-snug text-slate-400">
-            {t('fx.reduceFlashHint')}
-          </p>
-        </div>
-      </div>
+      {/* Group 3: Advanced (debug, badge layout, chip sizes, rows, icon table, effect test) */}
+      {renderGroup(
+        'advanced',
+        t('settings.groupAdvanced'),
+        <>
+          {renderSwitchRow({
+            testId: 'battle-toggle-effects-debug',
+            checked: fxSettings.effectsDebug,
+            onToggle: () =>
+              updateFxSettings({ effectsDebug: !fxSettings.effectsDebug }),
+            icon: <Info className="w-4 h-4 text-amber-400 shrink-0" />,
+            label: t('battle.effectsDebug'),
+            accent: 'amber',
+          })}
 
       {/* 3B. Status Display Settings (Badge Layout A/B, Unit Rows 1..5, Player Rows 1..2, Reset, Bảng icon) */}
       <div
@@ -650,6 +699,8 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
           )}
         </div>
       </div>
+        </>
+      )}
 
       <IconCatalogPreviewModal
         open={iconCatalogOpen}

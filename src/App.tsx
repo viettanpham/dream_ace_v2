@@ -117,11 +117,8 @@ function AppShell() {
 
   return (
     <div
-      className={
-        isPhoneBattle
-          ? 'min-h-[100dvh] w-full flex flex-col bg-[#080C12] text-slate-100'
-          : 'h-[100dvh] w-full overflow-hidden flex flex-col bg-[#080C12] text-slate-100'
-      }
+      data-phone-battle={isPhoneBattle ? 'true' : undefined}
+      className="h-[100dvh] w-full overflow-hidden flex flex-col bg-[#080C12] text-slate-100"
     >
       {!hideTopHud && <TopHud />}
       {(screen === 'HANGAR' || screen === 'SHOP') && <HangarScreen />}

@@ -16,6 +16,7 @@ import { useGameStore } from '../store/useGameStore';
 import { parseBuffCardId } from '../data/buffCards';
 import { getVoucherById } from '../data/vouchers';
 import {
+  formatNumber,
   getBuffCardName,
   getClassName,
   getItemInstanceName,
@@ -99,7 +100,7 @@ export function BattleResultDialog({
             className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 items-start"
           >
             {/* LEFT column (desktop) / Top section (phone): rounds, title, description, banners */}
-            <div className="min-w-0 space-y-3">
+            <div className="min-w-0 space-y-3 sm:col-start-1 sm:row-start-1">
               <div className="space-y-1">
                 <div
                   className={`text-[12px] font-semibold tracking-widest uppercase ${
@@ -200,7 +201,6 @@ export function BattleResultDialog({
                     .find(
                       (n) => n.kind === 'capture' && n.sectorId === sr.sectorId
                     );
-                  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
                   const p = captureNews?.params;
                   const buildingsPct = Number(
                     p?.buildingsPct ?? captureCfg.lost.buildingsPct
@@ -234,9 +234,9 @@ export function BattleResultDialog({
                         >
                           {t('summary.siegeCapturedLossLine', {
                             buildingsPct,
-                            lostCr: lostCr.toLocaleString(locale),
+                            lostCr: formatNumber(lang, lostCr),
                             wpPart,
-                            lostPop: lostPop.toLocaleString(locale),
+                            lostPop: formatNumber(lang, lostPop),
                           })}
                         </div>
                       )}
@@ -264,8 +264,8 @@ export function BattleResultDialog({
               })()}
             </div>
 
-            {/* RIGHT column (desktop) / Middle-lower sections (phone): rewards, combat tally, drops */}
-            <div className="min-w-0 space-y-3">
+            {/* RIGHT column (desktop) / Middle-lower sections (phone): rewards, combat tally */}
+            <div className="min-w-0 space-y-3 sm:col-start-2 sm:row-start-1 sm:row-span-2">
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="rounded border border-slate-800 bg-[#090D14] p-2.5 sm:p-3">
                   <div className="text-[12px] text-slate-400">
@@ -291,7 +291,7 @@ export function BattleResultDialog({
                     {t('summary.creditsAwarded')}
                   </div>
                   <div className="mt-0.5 font-mono-nums text-[18px] sm:text-[20px] font-bold text-slate-100">
-                    +{summary.creditsGained.toLocaleString()} CR
+                    +{formatNumber(lang, summary.creditsGained)} CR
                   </div>
                   {cmdrContributionCr > 0 && (
                     <div
@@ -299,7 +299,7 @@ export function BattleResultDialog({
                       className="text-[11px] font-mono-nums text-amber-300 mt-0.5 break-words"
                     >
                       {t('summary.cmdrContribution', {
-                        amount: cmdrContributionCr.toLocaleString(),
+                        amount: formatNumber(lang, cmdrContributionCr),
                       })}
                     </div>
                   )}
@@ -394,8 +394,7 @@ export function BattleResultDialog({
 
                 {summary.starterSupport && summary.starterSupport.total > 0 && (() => {
                   const sup = summary.starterSupport;
-                  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
-                  const fmt = (n: number) => Math.round(n).toLocaleString(locale);
+                  const fmt = (n: number) => formatNumber(lang, Math.round(n));
                   const ratioStr = String(
                     Number(starterSupportCfg.lossHpRatio.toFixed(2))
                   );
@@ -443,7 +442,6 @@ export function BattleResultDialog({
                     (summary.repairFeeGross ?? 0) > 0 ||
                     (summary.repairFee ?? 0) > 0) &&
                   (() => {
-                    const numLoc = lang === 'vi' ? 'vi-VN' : 'en-US';
                     const payable = Math.max(
                       0,
                       Math.round(summary.repairFee ?? 0)
@@ -470,9 +468,9 @@ export function BattleResultDialog({
                       >
                         {grossFee > 0
                           ? t('summary.repairBreakdownLine', {
-                              fee: grossFee.toLocaleString(numLoc),
-                              subsidy: subsidy.toLocaleString(numLoc),
-                              payable: payable.toLocaleString(numLoc),
+                              fee: formatNumber(lang, grossFee),
+                              subsidy: formatNumber(lang, subsidy),
+                              payable: formatNumber(lang, payable),
                             })
                           : t('summary.repairFreeLine')}
                       </div>
@@ -487,15 +485,9 @@ export function BattleResultDialog({
                     className="col-span-2 rounded border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-rose-300"
                   >
                     {t('summary.retreatPenaltyLine', {
-                      exp: Math.round(summary.retreatPenaltyExp ?? 0).toLocaleString(
-                        lang === 'vi' ? 'vi-VN' : 'en-US'
-                      ),
-                      credit: Math.round(
-                        summary.retreatPenaltyCredit ?? 0
-                      ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
-                      wp: Math.round(summary.retreatPenaltyWp ?? 0).toLocaleString(
-                        lang === 'vi' ? 'vi-VN' : 'en-US'
-                      ),
+                      exp: formatNumber(lang, Math.round(summary.retreatPenaltyExp ?? 0)),
+                      credit: formatNumber(lang, Math.round(summary.retreatPenaltyCredit ?? 0)),
+                      wp: formatNumber(lang, Math.round(summary.retreatPenaltyWp ?? 0)),
                     })}
                   </div>
                 )}
@@ -508,9 +500,7 @@ export function BattleResultDialog({
                       className="col-span-2 rounded border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[12px] font-mono-nums text-rose-300"
                     >
                       {t('summary.defeatExpPenaltyLine', {
-                        exp: Math.round(
-                          summary.defeatPenaltyExp ?? 0
-                        ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                        exp: formatNumber(lang, Math.round(summary.defeatPenaltyExp ?? 0)),
                       })}
                     </div>
                   )}
@@ -525,16 +515,12 @@ export function BattleResultDialog({
                       parts: [
                         (summary.voucherCreditRefund ?? 0) > 0
                           ? t('summary.voucherCreditPart', {
-                              amount: Math.round(
-                                summary.voucherCreditRefund ?? 0
-                              ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                              amount: formatNumber(lang, Math.round(summary.voucherCreditRefund ?? 0)),
                             })
                           : null,
                         (summary.voucherExpRefund ?? 0) > 0
                           ? t('summary.voucherExpPart', {
-                              amount: Math.round(
-                                summary.voucherExpRefund ?? 0
-                              ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                              amount: formatNumber(lang, Math.round(summary.voucherExpRefund ?? 0)),
                             })
                           : null,
                       ]
@@ -608,32 +594,14 @@ export function BattleResultDialog({
                     {summary.baseFund.sectorId
                       ? t('summary.baseFundLine', {
                           base: getSectorName(lang, summary.baseFund.sectorId),
-                          cr: Math.max(
-                            0,
-                            Math.round(summary.baseFund.cr)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
-                          wp: Math.max(
-                            0,
-                            Math.round(summary.baseFund.wp)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
-                          taxCr: Math.max(
-                            0,
-                            Math.round(summary.baseFund.taxCr)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
-                          taxWp: Math.max(
-                            0,
-                            Math.round(summary.baseFund.taxWp)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          cr: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.cr))),
+                          wp: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.wp))),
+                          taxCr: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.taxCr))),
+                          taxWp: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.taxWp))),
                         })
                       : t('summary.baseFundNationOnlyLine', {
-                          cr: Math.max(
-                            0,
-                            Math.round(summary.baseFund.taxCr)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
-                          wp: Math.max(
-                            0,
-                            Math.round(summary.baseFund.taxWp)
-                          ).toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'),
+                          cr: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.taxCr))),
+                          wp: formatNumber(lang, Math.max(0, Math.round(summary.baseFund.taxWp))),
                         })}
                     {summary.baseFund.capped
                       ? t('summary.baseFundCappedSuffix')
@@ -643,7 +611,6 @@ export function BattleResultDialog({
 
                 {summary.guardianKill && (() => {
                   const gk = summary.guardianKill;
-                  const numLoc = lang === 'vi' ? 'vi-VN' : 'en-US';
                   const parsedExp = gk.expCardId
                     ? parseBuffCardId(gk.expCardId)
                     : null;
@@ -654,49 +621,49 @@ export function BattleResultDialog({
                     ? getVoucherById(gk.creditVoucherId, adminConfig)
                     : undefined;
                   const creditLabel = creditVoucher
-                    ? `${t('guardian.result.rewardCreditCard')} (${creditVoucher.value.toLocaleString(numLoc)} CR)`
+                    ? `${t('guardian.result.rewardCreditCard')} (${formatNumber(lang, creditVoucher.value)} CR)`
                     : t('guardian.result.rewardCreditCard');
                   const rows: Array<{ key: string; label: string; amount: string }> = [];
                   if (gk.cr > 0) {
                     rows.push({
                       key: 'cr',
                       label: t('guardian.result.rewardCr'),
-                      amount: `+${gk.cr.toLocaleString(numLoc)} CR`,
+                      amount: `+${formatNumber(lang, gk.cr)} CR`,
                     });
                   }
                   if (gk.wp > 0) {
                     rows.push({
                       key: 'wp',
                       label: t('guardian.result.rewardWp'),
-                      amount: `+${gk.wp.toLocaleString(numLoc)} WP`,
+                      amount: `+${formatNumber(lang, gk.wp)} WP`,
                     });
                   }
                   if (gk.expCards > 0) {
                     rows.push({
                       key: 'expCards',
                       label: expLabel,
-                      amount: `×${gk.expCards.toLocaleString(numLoc)}`,
+                      amount: `×${formatNumber(lang, gk.expCards)}`,
                     });
                   }
                   if (gk.creditCards > 0) {
                     rows.push({
                       key: 'creditCards',
                       label: creditLabel,
-                      amount: `×${gk.creditCards.toLocaleString(numLoc)}`,
+                      amount: `×${formatNumber(lang, gk.creditCards)}`,
                     });
                   }
                   if (gk.skillChestsActive > 0) {
                     rows.push({
                       key: 'skillChestsActive',
                       label: t('guardian.result.rewardSkillChestActive'),
-                      amount: `×${gk.skillChestsActive.toLocaleString(numLoc)}`,
+                      amount: `×${formatNumber(lang, gk.skillChestsActive)}`,
                     });
                   }
                   if (gk.skillChestsPassive > 0) {
                     rows.push({
                       key: 'skillChestsPassive',
                       label: t('guardian.result.rewardSkillChestPassive'),
-                      amount: `×${gk.skillChestsPassive.toLocaleString(numLoc)}`,
+                      amount: `×${formatNumber(lang, gk.skillChestsPassive)}`,
                     });
                   }
                   return (
@@ -752,71 +719,71 @@ export function BattleResultDialog({
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Salvaged Drops (up to 3 rows visible cleanly; inner scroll beyond 3) */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-[12px] text-slate-400">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
-                    <Package className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                    <span>{t('summary.dropsTitle')}</span>
-                  </span>
-                  <span className="font-mono-nums">
-                    {t('common.itemCount', {
-                      count: summary.droppedItems.length,
-                    })}
-                  </span>
+            {/* Salvaged Drops: bottom on phone, left column under banners on PC */}
+            <div className="min-w-0 space-y-2 sm:col-start-1 sm:row-start-2">
+              <div className="flex items-center justify-between text-[12px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
+                  <Package className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>{t('summary.dropsTitle')}</span>
+                </span>
+                <span className="font-mono-nums">
+                  {t('common.itemCount', {
+                    count: summary.droppedItems.length,
+                  })}
+                </span>
+              </div>
+
+              {summary.droppedItems.length === 0 ? (
+                <div
+                  data-testid="battle-result-empty-drops"
+                  className="rounded border border-slate-800/80 bg-[#090D14] px-3 py-2.5 text-[13px] text-slate-500"
+                >
+                  {t('summary.noDrops')}
                 </div>
-
-                {summary.droppedItems.length === 0 ? (
-                  <div
-                    data-testid="battle-result-empty-drops"
-                    className="rounded border border-slate-800/80 bg-[#090D14] px-3 py-2.5 text-[13px] text-slate-500"
-                  >
-                    {t('summary.noDrops')}
-                  </div>
-                ) : (
-                  <div
-                    data-testid="battle-result-drops-list"
-                    className="space-y-1.5 max-h-[176px] overflow-y-auto tactical-scroll"
-                  >
-                    {summary.droppedItems.map((inst) => {
-                      const stats = getEffectiveItemStats(inst);
-                      const itemName = getItemInstanceName(lang, inst);
-                      return (
-                        <div
-                          key={inst.instanceId}
-                          className={`rounded border bg-[#090D14] px-3 py-2 flex items-center justify-between gap-2 ${
-                            RARITY_META[inst.rarity].borderClass
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <div
-                              title={itemName}
-                              className={`text-[13px] font-semibold truncate ${
-                                RARITY_META[inst.rarity].textClass
-                              }`}
-                            >
-                              {itemName}
-                            </div>
-                            <div className="text-[12px] text-slate-400">
-                              {getSlotLabel(lang, inst.slot)} ·{' '}
-                              {getRarityLabel(lang, inst.rarity)} · T{inst.tier}{' '}
-                              · {inst.rollQuality}%
-                            </div>
+              ) : (
+                <div
+                  data-testid="battle-result-drops-list"
+                  className="space-y-1.5 max-h-[176px] overflow-y-auto tactical-scroll"
+                >
+                  {summary.droppedItems.map((inst) => {
+                    const stats = getEffectiveItemStats(inst);
+                    const itemName = getItemInstanceName(lang, inst);
+                    return (
+                      <div
+                        key={inst.instanceId}
+                        className={`rounded border bg-[#090D14] px-3 py-2 flex items-center justify-between gap-2 ${
+                          RARITY_META[inst.rarity].borderClass
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div
+                            title={itemName}
+                            className={`text-[13px] font-semibold line-clamp-2 leading-tight ${
+                              RARITY_META[inst.rarity].textClass
+                            }`}
+                          >
+                            {itemName}
                           </div>
-                          <div className="text-right font-mono-nums text-[12px] text-emerald-400 shrink-0">
-                            {STAT_KEYS.filter((k) => stats[k] > 0)
-                              .map(
-                                (k) => `+${stats[k]} ${getStatShort(lang, k)}`
-                              )
-                              .join(' ')}
+                          <div className="text-[12px] text-slate-400">
+                            {getSlotLabel(lang, inst.slot)} ·{' '}
+                            {getRarityLabel(lang, inst.rarity)} · T{inst.tier}{' '}
+                            · {inst.rollQuality}%
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                        <div className="text-right font-mono-nums text-[12px] text-emerald-400 shrink-0">
+                          {STAT_KEYS.filter((k) => stats[k] > 0)
+                            .map(
+                              (k) => `+${stats[k]} ${getStatShort(lang, k)}`
+                            )
+                            .join(' ')}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -23,7 +23,7 @@ import {
   resolveValueCardInfoById,
   resolveValueCardShopConfig,
 } from '../engine/valueCardShop';
-import { useI18n } from '../i18n';
+import { formatNumber, useI18n } from '../i18n';
 import type { TranslationKey } from '../i18n/en';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type {
@@ -193,12 +193,11 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   }, [supplyShopStockWp, consumables, adminConfig]);
 
   const voucherRows = useMemo<VoucherListingRow[]>(() => {
-    const numberLocale = lang === 'vi' ? 'vi-VN' : 'en-US';
     const rows: VoucherListingRow[] = [];
     for (const listing of (voucherShopStockWp ?? []) as VoucherShopListing[]) {
       const def = getVoucherById(listing.voucherId, adminConfig);
       if (!def) continue;
-      const valueFormatted = def.value.toLocaleString(numberLocale);
+      const valueFormatted = formatNumber(lang, def.value);
       const name =
         def.kind === 'credit'
           ? t('shop.voucherNameCredit', { value: valueFormatted })
@@ -422,7 +421,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const refreshAtLimit = refreshUsed >= maxRefreshes;
   const refreshStepDisplay = refreshAtLimit ? maxRefreshes : refreshUsed + 1;
   const refreshCost = refreshUsed * refreshBaseCost;
-  const refreshCostLabel = `${refreshCost.toLocaleString('en-US')} CR`;
+  const refreshCostLabel = `${formatNumber(lang, refreshCost)} CR`;
   const refreshBattlesLeft = Math.max(0, battlesUntilRestock);
   const refreshDisabledReason = isLocked
     ? t('supply.lockedHint')
@@ -450,7 +449,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     }
     onNotice?.(
       t('shop.supplyRefreshSuccess', {
-        cost: `${(res.cost ?? 0).toLocaleString('en-US')} CR`,
+        cost: `${formatNumber(lang, res.cost ?? 0)} CR`,
       })
     );
   };
@@ -469,7 +468,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
           t('shop.supplyBuyWpNotice', {
             qty: res.bought,
             name: getSupplyName(tpl.id, t),
-            cost: (res.bought * unitPrice).toLocaleString(),
+            cost: formatNumber(lang, res.bought * unitPrice),
           })
         );
       } else {
@@ -484,7 +483,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         t('shop.supplyBuyNotice', {
           qty: res.bought,
           name: getSupplyName(tpl.id, t),
-          cost: (res.bought * unitPrice).toLocaleString(),
+          cost: formatNumber(lang, res.bought * unitPrice),
         })
       );
     } else {
@@ -499,7 +498,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         t('shop.supplySellNotice', {
           qty: res.sold,
           name: getSupplyName(tpl.id, t),
-          credits: res.creditsEarned.toLocaleString(),
+          credits: formatNumber(lang, res.creditsEarned),
         })
       );
     } else {
@@ -518,7 +517,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         t('shop.voucherBuyNotice', {
           qty: res.bought,
           name: voucher.name,
-          cost: (res.bought * unitPrice).toLocaleString(),
+          cost: formatNumber(lang, res.bought * unitPrice),
         })
       );
     } else {
@@ -542,7 +541,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
             qty: res.bought,
             name: crate.name,
             cap: supplyStackCap,
-            cost: res.cost.toLocaleString(),
+            cost: formatNumber(lang, res.cost),
             currency,
           })
         );
@@ -551,7 +550,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
           t('shop.crateBuyNotice', {
             qty: res.bought,
             name: crate.name,
-            cost: res.cost.toLocaleString(),
+            cost: formatNumber(lang, res.cost),
             currency,
           })
         );
@@ -583,7 +582,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
         t('shop.valueCardBuyNotice', {
           qty: res.bought,
           name: card.name,
-          cost: (res.bought * unitPrice).toLocaleString(),
+          cost: formatNumber(lang, res.bought * unitPrice),
           currency,
         })
       );
@@ -705,7 +704,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                   isWp ? 'text-purple-300' : 'text-amber-300'
                 }`}
               >
-                {unitPrice.toLocaleString()} {currency}
+                {formatNumber(lang, unitPrice)} {currency}
               </span>
               <span
                 data-testid={`${testIdPrefix}-remaining-${listing.slotId}`}
@@ -775,7 +774,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
             >
               <span>{t('shop.crateBuyBtn')}</span>
               <span className="text-[10px] font-normal opacity-85">
-                {totalPrice.toLocaleString()} {currency}
+                {formatNumber(lang, totalPrice)} {currency}
               </span>
             </button>
           </div>
@@ -854,7 +853,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                   isWp ? 'text-purple-300' : 'text-amber-300'
                 }`}
               >
-                {unitPrice.toLocaleString()} {currency}
+                {formatNumber(lang, unitPrice)} {currency}
               </span>
               <span
                 data-testid={`${testIdPrefix}-remaining-${rowKey}`}
@@ -898,7 +897,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                 >
                   <span>x{qty}</span>
                   <span className="text-[10px] font-normal opacity-85">
-                    {totalPrice.toLocaleString()} {currency}
+                    {formatNumber(lang, totalPrice)} {currency}
                   </span>
                 </button>
               );
@@ -922,7 +921,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
             >
               <span>{t('shop.supplyMaxBtn', { qty: maxQty })}</span>
               <span className="text-[10px] font-normal opacity-85">
-                {maxTotal.toLocaleString()} {currency}
+                {formatNumber(lang, maxTotal)} {currency}
               </span>
             </button>
           </div>
@@ -1052,7 +1051,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
 
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono-nums">
                         <span className={`font-semibold ${headingTone}`}>
-                          {unitPrice.toLocaleString()} {currency}
+                          {formatNumber(lang, unitPrice)} {currency}
                         </span>
                         <span
                           data-testid={`${testIdPrefix}-remaining-${cardId}`}
@@ -1113,7 +1112,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                           >
                             <span>x{qty}</span>
                             <span className="text-[10px] font-normal opacity-85">
-                              {totalPrice.toLocaleString()} {currency}
+                              {formatNumber(lang, totalPrice)} {currency}
                             </span>
                           </button>
                         );
@@ -1142,7 +1141,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                       >
                         <span>{t('shop.supplyMaxBtn', { qty: maxQty })}</span>
                         <span className="text-[10px] font-normal opacity-85">
-                          {(maxQty * unitPrice).toLocaleString()} {currency}
+                          {formatNumber(lang, maxQty * unitPrice)} {currency}
                         </span>
                       </button>
                     </div>
@@ -1404,7 +1403,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
 
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono-nums">
                         <span className="font-semibold text-purple-300">
-                          {unitPrice.toLocaleString()} WP
+                          {formatNumber(lang, unitPrice)} WP
                         </span>
                         <span
                           data-testid={`voucher-wp-remaining-${def.id}`}
@@ -1459,7 +1458,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                           >
                             <span>x{qty}</span>
                             <span className="text-[10px] font-normal opacity-85">
-                              {totalPrice.toLocaleString()} WP
+                              {formatNumber(lang, totalPrice)} WP
                             </span>
                           </button>
                         );
@@ -1482,7 +1481,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                       >
                         <span>{t('shop.supplyMaxBtn', { qty: maxQty })}</span>
                         <span className="text-[10px] font-normal opacity-85">
-                          {(maxQty * unitPrice).toLocaleString()} WP
+                          {formatNumber(lang, maxQty * unitPrice)} WP
                         </span>
                       </button>
                     </div>
@@ -1536,7 +1535,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                     </span>
                     <span className="text-emerald-300 font-semibold">
                       {t('shop.supplySellUnit', {
-                        price: unitSellPrice.toLocaleString(),
+                        price: formatNumber(lang, unitSellPrice),
                       })}
                     </span>
                   </div>
@@ -1565,7 +1564,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                       >
                         <span>{t('shop.supplySellBtn', { qty })}</span>
                         <span className="text-[10px] font-mono-nums font-normal opacity-85">
-                          +{totalEarned.toLocaleString()} CR
+                          +{formatNumber(lang, totalEarned)} CR
                         </span>
                       </button>
                     );

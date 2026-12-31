@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CloudDownload, HardDrive, Sliders, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { MECH_CLASS_LIST } from '../data/classes';
 import {
+  formatNumber,
   getClassCode,
   getClassDesc,
   getClassName,
@@ -244,7 +245,7 @@ export function TitleScreen() {
                 <span className="font-mono-nums">{ownedCount}/4 Gears</span>
                 <span className="text-slate-600">·</span>
                 <span className="font-mono-nums">
-                  {pilot.credits.toLocaleString()} CR
+                  {formatNumber(lang, pilot.credits)} CR
                 </span>
                 <span className="text-slate-600">·</span>
                 <span className="font-mono-nums">

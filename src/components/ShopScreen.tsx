@@ -4,7 +4,6 @@ import {
   Anchor,
   Award,
   Check,
-  ChevronRight,
   Clock,
   Coins,
   Filter,
@@ -67,6 +66,7 @@ import { formatThousands } from '../utils/numberInput';
 import {
   formatEquipValidationReason,
   formatItemTraitsList,
+  formatNumber,
   getBuffCardKindLabel,
   getBuffCardName,
   getClassName,
@@ -100,6 +100,7 @@ import {
   getSlotAccentClass,
   SlotIcon,
 } from './GameIcons';
+import { RowActionButton } from './RowActionButton';
 import { SkillIcon } from './SkillIcon';
 import { SupplyShopPanel } from './SupplyShopPanel';
 
@@ -201,6 +202,7 @@ export function ShopScreen() {
   const refreshWpMarket = useGameStore((s) => s.refreshWpMarket);
   const buyPremiumRookieCard = useGameStore((s) => s.buyPremiumRookieCard);
   const sellItem = useGameStore((s) => s.sellItem);
+  const equipItem = useGameStore((s) => s.equipItem);
   const unequipInstanceEverywhere = useGameStore(
     (s) => s.unequipInstanceEverywhere
   );
@@ -218,6 +220,7 @@ export function ShopScreen() {
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [noticeAction, setNoticeAction] = useState<NoticeAction>('gear');
+  const [noticeEquipItemId, setNoticeEquipItemId] = useState<string | null>(null);
   const [mobileSheet, setMobileSheet] = useState<MobileShopSheetState>(null);
   const [pendingBoxOffer, setPendingBoxOffer] = useState<WpMarketOffer | null>(
     null
@@ -393,11 +396,22 @@ export function ShopScreen() {
     if (item.soldOut || isInventoryFull || pilot.credits < item.price) return;
     const res = buyShopItem(item.instanceId);
     if (res.ok) {
+      const latestState = useGameStore.getState();
+      const boughtInst = latestState.pilot.inventory.find(
+        (it) => it.instanceId === item.instanceId
+      );
+      const latestGear = latestState.pilot.gears[latestState.pilot.activeGearId];
+      const canEquipNow =
+        boughtInst &&
+        latestGear &&
+        validateEquipOnGear(boughtInst, latestGear, latestState.pilot.gears)
+          .canEquip;
+      setNoticeEquipItemId(canEquipNow ? item.instanceId : null);
       setNoticeAction('gear');
       setNoticeText(
         t('shop.boughtMsg', {
           item: getItemInstanceName(lang, item),
-          price: item.price.toLocaleString(),
+          price: formatNumber(lang, item.price),
         })
       );
       setMobileSheet(null);
@@ -409,11 +423,12 @@ export function ShopScreen() {
     if (pilot.credits < blackMarketOffer.creditPrice) return;
     const res = buyBlackMarketOffer();
     if (res.ok) {
+      setNoticeEquipItemId(null);
       setNoticeAction('none');
       setNoticeText(
         t('shop.blackMarketBoughtMsg', {
           name: getMedalName(blackMarketOffer.tier, lang),
-          price: blackMarketOffer.creditPrice.toLocaleString(),
+          price: formatNumber(lang, blackMarketOffer.creditPrice),
         })
       );
     }
@@ -422,6 +437,7 @@ export function ShopScreen() {
   const handleRefresh = () => {
     const res = refreshShopStock();
     if (res.ok) {
+      setNoticeEquipItemId(null);
       setNoticeAction('none');
       setNoticeText(t('shop.refreshedMsg'));
     }
@@ -431,11 +447,12 @@ export function ShopScreen() {
     const name = getItemInstanceName(lang, inst, true);
     const res = sellItem(inst.instanceId);
     if (res.ok) {
+      setNoticeEquipItemId(null);
       setNoticeAction('gear');
       setNoticeText(
         t('shop.soldMsg', {
           item: name,
-          price: res.creditsEarned.toLocaleString(),
+          price: formatNumber(lang, res.creditsEarned),
         })
       );
       setMobileSheet(null);
@@ -445,6 +462,7 @@ export function ShopScreen() {
   const handleBuyOpeningCard = (cardId: string, skillId: string) => {
     const res = buyOpeningCardAction(cardId);
     if (res.ok) {
+      setNoticeEquipItemId(null);
       setNoticeAction('skill');
       setNoticeText(
         t('shop.cardBoughtMsg', {
@@ -767,26 +785,45 @@ export function ShopScreen() {
         {noticeText && (
           <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm md:text-xs text-emerald-200">
             <span>{noticeText}</span>
-            {noticeAction !== 'none' && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (noticeAction === 'consumables') {
-                    setInventoryFilterState({ slot: 'consumables' });
-                    setActiveTab('gear');
-                  } else {
-                    setActiveTab(noticeAction === 'skill' ? 'skill' : 'gear');
-                  }
-                }}
-                className="min-h-[36px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap"
-              >
-                {noticeAction === 'skill'
-                  ? t('shop.goToSkillTab')
-                  : noticeAction === 'consumables'
-                  ? t('shop.goToConsumables')
-                  : t('shop.equipInHangar')}
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {noticeEquipItemId && (
+                <button
+                  type="button"
+                  data-testid="shop-notice-equip-now-btn"
+                  onClick={() => {
+                    const res = equipItem(noticeEquipItemId);
+                    if (res.canEquip) {
+                      setNoticeEquipItemId(null);
+                      setNoticeAction('gear');
+                      setActiveTab('gear');
+                    }
+                  }}
+                  className="min-h-[36px] px-3 rounded border border-amber-400/70 bg-amber-500/20 font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
+                >
+                  {t('shop.equipNow')}
+                </button>
+              )}
+              {noticeAction !== 'none' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (noticeAction === 'consumables') {
+                      setInventoryFilterState({ slot: 'consumables' });
+                      setActiveTab('gear');
+                    } else {
+                      setActiveTab(noticeAction === 'skill' ? 'skill' : 'gear');
+                    }
+                  }}
+                  className="min-h-[36px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+                >
+                  {noticeAction === 'skill'
+                    ? t('shop.goToSkillTab')
+                    : noticeAction === 'consumables'
+                    ? t('shop.goToConsumables')
+                    : t('shop.equipInHangar')}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -1052,22 +1089,24 @@ export function ShopScreen() {
                         ? RARITY_META[offer.minRarity]
                         : null;
                     return (
-                      <button
+                      <div
                         key={offer.id}
-                        type="button"
-                        data-testid={`wp-offer-card-${offer.id}`}
-                        onClick={() =>
-                          setMobileSheet({ kind: 'wpOffer', offerId: offer.id })
-                        }
-                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#080C14] hover:bg-slate-800/60 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#080C14] hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
                           isSoldOut
-                            ? 'border-slate-800 opacity-60'
+                            ? 'border-slate-800 opacity-75'
                             : rarityStyle
                               ? rarityStyle.borderClass
                               : 'border-purple-500/40'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <button
+                          type="button"
+                          data-testid={`wp-offer-card-${offer.id}`}
+                          onClick={() =>
+                            setMobileSheet({ kind: 'wpOffer', offerId: offer.id })
+                          }
+                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                        >
                           <div
                             className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${
                               rarityStyle
@@ -1096,7 +1135,7 @@ export function ShopScreen() {
                           </div>
                           <div className="min-w-0">
                             <div
-                              className={`text-sm font-bold truncate ${
+                              className={`text-sm font-bold leading-tight line-clamp-2 ${
                                 rarityStyle
                                   ? rarityStyle.textClass
                                   : 'text-slate-100'
@@ -1135,9 +1174,7 @@ export function ShopScreen() {
                                       >
                                         ·{' '}
                                         {t('shop.wp.boxAvgValue', {
-                                          val: avgValueWp.toLocaleString(
-                                            lang === 'vi' ? 'vi-VN' : 'en-US'
-                                          ),
+                                          val: formatNumber(lang, avgValueWp),
                                         })}
                                       </span>
                                     )}
@@ -1145,28 +1182,45 @@ export function ShopScreen() {
                               )}
                             </div>
                           </div>
-                        </div>
+                        </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isSoldOut ? (
-                            <span
-                              data-testid="shop-sold-out-badge"
-                              className="px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-[10px] font-bold text-slate-300"
-                            >
-                              {t('shop.soldOut')}
-                            </span>
-                          ) : (
-                            <span
-                              className={`font-mono-nums text-xs sm:text-sm font-bold whitespace-nowrap ${
-                                canAffordWp ? 'text-purple-300' : 'text-red-400'
-                              }`}
-                            >
-                              {offer.wpCost} WP
-                            </span>
-                          )}
-                          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                        </div>
-                      </button>
+                        {isSoldOut ? (
+                          <span
+                            data-testid="shop-sold-out-badge"
+                            className="px-2 py-1 rounded border border-slate-700 bg-slate-800 text-[11px] font-bold text-slate-300 shrink-0"
+                          >
+                            {t('rowAction.soldOut')}
+                          </span>
+                        ) : canAffordWp ? (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={`${formatNumber(lang, offer.wpCost)} WP`}
+                            tone="wp"
+                            testId={`wp-offer-buy-btn-${offer.id}`}
+                            onClick={() => handleBuyWpOffer(offer)}
+                          />
+                        ) : (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={t('rowAction.shortWp', {
+                              amount: formatNumber(
+                                lang,
+                                Math.max(0, offer.wpCost - (pilot.warPoints ?? 0))
+                              ),
+                            })}
+                            tone="wp"
+                            blocked
+                            testId={`wp-offer-buy-btn-${offer.id}`}
+                            onClick={() => {}}
+                            onBlockedClick={() =>
+                              setMobileSheet({
+                                kind: 'wpOffer',
+                                offerId: offer.id,
+                              })
+                            }
+                          />
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1284,7 +1338,7 @@ export function ShopScreen() {
                                 canAfford ? 'text-purple-300' : 'text-red-400'
                               }`}
                             >
-                              {price.toLocaleString()} WP
+                              {formatNumber(lang, price)} WP
                             </span>
                             <button
                               type="button"
@@ -1320,14 +1374,9 @@ export function ShopScreen() {
                     const cardPrice = getSkillCardPrice(card, adminConfig);
                     const canAfford = (pilot.warPoints ?? 0) >= cardPrice;
                     return (
-                      <button
+                      <div
                         key={card.id}
-                        type="button"
-                        data-testid={`wp-card-row-${card.id}`}
-                        onClick={() =>
-                          setMobileSheet({ kind: 'wp', cardId: card.id })
-                        }
-                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
                           isOwned
                             ? 'border-emerald-500/45'
                             : isElite
@@ -1335,7 +1384,14 @@ export function ShopScreen() {
                               : 'border-purple-400/50'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <button
+                          type="button"
+                          data-testid={`wp-card-row-${card.id}`}
+                          onClick={() =>
+                            setMobileSheet({ kind: 'wp', cardId: card.id })
+                          }
+                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                        >
                           <div
                             className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${
                               isElite
@@ -1346,7 +1402,7 @@ export function ShopScreen() {
                             <SkillIcon icon={skill.icon} className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-sm font-bold text-slate-100 truncate">
+                            <div className="text-sm font-bold text-slate-100 leading-tight line-clamp-2">
                               {getSkillName(lang, skill.id)}
                             </div>
                             <div className="text-[11px] text-slate-400 truncate">
@@ -1361,24 +1417,43 @@ export function ShopScreen() {
                               SP
                             </div>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isOwned ? (
-                            <span className="text-xs font-bold text-emerald-400 whitespace-nowrap">
-                              {t('common.owned')}
-                            </span>
-                          ) : (
-                            <span
-                              className={`font-mono-nums text-xs sm:text-sm font-bold whitespace-nowrap ${
-                                canAfford ? 'text-purple-300' : 'text-red-400'
-                              }`}
-                            >
-                              {cardPrice} WP
-                            </span>
-                          )}
-                          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                        </div>
-                      </button>
+                        </button>
+                        {isOwned ? (
+                          <RowActionButton
+                            label={t('rowAction.goToSkills')}
+                            tone="secondary"
+                            testId={`wp-card-skill-btn-${card.id}`}
+                            onClick={() => setActiveTab('skill')}
+                          />
+                        ) : canAfford ? (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={`${formatNumber(lang, cardPrice)} WP`}
+                            tone="wp"
+                            testId={`wp-card-buy-btn-${card.id}`}
+                            onClick={() =>
+                              handleBuyOpeningCard(card.id, skill.id)
+                            }
+                          />
+                        ) : (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={t('rowAction.shortWp', {
+                              amount: formatNumber(
+                                lang,
+                                Math.max(0, cardPrice - (pilot.warPoints ?? 0))
+                              ),
+                            })}
+                            tone="wp"
+                            blocked
+                            testId={`wp-card-buy-btn-${card.id}`}
+                            onClick={() => {}}
+                            onBlockedClick={() =>
+                              setMobileSheet({ kind: 'wp', cardId: card.id })
+                            }
+                          />
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1426,7 +1501,7 @@ export function ShopScreen() {
                       </h2>
                       <span className="font-mono-nums text-xs font-semibold text-purple-300">
                         {t('shop.blackMarketWpValue', {
-                          wp: blackMarketOffer.wpValue.toLocaleString(),
+                          wp: formatNumber(lang, blackMarketOffer.wpValue),
                         })}
                       </span>
                     </div>
@@ -1438,7 +1513,7 @@ export function ShopScreen() {
 
                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                   <div className="font-mono-nums text-base font-bold text-amber-300">
-                    {blackMarketOffer.creditPrice.toLocaleString()}{' '}
+                    {formatNumber(lang, blackMarketOffer.creditPrice)}{' '}
                     <span className="text-xs font-normal text-slate-400">
                       CR
                     </span>
@@ -1457,7 +1532,7 @@ export function ShopScreen() {
                       ? t('shop.soldOut')
                       : pilot.credits >= blackMarketOffer.creditPrice
                       ? t('shop.blackMarketBuyBtn', {
-                          price: blackMarketOffer.creditPrice.toLocaleString(),
+                          price: formatNumber(lang, blackMarketOffer.creditPrice),
                         })
                       : t('shop.insufficientCr')}
                   </button>
@@ -1519,22 +1594,28 @@ export function ShopScreen() {
                       .map((k) => `+${itemStats[k]} ${getStatShort(lang, k)}`)
                       .join(' · ');
 
+                    const canAffordItem = pilot.credits >= item.price;
                     return (
-                      <button
+                      <div
                         key={item.instanceId}
-                        type="button"
-                        data-testid={`shop-item-card-${item.instanceId}`}
-                        onClick={() =>
-                          setMobileSheet({ kind: 'buy', itemId: item.instanceId })
-                        }
-                        className={`w-full min-h-[68px] px-3 py-2.5 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                        className={`w-full min-h-[68px] px-3 py-2.5 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
                           isSoldOut
-                            ? 'border-slate-800 opacity-60'
+                            ? 'border-slate-800 opacity-75'
                             : RARITY_META[item.rarity].borderClass
                         }`}
                       >
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                        <button
+                          type="button"
+                          data-testid={`shop-item-card-${item.instanceId}`}
+                          onClick={() =>
+                            setMobileSheet({
+                              kind: 'buy',
+                              itemId: item.instanceId,
+                            })
+                          }
+                          className="min-w-0 flex-1 space-y-0.5 text-left cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <SlotIcon
                               slot={item.slot}
                               className={`w-3.5 h-3.5 shrink-0 ${getSlotAccentClass(
@@ -1542,7 +1623,7 @@ export function ShopScreen() {
                               )}`}
                             />
                             <span
-                              className={`text-sm font-bold truncate ${
+                              className={`text-sm font-bold leading-tight line-clamp-2 ${
                                 RARITY_META[item.rarity].textClass
                               }`}
                             >
@@ -1575,35 +1656,60 @@ export function ShopScreen() {
                               {statPreview}
                             </div>
                           )}
-                        </div>
+                        </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {isSoldOut ? (
-                            <span
-                              data-testid="shop-sold-out-badge"
-                              className="px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-[10px] font-bold text-slate-300"
-                            >
-                              {t('shop.soldOut')}
-                            </span>
-                          ) : (
-                            <div className="text-right font-mono-nums">
-                              <div
-                                className={`text-sm font-bold whitespace-nowrap ${
-                                  pilot.credits >= item.price
-                                    ? 'text-amber-300'
-                                    : 'text-red-400'
-                                }`}
-                              >
-                                {item.price.toLocaleString()}
-                              </div>
-                              <div className="text-[10px] text-slate-500">
-                                CR
-                              </div>
-                            </div>
-                          )}
-                          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-                        </div>
-                      </button>
+                        {isSoldOut ? (
+                          <span
+                            data-testid="shop-sold-out-badge"
+                            className="px-2 py-1 rounded border border-slate-700 bg-slate-800 text-[11px] font-bold text-slate-300 shrink-0"
+                          >
+                            {t('rowAction.soldOut')}
+                          </span>
+                        ) : isInventoryFull ? (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={t('rowAction.cargoFull')}
+                            tone="primary"
+                            blocked
+                            testId={`shop-item-buy-btn-${item.instanceId}`}
+                            onClick={() => {}}
+                            onBlockedClick={() =>
+                              setMobileSheet({
+                                kind: 'buy',
+                                itemId: item.instanceId,
+                              })
+                            }
+                          />
+                        ) : canAffordItem ? (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={`${formatNumber(lang, item.price)} CR`}
+                            tone="primary"
+                            testId={`shop-item-buy-btn-${item.instanceId}`}
+                            onClick={() => handleBuy(item)}
+                          />
+                        ) : (
+                          <RowActionButton
+                            label={t('rowAction.buy')}
+                            sub={t('rowAction.shortCr', {
+                              amount: formatNumber(
+                                lang,
+                                Math.max(0, item.price - pilot.credits)
+                              ),
+                            })}
+                            tone="primary"
+                            blocked
+                            testId={`shop-item-buy-btn-${item.instanceId}`}
+                            onClick={() => {}}
+                            onBlockedClick={() =>
+                              setMobileSheet({
+                                kind: 'buy',
+                                itemId: item.instanceId,
+                              })
+                            }
+                          />
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -1727,11 +1833,11 @@ export function ShopScreen() {
                       <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
                         <div className="text-right font-mono-nums">
                           <div className="text-sm font-bold text-amber-400">
-                            +{sellPrice.toLocaleString()} CR
+                            +{formatNumber(lang, sellPrice)} CR
                           </div>
                           <div className="hidden sm:block text-[11px] text-slate-500">
                             {t('shop.sellRatioNote', {
-                              price: inst.price.toLocaleString(),
+                              price: formatNumber(lang, inst.price),
                             })}
                           </div>
                         </div>
@@ -1920,8 +2026,8 @@ export function ShopScreen() {
                       : isInventoryFull
                       ? t('shop.cargoFullBtn')
                       : canAfford
-                      ? `${t('shop.buyBtn')} (${item.price.toLocaleString()} CR)`
-                      : `${t('shop.insufficientCr')} (${item.price.toLocaleString()} CR)`}
+                      ? `${t('shop.buyBtn')} (${formatNumber(lang, item.price)} CR)`
+                      : `${t('shop.insufficientCr')} (${formatNumber(lang, item.price)} CR)`}
                   </button>
                 </div>
               );
@@ -1999,7 +2105,7 @@ export function ShopScreen() {
                       ? t('inv.sellDisabledEquipped')
                       : isLocked
                       ? t('inv.sellDisabledLocked')
-                      : `${t('shop.sellBtn')} (+${sellPrice.toLocaleString()} CR)`}
+                      : `${t('shop.sellBtn')} (+${formatNumber(lang, sellPrice)} CR)`}
                   </button>
                 </div>
               );
@@ -2037,9 +2143,7 @@ export function ShopScreen() {
                       {showAdditionalInfo && typeof avgValueWp === 'number' && (
                         <span className="text-amber-300">
                           {t('shop.wp.boxAvgValue', {
-                            val: avgValueWp.toLocaleString(
-                              lang === 'vi' ? 'vi-VN' : 'en-US'
-                            ),
+                            val: formatNumber(lang, avgValueWp),
                           })}
                         </span>
                       )}
@@ -2197,9 +2301,7 @@ export function ShopScreen() {
               {t('shop.wp.boxBuyConfirmBody', {
                 name: getWpOfferText(lang, t, pendingBoxOffer, mysteryBoxesCfg)
                   .name,
-                cost: pendingBoxOffer.wpCost.toLocaleString(
-                  lang === 'vi' ? 'vi-VN' : 'en-US'
-                ),
+                cost: formatNumber(lang, pendingBoxOffer.wpCost),
               })}
             </p>
           )}

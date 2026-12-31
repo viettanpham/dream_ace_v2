@@ -1114,7 +1114,7 @@ export function GearView() {
                       }}
                       className="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 font-bold cursor-pointer"
                     >
-                      {t('shop.unequipShortcut')}
+                      {t('gear.slotUnequipShort')}
                     </button>
                     {activeDetailInstance.slot !== 'module' && (
                       <button
@@ -1125,7 +1125,7 @@ export function GearView() {
                         }
                         className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 font-bold cursor-pointer"
                       >
-                        {t('gear.swapBtn')}
+                        {t('gear.slotReplaceShort')}
                       </button>
                     )}
                   </span>
@@ -1214,7 +1214,7 @@ export function GearView() {
                 </button>
               )}
 
-              {confirmingUnequipSlot === selection.slot ? (
+              {confirmingUnequipSlot === selection.slot && (
                 <>
                   <button
                     type="button"
@@ -1234,17 +1234,6 @@ export function GearView() {
                     {t('common.cancel')}
                   </button>
                 </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundFx.playClick();
-                    setConfirmingUnequipSlot(selection.slot);
-                  }}
-                  className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-sm lg:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {t('gear.previewUnequip')}
-                </button>
               )}
             </>
           )}

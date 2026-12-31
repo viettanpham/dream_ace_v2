@@ -620,7 +620,7 @@ export function BaseScreen() {
                 className="text-xs text-slate-300 font-medium font-mono-nums break-words min-w-0"
               >
                 <span data-testid="base-screen-basetype">{baseTypeLabel}</span> ·{' '}
-                {mkLabel} · Level {baseLevel}
+                {mkLabel} · {t('base.levelLabel', { level: baseLevel })}
               </span>
 
               <span

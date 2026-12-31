@@ -159,15 +159,18 @@ export interface LiveBattleProgress {
   killTimeline: KillTimelineItem[];
 }
 
-export function readSidebarLogMode(): SidebarCombatLogMode {
+export function readSidebarLogMode(
+  defaultMode: SidebarCombatLogMode = 'expanded'
+): SidebarCombatLogMode {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
-      return 'expanded';
+      return defaultMode;
     }
     const raw = window.localStorage.getItem(LOG_MODE_STORAGE_KEY);
-    return raw === 'line' ? 'line' : 'expanded';
+    if (raw === 'line' || raw === 'expanded') return raw;
+    return defaultMode;
   } catch {
-    return 'expanded';
+    return defaultMode;
   }
 }
 

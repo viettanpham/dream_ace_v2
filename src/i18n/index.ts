@@ -1701,6 +1701,36 @@ export function getBuffCardName(
   return translate(lang, `buffCard.name.${kind}` as TranslationKey, { tier });
 }
 
+/**
+ * Formats a number using the UI language separators (not the browser locale):
+ * vi -> 29.887.041, en -> 29,887,041.
+ */
+export function formatNumber(
+  lang: Language,
+  n: number,
+  options?: { maximumFractionDigits?: number; minimumFractionDigits?: number }
+): string {
+  const safe = Number.isFinite(n) ? n : 0;
+  const maxFrac = options?.maximumFractionDigits ?? 0;
+  const minFrac = options?.minimumFractionDigits ?? 0;
+  const sign = safe < 0 ? '-' : '';
+  const abs = Math.abs(safe);
+  const fixed =
+    maxFrac > 0 ? abs.toFixed(maxFrac) : String(Math.round(abs));
+  let [intPart, decPart] = fixed.split('.');
+  if (decPart !== undefined) {
+    while (decPart.length > minFrac && decPart.endsWith('0')) {
+      decPart = decPart.slice(0, -1);
+    }
+  }
+  const groupSep = lang === 'vi' ? '.' : ',';
+  const decSep = lang === 'vi' ? ',' : '.';
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, groupSep);
+  return decPart && decPart.length > 0
+    ? `${sign}${grouped}${decSep}${decPart}`
+    : `${sign}${grouped}`;
+}
+
 export function useI18n() {
   const lang = useGameStore((s) => s.language);
   const showRawKeys = useGameStore((s) => s.adminConfig.showRawI18nKeys);
