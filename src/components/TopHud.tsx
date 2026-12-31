@@ -720,13 +720,6 @@ export function TopHud() {
   }, []);
 
   const topBarMode = bucketPrefs.topBarMode;
-  const topBarModeLabel = t(
-    topBarMode === 'full'
-      ? 'nav.topBarMode.full'
-      : topBarMode === 'mini'
-        ? 'nav.topBarMode.mini'
-        : 'nav.topBarMode.hidden'
-  );
   const isDesktopLikeBar = !isPhoneBattle && layoutMode !== 'phone-portrait';
 
   const confirmExitBattle = () => {
@@ -1087,7 +1080,7 @@ export function TopHud() {
           data-testid="tophud-hidden-bar"
           data-topbar-mode="hidden"
           data-nav-bucket={bucket}
-          className="h-4 shrink-0 border-b border-slate-800/70 bg-[#0A0F18]/90 flex items-center justify-center relative z-20"
+          className="h-6 min-h-[24px] shrink-0 border-b border-slate-800/70 bg-[#0A0F18]/90 flex items-center justify-center relative z-20"
         >
           <button
             type="button"
@@ -1095,10 +1088,10 @@ export function TopHud() {
             onClick={() => setTopBarMode('full')}
             aria-label={t('nav.topBarRestore')}
             title={t('nav.topBarRestore')}
-            className="relative h-4 px-4 rounded-b border border-t-0 border-slate-700/80 bg-slate-900/95 text-slate-300 hover:text-amber-300 hover:border-amber-400/70 inline-flex items-center justify-center gap-1 text-[10px] leading-none transition-colors cursor-pointer before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-[44px]"
+            className="relative h-6 px-3.5 rounded-b border border-t-0 border-slate-700/80 bg-slate-900/95 text-slate-300 hover:text-amber-300 hover:border-amber-400/70 inline-flex items-center justify-center gap-1.5 text-[11px] leading-none py-0.5 transition-colors cursor-pointer before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-[44px]"
           >
-            <PanelTopOpen className="w-3 h-3 shrink-0" />
-            <span>{t('nav.topBarRestore')}</span>
+            <PanelTopOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="whitespace-nowrap">{t('nav.topBarRestore')}</span>
           </button>
         </div>
       ) : isDesktopLikeBar && topBarMode === 'mini' ? (
@@ -1194,8 +1187,8 @@ export function TopHud() {
               type="button"
               data-testid="tophud-mode-btn"
               onClick={cycleTopBarMode}
-              aria-label={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
-              title={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              aria-label={t('nav.topBarAction.toHidden')}
+              title={t('nav.topBarAction.toHidden')}
               className="h-6 w-6 flex items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
             >
               <PanelTopClose className="w-3.5 h-3.5" />
@@ -1870,8 +1863,8 @@ export function TopHud() {
               type="button"
               data-testid="tophud-mode-btn"
               onClick={cycleTopBarMode}
-              aria-label={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
-              title={`${t('nav.topBarModeSwitch')} (${topBarModeLabel})`}
+              aria-label={t('nav.topBarAction.toMini')}
+              title={t('nav.topBarAction.toMini')}
               className="hidden md:flex h-9 w-9 items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
             >
               <PanelTopClose className="w-4 h-4" />

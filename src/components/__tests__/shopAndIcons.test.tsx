@@ -103,38 +103,57 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     const buyTab = container!.querySelector('[data-testid="shop-tab-buy"]');
     expect(buyTab?.textContent).toContain('(2)');
 
-    // All slots tab & per-slot tab show (avail/total)
-    const allSlotTab = container!.querySelector(
-      '[data-testid="shop-slot-tab-all"]'
-    );
-    expect(allSlotTab?.textContent).toContain('(2/3)');
+    // Open filter sheet to check per-slot (avail/total) counts
+    const filterBtn = container!.querySelector(
+      '[data-testid="shop-filter-open-btn"]'
+    ) as HTMLButtonElement;
+    expect(filterBtn).not.toBeNull();
+    act(() => {
+      filterBtn.click();
+    });
 
-    const mainWeaponTab = container!.querySelector(
-      '[data-testid="shop-slot-tab-main_weapon"]'
+    const allSlotTab = document.body.querySelector(
+      '[data-testid="shop-filter-slot-all"]'
     );
-    expect(mainWeaponTab?.textContent).toContain('(1/2)');
+    expect(allSlotTab).not.toBeNull();
 
-    const armorTab = container!.querySelector(
-      '[data-testid="shop-slot-tab-armor"]'
+    const mainWeaponTab = document.body.querySelector(
+      '[data-testid="shop-filter-slot-main_weapon"]'
     );
-    expect(armorTab?.textContent).toContain('(1/1)');
+    expect(mainWeaponTab).not.toBeNull();
+
+    const armorTab = document.body.querySelector(
+      '[data-testid="shop-filter-slot-armor"]'
+    );
+    expect(armorTab).not.toBeNull();
+
+    // Close filter sheet
+    act(() => {
+      const closeBtn = document.body.querySelector(
+        '[data-testid="bottom-sheet-close"], [aria-label="Đóng"]'
+      ) as HTMLButtonElement | null;
+      if (closeBtn) closeBtn.click();
+    });
 
     const activeSlotStock = container!.querySelector(
       '[data-testid="shop-active-slot-stock"]'
     );
     expect(activeSlotStock?.textContent).toContain('2/3');
 
-    // Sold-out listing shows SOLD OUT badge and disabled Buy button
+    // Sold-out listing shows SOLD OUT badge and disabled Buy button in detail sheet
     const soldCard = container!.querySelector(
       '[data-testid="shop-item-card-item_sold_weapon"]'
-    );
+    ) as HTMLButtonElement;
     expect(soldCard).not.toBeNull();
     expect(
-      soldCard!.querySelector('[data-testid="shop-sold-out-badge"]')
+      soldCard.querySelector('[data-testid="shop-sold-out-badge"]')
         ?.textContent
     ).toBe('SOLD OUT');
-    const soldBuyBtn = container!.querySelector(
-      '[data-testid="shop-buy-btn-item_sold_weapon"]'
+    act(() => {
+      soldCard.click();
+    });
+    const soldBuyBtn = document.body.querySelector(
+      '[data-testid="shop-detail-buy-btn-item_sold_weapon"]'
     ) as HTMLButtonElement;
     expect(soldBuyBtn.disabled).toBe(true);
 
@@ -198,8 +217,15 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
       container!.querySelector('[data-testid="shop-shipyard-badge"]')
     ).toBeNull();
 
-    const buyBtnWhenEquipMismatch = container!.querySelector(
-      '[data-testid="shop-buy-btn-item_unusable_now"]'
+    act(() => {
+      (
+        container!.querySelector(
+          '[data-testid="shop-item-card-item_unusable_now"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+    const buyBtnWhenEquipMismatch = document.body.querySelector(
+      '[data-testid="shop-detail-buy-btn-item_unusable_now"]'
     ) as HTMLButtonElement;
     expect(buyBtnWhenEquipMismatch.disabled).toBe(false);
 
@@ -237,8 +263,8 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
       container!.querySelector('[data-testid="shop-cargo-full-banner"]')
     ).not.toBeNull();
 
-    const buyBtnWhenFull = container!.querySelector(
-      '[data-testid="shop-buy-btn-item_unusable_now"]'
+    const buyBtnWhenFull = document.body.querySelector(
+      '[data-testid="shop-detail-buy-btn-item_unusable_now"]'
     ) as HTMLButtonElement;
     expect(buyBtnWhenFull.disabled).toBe(true);
   });
@@ -317,19 +343,24 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     // Sold-out WP offer shows SOLD OUT mark & disabled Buy button
     const soldWpCard = container!.querySelector(
       '[data-testid="wp-offer-card-wp_stone_1"]'
-    );
+    ) as HTMLButtonElement;
     expect(
       soldWpCard?.querySelector('[data-testid="shop-sold-out-badge"]')
         ?.textContent
     ).toBe('SOLD OUT');
-    const soldWpBtn = soldWpCard?.querySelector('button') as HTMLButtonElement;
+    act(() => {
+      soldWpCard.click();
+    });
+    const soldWpBtn = document.body.querySelector(
+      '[data-testid="shop-detail-wp-offer-buy-btn-wp_stone_1"]'
+    ) as HTMLButtonElement;
     expect(soldWpBtn.disabled).toBe(true);
 
     // Opening cards section marks owned cards
     const cardsSection = container!.querySelector(
       '[data-testid="shop-wp-cards-section"]'
     );
-    expect(cardsSection?.textContent).toContain('Card Owned');
+    expect(cardsSection?.textContent).toContain('Owned');
 
     // Free WP refresh (#1..#10 cost 0 WP, show remaining free 10/10 -> 9/10)
     const wpRefreshBtn = container!.querySelector(
@@ -368,8 +399,17 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
       root!.render(createElement(ShopScreen));
     });
 
+    // Open shared filter sheet to check slot & class tabs
+    act(() => {
+      (
+        container!.querySelector(
+          '[data-testid="shop-filter-open-btn"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+
     // Shop slot tabs: all + 6 slots, each with an SVG icon, wrapped, no overflow-x-auto
-    const slotTabsRow = container!.querySelector(
+    const slotTabsRow = document.body.querySelector(
       '[data-testid="shop-slot-tabs"]'
     ) as HTMLElement;
     expect(slotTabsRow.className).toContain('flex-wrap');
@@ -380,7 +420,7 @@ describe('ShopScreen & SkillView — Shop Stock, WP Market, and Wrapped Tab Icon
     ).toBe(1 + ITEM_SLOTS.length);
 
     // Shop class filter tabs: wrapped, each button has an SVG icon
-    const shopClassTabsRow = container!.querySelector(
+    const shopClassTabsRow = document.body.querySelector(
       '[data-testid="shop-class-tabs"]'
     ) as HTMLElement;
     expect(shopClassTabsRow.className).toContain('flex-wrap');

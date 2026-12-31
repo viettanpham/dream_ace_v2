@@ -126,6 +126,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   const sellSupply = useGameStore((s) => s.sellSupply);
 
   const isLocked = isBattleActive({ screen, battle }) || autoRepeatActive;
+  const [supplyArea, setSupplyArea] = useState<'CR' | 'WP'>('CR');
   const [crateQtyBySlot, setCrateQtyBySlot] = useState<Record<string, number>>(
     {}
   );
@@ -394,24 +395,21 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
     if (row.remaining <= 0) {
       return t('shop.supplySoldOut');
     }
-    const byReason = new Map<string, number[]>();
+    if (isLocked) return t('supply.lockedHint');
+    if (supplyStackCap - row.owned <= 0) {
+      return t('shop.supplyOverCap', { cap: supplyStackCap });
+    }
+    const balance = row.currency === 'WP' ? warPoints : credits;
+    if (balance < row.unitPrice) {
+      return row.currency === 'WP'
+        ? t('shop.supplyShortWp')
+        : t('shop.supplyShortCredits');
+    }
     for (const qty of BUY_QUANTITIES) {
-      const reason = getBuyDisabledReason(row, qty);
-      if (!reason) continue;
-      const list = byReason.get(reason) ?? [];
-      list.push(qty);
-      byReason.set(reason, list);
+      const btnReason = getBuyDisabledReason(row, qty);
+      if (btnReason) return btnReason;
     }
-    if (byReason.size === 0) return null;
-    if (byReason.size === 1) {
-      const [onlyReason, qtys] = Array.from(byReason.entries())[0];
-      if (qtys.length === BUY_QUANTITIES.length) {
-        return onlyReason;
-      }
-    }
-    return Array.from(byReason.entries())
-      .map(([reason, qtys]) => `${qtys.map((q) => `x${q}`).join('/')}: ${reason}`)
-      .join(' · ');
+    return null;
   };
 
   const refreshUsed = sanitizeSupplyShopRefresh(supplyShopRefresh).used;
@@ -1169,21 +1167,66 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
   };
 
   return (
-    <div data-testid="supply-shop-panel" className="space-y-4 min-w-0">
-      {/* Top refresh bar */}
-      <div
-        data-testid="supply-refresh-bar"
-        className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3 space-y-1.5 min-w-0"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+    <div data-testid="supply-shop-panel" className="space-y-3 min-w-0">
+      {/* Top 2-button CR / WP Switch + Merged Refresh Line */}
+      <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-2.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div
+          role="tablist"
+          data-testid="supply-area-switch"
+          className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5 gap-0.5 shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            data-testid="supply-tab-cr"
+            aria-selected={supplyArea === 'CR'}
+            onClick={() => setSupplyArea('CR')}
+            className={`min-h-[44px] md:min-h-0 md:h-8 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              supplyArea === 'CR'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/70'
+                : 'text-slate-300 border border-transparent hover:text-slate-100'
+            }`}
+          >
+            {t('shop.supplyTabCr')}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-testid="supply-tab-wp"
+            aria-selected={supplyArea === 'WP'}
+            onClick={() => setSupplyArea('WP')}
+            className={`min-h-[44px] md:min-h-0 md:h-8 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              supplyArea === 'WP'
+                ? 'bg-purple-500/20 text-purple-200 border border-purple-400/70'
+                : 'text-slate-300 border border-transparent hover:text-slate-100'
+            }`}
+          >
+            {t('shop.supplyTabWp')}
+          </button>
+        </div>
+
+        <div
+          data-testid="supply-refresh-bar"
+          className="flex flex-wrap items-center gap-2 min-w-0"
+        >
           <span
             data-testid="supply-refresh-counter"
-            className="text-xs font-mono-nums font-semibold text-slate-200"
+            className="text-xs font-mono-nums font-semibold text-slate-300 whitespace-nowrap"
           >
-            {t('shop.supplyRefreshCounter', {
-              current: refreshStepDisplay,
-              max: maxRefreshes,
-            })}
+            {refreshAtLimit ? (
+              <>
+                {refreshStepDisplay}/{maxRefreshes} ·{' '}
+                <span data-testid="supply-refresh-wait" className="text-slate-400 font-normal">
+                  {t('shop.supplyRefreshLimitHint', { count: refreshBattlesLeft })}
+                </span>
+              </>
+            ) : (
+              t('shop.supplyRefreshLine', {
+                current: refreshStepDisplay,
+                max: maxRefreshes,
+                count: refreshBattlesLeft,
+              })
+            )}
           </span>
           <button
             type="button"
@@ -1191,23 +1234,17 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
             disabled={Boolean(refreshDisabledReason)}
             title={refreshDisabledReason ?? undefined}
             onClick={handleRefreshSupply}
-            className="min-h-[38px] md:min-h-[32px] px-3 py-1 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-amber-200 text-xs font-mono-nums font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            className="min-h-[44px] md:min-h-0 md:h-8 px-3 py-1 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-amber-200 text-xs font-mono-nums font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <RefreshCw className="w-3.5 h-3.5 shrink-0" />
             <span>{t('shop.supplyRefreshBtn', { cost: refreshCostLabel })}</span>
           </button>
         </div>
-        {refreshAtLimit && (
-          <p
-            data-testid="supply-refresh-wait"
-            className="text-xs text-amber-300/90"
-          >
-            {t('shop.supplyRefreshLimitHint', { count: refreshBattlesLeft })}
-          </p>
-        )}
       </div>
 
       {/* CREDIT Area */}
+      {supplyArea === 'CR' && (
+      <>
       <section
         data-testid="supply-credit-section"
         className="space-y-2.5 min-w-0"
@@ -1261,8 +1298,12 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
 
       {/* Value Card Credit Area */}
       {renderValueCardSection(valueCardCreditRows, 'CR', 'value-card-credit')}
+      </>
+      )}
 
       {/* WP Area */}
+      {supplyArea === 'WP' && (
+      <>
       <section
         data-testid="supply-wp-section"
         className="rounded-lg border border-purple-500/35 bg-[#0D131D]/95 p-3 space-y-2 min-w-0"
@@ -1465,9 +1506,11 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
 
       {/* Value Card WP Area */}
       {renderValueCardSection(valueCardWpRows, 'WP', 'value-card-wp')}
+      </>
+      )}
 
       {/* Sell Back */}
-      {ownedRows.length > 0 && (
+      {supplyArea === 'CR' && ownedRows.length > 0 && (
         <section
           data-testid="supply-sell-section"
           className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3 space-y-2 min-w-0"

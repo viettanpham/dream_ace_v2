@@ -1,4 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+} from '../engine/fleets';
 import {
   isIntelMerchantPresent,
   sanitizePilotIntelMerchant,
@@ -15,6 +19,7 @@ import {
   getVisibleCommandGroups,
 } from './command/CommandView';
 import { CommandCmdrTab } from './command/CommandCmdrTab';
+import { CommandFleetTab } from './command/CommandFleetTab';
 import { MapView } from './MapView';
 import { ShopScreen } from './ShopScreen';
 import {
@@ -30,7 +35,57 @@ function FleetsHubView() {
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const openCommandSubTab = useGameStore((s) => s.openCommandSubTab);
+  const commandTabRequest = useGameStore((s) => s.commandTabRequest);
+  const clearCommandTabRequest = useGameStore((s) => s.clearCommandTabRequest);
   const showCommand = isCommandTabVisible(adminConfig);
+
+  const fleetsCfg = useMemo(
+    () => sanitizeFleetsConfig(adminConfig?.fleets),
+    [adminConfig?.fleets]
+  );
+  const showCmdrFleets = sanitizeCommanderFleetsConfig(
+    fleetsCfg.commander
+  ).switchOn;
+  const showRegularFleets = fleetsCfg.switchOn;
+
+  const [fleetMode, setFleetMode] = useState<'cmdr' | 'regular'>(() => {
+    const req = useGameStore.getState().commandTabRequest;
+    if (req?.tab === 'fleet' && showRegularFleets) return 'regular';
+    if (req?.tab === 'cmdr' && showCmdrFleets) return 'cmdr';
+    if (showCmdrFleets) return 'cmdr';
+    return 'regular';
+  });
+  const [focusFleetId, setFocusFleetId] = useState<string | null>(() => {
+    const req = useGameStore.getState().commandTabRequest;
+    return req?.tab === 'fleet' && req.fleetId ? req.fleetId : null;
+  });
+
+  useEffect(() => {
+    if (!commandTabRequest) return;
+    if (commandTabRequest.tab === 'fleet' && showRegularFleets) {
+      setFleetMode('regular');
+      setFocusFleetId(commandTabRequest.fleetId ?? null);
+      clearCommandTabRequest();
+    } else if (commandTabRequest.tab === 'cmdr' && showCmdrFleets) {
+      setFleetMode('cmdr');
+      setFocusFleetId(null);
+      clearCommandTabRequest();
+    }
+  }, [
+    commandTabRequest,
+    clearCommandTabRequest,
+    showCmdrFleets,
+    showRegularFleets,
+  ]);
+
+  const effectiveMode: 'cmdr' | 'regular' =
+    fleetMode === 'cmdr' && showCmdrFleets
+      ? 'cmdr'
+      : fleetMode === 'regular' && showRegularFleets
+        ? 'regular'
+        : showCmdrFleets
+          ? 'cmdr'
+          : 'regular';
 
   const visibleGroups = useMemo(
     () => (showCommand ? getVisibleCommandGroups(adminConfig, pilot) : []),
@@ -98,7 +153,56 @@ function FleetsHubView() {
       />
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         <div className="max-w-6xl mx-auto w-full min-w-0 px-3 sm:px-6 py-4 flex flex-col gap-4">
-          <CommandCmdrTab />
+          <div
+            role="tablist"
+            data-testid="fleets-mode-switch"
+            className="inline-flex w-fit max-w-full rounded-lg border border-slate-700 bg-slate-900 p-0.5 gap-0.5"
+          >
+            {showCmdrFleets && (
+              <button
+                type="button"
+                role="tab"
+                data-testid="fleets-switch-cmdr"
+                aria-selected={effectiveMode === 'cmdr'}
+                onClick={() => {
+                  setFleetMode('cmdr');
+                  setFocusFleetId(null);
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  effectiveMode === 'cmdr'
+                    ? 'bg-amber-500/20 text-amber-200 border border-amber-400/70'
+                    : 'text-slate-300 border border-transparent hover:text-slate-100'
+                }`}
+              >
+                {t('fleets.switch.cmdr')}
+              </button>
+            )}
+            {showRegularFleets && (
+              <button
+                type="button"
+                role="tab"
+                data-testid="fleets-switch-regular"
+                aria-selected={effectiveMode === 'regular'}
+                onClick={() => {
+                  setFleetMode('regular');
+                  setFocusFleetId(null);
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-md text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  effectiveMode === 'regular'
+                    ? 'bg-sky-500/20 text-sky-200 border border-sky-400/70'
+                    : 'text-slate-300 border border-transparent hover:text-slate-100'
+                }`}
+              >
+                {t('fleets.switch.regular')}
+              </button>
+            )}
+          </div>
+
+          {effectiveMode === 'cmdr' ? (
+            <CommandCmdrTab />
+          ) : (
+            <CommandFleetTab focusFleetId={focusFleetId} />
+          )}
         </div>
       </div>
     </div>

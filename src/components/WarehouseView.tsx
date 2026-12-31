@@ -106,8 +106,8 @@ function WarehouseItemCell({
     ? 'border-amber-400 bg-amber-500/15 ring-2 ring-amber-400/70'
     : equippedBy
     ? isEquippedSelected
-      ? 'border-emerald-400 bg-emerald-500/12 ring-1 ring-emerald-400/50'
-      : 'border-sky-400/75 bg-sky-500/10'
+      ? 'border-emerald-400/80 bg-[#0B111C] hover:bg-slate-900/90'
+      : 'border-sky-400/75 bg-[#0B111C] hover:bg-slate-900/90'
     : `${RARITY_META[item.rarity].borderClass} ${
         RARITY_META[item.rarity].bgTintClass
       } hover:bg-slate-900/90`;
@@ -134,75 +134,31 @@ function WarehouseItemCell({
       aria-disabled={blockedInSelection ? true : undefined}
       title={displayName}
       onClick={handleClick}
-      className={`relative h-[128px] overflow-hidden p-2.5 rounded-lg lg:rounded border text-left transition-colors cursor-pointer flex flex-col justify-between ${frameClasses}`}
+      className={`relative h-[72px] overflow-hidden px-2 py-1.5 rounded-lg lg:rounded border text-left transition-colors cursor-pointer flex flex-col justify-between gap-0.5 ${frameClasses}`}
     >
-      {/* Multi-select checkbox corner indicator */}
-      {selectionMode && equippedBy === null && (
-        <span
-          data-testid={`warehouse-tick-${item.instanceId}`}
-          aria-hidden="true"
-          className={`absolute top-1.5 right-1.5 z-20 w-4 h-4 rounded border flex items-center justify-center ${
-            isSelected
-              ? 'bg-amber-400 border-amber-300 text-slate-950'
-              : 'bg-slate-950/90 border-slate-500 text-transparent'
-          }`}
-        >
-          <Check className="w-3 h-3 stroke-[3]" />
-        </span>
-      )}
-
-      {/* Equipped Corner Ribbon */}
-      {equippedBy && (
-        <div
-          data-testid={`warehouse-equipped-badge-${item.instanceId}`}
-          className={`absolute top-0 right-0 z-10 px-1.5 py-0.5 rounded-bl text-[9px] font-bold tracking-tight inline-flex items-center gap-1 max-w-[85%] ${
-            isEquippedSelected
-              ? 'bg-emerald-500 text-slate-950'
-              : 'bg-sky-500/90 text-slate-950'
-          }`}
-        >
-          <ClassIcon
-            classId={equippedBy}
-            colored={false}
-            className="w-2.5 h-2.5 shrink-0"
-          />
-          <span className="truncate">
-            {isEquippedSelected
-              ? t('inv.ribbonEquipped')
-              : t('inv.ribbonOnGear', {
-                  gear: getClassName(lang, equippedBy),
-                })}
-          </span>
-        </div>
-      )}
-
       {/* Top Metadata Row */}
-      <div className="relative z-10 flex items-center justify-between gap-1 pt-0.5">
+      <div className="relative z-10 flex items-center justify-between gap-1 min-w-0">
         <span
-          className={`inline-flex items-center gap-1 text-[11px] font-mono-nums min-w-0 ${
+          className={`inline-flex items-center gap-1 text-[11px] leading-none font-mono-nums min-w-0 ${
             RARITY_META[item.rarity].textClass
           }`}
         >
-          <SlotIcon slot={item.slot} className="w-3.5 h-3.5 shrink-0" />
-          <span>T{item.tier}</span>
+          <SlotIcon slot={item.slot} className="w-3 h-3 shrink-0" />
+          <span className="shrink-0">T{item.tier}</span>
           <span className="text-[10px] text-slate-400 font-sans truncate">
             {getSlotShort(lang, item.slot)}
           </span>
         </span>
 
-        <div
-          className={`flex items-center gap-1 font-mono-nums text-[11px] shrink-0 ${
-            equippedBy || selectionMode ? 'mt-3' : ''
-          }`}
-        >
+        <div className="flex items-center gap-1 font-mono-nums text-[10px] leading-none shrink-0">
           {item.locked && (
             <span title={t('inv.badgeLocked')}>
-              <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+              <Lock className="w-2.5 h-2.5 text-amber-300 shrink-0" />
             </span>
           )}
           {item.favorited && (
             <span title={t('inv.badgeFavorited')}>
-              <Star className="w-3 h-3 text-yellow-400 fill-yellow-400 shrink-0" />
+              <Star className="w-2.5 h-2.5 text-yellow-400 fill-yellow-400 shrink-0" />
             </span>
           )}
           {item.enchantLevel > 0 && (
@@ -210,29 +166,65 @@ function WarehouseItemCell({
               +{item.enchantLevel}
             </span>
           )}
+          {selectionMode && equippedBy === null && (
+            <span
+              data-testid={`warehouse-tick-${item.instanceId}`}
+              aria-hidden="true"
+              className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
+                isSelected
+                  ? 'bg-amber-400 border-amber-300 text-slate-950'
+                  : 'bg-slate-950/90 border-slate-500 text-transparent'
+              }`}
+            >
+              <Check className="w-2.5 h-2.5 stroke-[3]" />
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Clamped 2-Line Item Name */}
+      {/* Single-Line Item Name */}
       <div
         title={displayName}
-        className={`relative z-10 text-xs font-semibold leading-snug line-clamp-2 ${
+        className={`relative z-10 text-xs font-semibold leading-tight truncate ${
           RARITY_META[item.rarity].textClass
         }`}
       >
         {displayName}
       </div>
 
-      {/* Bottom Level & Quality Line */}
-      <div className="relative z-10 text-[11px] font-mono-nums flex items-center justify-between gap-1 text-slate-400">
-        <span className="truncate">
+      {/* Bottom Level, Quality & Inline Equipped Label */}
+      <div className="relative z-10 text-[10px] leading-none font-mono-nums flex items-center justify-between gap-1 text-slate-400 min-w-0">
+        <span className="truncate min-w-0">
           {t('common.levelShort')}
-          {item.requiredLevel}
-          {item.classRestriction
-            ? ` · ${getClassName(lang, item.classRestriction)}`
-            : ''}
+          {item.requiredLevel} · {item.rollQuality}%
         </span>
-        <span className="shrink-0">{item.rollQuality}%</span>
+        {equippedBy ? (
+          <span
+            data-testid={`warehouse-equipped-badge-${item.instanceId}`}
+            className={`px-1 py-0.5 rounded text-[9px] font-sans font-bold tracking-tight inline-flex items-center gap-0.5 shrink-0 max-w-[62%] ${
+              isEquippedSelected
+                ? 'bg-emerald-500/20 border border-emerald-400/60 text-emerald-200'
+                : 'bg-sky-500/20 border border-sky-400/60 text-sky-200'
+            }`}
+          >
+            <ClassIcon
+              classId={equippedBy}
+              colored={false}
+              className="w-2.5 h-2.5 shrink-0"
+            />
+            <span className="truncate">
+              {isEquippedSelected
+                ? t('inv.ribbonEquipped')
+                : t('inv.ribbonOnGear', {
+                    gear: getClassName(lang, equippedBy),
+                  })}
+            </span>
+          </span>
+        ) : item.classRestriction ? (
+          <span className="truncate shrink-0 max-w-[45%] font-sans text-slate-500">
+            {getClassName(lang, item.classRestriction)}
+          </span>
+        ) : null}
       </div>
     </button>
   );
@@ -445,44 +437,42 @@ export function WarehouseView() {
       <LogisticsHubTabs />
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 py-3 md:px-4 md:py-4">
       <div className="max-w-7xl mx-auto flex flex-col gap-3 min-w-0">
-        {/* Top Controls */}
-        <section className="rounded-lg border border-slate-800 bg-[#0B111C]/90 p-3 flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              {/* Slot Filter Select */}
-              <select
-                data-testid="warehouse-slot-filter"
-                aria-label={t('warehouse.slotAll')}
-                value={slotFilter}
-                onChange={(e) =>
-                  handleSlotFilterChange(e.target.value as SlotFilter)
-                }
-                className="h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 min-w-0 flex-1 sm:flex-none cursor-pointer"
-              >
-                <option value="all">{t('warehouse.slotAll')}</option>
-                {ITEM_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {getSlotLabel(lang, slot)}
-                  </option>
-                ))}
-              </select>
+        {/* Top Controls (no empty wrapper box) */}
+        <div className="flex flex-col gap-2 min-w-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2 w-full min-w-0">
+            {/* Slot Filter Select */}
+            <select
+              data-testid="warehouse-slot-filter"
+              aria-label={t('warehouse.slotAll')}
+              value={slotFilter}
+              onChange={(e) =>
+                handleSlotFilterChange(e.target.value as SlotFilter)
+              }
+              className="min-h-[44px] md:min-h-0 md:h-9 px-2.5 rounded border border-slate-700 bg-slate-900 text-xs text-slate-100 min-w-0 flex-1 sm:flex-none cursor-pointer"
+            >
+              <option value="all">{t('warehouse.slotAll')}</option>
+              {ITEM_SLOTS.map((slot) => (
+                <option key={slot} value={slot}>
+                  {getSlotLabel(lang, slot)}
+                </option>
+              ))}
+            </select>
 
-              {/* Move All Unused Button */}
-              <button
-                type="button"
-                data-testid="warehouse-move-all-btn"
-                disabled={transferLocked}
-                onClick={handleBulkMoveUnused}
-                className={`h-9 px-3 rounded border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
-                  transferLocked
-                    ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed opacity-50'
-                    : 'border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 cursor-pointer'
-                }`}
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('warehouse.moveAllUnusedBtn')}</span>
-              </button>
-            </div>
+            {/* Move All Unused Button */}
+            <button
+              type="button"
+              data-testid="warehouse-move-all-btn"
+              disabled={transferLocked}
+              onClick={handleBulkMoveUnused}
+              className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded border text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                transferLocked
+                  ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed opacity-50'
+                  : 'border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 cursor-pointer'
+              }`}
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span>{t('warehouse.moveAllUnusedBtn')}</span>
+            </button>
           </div>
 
           {/* Result Toast */}
@@ -514,7 +504,7 @@ export function WarehouseView() {
               data-testid="warehouse-switch-box"
               aria-pressed={mobilePanel === 'box'}
               onClick={() => handleMobilePanelChange('box')}
-              className={`h-9 px-2 rounded text-xs font-semibold truncate transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-2 rounded text-xs font-semibold truncate transition-colors cursor-pointer ${
                 isBoxOverCap
                   ? mobilePanel === 'box'
                     ? 'bg-rose-500/20 border border-rose-400/70 text-rose-300'
@@ -534,7 +524,7 @@ export function WarehouseView() {
               data-testid="warehouse-switch-warehouse"
               aria-pressed={mobilePanel === 'warehouse'}
               onClick={() => handleMobilePanelChange('warehouse')}
-              className={`h-9 px-2 rounded text-xs font-semibold truncate transition-colors cursor-pointer ${
+              className={`min-h-[44px] px-2 rounded text-xs font-semibold truncate transition-colors cursor-pointer ${
                 mobilePanel === 'warehouse'
                   ? 'bg-amber-500/20 border border-amber-400/70 text-amber-200'
                   : 'border border-transparent text-slate-400'
@@ -546,7 +536,7 @@ export function WarehouseView() {
               })}
             </button>
           </div>
-        </section>
+        </div>
 
         {/* Side-by-side panels on tablet/desktop; single active panel on phone */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 min-w-0 items-start">

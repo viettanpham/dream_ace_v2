@@ -125,6 +125,10 @@ describe('TASK SHOP-V2b — Supply Shop UI: CREDIT + WP, Refresh, [MAX], Sell', 
       root!.render(createElement(SupplyShopPanel));
     });
 
+    act(() => {
+      (container!.querySelector('[data-testid="supply-tab-wp"]') as HTMLButtonElement).click();
+    });
+
     const wpRow = container!.querySelector(
       '[data-testid="supply-wp-row-wp-0-sup_hp_t3"]'
     );
@@ -187,7 +191,7 @@ describe('TASK SHOP-V2b — Supply Shop UI: CREDIT + WP, Refresh, [MAX], Sell', 
     expect(maxBtn().disabled).toBe(false);
     expect(maxBtn().textContent).toContain('MAX 5');
 
-    // Cap room smallest (99 - 96 = 3)
+    // Cap room smallest (9999 - 9996 = 3)
     act(() => {
       useGameStore.setState((s) => ({
         ...s,
@@ -199,7 +203,7 @@ describe('TASK SHOP-V2b — Supply Shop UI: CREDIT + WP, Refresh, [MAX], Sell', 
               id: 'supply_sup_hp_t1',
               kind: 'battle_supply',
               templateId: 'sup_hp_t1',
-              quantity: 96,
+              quantity: 9996,
             },
           ],
         },

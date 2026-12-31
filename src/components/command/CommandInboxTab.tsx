@@ -482,7 +482,11 @@ export function CommandInboxTab({
                       <span>{t('baseReinforce.inbox.title', { need })}</span>
                     </div>
                     <span className="text-xs font-mono-nums text-slate-400">
-                      {t('event3.inbox.daysLeft', { days: remainingDays })}
+                      {remainingDays > 0
+                        ? t('command.inbox.deadlineRemaining', {
+                            duration: formatWorldDuration(remainingDays, lang),
+                          })
+                        : t('command.inbox.deadlineDue')}
                     </span>
                   </div>
                   <p className="text-xs text-slate-300 break-words">

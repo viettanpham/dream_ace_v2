@@ -2827,3 +2827,15 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/en.ts` — UI-PHICO matching English keys with exact parity to `vi.ts`.
 - `src/components/__tests__/uiPhico.test.tsx` — UI-PHICO NEW 6 tests covering group collapse, 3 menu/top-bar modes & persistence, battle return button when top bar hidden, phone group panel, allocation/formation switch keeping pending points, and locked passive slots summary.
 - `src/components/__tests__/{cmd1a,batch6,gearPaperDollU2c1,mapFrontlineF2,pirateMapAdmin1b,garageCharacterU2a,gearScrollFix1,u1BattleLock}.test.tsx` — UI-PHICO updated selectors for grouped nav/collapsed Extender/legend toggle and repaired the 3 targeted baseline suites.
+
+## UI-HAUCAN-CHIHUY
+- src/components/GearView.tsx — `gear-ship-box` keeps full ship visible inside 130px height at all sizes.
+- src/components/FormationEditor.tsx — phone header splits title+(i) row from capacity+auto-arrange row; tap target text raised.
+- src/components/SidebarNav.tsx + src/components/TopHud.tsx — icon+action-label mode buttons, mini-sidebar corner badge, full top-handle text, phone group pressed state, ship fleet icon.
+- src/components/ShopScreen.tsx — 1-line `shop-toolbar`, shared `BottomSheet` filter (`shop-filter-open-btn`, `shop-slot-tabs`, `shop-class-tabs`) + chips, 2-col `lg` compact rows + detail sheets for Buy/Sell/WP, WP intro behind `(i)`.
+- src/components/SupplyShopPanel.tsx — 2-button CR/WP switch (`supply-area-switch`), vouchers in WP, single merged refresh line with `supply-refresh-wait` on limit, single priority reason per item.
+- src/components/WarehouseView.tsx + src/components/warehouse/CardVoucherPanel.tsx — removed extra toolbar wrapper box, 72px cells with inline equipped label/border, 2-col `lg` cards/vouchers/boxes/medals.
+- src/utils/hubNav.ts + src/store/useGameStore.ts + src/components/HangarScreen.tsx — `isFleetsTabVisible` uses OR; `FleetsHubView` consolidates Commander & Regular fleets with 2-button switch; `openCommandSubTab('cmdr'|'fleet', id)` routes to `activeTab: 'fleets'`.
+- src/components/command/CommandView.tsx + src/components/command/CommandFleetTab.tsx + src/components/command/CommandFleetCard.tsx — removed `fleet` section from CommandView; military tab labeled `"Tình báo"`; added `focusFleetId` expand/scroll; responsive `<1024px` summary/card rows.
+- src/components/command/CommandOverviewTab.tsx + src/components/command/CommandInboxTab.tsx — `"Việc cần xử lý"` top block (`overview-action-needed`), compact summary box, collapsed expandable leaders/ops/news; inbox decimal days formatted via `formatWorldDuration`.
+- src/components/__tests__/uiHaucanChihuy.test.tsx — 6 tests covering filter button, row detail buy, CR/WP switch, warehouse 72px, fleets switch/routing, command no-fleet, action-needed/empty & inbox days/hours format.

@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
-import { sanitizeFleetsConfig } from '../../engine/fleets';
 import { sanitizeGearMarketConfig } from '../../engine/gearMarket';
 import {
   isIntelMerchantPresent,
@@ -16,7 +15,6 @@ import { isFleetsTabVisible } from '../../utils/hubNav';
 import { HubTabs, type HubTabItem } from '../HubTabs';
 import { CommandBasesTab } from './CommandBasesTab';
 import { CommandEventsTab } from './CommandEventsTab';
-import { CommandFleetTab } from './CommandFleetTab';
 import { CommandFundTab } from './CommandFundTab';
 import { CommandGearMarketTab } from './CommandGearMarketTab';
 import { CommandInboxTab } from './CommandInboxTab';
@@ -36,7 +34,6 @@ export type CommandTabId =
   | 'policy'
   | 'bases'
   | 'residents'
-  | 'fleet'
   | 'staff'
   | 'intel'
   | 'log';
@@ -102,13 +99,6 @@ export const COMMAND_TABS: readonly CommandTabConfig[] = [
   { id: 'bases', labelKey: 'command.tab.bases', hasContent: true },
   { id: 'residents', labelKey: 'command.tab.residents', hasContent: true },
   {
-    id: 'fleet',
-    labelKey: 'command.tab.fleet',
-    hasContent: true,
-    isEnabled: ({ adminConfig }) =>
-      sanitizeFleetsConfig(adminConfig?.fleets).switchOn,
-  },
-  {
     id: 'staff',
     labelKey: 'command.tab.staff',
     hasContent: true,
@@ -155,7 +145,7 @@ export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
   {
     id: 'military',
     labelKey: 'command.group.military',
-    sections: ['fleet', 'intel'],
+    sections: ['intel'],
   },
 ];
 
@@ -335,6 +325,8 @@ export function CommandView() {
           <CommandOverviewTab
             onOpenLog={() => openAndFocusSection('log')}
             onOpenIntel={() => openAndFocusSection('intel')}
+            onOpenInbox={() => openAndFocusSection('inbox')}
+            onOpenStaff={() => openAndFocusSection('staff')}
           />
         );
       case 'events':
@@ -351,8 +343,6 @@ export function CommandView() {
         return <CommandBasesTab />;
       case 'residents':
         return <CommandResidentsTab />;
-      case 'fleet':
-        return <CommandFleetTab />;
       case 'staff':
         return <CommandStaffTab />;
       case 'intel':

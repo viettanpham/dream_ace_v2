@@ -15,7 +15,7 @@ import {
 } from '../../engine/pilotLibrary';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
-import { CommandView } from '../command/CommandView';
+import { HangarScreen } from '../HangarScreen';
 import { LibraryView } from '../library/LibraryView';
 
 (
@@ -283,21 +283,22 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       fleetLink!.click();
     });
 
-    expect(useGameStore.getState().activeTab).toBe('command');
+    expect(useGameStore.getState().activeTab).toBe('fleets');
     expect(useGameStore.getState().commandTabRequest?.tab).toBe('fleet');
   });
 
-  it('(c) [Hồ sơ] in Bộ Tư lệnh opens the Library on that admiral', () => {
-    useGameStore.setState({ activeTab: 'command' });
+  it('(c) [Hồ sơ] in Hạm chính quy opens the Library on that admiral', () => {
+    const openLibSpy = vi.spyOn(useGameStore.getState(), 'openLibraryEntry');
+    useGameStore.setState({ activeTab: 'fleets' });
     act(() => {
-      root!.render(createElement(CommandView));
+      root!.render(createElement(HangarScreen));
     });
 
-    // Open Quân sự tab (Bộ Tư lệnh is first/open block) and expand Đô đốc section
+    // Open Hạm chính quy switch and expand Đô đốc section
     act(() => {
       (
         container!.querySelector(
-          '[data-testid="command-tab-military"]'
+          '[data-testid="fleets-switch-regular"]'
         ) as HTMLButtonElement
       ).click();
     });
@@ -320,15 +321,8 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
     });
 
     expect(useGameStore.getState().activeTab).toBe('library');
-    expect(useGameStore.getState().libraryTarget).toMatchObject({
-      group: 'admiral',
-      id: 'A06',
-    });
-
-    // Render LibraryView as HangarView would when activeTab === 'library'
-    act(() => {
-      root!.render(createElement(LibraryView));
-    });
+    expect(openLibSpy).toHaveBeenCalledWith('admiral', 'A06');
+    openLibSpy.mockRestore();
 
     const admiralsTabBtn = container!.querySelector(
       '[data-testid="library-subtab-admirals"]'

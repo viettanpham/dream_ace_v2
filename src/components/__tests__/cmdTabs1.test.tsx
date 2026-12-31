@@ -160,8 +160,9 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
     expect(useGameStore.getState().activeTab).toBe('fleets');
     expect(container!.querySelector('[data-testid="fleets-view"]')).not.toBeNull();
 
-    // Turn commander fleets off -> fallback to GEAR
+    // Turn both fleet switches off -> fallback to map
     const cfg = makeFullConfig();
+    cfg.fleets.switchOn = false;
     cfg.fleets.commander.switchOn = false;
     act(() => {
       useGameStore.setState({ adminConfig: cfg });
@@ -186,7 +187,8 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
     expect(gridEl.style.gridTemplateColumns).toMatch(/^repeat\(4, minmax\(0(px)?, 1fr\)\)$/);
 
     expect(container!.querySelector('[data-testid="nav-desktop-library"]')).not.toBeNull();
-    expect(container!.querySelector('[data-testid="nav-desktop-command"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="nav-group-command"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="nav-item-fleets"]')).not.toBeNull();
     expect(container!.querySelector('[data-testid="hub-tabs-aircraft"]')).not.toBeNull();
   });
 });

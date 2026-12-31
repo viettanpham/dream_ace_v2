@@ -1593,9 +1593,9 @@ export function GearView() {
                 classId={activeGear.classId}
                 side="ally"
                 facing="right"
-                size="lg"
+                size="md"
                 heroHover
-                className="relative z-10 w-28 h-28 lg:w-44 lg:h-44 shrink-0"
+                className="relative z-10 !w-[112px] !h-[112px] lg:!w-[196px] lg:!h-[196px] max-w-full max-h-full shrink-0"
               />
             </div>
           </div>

@@ -6,7 +6,7 @@ import { ensureStartingFleetAdmirals } from '../../engine/admirals';
 import { DEFAULT_FLEETS_CONFIG, createInitialPilotFleets, orderMove } from '../../engine/fleets';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
-import { CommandView } from '../command/CommandView';
+import { HangarScreen } from '../HangarScreen';
 
 const { orderMoveMock } = vi.hoisted(() => ({
   orderMoveMock: vi.fn<typeof orderMove>(),
@@ -122,23 +122,16 @@ function makeAlliedMapPilot(): PilotAccount {
 
 function openFleetTab() {
   act(() => {
-    root!.render(createElement(CommandView));
+    useGameStore.setState({ activeTab: 'fleets' });
+    root!.render(createElement(HangarScreen));
   });
-  const milTabBtn = container!.querySelector(
-    '[data-testid="command-tab-military"]'
+  const regularSwitch = container!.querySelector(
+    '[data-testid="fleets-switch-regular"]'
   ) as HTMLButtonElement | null;
-  expect(milTabBtn).not.toBeNull();
+  expect(regularSwitch).not.toBeNull();
   act(() => {
-    milTabBtn!.click();
+    regularSwitch!.click();
   });
-  const fleetToggle = container!.querySelector(
-    '[data-testid="command-section-toggle-fleet"]'
-  ) as HTMLButtonElement | null;
-  if (fleetToggle && fleetToggle.getAttribute('aria-expanded') === 'false') {
-    act(() => {
-      fleetToggle.click();
-    });
-  }
 }
 
 function setSelectValue(el: HTMLSelectElement, value: string) {

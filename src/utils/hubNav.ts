@@ -349,7 +349,7 @@ export function isFleetsTabVisible(
 ): boolean {
   const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
   return (
-    fleetsCfg.switchOn &&
+    fleetsCfg.switchOn ||
     sanitizeCommanderFleetsConfig(fleetsCfg.commander).switchOn
   );
 }

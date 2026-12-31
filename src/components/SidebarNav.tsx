@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Rocket,
   Shield,
+  Ship,
   Store,
   User,
   Warehouse,
@@ -64,7 +65,7 @@ const TAB_ICON: Record<BaseTab, LucideIcon> = {
   shop: Store,
   warehouse: Warehouse,
   command: Landmark,
-  fleets: Coins,
+  fleets: Ship,
   library: BookOpen,
 };
 
@@ -215,13 +216,13 @@ export function SidebarNav() {
       data-testid={testId}
       className={`${
         compact
-          ? 'absolute -top-1 -right-2 px-1 min-w-[16px] h-4'
-          : 'px-1.5 min-w-[18px] h-[18px]'
+          ? 'absolute top-0.5 right-0.5 px-1 min-w-[15px] h-[15px] text-[9px] leading-none pointer-events-none'
+          : 'px-1.5 min-w-[18px] h-[18px] text-[10px]'
       } rounded-full ${
         info.tone === 'emerald'
           ? 'bg-emerald-500 text-slate-950'
           : 'bg-rose-600 text-white'
-      } font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0`}
+      } font-mono-nums font-bold inline-flex items-center justify-center shrink-0`}
     >
       {info.prefix}
       {info.count}
@@ -237,12 +238,10 @@ export function SidebarNav() {
       : 'w-[64px]'
     : 'w-[176px]';
 
-  const modeLabel = t(
+  const sidebarModeActionLabel = t(
     sidebarMode === 'full'
-      ? 'nav.sidebarMode.full'
-      : sidebarMode === 'mini'
-        ? 'nav.sidebarMode.mini'
-        : 'nav.sidebarMode.hidden'
+      ? 'nav.sidebarAction.toMini'
+      : 'nav.sidebarAction.toHidden'
   );
 
   const handleSelectTab = (tabId: BaseTab) => {
@@ -306,14 +305,11 @@ export function SidebarNav() {
               type="button"
               data-testid="nav-sidebar-mode-btn"
               onClick={cycleSidebarMode}
-              aria-label={`${t('nav.sidebarModeSwitch')} (${modeLabel})`}
-              title={`${t('nav.sidebarModeSwitch')} (${modeLabel})`}
-              className={`inline-flex items-center justify-center gap-1.5 rounded border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/60 transition-colors cursor-pointer ${
-                isMini ? 'w-10 h-9' : 'h-8 px-2 text-xs'
-              }`}
+              aria-label={sidebarModeActionLabel}
+              title={sidebarModeActionLabel}
+              className="inline-flex items-center justify-center w-9 h-8 rounded border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/60 transition-colors cursor-pointer"
             >
               <PanelLeftClose className="w-4 h-4 shrink-0" />
-              {!isMini && <span className="truncate">{modeLabel}</span>}
             </button>
           </div>
 
@@ -424,17 +420,15 @@ export function SidebarNav() {
                                 : 'font-normal bg-transparent border-transparent text-slate-300 hover:text-slate-100 hover:bg-slate-800/50 cursor-pointer'
                           }`}
                         >
-                          <div className="relative">
-                            <Icon className="w-4 h-4 shrink-0" />
-                            {badgeInfo &&
-                              renderBadgePill(
-                                badgeInfo,
-                                child.id === 'garage'
-                                  ? 'nav-desktop-aircraft-badge'
-                                  : 'nav-desktop-command-badge',
-                                true
-                              )}
-                          </div>
+                          <Icon className="w-4 h-4 shrink-0" />
+                          {badgeInfo &&
+                            renderBadgePill(
+                              badgeInfo,
+                              child.id === 'garage'
+                                ? 'nav-desktop-aircraft-badge'
+                                : 'nav-desktop-command-badge',
+                              true
+                            )}
                           {showMiniLabels && (
                             <span className="text-[10px] leading-tight text-center truncate max-w-full">
                               {childLabel}
@@ -677,6 +671,7 @@ export function SidebarNav() {
               const isGroupMulti =
                 hubId !== 'map' &&
                 getVisibleTabsForHub(hubId, adminConfig).length > 1;
+              const isPressed = openMobileGroup ? isGroupOpen : isActive;
               return (
                 <button
                   key={hubId}
@@ -687,7 +682,7 @@ export function SidebarNav() {
                   aria-expanded={isGroupMulti ? isGroupOpen : undefined}
                   aria-haspopup={isGroupMulti ? 'menu' : undefined}
                   className={`relative min-w-0 min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                    isActive || isGroupOpen
+                    isPressed
                       ? 'text-amber-300 bg-amber-500/10'
                       : 'text-slate-400 hover:text-slate-200 active:bg-slate-800/70'
                   }`}
@@ -719,7 +714,7 @@ export function SidebarNav() {
                   </div>
                   <span
                     className={`text-[12px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
-                      isActive ? 'font-bold' : 'font-medium'
+                      isPressed ? 'font-bold' : 'font-medium'
                     }`}
                   >
                     {t(HUB_LABEL_KEY[hubId])}
