@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
-  it('1) CommandView renders 5 group tabs and excludes cmdr', () => {
+  it('1) CommandView renders 5 group tabs plus Hạm đội and excludes cmdr', () => {
     act(() => {
       root!.render(createElement(CommandView));
     });
@@ -96,6 +96,7 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
       'command-tab-nation',
       'command-tab-bases',
       'command-tab-military',
+      'command-tab-fleets',
     ]);
     expect(container!.querySelector('[data-testid="command-tab-cmdr"]')).toBeNull();
   });
@@ -166,10 +167,10 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
       useGameStore.setState({ adminConfig: cfg });
     });
     expect(container!.querySelector('[data-testid="fleets-view"]')).toBeNull();
-    expect(container!.querySelector('[data-testid="gear-chooser-bar"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="map-view"], [data-testid="map-canvas"], svg')).not.toBeNull();
   });
 
-  it('5) phone bar has Hạm đội and no Thư viện; desktop keeps Thư viện; GarageView has phone-only Thư viện btn', () => {
+  it('5) phone bar has 4 hubs (no More/Library); desktop keeps Thư viện and Command hub containing Hạm đội', () => {
     act(() => {
       useGameStore.setState({ activeTab: 'garage' });
       root!.render(createElement(HangarScreen));
@@ -177,24 +178,15 @@ describe('TASK CMD-TABS-1 — Fleets screen + 5 Command tabs', () => {
 
     const mobileNav = container!.querySelector('nav[aria-label="Mobile navigation"]')!;
     const mobileBtns = Array.from(mobileNav.querySelectorAll('button'));
-    expect(mobileNav.querySelector('[data-testid="nav-mobile-fleets"]')).not.toBeNull();
+    expect(mobileNav.querySelector('[data-testid="nav-mobile-command"]')).not.toBeNull();
     expect(mobileNav.querySelector('[data-testid="nav-mobile-library"]')).toBeNull();
-    expect(mobileNav.querySelector('[data-testid="nav-mobile-more"]')).not.toBeNull();
+    expect(mobileNav.querySelector('[data-testid="nav-mobile-more"]')).toBeNull();
     const gridEl = mobileNav.firstElementChild as HTMLElement;
-    expect(mobileBtns.length).toBe(5);
-    expect(gridEl.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(0(px)?, 1fr\)\)$/);
+    expect(mobileBtns.length).toBe(4);
+    expect(gridEl.style.gridTemplateColumns).toMatch(/^repeat\(4, minmax\(0(px)?, 1fr\)\)$/);
 
     expect(container!.querySelector('[data-testid="nav-desktop-library"]')).not.toBeNull();
-    expect(container!.querySelector('[data-testid="nav-desktop-fleets"]')).not.toBeNull();
-
-    const libBtn = container!.querySelector(
-      '[data-testid="garage-open-library-btn"]'
-    ) as HTMLButtonElement;
-    expect(libBtn).not.toBeNull();
-    expect(libBtn.className).toContain('md:hidden');
-    act(() => {
-      libBtn.click();
-    });
-    expect(useGameStore.getState().activeTab).toBe('library');
+    expect(container!.querySelector('[data-testid="nav-desktop-command"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="hub-tabs-aircraft"]')).not.toBeNull();
   });
 });

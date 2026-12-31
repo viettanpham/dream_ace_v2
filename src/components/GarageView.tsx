@@ -17,6 +17,7 @@ import {
   Radar,
   RotateCcw,
 } from 'lucide-react';
+import { AircraftHubTabs } from './HubTabBars';
 import { BALANCE_CONFIG } from '../data/balance';
 import {
   EMPTY_STAT_BLOCK,
@@ -697,69 +698,38 @@ export function GarageView() {
   const sheetEntry = sheetStatKey ? statBreakdown[sheetStatKey] : null;
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3">
-      {/* Header + Pilot Callsign */}
-      <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
-              {t('garage.title')}
-            </h1>
-            <button
-              type="button"
-              data-testid="garage-header-info-btn"
-              aria-expanded={headerInfoOpen}
-              aria-label={t('garage.title')}
-              onClick={() => setHeaderInfoOpen((v) => !v)}
-              className={`min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                headerInfoOpen
-                  ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                  : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
-              }`}
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <AircraftHubTabs
+        help={{
+          open: headerInfoOpen,
+          onToggle: () => setHeaderInfoOpen((v) => !v),
+          btnTestId: 'garage-header-info-btn',
+          ariaLabel: t('garage.title'),
+          text: t('garage.subtitle'),
+          textTestId: 'garage-header-info-text',
+        }}
+      />
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-4 space-y-3">
+        {/* Pilot Callsign compact row */}
+        <div className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 px-3.5 py-2 flex flex-wrap items-center justify-end gap-2.5">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="garage-pilot-name"
+              className="text-xs text-slate-400 whitespace-nowrap"
             >
-              <Info className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              data-testid="garage-open-library-btn"
-              onClick={() => setActiveTab('library')}
-              className="md:hidden min-h-[44px] px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-            >
-              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>{t('sidebar.library')}</span>
-            </button>
-
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="garage-pilot-name"
-                className="text-xs text-slate-400 whitespace-nowrap"
-              >
-                {t('hangar.callsign')}:
-              </label>
-              <input
-                id="garage-pilot-name"
-                type="text"
-                maxLength={18}
-                value={pilot.name}
-                onChange={(e) => setPilotName(e.target.value)}
-                placeholder={t('hangar.callsignPlaceholder')}
-                className="min-h-[44px] sm:min-h-0 sm:h-9 w-36 px-2.5 rounded border border-slate-700 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
-              />
-            </div>
+              {t('hangar.callsign')}:
+            </label>
+            <input
+              id="garage-pilot-name"
+              type="text"
+              maxLength={18}
+              value={pilot.name}
+              onChange={(e) => setPilotName(e.target.value)}
+              placeholder={t('hangar.callsignPlaceholder')}
+              className="min-h-[44px] sm:min-h-0 sm:h-9 w-36 px-2.5 rounded border border-slate-700 bg-[#080C14] text-sm sm:text-xs font-semibold text-slate-100 focus:outline-none focus:border-amber-400"
+            />
           </div>
         </div>
-        {headerInfoOpen && (
-          <p
-            data-testid="garage-header-info-text"
-            className="text-xs text-slate-300 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 leading-snug"
-          >
-            {t('garage.subtitle')}
-          </p>
-        )}
-      </div>
 
       {/* ACTIVE GEAR CHARACTER SUMMARY (single compact row) */}
       <section
@@ -1381,6 +1351,7 @@ export function GarageView() {
           </div>
         )}
       </BottomSheet>
+      </div>
     </div>
   );
 }

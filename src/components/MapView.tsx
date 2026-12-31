@@ -488,7 +488,7 @@ export function computeFitVisibleBasesView(
       ? (item.label.length * MAP_SVG_LABEL_FONT_SIZE * 0.68) / 2 + 16
       : 58;
     const extX = Math.max(r + 22, labelHalfW);
-    const extTop = r + 30;
+    const extTop = r + 38;
     const extBottom = r + 54;
     if (item.x - extX < minX) minX = item.x - extX;
     if (item.x + extX > maxX) maxX = item.x + extX;
@@ -702,6 +702,8 @@ export function MapView() {
   const mapFocusRequest = useGameStore((s) => s.mapFocusRequest);
   const requestMapFocus = useGameStore((s) => s.requestMapFocus);
   const clearMapFocusRequest = useGameStore((s) => s.clearMapFocusRequest);
+  const mapLaunchRequest = useGameStore((s) => s.mapLaunchRequest);
+  const clearMapLaunchRequest = useGameStore((s) => s.clearMapLaunchRequest);
   const openBaseScreen = useGameStore((s) => s.openBaseScreen);
 
   const layoutMode = useBattleLayoutMode();
@@ -1262,6 +1264,31 @@ export function MapView() {
     }
     clearMapFocusRequest();
   }, [mapFocusRequest, clearMapFocusRequest, activeMapBounds]);
+
+  const launchRequestRef = useRef<{
+    launch: (sectorId: string, effectiveKind: BattleKind | null) => void;
+    sectorId: string;
+    defaultKind: BattleKind | null;
+  }>({
+    launch: () => {},
+    sectorId: selectedSector.id,
+    defaultKind: selectedDefaultBattleKind,
+  });
+  launchRequestRef.current = {
+    launch: (sectorId, effectiveKind) => {
+      if (!effectiveKind) return;
+      launchOrOpenMuster(sectorId, undefined, effectiveKind);
+    },
+    sectorId: selectedSector.id,
+    defaultKind: selectedDefaultBattleKind,
+  };
+
+  useEffect(() => {
+    if (!mapLaunchRequest) return;
+    clearMapLaunchRequest();
+    const { launch, sectorId, defaultKind } = launchRequestRef.current;
+    launch(sectorId, defaultKind);
+  }, [mapLaunchRequest, clearMapLaunchRequest]);
 
   useEffect(() => {
     if (prevMapIdRef.current !== activeMap.mapId) {
@@ -5301,93 +5328,260 @@ export function MapView() {
                     </g>
                   )}
 
-                  {/* Level Badge (Bottom-Right) */}
-                  <g transform={`translate(${pos.x + 15}, ${pos.y + 13})`}>
-                    <rect
-                      x="-13"
-                      y="-8"
-                      width="26"
-                      height="15"
-                      rx="4"
-                      fill="#0F172A"
-                      stroke={ringHex}
-                      strokeWidth="1"
-                    />
-                    <text
-                      x="0"
-                      y="3"
-                      textAnchor="middle"
-                      fill="#F8FAFC"
-                      fontSize="9"
-                      fontWeight="700"
-                    >
-                      Lv
-                      {baseState.life ? getBaseLevel(baseState.life) : sector.baseLevel}
-                    </text>
-                  </g>
-
-                  {/* Under Attack Countdown Pill (Top-Right) */}
-                  {isUnderAttackBadge && (
-                    <g transform={`translate(${pos.x + 18}, ${pos.y - 22})`}>
-                      <rect
-                        x="-18"
-                        y="-9"
-                        width="36"
-                        height="16"
-                        rx="4"
-                        fill="#DC2626"
-                        stroke="#FEF08A"
-                        strokeWidth="1"
-                      />
-                      <text
-                        x="0"
-                        y="3"
-                        textAnchor="middle"
-                        fill="#FFFFFF"
-                        fontSize="9.5"
-                        fontWeight="800"
-                      >
-                        ! {baseState.attackCountdownMonths}m
-                      </text>
-                    </g>
-                  )}
-
-                  {/* World Op Badge (icon + days left as text, UI-PACK-3 ITEM 1) */}
+                  {/* UI-NAV-4 ITEM 6: Fixed non-overlapping corner node badges (max 3 + "+N", localized words) */}
                   {(() => {
+                    type CornerSlot = 'tl' | 'tr' | 'bl' | 'br';
+                    type CornerBadge =
+                      | { kind: 'raid'; slot: CornerSlot; label: string }
+                      | { kind: 'worldOp'; slot: CornerSlot; label: string }
+                      | { kind: 'level'; slot: CornerSlot; label: string }
+                      | { kind: 'besieged'; slot: CornerSlot; count: number }
+                      | { kind: 'more'; slot: CornerSlot; extra: number };
+
                     const worldOpBadge = statusBadges.find(
                       (b) => b.kind === 'worldOp'
                     );
-                    if (!worldOpBadge) return null;
-                    const daysText = t('map.statusBadge.worldOpDays', {
-                      days: worldOpBadge.worldOpDaysLeft ?? 0,
+                    const hasBesieged =
+                      showForcePillsAtZoom &&
+                      isBesiegedByForces &&
+                      forceBadges?.besiegers !== null;
+                    const levelNum = baseState.life
+                      ? getBaseLevel(baseState.life)
+                      : sector.baseLevel;
+
+                    const candidates: CornerBadge[] = [];
+                    if (isUnderAttackBadge) {
+                      candidates.push({
+                        kind: 'raid',
+                        slot: 'tl',
+                        label: `! ${t('map.raidCountdownMonths', {
+                          months: baseState.attackCountdownMonths,
+                        })}`,
+                      });
+                    }
+                    if (worldOpBadge) {
+                      candidates.push({
+                        kind: 'worldOp',
+                        slot: 'bl',
+                        label: t('map.nodeWorldOpBadge', {
+                          days: worldOpBadge.worldOpDaysLeft ?? 0,
+                        }),
+                      });
+                    }
+                    if (hasBesieged) {
+                      candidates.push({
+                        kind: 'besieged',
+                        slot: 'br',
+                        count: forceBadges!.besiegers!,
+                      });
+                    }
+                    candidates.push({
+                      kind: 'level',
+                      slot: 'tr',
+                      label: `Lv${levelNum}`,
                     });
-                    return (
-                      <g
-                        data-testid={`map-node-worldop-${sector.id}`}
-                        transform={`translate(${pos.x - 18}, ${pos.y + 18})`}
-                      >
-                        <rect
-                          x="-18"
-                          y="-8"
-                          width="36"
-                          height="16"
-                          rx="4"
-                          fill="#881337"
-                          stroke="#FDA4AF"
-                          strokeWidth="1.1"
-                        />
-                        <text
-                          x="0"
-                          y="3"
-                          textAnchor="middle"
-                          fill="#FFE4E6"
-                          fontSize="8.5"
-                          fontWeight="800"
+
+                    const visible: CornerBadge[] =
+                      candidates.length > 3
+                        ? [
+                            ...candidates.slice(0, 3),
+                            {
+                              kind: 'more',
+                              slot: candidates[3].slot,
+                              extra: candidates.length - 3,
+                            },
+                          ]
+                        : candidates;
+
+                    const renderPill = (badge: CornerBadge) => {
+                      const isLeft = badge.slot === 'tl' || badge.slot === 'bl';
+                      const cy =
+                        badge.slot === 'tl' || badge.slot === 'tr'
+                          ? pos.y - 25
+                          : pos.y + 19;
+                      const height = 15;
+                      const text =
+                        badge.kind === 'besieged'
+                          ? String(badge.count)
+                          : badge.kind === 'more'
+                          ? `+${badge.extra}`
+                          : badge.label;
+                      const width =
+                        badge.kind === 'besieged'
+                          ? Math.max(30, text.length * 5.6 + 20)
+                          : badge.kind === 'more'
+                          ? 24
+                          : Math.max(26, Math.ceil(text.length * 5.4 + 10));
+                      const cx = isLeft
+                        ? pos.x - 14 - width / 2
+                        : pos.x + 14 + width / 2;
+
+                      if (badge.kind === 'raid') {
+                        return (
+                          <g
+                            key="raid"
+                            data-testid={`map-node-raid-${sector.id}`}
+                            transform={`translate(${cx}, ${cy})`}
+                          >
+                            <rect
+                              x={-width / 2}
+                              y={-height / 2}
+                              width={width}
+                              height={height}
+                              rx="4"
+                              fill="#DC2626"
+                              stroke="#FEF08A"
+                              strokeWidth="1"
+                            />
+                            <text
+                              x="0"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#FFFFFF"
+                              fontSize="8.5"
+                              fontWeight="800"
+                            >
+                              {badge.label}
+                            </text>
+                          </g>
+                        );
+                      }
+                      if (badge.kind === 'worldOp') {
+                        return (
+                          <g
+                            key="worldOp"
+                            data-testid={`map-node-worldop-${sector.id}`}
+                            transform={`translate(${cx}, ${cy})`}
+                          >
+                            <rect
+                              x={-width / 2}
+                              y={-height / 2}
+                              width={width}
+                              height={height}
+                              rx="4"
+                              fill="#881337"
+                              stroke="#FDA4AF"
+                              strokeWidth="1.1"
+                            />
+                            <text
+                              x="0"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#FFE4E6"
+                              fontSize="8.5"
+                              fontWeight="800"
+                            >
+                              {badge.label}
+                            </text>
+                          </g>
+                        );
+                      }
+                      if (badge.kind === 'besieged') {
+                        return (
+                          <g
+                            key="besieged"
+                            data-testid={`map-force-pill-${sector.id}-besieged`}
+                            transform={`translate(${cx}, ${cy})`}
+                            onPointerDown={(e) =>
+                              startForceLongPress(
+                                e,
+                                t('map.forces.tooltip.besieged', {
+                                  n: badge.count,
+                                })
+                              )
+                            }
+                            onPointerUp={clearForceLongPress}
+                            onPointerCancel={clearForceLongPress}
+                            onPointerLeave={clearForceLongPress}
+                            className="cursor-pointer"
+                          >
+                            <rect
+                              x={-width / 2}
+                              y={-height / 2}
+                              width={width}
+                              height={height}
+                              rx="7.5"
+                              fill="#7F1D1D"
+                              stroke="#EF4444"
+                              strokeWidth="1"
+                            />
+                            <g transform={`translate(${-width / 2 + 8.5}, 0)`}>
+                              <ForcePillIconGlyph icon="swords" color="#FECACA" />
+                            </g>
+                            <text
+                              x="5"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#FEE2E2"
+                              fontSize="8.5"
+                              fontWeight="800"
+                            >
+                              {badge.count}
+                            </text>
+                          </g>
+                        );
+                      }
+                      if (badge.kind === 'more') {
+                        return (
+                          <g
+                            key="more"
+                            data-testid={`map-node-more-${sector.id}`}
+                            transform={`translate(${cx}, ${cy})`}
+                          >
+                            <rect
+                              x={-width / 2}
+                              y={-height / 2}
+                              width={width}
+                              height={height}
+                              rx="7.5"
+                              fill="#1E293B"
+                              stroke="#94A3B8"
+                              strokeWidth="1"
+                            />
+                            <text
+                              x="0"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#F8FAFC"
+                              fontSize="8.5"
+                              fontWeight="700"
+                            >
+                              +{badge.extra}
+                            </text>
+                          </g>
+                        );
+                      }
+                      return (
+                        <g
+                          key="level"
+                          data-testid={`map-node-level-${sector.id}`}
+                          transform={`translate(${cx}, ${cy})`}
                         >
-                          OP {daysText}
-                        </text>
-                      </g>
-                    );
+                          <rect
+                            x={-width / 2}
+                            y={-height / 2}
+                            width={width}
+                            height={height}
+                            rx="4"
+                            fill="#0F172A"
+                            stroke={ringHex}
+                            strokeWidth="1"
+                          />
+                          <text
+                            x="0"
+                            y="3"
+                            textAnchor="middle"
+                            fill="#F8FAFC"
+                            fontSize="9"
+                            fontWeight="700"
+                          >
+                            {badge.label}
+                          </text>
+                        </g>
+                      );
+                    };
+
+                    return visible.map(renderPill);
                   })()}
 
                   {/* EVENT2-D: Fleet Event map chips ("Tàu mẹ Rn" / "Cướp biển Rn") */}
@@ -5407,7 +5601,7 @@ export function MapView() {
                             ? `map-chip-mothership-${sector.id}`
                             : `map-chip-pirate-${sector.id}`
                         }
-                        transform={`translate(${pos.x}, ${pos.y - 31})`}
+                        transform={`translate(${pos.x}, ${pos.y - 46})`}
                         className="cursor-pointer"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -5687,52 +5881,6 @@ export function MapView() {
                           </g>
                         );
                       })}
-
-                  {/* MAP-FORCES-1: Besieged Enemy Pill (Crossed Swords + Enemy Count) */}
-                  {showForcePillsAtZoom &&
-                    isBesiegedByForces &&
-                    forceBadges?.besiegers !== null && (
-                      <g
-                        data-testid={`map-force-pill-${sector.id}-besieged`}
-                        transform={`translate(${pos.x - 27}, ${pos.y + 13})`}
-                        onPointerDown={(e) =>
-                          startForceLongPress(
-                            e,
-                            t('map.forces.tooltip.besieged', {
-                              n: forceBadges!.besiegers!,
-                            })
-                          )
-                        }
-                        onPointerUp={clearForceLongPress}
-                        onPointerCancel={clearForceLongPress}
-                        onPointerLeave={clearForceLongPress}
-                        className="cursor-pointer"
-                      >
-                        <rect
-                          x="-15"
-                          y="-7.5"
-                          width="30"
-                          height="15"
-                          rx="7.5"
-                          fill="#7F1D1D"
-                          stroke="#EF4444"
-                          strokeWidth="1"
-                        />
-                        <g transform="translate(-6.5, 0)">
-                          <ForcePillIconGlyph icon="swords" color="#FECACA" />
-                        </g>
-                        <text
-                          x="6"
-                          y="3"
-                          textAnchor="middle"
-                          fill="#FEE2E2"
-                          fontSize="8.5"
-                          fontWeight="800"
-                        >
-                          {forceBadges!.besiegers}
-                        </text>
-                      </g>
-                    )}
 
                   {/* Base Label */}
                   <text

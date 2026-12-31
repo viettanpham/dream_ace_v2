@@ -2788,3 +2788,23 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - `src/i18n/vi.ts` — UI-FIX-2 ITEM 1/3/6 shortened `skill.pageTitle` (`'Kỹ năng'`), `shop.title` (`'Chợ'`), `map.monthlyTotalShort` (`'+{cr} CR · +{wp} WP'`), and added `map.legendToggleBtn`.
 - `src/i18n/en.ts` — UI-FIX-2 ITEM 1/3/6 shortened `skill.pageTitle` (`'Skills'`), `shop.title` (`'Market'`), `map.monthlyTotalShort` (`'+{cr} CR · +{wp} WP'`), and added `map.legendToggleBtn`.
 - `src/components/__tests__/uiFix2.test.tsx` — UI-FIX-2 NEW tests covering ITEMs 1–6.
+
+- `src/components/BattleRadarView.tsx` — UI-NAV-4 ITEM 1 removed fixed `min-h-[420px] aspect-[12/7]` on non-phone radar container so SVG scales inside `battle-main-field`.
+- `src/components/RadarStatusBoard.tsx` — UI-NAV-4 ITEM 1 defaulted `readStatusBoardCollapsed()` to `window.innerHeight < 1000` when no saved preference exists.
+- `src/utils/hubNav.ts` — UI-NAV-4 NEW 4-hub mapping (`map`, `aircraft`, `logistics`, `command`), visibility helpers, and `resolveHubTargetTab`.
+- `src/components/HubTabs.tsx` — UI-NAV-4 NEW shared single-row horizontally scrollable tab bar with active tab `scrollIntoView` and optional `(i)` help toggle.
+- `src/components/HubTabBars.tsx` — UI-NAV-4 NEW `AircraftHubTabs` and `LogisticsHubTabs` preset wrappers around `HubTabs`.
+- `src/store/useGameStore.ts` — UI-NAV-4 ITEM 2/4/5 added session-only `hubLastTab`/`openHub` and `mapLaunchRequest`/`requestMapLaunch`/`clearMapLaunchRequest`; defaulted home/campaign/return-to-base to `activeTab: 'map'`.
+- `src/components/SidebarNav.tsx` — UI-NAV-4 ITEM 2/5 replaced 9 entries with 4 hubs across desktop sidebar (`lg+`), `84px` tablet portrait rail (`md..lg`), and 4-hub phone bottom bar (no `"Thêm"` sheet); neutral inactive styling; unified `requestMapLaunch()` button hidden on `map`.
+- `src/components/TopHud.tsx` — UI-NAV-4 ITEM 2/5 added `tophud-mobile-library-btn` (`>=44px`, `aria-label`) next to Settings and removed the Settings deploy button.
+- `src/components/HangarScreen.tsx` — UI-NAV-4 ITEM 3 added shared Command `HubTabs` above `CommandCmdrTab` in `fleets-view` and fell back to `MapView` when fleets hidden.
+- `src/components/GearView.tsx` — UI-NAV-4 ITEM 3 pinned `AircraftHubTabs` at top.
+- `src/components/GarageView.tsx` — UI-NAV-4 ITEM 3 replaced duplicate `h1` header with `AircraftHubTabs` preserving `garage-header-info-btn` and pilot callsign input.
+- `src/components/SkillView.tsx` — UI-NAV-4 ITEM 3 replaced duplicate `h1` header with `AircraftHubTabs` preserving `skill-header-info-btn` and compact gear/balance row.
+- `src/components/ShopScreen.tsx` — UI-NAV-4 ITEM 3 replaced duplicate `h1` and old 4-button tab row with `LogisticsHubTabs` keeping existing `shop-tab-*` and `shop-header-info-btn` testids.
+- `src/components/WarehouseView.tsx` — UI-NAV-4 ITEM 3 pinned `LogisticsHubTabs` at top and removed duplicate `warehouse.title` heading.
+- `src/components/command/CommandView.tsx` — UI-NAV-4 ITEM 3 replaced duplicate `command.title` header and old tablist with `HubTabs` including `command-tab-fleets`, exported `getVisibleCommandGroups`.
+- `src/components/MapView.tsx` — UI-NAV-4 ITEM 5/6 consumed `mapLaunchRequest` via `launchOrOpenMuster`; moved Fleet Event chip to `pos.y - 46`; arranged base node corner badges (`raid`, `worldOp`, `besieged`, `level`, `+N`) in fixed non-overlapping outward-expanding slots with localized timer words.
+- `src/i18n/vi.ts` — UI-NAV-4 added `hub.*`, `map.raidCountdownMonths`, `map.nodeWorldOpBadge`, and spelled out `map.statusBadge.worldOpDays`.
+- `src/i18n/en.ts` — UI-NAV-4 added `hub.*`, `map.raidCountdownMonths`, `map.nodeWorldOpBadge`, and spelled out `map.statusBadge.worldOpDays`.
+- `src/components/__tests__/uiNav4.test.tsx` — UI-NAV-4 NEW tests for radar collapse, hub mapping, last-tab memory, 4-hub phone nav, single `HubTabs` row, map-as-home, launch flow, and localized timer words.

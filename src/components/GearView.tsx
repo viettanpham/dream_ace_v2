@@ -118,6 +118,7 @@ import type {
   SupplyTemplate,
 } from '../types/game';
 import { compareItemStats, type StatCompareRow } from '../utils/gearCompare';
+import { AircraftHubTabs } from './HubTabBars';
 import { soundFx } from '../utils/sound';
 import { AutoEquipModal } from './AutoEquipModal';
 import { Notice } from './Notice';
@@ -1462,7 +1463,9 @@ export function GearView() {
   };
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <AircraftHubTabs />
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
       <GearChooserBar
         onBeforeSelectOrBuy={() => {
           setSelection(null);
@@ -3345,6 +3348,7 @@ export function GearView() {
           </div>
         )}
       </BottomSheet>
+      </div>
     </div>
   );
 }

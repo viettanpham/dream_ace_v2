@@ -163,7 +163,7 @@ describe('TASK UI-FIX-2 — leftover UI-FRAME-1 fixes', () => {
     }
   });
 
-  it('ITEM 3: Skill and Chợ titles are short ("Kỹ năng", "Chợ") and never have truncate', () => {
+  it('ITEM 3: Skill and Chợ titles stay short in translations and duplicate h1 titles are replaced by HubTabs + (i) help', () => {
     expect(VI_TRANSLATIONS['skill.pageTitle']).toBe('Kỹ năng');
     expect(VI_TRANSLATIONS['shop.title']).toBe('Chợ');
     expect(EN_TRANSLATIONS['skill.pageTitle']).toBe('Skills');
@@ -172,16 +172,24 @@ describe('TASK UI-FIX-2 — leftover UI-FRAME-1 fixes', () => {
     act(() => {
       root!.render(createElement(SkillView));
     });
-    const skillH1 = container!.querySelector('h1')!;
-    expect(skillH1.textContent?.trim()).toBe('Kỹ năng');
-    expect(skillH1.className).not.toContain('truncate');
+    expect(container!.querySelector('h1')).toBeNull();
+    expect(
+      container!.querySelector('[data-testid="hub-tabs-aircraft"]')
+    ).not.toBeNull();
+    expect(
+      container!.querySelector('[data-testid="skill-header-info-btn"]')
+    ).not.toBeNull();
 
     act(() => {
       root!.render(createElement(ShopScreen));
     });
-    const shopH1 = container!.querySelector('h1')!;
-    expect(shopH1.textContent?.trim()).toBe('Chợ');
-    expect(shopH1.className).not.toContain('truncate');
+    expect(container!.querySelector('h1')).toBeNull();
+    expect(
+      container!.querySelector('[data-testid="hub-tabs-logistics"]')
+    ).not.toBeNull();
+    expect(
+      container!.querySelector('[data-testid="shop-header-info-btn"]')
+    ).not.toBeNull();
   });
 
   it('ITEM 4: formatClockCompact shows readable DD/MM/YYYY · HH:MM date with year', () => {

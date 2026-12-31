@@ -17,6 +17,7 @@ import {
   Sparkles,
   Unlock,
 } from 'lucide-react';
+import { LogisticsHubTabs } from './HubTabBars';
 import { MECH_CLASS_LIST, STAT_KEYS } from '../data/classes';
 import {
   BUFF_CARD_ICON_IDS,
@@ -547,186 +548,95 @@ export function ShopScreen() {
       : null;
 
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+      <LogisticsHubTabs
+        buyCount={availableShopCount}
+        sellCount={sellableInventoryCount}
+        wpCount={availableWpOffersCount}
+        onSelectShopTab={() => setNoticeText(null)}
+        help={{
+          open: headerInfoOpen,
+          onToggle: () => setHeaderInfoOpen((v) => !v),
+          btnTestId: 'shop-header-info-btn',
+          ariaLabel: t('shop.title'),
+          text: t('shop.subtitle', {
+            refreshCost: refreshCostCredits,
+            ratio: Math.round(SHOP_CONFIG.sellPriceRatio * 100),
+          }),
+          textTestId: 'shop-header-info-text',
+        }}
+      />
+      <div className="flex-1 min-h-0 overflow-y-auto">
       <div className="mx-auto max-w-[1400px] p-3 sm:p-5 space-y-3.5 sm:space-y-4">
-        {/* Header Bar */}
-        <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap shrink-0">
-                {t('shop.title')}
-              </h1>
-              <button
-                type="button"
-                data-testid="shop-header-info-btn"
-                aria-expanded={headerInfoOpen}
-                aria-label={t('shop.title')}
-                onClick={() => setHeaderInfoOpen((v) => !v)}
-                className={`min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                  headerInfoOpen
-                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                    : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
-                }`}
-              >
-                <Info className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
-              </button>
-            </div>
-            {headerInfoOpen && (
-              <p
-                data-testid="shop-header-info-text"
-                className="text-xs text-slate-300 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 leading-snug"
-              >
-                {t('shop.subtitle', {
-                  refreshCost: refreshCostCredits,
-                  ratio: Math.round(SHOP_CONFIG.sellPriceRatio * 100),
-                })}
-              </p>
-            )}
+        {/* Compact Status & Refresh Bar */}
+        <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 px-3.5 py-2 sm:px-4 flex flex-wrap items-center justify-between gap-2">
+          {/* Restock Countdown, Shipyard Bonus & Cargo Status Tags */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span
+              data-testid="shop-restock-countdown"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/90 text-slate-300"
+            >
+              <Clock className="w-3 h-3 text-sky-400 shrink-0" />
+              <span>
+                {t('shop.restockCountdown', { n: battlesUntilRestock })}
+              </span>
+            </span>
 
-            {/* Restock Countdown, Shipyard Bonus & Cargo Status Tags */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {shipyardActive && (
               <span
-                data-testid="shop-restock-countdown"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/90 text-slate-300"
+                data-testid="shop-shipyard-badge"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold"
               >
-                <Clock className="w-3 h-3 text-sky-400 shrink-0" />
+                <Anchor className="w-3 h-3 shrink-0" />
                 <span>
-                  {t('shop.restockCountdown', { n: battlesUntilRestock })}
+                  {t('shop.shipyardBonusBadge', {
+                    n: SHOP_STOCK_CONFIG.shipyardStockBonus,
+                  })}
                 </span>
               </span>
-
-              {shipyardActive && (
-                <span
-                  data-testid="shop-shipyard-badge"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold"
-                >
-                  <Anchor className="w-3 h-3 shrink-0" />
-                  <span>
-                    {t('shop.shipyardBonusBadge', {
-                      n: SHOP_STOCK_CONFIG.shipyardStockBonus,
-                    })}
-                  </span>
-                </span>
-              )}
-
-              {shopSubTab === 'buy' && (
-                <span
-                  data-testid={
-                    isInventoryFull ? 'shop-cargo-full-tag' : 'shop-cargo-tag'
-                  }
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono-nums ${
-                    isInventoryFull
-                      ? 'border-rose-500/60 bg-rose-500/15 text-rose-200 font-semibold'
-                      : 'border-slate-700/80 bg-slate-900/90 text-slate-400'
-                  }`}
-                >
-                  <Package className="w-3 h-3 shrink-0" />
-                  <span>
-                    {isInventoryFull
-                      ? t('shop.cargoFullTag', {
-                          count: pilot.inventory.length,
-                          max: boxCap,
-                        })
-                      : t('shop.cargoCount', {
-                          count: pilot.inventory.length,
-                          max: boxCap,
-                        })}
-                  </span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {shopSubTab === 'buy' && (
-              <button
-                type="button"
-                data-testid="shop-refresh-btn"
-                disabled={!canRefresh}
-                onClick={handleRefresh}
-                className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>
-                  {t('shop.refreshStock', { cost: refreshCostCredits })}
-                </span>
-              </button>
             )}
 
-            <div className="w-full md:w-auto grid grid-cols-4 md:flex items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800">
-              <button
-                type="button"
-                data-testid="shop-tab-buy"
-                onClick={() => {
-                  setShopSubTab('buy');
-                  setNoticeText(null);
-                }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  shopSubTab === 'buy'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:text-slate-100'
+            {shopSubTab === 'buy' && (
+              <span
+                data-testid={
+                  isInventoryFull ? 'shop-cargo-full-tag' : 'shop-cargo-tag'
+                }
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono-nums ${
+                  isInventoryFull
+                    ? 'border-rose-500/60 bg-rose-500/15 text-rose-200 font-semibold'
+                    : 'border-slate-700/80 bg-slate-900/90 text-slate-400'
                 }`}
               >
-                <ShoppingBag className="hidden md:block w-3.5 h-3.5 shrink-0" />
-                <span className="md:hidden">{t('shop.tabBuyShort')}</span>
-                <span className="hidden md:inline truncate">
-                  {t('shop.tabBuy', { count: availableShopCount })}
+                <Package className="w-3 h-3 shrink-0" />
+                <span>
+                  {isInventoryFull
+                    ? t('shop.cargoFullTag', {
+                        count: pilot.inventory.length,
+                        max: boxCap,
+                      })
+                    : t('shop.cargoCount', {
+                        count: pilot.inventory.length,
+                        max: boxCap,
+                      })}
                 </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="shop-tab-sell"
-                onClick={() => {
-                  setShopSubTab('sell');
-                  setNoticeText(null);
-                }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  shopSubTab === 'sell'
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'text-slate-300 hover:text-slate-100'
-                }`}
-              >
-                <Coins className="hidden md:block w-3.5 h-3.5 shrink-0" />
-                <span className="md:hidden">{t('shop.tabSellShort')}</span>
-                <span className="hidden md:inline truncate">
-                  {t('shop.tabSell', { count: sellableInventoryCount })}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="shop-tab-wp"
-                onClick={() => {
-                  setShopSubTab('warpoints');
-                  setNoticeText(null);
-                }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  shopSubTab === 'warpoints'
-                    ? 'bg-purple-500 text-white'
-                    : 'text-purple-300 hover:text-purple-100'
-                }`}
-              >
-                <Award className="hidden md:block w-3.5 h-3.5 shrink-0" />
-                <span className="md:hidden">{t('shop.tabWpOnly')}</span>
-                <span className="hidden md:inline truncate">
-                  {t('shop.tabWpShort', { count: availableWpOffersCount })}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="shop-tab-supply"
-                onClick={() => { setShopSubTab('supply'); setNoticeText(null); }}
-                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  shopSubTab === 'supply' ? 'bg-emerald-500 text-slate-950' : 'text-emerald-300 hover:text-emerald-100'
-                }`}
-              >
-                <Package className="hidden md:block w-3.5 h-3.5 shrink-0" />
-                <span>{t('shop.tabSupply')}</span>
-              </button>
-            </div>
+              </span>
+            )}
           </div>
+
+          {shopSubTab === 'buy' && (
+            <button
+              type="button"
+              data-testid="shop-refresh-btn"
+              disabled={!canRefresh}
+              onClick={handleRefresh}
+              className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>
+                {t('shop.refreshStock', { cost: refreshCostCredits })}
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Inline Feedback */}
@@ -2878,6 +2788,7 @@ export function ShopScreen() {
             )}
           </div>
         </BottomSheet>
+      </div>
       </div>
     </div>
   );

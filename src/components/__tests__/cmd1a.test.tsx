@@ -9,6 +9,7 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
 } from '../../engine/baseLifeConfig';
+import { sanitizeFleetsConfig } from '../../engine/fleets';
 import { isVisible } from '../../engine/frontline';
 import {
   computeMonthlyManagerSalaryTotal,
@@ -65,6 +66,10 @@ function makeAdmin(overrides?: {
         ) as unknown as typeof DEFAULT_NATION_CONFIG.switches),
         managers: overrides?.managers ?? false,
       },
+    },
+    fleets: {
+      ...sanitizeFleetsConfig(base.fleets),
+      switchOn: false,
     },
   };
 }
@@ -152,7 +157,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       '[data-testid="nav-mobile-command"]'
     );
     expect(desktopBtn).not.toBeNull();
-    expect(desktopBtn?.textContent).toContain('Bộ chỉ huy');
+    expect(desktopBtn?.textContent).toContain('Chỉ huy');
     expect(mobileBtn).not.toBeNull();
     expect(mobileBtn?.textContent).toContain('Chỉ huy');
 

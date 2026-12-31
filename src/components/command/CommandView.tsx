@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeFleetsConfig } from '../../engine/fleets';
@@ -12,6 +12,8 @@ import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type { AdminConfig, PilotAccount } from '../../types/game';
+import { isFleetsTabVisible } from '../../utils/hubNav';
+import { HubTabs, type HubTabItem } from '../HubTabs';
 import { CommandBasesTab } from './CommandBasesTab';
 import { CommandEventsTab } from './CommandEventsTab';
 import { CommandFleetTab } from './CommandFleetTab';
@@ -175,13 +177,36 @@ function resolveGroupForSection(tab: string | undefined): CommandGroupId | null 
   return SECTION_TO_GROUP_MAP.get(tab as CommandTabId) ?? null;
 }
 
+export function getVisibleCommandGroups(
+  adminConfig: AdminConfig,
+  pilot: PilotAccount
+) {
+  const visibleSectionSet = new Set<CommandTabId>();
+  for (const tab of COMMAND_TABS) {
+    if (
+      tab.hasContent &&
+      (!tab.isEnabled || tab.isEnabled({ adminConfig, pilot }))
+    ) {
+      visibleSectionSet.add(tab.id);
+    }
+  }
+  return COMMAND_GROUPS.map((group) => ({
+    ...group,
+    visibleSections: group.sections
+      .filter((sectionId) => visibleSectionSet.has(sectionId))
+      .map((sectionId) => TAB_CONFIG_MAP.get(sectionId)!),
+  })).filter((group) => group.visibleSections.length > 0);
+}
+
 export function CommandView() {
   const { t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const commandTabRequest = useGameStore((s) => s.commandTabRequest);
   const clearCommandTabRequest = useGameStore((s) => s.clearCommandTabRequest);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
   const pendingScrollSectionRef = useRef<CommandTabId | null>(null);
+  const showFleets = isFleetsTabVisible(adminConfig);
 
   const visibleSectionSet = useMemo(() => {
     const set = new Set<CommandTabId>();
@@ -337,62 +362,50 @@ export function CommandView() {
     }
   };
 
+  const hubTabItems: HubTabItem[] = visibleGroups.map((group) => ({
+    id: group.id,
+    label: t(group.labelKey),
+    active: currentGroup?.id === group.id,
+    testId: `command-tab-${group.id}`,
+    onClick: () => handleSelectGroup(group.id),
+    badge:
+      group.id === 'inbox' && openInboxCount > 0 ? (
+        <span
+          data-testid="command-tab-inbox-badge"
+          className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center"
+        >
+          {openInboxCount}
+        </span>
+      ) : group.id === 'military' && merchantPresent ? (
+        <span
+          data-testid="command-tab-intel-dot"
+          className="w-2 h-2 rounded-full bg-rose-600 shrink-0"
+          aria-hidden="true"
+        />
+      ) : undefined,
+  }));
+  if (showFleets) {
+    hubTabItems.push({
+      id: 'fleets',
+      label: t('sidebar.fleets'),
+      active: false,
+      testId: 'command-tab-fleets',
+      onClick: () => setActiveTab('fleets'),
+    });
+  }
+
   return (
     <div
       data-testid="command-view"
-      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden"
     >
+      <HubTabs
+        testId="hub-tabs-command"
+        ariaLabel={t('hub.command')}
+        items={hubTabItems}
+      />
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
       <div className="max-w-6xl mx-auto w-full min-w-0 px-3 sm:px-6 py-4 flex flex-col gap-4">
-        <header className="flex flex-col gap-3 pb-3 border-b border-slate-800/80 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Landmark className="w-5 h-5 shrink-0 text-indigo-400" />
-            <h1 className="text-base sm:text-xl font-bold text-slate-100 truncate">
-              {t('command.title')}
-            </h1>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center gap-1.5"
-            role="tablist"
-            aria-label={t('command.title')}
-          >
-            {visibleGroups.map((group) => {
-              const isActive = currentGroup?.id === group.id;
-              return (
-                <button
-                  key={group.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  data-testid={`command-tab-${group.id}`}
-                  onClick={() => handleSelectGroup(group.id)}
-                  className={`min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
-                    isActive
-                      ? 'bg-slate-800 border-amber-400/80 text-amber-200 font-semibold'
-                      : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800/70 hover:text-slate-100'
-                  }`}
-                >
-                  <span>{t(group.labelKey)}</span>
-                  {group.id === 'inbox' && openInboxCount > 0 && (
-                    <span
-                      data-testid="command-tab-inbox-badge"
-                      className="px-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center"
-                    >
-                      {openInboxCount}
-                    </span>
-                  )}
-                  {group.id === 'military' && merchantPresent && (
-                    <span
-                      data-testid="command-tab-intel-dot"
-                      className="w-2 h-2 rounded-full bg-rose-600 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </header>
 
         <div className="min-w-0 flex flex-col gap-3">
           {currentGroup &&
@@ -468,6 +481,7 @@ export function CommandView() {
               );
             })}
         </div>
+      </div>
       </div>
     </div>
   );

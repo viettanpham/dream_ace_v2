@@ -46,19 +46,24 @@ const BOARD_PHONE_FALLBACK_WIDTH_PX = 240;
 const BOARD_MAX_VISIBLE_CHIP_ROWS = 2;
 
 export function readStatusBoardCollapsed(): boolean {
-  if (typeof window === 'undefined' || !window.localStorage) return false;
+  if (typeof window === 'undefined') return false;
+  const defaultCollapsed =
+    typeof window.innerHeight === 'number' &&
+    window.innerHeight > 0 &&
+    window.innerHeight < 1000;
+  if (!window.localStorage) return defaultCollapsed;
   try {
     const raw = window.localStorage.getItem(STATUS_BOARD_STORAGE_KEY);
-    if (!raw) return false;
+    if (!raw) return defaultCollapsed;
     if (raw === 'collapsed' || raw === 'true') return true;
     if (raw === 'expanded' || raw === 'false') return false;
     const parsed = JSON.parse(raw) as { collapsed?: unknown } | null;
     if (parsed && typeof parsed === 'object' && typeof parsed.collapsed === 'boolean') {
       return parsed.collapsed;
     }
-    return false;
+    return defaultCollapsed;
   } catch {
-    return false;
+    return defaultCollapsed;
   }
 }
 

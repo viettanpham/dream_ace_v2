@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -11,7 +12,6 @@ import {
   LogOut,
   Menu,
   Radar,
-  Rocket,
   Settings,
   Shield,
   Sliders,
@@ -388,9 +388,10 @@ export function TopHud() {
   const adminConfig = useGameStore((s) => s.adminConfig);
   const showAdditionalInfo = useShowAdditionalInfo();
   const setScreen = useGameStore((s) => s.setScreen);
+  const activeTab = useGameStore((s) => s.activeTab);
+  const setActiveTab = useGameStore((s) => s.setActiveTab);
   const returnToHangar = useGameStore((s) => s.returnToHangar);
   const toggleMute = useGameStore((s) => s.toggleMute);
-  const startBattle = useGameStore((s) => s.startBattle);
   const setBattleViewMode = useGameStore((s) => s.setBattleViewMode);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
 
@@ -876,16 +877,32 @@ export function TopHud() {
               </div>
             </div>
 
-            <button
-              type="button"
-              data-testid="tophud-settings-btn"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t('mobile.settings')}
-              title={t('mobile.settingsTitle')}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-testid="tophud-mobile-library-btn"
+                onClick={() => setActiveTab('library')}
+                aria-label={t('sidebar.library')}
+                title={t('sidebar.library')}
+                className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
+                  activeTab === 'library'
+                    ? 'border-amber-400/75 bg-amber-500/15 text-amber-300'
+                    : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200'
+                }`}
+              >
+                <BookOpen className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                data-testid="tophud-settings-btn"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={t('mobile.settings')}
+                title={t('mobile.settingsTitle')}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
+              >
+                <Settings className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Row 2: CR | WP | clock | event chip | nation buff chip (strictly single row at 360-430px) */}
@@ -1783,21 +1800,6 @@ export function TopHud() {
             </span>
             <LanguageToggle />
           </div>
-
-          {/* Primary Sortie Action when in Base */}
-          {screen !== 'BATTLE' && (
-            <button
-              type="button"
-              onClick={() => {
-                setSettingsOpen(false);
-                startBattle();
-              }}
-              className="w-full min-h-[48px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Rocket className="w-4 h-4" />
-              <span>{t('nav.deploy')}</span>
-            </button>
-          )}
 
           {/* Combat View Preference */}
           <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/50 space-y-2">

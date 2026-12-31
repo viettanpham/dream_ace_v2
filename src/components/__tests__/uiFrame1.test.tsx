@@ -199,46 +199,28 @@ describe('TASK UI-FRAME-1 — UI layout, popups, text, phone nav, and page heade
     )!;
     const directBtns = Array.from(mobileNav.querySelectorAll('button'));
     expect(directBtns.map((b) => b.getAttribute('data-testid'))).toEqual([
-      'nav-mobile-gear',
       'nav-mobile-map',
-      'nav-mobile-fleets',
+      'nav-mobile-aircraft',
+      'nav-mobile-logistics',
       'nav-mobile-command',
-      'nav-mobile-more',
     ]);
 
-    const moreBadge = mobileNav.querySelector(
-      '[data-testid="nav-mobile-more-badge"]'
+    const aircraftBadge = mobileNav.querySelector(
+      '[data-testid="nav-mobile-aircraft-badge"]'
     );
-    expect(moreBadge).not.toBeNull();
+    expect(aircraftBadge).not.toBeNull();
+    expect(aircraftBadge?.textContent).toContain('+3');
+    expect(mobileNav.querySelector('[data-testid="nav-mobile-more"]')).toBeNull();
 
-    const moreBtn = mobileNav.querySelector<HTMLButtonElement>(
-      '[data-testid="nav-mobile-more"]'
-    )!;
-    act(() => {
-      moreBtn.click();
-    });
-
-    const sheet = document.body.querySelector(
-      '[data-testid="nav-mobile-more-sheet"]'
-    );
-    expect(sheet).not.toBeNull();
-    for (const id of ['warehouse', 'garage', 'skill', 'shop', 'library']) {
-      expect(
-        sheet!.querySelector(`[data-testid="nav-mobile-${id}"]`)
-      ).not.toBeNull();
-    }
-    expect(
-      sheet!.querySelector('[data-testid="nav-mobile-garage-badge"]')
-        ?.textContent
-    ).toContain('+3');
-
-    // Battle lock still disables warehouse inside sheet
+    // Battle lock still disables warehouse tab inside LogisticsHubTabs
     act(() => {
       useGameStore.getState().startBattle('border_outpost');
+      root!.render(createElement(ShopScreen));
     });
-    const whInBattle = sheet!.querySelector<HTMLButtonElement>(
-      '[data-testid="nav-mobile-warehouse"]'
+    const whInBattle = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="hub-tab-warehouse"]'
     )!;
+    expect(whInBattle).not.toBeNull();
     expect(whInBattle.disabled).toBe(true);
   });
 

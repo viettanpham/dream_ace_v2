@@ -33,6 +33,7 @@ import { isBattleActive, useGameStore } from '../store/useGameStore';
 import type { ItemInstance, MechClassId } from '../types/game';
 import { BottomSheet } from './BottomSheet';
 import { ClassIcon, SlotIcon } from './GameIcons';
+import { LogisticsHubTabs } from './HubTabBars';
 import { CardVoucherPanel } from './warehouse/CardVoucherPanel';
 
 type WarehouseContainer = 'box' | 'warehouse';
@@ -439,19 +440,14 @@ export function WarehouseView() {
   return (
     <div
       data-testid="warehouse-view"
-      className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 py-3 md:px-4 md:py-4"
+      className="flex-1 min-h-0 flex flex-col overflow-hidden"
     >
+      <LogisticsHubTabs />
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 py-3 md:px-4 md:py-4">
       <div className="max-w-7xl mx-auto flex flex-col gap-3 min-w-0">
-        {/* Top Header & Controls */}
+        {/* Top Controls */}
         <section className="rounded-lg border border-slate-800 bg-[#0B111C]/90 p-3 flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Archive className="w-4 h-4 text-amber-400 shrink-0" />
-              <h2 className="text-sm md:text-base font-bold text-slate-100 truncate">
-                {t('warehouse.title')}
-              </h2>
-            </div>
-
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {/* Slot Filter Select */}
               <select
@@ -836,6 +832,7 @@ export function WarehouseView() {
           </div>
         )}
       </BottomSheet>
+      </div>
     </div>
   );
 }

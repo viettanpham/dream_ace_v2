@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  getHubForTab,
+  resolveHubTargetTab,
+  type HubId,
+} from '../utils/hubNav';
+import {
   BALANCE_CONFIG,
   getEffectiveSkillMaxLevel,
   getGarageUnlockCost,
@@ -932,6 +937,7 @@ interface GameStoreState {
   // Session UI / Battle state (transient)
   screen: ScreenState;
   activeTab: BaseTab;
+  hubLastTab: Partial<Record<HubId, BaseTab>>;
   shopSubTab: ShopSubTab;
   battle: BattleState | null;
   adminUnlocked: boolean;
@@ -962,6 +968,7 @@ interface GameStoreState {
     count: number;
   } | null;
   mapFocusRequest: { sectorId: string; nonce: number } | null;
+  mapLaunchRequest: { nonce: number } | null;
   libraryTarget: { group: RosterGroup | 'pilot'; id: string; nonce: number } | null;
   commandTabRequest: { tab: string; fleetId?: string; nonce: number } | null;
   pendingTaskForceDraft: {
@@ -986,6 +993,9 @@ interface GameStoreState {
   // Navigation & Campaign creation
   setScreen: (screen: ScreenState) => void;
   setActiveTab: (tab: BaseTab) => void;
+  openHub: (hubId: HubId) => void;
+  requestMapLaunch: () => void;
+  clearMapLaunchRequest: () => void;
   setLibraryWideView: (wide: boolean) => void;
   openLibraryEntry: (group: RosterGroup | 'pilot', id: string) => void;
   clearLibraryTarget: () => void;
@@ -3638,7 +3648,8 @@ export const useGameStore = create<GameStoreState>()(
       supplyShopRefresh: initialFresh.supplyShopRefresh ?? { used: 0 },
       battleSpeed: initialDeviceSpeed ?? initialFresh.battleSpeed,
       screen: 'TITLE',
-      activeTab: 'gear',
+      activeTab: 'map',
+      hubLastTab: { map: 'map' },
       shopSubTab: 'buy',
       battle: null,
       adminUnlocked: readPersistedAdminUnlock(),
@@ -3652,6 +3663,7 @@ export const useGameStore = create<GameStoreState>()(
       pendingDays: 0,
       lastMonthTicks: null,
       mapFocusRequest: null,
+      mapLaunchRequest: null,
       libraryTarget: null,
       commandTabRequest: null,
       pendingTaskForceDraft: null,
@@ -3706,13 +3718,44 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
         soundFx.playClick();
+        const hub = getHubForTab(activeTab);
         set({
           screen: 'HANGAR',
           activeTab,
+          ...(hub ? { hubLastTab: { ...state.hubLastTab, [hub]: activeTab } } : {}),
           ...(activeTab !== 'library' ? { libraryWideView: false } : {}),
           ...(activeTab !== 'map' ? { openBaseScreenId: null } : {}),
         });
       },
+
+      openHub: (hubId) => {
+        const state = get();
+        if (isBattleActive(state)) return;
+        const target = resolveHubTargetTab(hubId, state.hubLastTab, state.adminConfig);
+        if (!target) return;
+        if (target === 'warehouse' && state.autoRepeatSession?.active) {
+          get().setActiveTab('shop');
+          return;
+        }
+        get().setActiveTab(target);
+      },
+
+      requestMapLaunch: () => {
+        const state = get();
+        if (isBattleActive(state)) return;
+        soundFx.playClick();
+        set({
+          screen: 'HANGAR',
+          activeTab: 'map',
+          hubLastTab: { ...state.hubLastTab, map: 'map' },
+          libraryWideView: false,
+          mapLaunchRequest: {
+            nonce: (state.mapLaunchRequest?.nonce ?? 0) + 1,
+          },
+        });
+      },
+
+      clearMapLaunchRequest: () => set({ mapLaunchRequest: null }),
 
       setLibraryWideView: (libraryWideView) => {
         set({ libraryWideView });
@@ -3745,6 +3788,7 @@ export const useGameStore = create<GameStoreState>()(
           set({
             screen: 'HANGAR',
             activeTab: 'fleets',
+            hubLastTab: { ...state.hubLastTab, command: 'fleets' },
             libraryWideView: false,
             openBaseScreenId: null,
             commandTabRequest: null,
@@ -3754,6 +3798,7 @@ export const useGameStore = create<GameStoreState>()(
         set({
           screen: 'HANGAR',
           activeTab: 'command',
+          hubLastTab: { ...state.hubLastTab, command: 'command' },
           libraryWideView: false,
           openBaseScreenId: null,
           commandTabRequest: {
@@ -3771,6 +3816,7 @@ export const useGameStore = create<GameStoreState>()(
         set({
           screen: 'HANGAR',
           activeTab: 'fleets',
+          hubLastTab: { ...state.hubLastTab, command: 'fleets' },
           libraryWideView: false,
           openBaseScreenId: null,
           pendingTaskForceDraft: {
@@ -3872,18 +3918,29 @@ export const useGameStore = create<GameStoreState>()(
             adminConfig: state.adminConfig,
             hasSaveData: true,
             screen: 'HANGAR',
-            activeTab: 'gear',
+            activeTab: 'map',
+            hubLastTab: { map: 'map' },
             battle: null,
             battleLaunchToast: null,
           });
         } else {
-          set({ screen: 'HANGAR', activeTab: 'gear', battleLaunchToast: null });
+          set({
+            screen: 'HANGAR',
+            activeTab: 'map',
+            hubLastTab: { map: 'map' },
+            battleLaunchToast: null,
+          });
         }
       },
 
       continueCampaign: () => {
         soundFx.playConfirm();
-        set({ screen: 'HANGAR', activeTab: 'gear', battleLaunchToast: null });
+        set((state) => ({
+          screen: 'HANGAR',
+          activeTab: 'map',
+          hubLastTab: { ...state.hubLastTab, map: 'map' },
+          battleLaunchToast: null,
+        }));
       },
 
       resetCampaign: () => {
@@ -3917,7 +3974,8 @@ export const useGameStore = create<GameStoreState>()(
           hasSaveData: false,
           battle: null,
           screen: 'TITLE',
-          activeTab: 'gear',
+          activeTab: 'map',
+          hubLastTab: { map: 'map' },
           shopSubTab: 'buy',
           autoRepeatSession: null,
           autoRepeatToast: null,
@@ -11182,6 +11240,8 @@ export const useGameStore = create<GameStoreState>()(
             ...(released !== state.pilot ? { pilot: released } : {}),
             battle: null,
             screen: 'HANGAR',
+            activeTab: 'map',
+            hubLastTab: { ...state.hubLastTab, map: 'map' },
             autoRepeatSession: null,
             autoRepeatToast: null,
           };
