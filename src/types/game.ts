@@ -1994,7 +1994,8 @@ export type BattleKind =
   | 'defend'
   | 'patrol'
   | 'mission'
-  | 'event';
+  | 'event'
+  | 'raid';
 
 export interface MusterRow {
   sectorId: string;
@@ -2250,6 +2251,178 @@ export interface PilotAccount {
   cmdrLoans?: CommanderGearLoan[];
   /** CMDR-1g: Optional commander task forces ("đội tác chiến") gathering GEAR across commander fleets. */
   taskForces?: TaskForce[];
+  /** RAID-1-ENGINE: Infinity Mode currency (IF-Point) earned from raid stages & bonus wins. */
+  ifPoints?: number;
+  /** RAID-1-ENGINE: Infinity Mode "LAST HOPE" raid progression & active run state. */
+  raids?: PilotRaidsState;
+}
+
+export type RaidId = 'kemete';
+
+export type RaidModeId = 'de' | 'trung_binh' | 'kho' | 'dia_nguc';
+
+export type RaidStageNumber = 1 | 2 | 3;
+
+export interface RaidGearSpec {
+  rarity: ItemRarity;
+  enchant: number;
+}
+
+export interface RaidKemeteModeConfig {
+  minLevel: number;
+  parties: number;
+  stage1Drones: number;
+  stage1Turrets: number;
+  beltPct: number;
+  stage2Drones: number;
+  stage2Snipers: number;
+  sentinels: number;
+  bossHpShieldMult: number;
+  bossAtkMult: number;
+  bossActsPerRound: number;
+  standardGear: RaidGearSpec;
+  gearHpMult: number;
+  gearAtkMult: number;
+  drainDrones: number;
+  drainPctEach: number;
+  dropRare: number;
+  dropEpic: number;
+  dropLegendary: number;
+}
+
+export interface RaidsConfig {
+  enabled: boolean;
+  kemete: {
+    modes: Record<RaidModeId, RaidKemeteModeConfig>;
+  };
+  beltEveryRounds: number;
+  mobLevelOffset: number;
+  sentinelLevelOffset: number;
+  sentinelHpMult: number;
+  maxTry: number;
+  npcGearMinPct: number;
+  npcGearMaxPct: number;
+  npcGearFollowPct: number;
+  npcGearPerLossPct: number;
+  npcGearPer50RewardPct: number;
+  simDataPctPerLoss: number;
+  countdownRounds: number;
+  unlockWinPct: number;
+  unlockFailPct: number;
+  maxMk: number;
+  mkLevelStep: number;
+}
+
+export type RaidRewardStepKind = 'mult' | 'add';
+
+export type RaidBoxGradeId = 'thuong' | 'hiem' | 'huyen_thoai' | 'than_thoai';
+
+export interface RaidRewardRowConfig {
+  base: number;
+  step: number;
+  stepKind: RaidRewardStepKind;
+  override?: Partial<Record<RaidModeId, number | null>>;
+}
+
+export interface RaidBonusWinsConfig {
+  mult: number;
+  times: number;
+  resetMonths: number;
+}
+
+export interface RaidRewardsConfig {
+  currencyMult: RaidRewardRowConfig;
+  ifPoints: RaidRewardRowConfig;
+  boxModulePct: RaidRewardRowConfig;
+  boxCardPct: RaidRewardRowConfig;
+  boxMeritPct: RaidRewardRowConfig;
+  boxSkillPct: RaidRewardRowConfig;
+  boxGradeByMode: Record<RaidModeId, RaidBoxGradeId>;
+  tierCurrency: RaidRewardRowConfig;
+  tierIfPoints: RaidRewardRowConfig;
+  tierBoxPct: RaidRewardRowConfig;
+  mkBonusCurrencyPct: number;
+  mkBonusIfPointsPct: number;
+  mkBonusBoxPct: number;
+  stageSplitPct: [number, number, number];
+  bonusWins: RaidBonusWinsConfig;
+}
+
+export interface RaidActiveRunState {
+  mk: number;
+  mode: RaidModeId;
+  stage: RaidStageNumber;
+  tryNo: number;
+  missionId: string;
+  runSeed: number;
+  stageIfPaid?: number;
+}
+
+export interface PilotRaidProgress {
+  unlockedMk: number;
+  barPct: number;
+  simLosses: Record<string, number>;
+  run?: RaidActiveRunState;
+  bonusClears?: Record<string, number>;
+}
+
+export interface PilotRaidsState {
+  kemete?: PilotRaidProgress;
+}
+
+export interface BattleRaidTelegraph {
+  source: 'belt' | 'sentinel' | 'kemete_laser';
+  sourceUnitId?: string;
+  row: CombatRow;
+  rows?: CombatRow[];
+  round: number;
+  labelVi?: string;
+  labelEn?: string;
+}
+
+export interface BattleRaidState {
+  raidId: RaidId;
+  mk: number;
+  mode: RaidModeId;
+  stage: RaidStageNumber;
+  tryNo: number;
+  missionId: string;
+  parties: number;
+  simLosses: number;
+  simDataPct: number;
+  wave: 1 | 2;
+  wave2Spawned?: boolean;
+  telegraph?: BattleRaidTelegraph | null;
+  sentinelTelegraphs?: Record<string, BattleRaidTelegraph>;
+  kemetePhase?: 1 | 2 | 3;
+  kemeteActionCount?: number;
+  kemetePhaseSkillToggle?: number;
+  kemeteFirewallRoundsLeft?: number;
+  kemeteBrokenUntilRound?: number | null;
+  kemeteSkipNextAction?: boolean;
+  kemeteCountdown?: number | null;
+  kemeteLastLine?: string | null;
+  lossReason?: 'raid_crash' | null;
+}
+
+export interface BattleRaidSummary {
+  raidId: RaidId;
+  mk: number;
+  mode: RaidModeId;
+  stage: RaidStageNumber;
+  tryNo: number;
+  maxTry: number;
+  runEnded: boolean;
+  missionFailed: boolean;
+  lossReason?: 'raid_crash' | null;
+  ifPointsGained: number;
+  bonusWinApplied: boolean;
+  bonusWinMult: number;
+  boxesGranted: Array<{ id: string; qty: number }>;
+  skillChestsGranted: { active: number; passive: number };
+  barDeltaPct: number;
+  barAfterPct: number;
+  unlockedNewMk?: number | null;
 }
 
 export type TaskForceStatus = 'gathering' | 'active';
@@ -3762,6 +3935,35 @@ export interface CombatUnit {
   secretaryStatPct?: number;
   /** SEC-ALL: True when this GEAR is a 'with_commander' secretary fighting beside the chỉ huy. */
   secretaryWithCommander?: boolean;
+  /** RAID-1-ENGINE: Party index 1..4 for raid allies. */
+  raidParty?: number;
+  /** RAID-1-ENGINE: Rolled NPC equipment factor % (e.g. 112 for "Đồ 112%"). */
+  raidNpcGearPct?: number;
+  /** RAID-1-ENGINE: Role marker for raid enemies & bosses. */
+  raidRole?:
+    | 'kemete'
+    | 'sentinel'
+    | 'turret'
+    | 'sniper'
+    | 'drone'
+    | 'drain_drone'
+    | 'guard_drone';
+  /** RAID-1-ENGINE: Passive raid unit (never takes a turn, e.g. Drone Hút Năng Lượng). */
+  raidPassive?: boolean;
+  /** RAID-1-ENGINE: Actions per round for multi-action raid bosses (Kemete). */
+  raidActsPerRound?: number;
+  /** RAID-1-ENGINE: Own action counter (Sentinel every 4th turn, Kemete turn script). */
+  raidActionCounter?: number;
+  /** RAID-1-ENGINE: Sentinel once-per-battle 50% HP shield refill flag. */
+  raidSentinelShieldUsed?: boolean;
+  /** RAID-1-ENGINE: Kemete MK II once-per-battle 15% HP self-repair flag. */
+  raidKemeteSelfRepairUsed?: boolean;
+  /** RAID-1-ENGINE: Kemete MK IV weapon-lock debuff locking one random active skill. */
+  raidSkillLock?: { skillId: string; roundsLeft: number } | null;
+  /** RAID-1-ENGINE: Kemete Phase 1 Firewall active (-30% damage by non-Siege). */
+  raidFirewallActive?: boolean;
+  /** RAID-1-ENGINE: Kemete Shield Break active (+50% damage taken until end of next round). */
+  raidBrokenActive?: boolean;
   animState: UnitAnimState;
 }
 
@@ -3906,7 +4108,8 @@ export type CombatLogTemplateKey =
   | 'log.baseSkillsStart'
   | 'log.baseSkillCast'
   | 'log.guardianOverlordMode'
-  | 'log.guardianRewardSkipped';
+  | 'log.guardianRewardSkipped'
+  | 'log.raidEvent';
 
 export interface CombatLogEntry {
   id: string;
@@ -4004,6 +4207,7 @@ export interface BattleSummary {
   };
   baseFund?: BattleFundSummary;
   guardianKill?: BattleGuardianKillSummary;
+  raid?: BattleRaidSummary;
 }
 
 export interface BattleGuardianKillSummary {
@@ -4302,6 +4506,8 @@ export interface BattleState {
   pendingChiVien?: PendingChiVienEntry[];
   /** CV-MID-a: Banner payload set when a mid-battle chi viện wave arrives (UI in CV-MID-b). */
   chiVienBanner?: BattleChiVienBanner | null;
+  /** RAID-1-ENGINE: Active raid stage runtime state (telegraph, wave 2, Kemete phases & countdown). */
+  raid?: BattleRaidState;
   isResolving: boolean;
   summary: BattleSummary | null;
 }
@@ -4833,11 +5039,14 @@ export interface AdminConfig {
   threat?: ThreatConfig;
   baseLife?: BaseLifeConfig;
   nation?: NationConfig;
+  raids?: RaidsConfig;
+  raidRewards?: RaidRewardsConfig;
   switchesOnV1?: boolean;
   skillMaxV30?: boolean;
   intelBagMigrated?: boolean;
   eventsMonthV1?: boolean;
   merchantEventsV1?: boolean;
+  galacticFederationEventV1?: boolean;
   wpWeekMonthsV1?: boolean;
   voiceV2Applied?: boolean;
   supplyPassiveV2Applied?: boolean;
@@ -6555,7 +6764,9 @@ export type EventModifierTarget =
   | 'enemyCount'
   | 'enemyGear'
   | 'merchantUpgradePct'
-  | 'merchantExtraItems';
+  | 'merchantExtraItems'
+  | 'ifPoints'
+  | 'raidBoxRate';
 
 export type EventModifierSide = 'player' | 'enemy' | 'both';
 
@@ -6664,6 +6875,8 @@ export interface GameEvent {
   priority: number;
   winOnly?: boolean;
   startAfterMonths?: number;
+  /** RAID-1-ENGINE: World day anchor set when an event is reactivated (worldMonths / startAfterMonths count from here). */
+  anchorWorldDay?: number;
   /** EVENT3-ALL: Event layer (existing rows default 'world'; sys_national_support/starter default 'nation'). */
   layer?: EventLayer;
   /** EVENT3-ALL: Faction applicability ('both' | 'allied' | 'hostile'). */

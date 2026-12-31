@@ -612,6 +612,7 @@ describe('TASK MAP-K1 — Battle Kinds, Rule Table, Consequences, Sources & Loop
       patrol: 'Loại trận: Tuần tra',
       mission: 'Loại trận: Nhiệm vụ',
       event: 'Loại trận: Sự kiện',
+      raid: 'Loại trận: Đột kích LAST HOPE',
     };
     const expectedEn: Record<BattleKind, string> = {
       assault: 'Battle type: Assault',
@@ -619,6 +620,7 @@ describe('TASK MAP-K1 — Battle Kinds, Rule Table, Consequences, Sources & Loop
       patrol: 'Battle type: Patrol',
       mission: 'Battle type: Mission',
       event: 'Battle type: Event',
+      raid: 'Battle type: LAST HOPE Raid',
     };
 
     for (const kind of [

@@ -44,6 +44,7 @@ import { WorldFxAdminBlock } from './admin/WorldFxAdminBlock';
 import { BaseReinforceAdminBlock } from './admin/BaseReinforceAdminBlock';
 import { CivilForceAdminBlock } from './admin/CivilForceAdminBlock';
 import { SecretariesAdminBlock } from './admin/SecretariesAdminBlock';
+import { RaidAdminBlock } from './admin/RaidAdminBlock';
 import { EventCapsAdminBlock } from './admin/EventCapsAdminBlock';
 import { ThreatAdminBlock } from './admin/ThreatAdminBlock';
 import { VoucherAdminBlock } from './admin/VoucherAdminBlock';
@@ -669,6 +670,8 @@ export function AdminPanel() {
     (s) => s.adminApplyStarterToEmptySlots
   );
   const adminUpdateConfig = useGameStore((s) => s.adminUpdateConfig);
+  const adminSetRaidMk = useGameStore((s) => s.adminSetRaidMk);
+  const adminSetRaidBar = useGameStore((s) => s.adminSetRaidBar);
   const adminExportSaveJson = useGameStore((s) => s.adminExportSaveJson);
   const adminImportSaveJson = useGameStore((s) => s.adminImportSaveJson);
   const forceWinBattle = useGameStore((s) => s.forceWinBattle);
@@ -6838,6 +6841,21 @@ export function AdminPanel() {
                   <EventsAdminBlock
                     adminConfig={adminConfig}
                     adminUpdateConfig={adminUpdateConfig}
+                    onFlash={flash}
+                  />
+                </AdminSection>
+
+                <AdminSection
+                  id="events-raids-last-hope"
+                  title={t('raid.admin.sectionTitle')}
+                  description={t('raid.admin.sectionDesc')}
+                >
+                  <RaidAdminBlock
+                    adminConfig={adminConfig}
+                    adminUpdateConfig={adminUpdateConfig}
+                    pilot={pilot}
+                    adminSetRaidMk={adminSetRaidMk}
+                    adminSetRaidBar={adminSetRaidBar}
                     onFlash={flash}
                   />
                 </AdminSection>

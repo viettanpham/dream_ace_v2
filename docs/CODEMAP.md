@@ -2852,3 +2852,14 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/{vi,en}.ts — added `loading.*`, `command.inbox.cmdrHelpNoFleet`, `command.inbox.cmdrHelpPickFleetBtn`, and missing `command.inbox.kind.*` keys.
 - src/engine/__tests__/loadFix1.test.ts + src/components/__tests__/loadFix1Ui.test.tsx + src/engine/__tests__/{cardShopCard2,cratePrice1}.test.tsx — 10 LOAD-FIX-1 tests + updated shop row selectors.
 
+
+## RAID-1-ENGINE
+- src/data/raids.ts — Raid catalog (`kemete` tier 1), MK ladder, `DEFAULT_RAIDS_CONFIG`, WeakMap-cached `sanitizeRaidsConfig`.
+- src/engine/raid.ts — Pure run state (`startRaidRun`, `onStageWin`, `onStageLoss`, `abandonRaidRun`), NPC gear generation, `Dữ Liệu Mô Phỏng`, Stage 1–3 builder, Wave 2 spawn, `getRaidLobbyView`.
+- src/engine/raidKemete.ts — Kemete boss build, shield break, Phase 1–3 skills, MK II–V extras, Belt Cannon, Sentinel-4, `onRaidRoundStart`, `resolveKemeteRaidTurn`.
+- src/engine/raidReward.ts — Shared raid reward table (`base+step+override`, tier, MK bonus, bonus wins, IF-Point stage split, Stage 3 drops, `getRaidRewardPreview`), WeakMap-cached sanitizer.
+- src/components/admin/RaidAdminBlock.tsx — Collapsed `AdminSection` block (`events-raids-last-hope`) for raid/reward config, live examples, and test MK/bar buttons.
+- src/engine/events.ts + src/data/events.ts + src/components/admin/{EventsAdminBlock,Event3CatalogAdminBlock}.tsx — `anchorWorldDay`, `reactivateEvent`, `sys_galactic_federation`, `ifPoints` & `raidBoxRate` event targets.
+- src/types/game.ts + src/data/battleKinds.ts + src/engine/{combatTurnOrder,combatTargeting,statusEngine,skills,migration,configLoader,nationConfig,npcSupply,worldLevel}.ts — `'raid'` `BattleKind`, optional `pilot.ifPoints`/`pilot.raids`, Kemete combat hooks, v16 save migration (`galacticFederationEventV1`).
+- src/store/useGameStore.ts + src/components/{AdminPanel,PrestageDialog}.tsx + src/components/admin/adminSectionMeta.ts + src/i18n/{vi,en}.ts — Isolated raid battle finalize/loop, store actions (`startRaid`, `launchRaidStage`, `abandonRaid`, `adminSetRaidMk`, `adminSetRaidBar`), i18n keys.
+- src/engine/__tests__/raid1.test.ts — 13 Vitest tests for event reactivation, raid gates, retries, Belt Cannon, NPC gear, Wave 2, Kemete phases/shield break, HIGHER CLASS bar, supplies, rewards, bonus wins, and isolated finalize.

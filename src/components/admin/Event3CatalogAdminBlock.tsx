@@ -9,12 +9,16 @@ import {
   getEffectKeyMeta,
 } from '../../engine/baseEffects';
 import {
+  applyEventReactivationToPilot,
   getEventFaction,
   getEventLayer,
   getEventTrigger,
+  reactivateEvent,
   sanitizeGameEvents,
 } from '../../engine/events';
+import { sanitizeWorldTimeConfig } from '../../engine/migration';
 import { useI18n } from '../../i18n';
+import { useGameStore } from '../../store/useGameStore';
 import type {
   AdminConfig,
   EventFactionScope,
@@ -189,11 +193,38 @@ export function Event3CatalogAdminBlock({
     return map;
   }, [events]);
 
+  const [scheduleHint, setScheduleHint] = useState<string | null>(null);
+
   const handleToggleEnabled = (ev: GameEvent) => {
+    if (ev.enabled) {
+      setScheduleHint(null);
+      const next = events.map((item) =>
+        item.id === ev.id ? { ...item, enabled: false } : item
+      );
+      adminUpdateConfig({ events: next });
+      return;
+    }
+    const storeState = useGameStore.getState();
+    const worldDay = storeState.pilot.worldClock?.worldDay ?? 0;
+    const dpm = sanitizeWorldTimeConfig(adminConfig.worldTime).daysPerMonth;
+    const res = reactivateEvent(ev, worldDay, dpm, {
+      nowMs: Date.now(),
+      timeZone: adminConfig.eventTimezone,
+      eventSystem: adminConfig.eventSystem,
+    });
     const next = events.map((item) =>
-      item.id === ev.id ? { ...item, enabled: !item.enabled } : item
+      item.id === ev.id ? res.event : item
     );
     adminUpdateConfig({ events: next });
+    const nextPilot = applyEventReactivationToPilot(storeState.pilot, res);
+    if (nextPilot !== storeState.pilot) {
+      useGameStore.setState({ pilot: nextPilot, hasSaveData: true });
+    }
+    const hint = lang === 'vi' ? res.scheduleHintVi : res.scheduleHintEn;
+    setScheduleHint(hint);
+    if (hint) {
+      onFlash?.(hint);
+    }
   };
 
   const handleDuplicate = (ev: GameEvent) => {
@@ -219,22 +250,44 @@ export function Event3CatalogAdminBlock({
     const d = editing.draft;
     const cleanId = d.id.trim();
     if (!cleanId) return;
-    const normalized: GameEvent = {
+    const prevEv = !editing.isNew
+      ? events.find((item) => item.id === editing.originalId) ?? null
+      : null;
+    let normalized: GameEvent = {
       ...d,
       id: cleanId,
       nameVi: d.nameVi.trim() || cleanId,
       nameEn: d.nameEn.trim() || d.nameVi.trim() || cleanId,
       baseEffects: (d.baseEffects ?? []).filter((ef) => ef.key.trim().length > 0),
     };
+    let reactivatedHint: string | null = null;
+    if (prevEv && !prevEv.enabled && normalized.enabled) {
+      const storeState = useGameStore.getState();
+      const worldDay = storeState.pilot.worldClock?.worldDay ?? 0;
+      const dpm = sanitizeWorldTimeConfig(adminConfig.worldTime).daysPerMonth;
+      const res = reactivateEvent(normalized, worldDay, dpm, {
+        nowMs: Date.now(),
+        timeZone: adminConfig.eventTimezone,
+        eventSystem: adminConfig.eventSystem,
+      });
+      normalized = res.event;
+      const nextPilot = applyEventReactivationToPilot(storeState.pilot, res);
+      if (nextPilot !== storeState.pilot) {
+        useGameStore.setState({ pilot: nextPilot, hasSaveData: true });
+      }
+      reactivatedHint = lang === 'vi' ? res.scheduleHintVi : res.scheduleHintEn;
+      setScheduleHint(reactivatedHint);
+    }
     const next = editing.isNew
       ? [...events, normalized]
       : events.map((item) => (item.id === editing.originalId ? normalized : item));
     adminUpdateConfig({ events: next });
     setEditing(null);
     onFlash?.(
-      lang === 'en'
-        ? `Saved ${normalized.nameEn}`
-        : `Đã lưu ${normalized.nameVi}`
+      reactivatedHint ??
+        (lang === 'en'
+          ? `Saved ${normalized.nameEn}`
+          : `Đã lưu ${normalized.nameVi}`)
     );
   };
 
@@ -983,9 +1036,19 @@ export function Event3CatalogAdminBlock({
     );
   };
 
+  const scheduleHintNode = scheduleHint ? (
+    <div
+      data-testid="admin-event3-schedule-hint"
+      className="mb-2 rounded border border-sky-500/40 bg-sky-950/30 px-2.5 py-1.5 text-[11px] text-sky-200"
+    >
+      {scheduleHint}
+    </div>
+  ) : null;
+
   if (layer) {
     return (
       <div className="min-w-0">
+        {scheduleHintNode}
         {renderLayerTable(layer)}
         {renderEditModal()}
       </div>
@@ -994,6 +1057,7 @@ export function Event3CatalogAdminBlock({
 
   return (
     <div data-testid="admin-event3-catalog-all" className="space-y-2.5 min-w-0">
+      {scheduleHintNode}
       {LAYERS.map((ly) => {
         const isOpen = openLayers[ly];
         const title =

@@ -315,7 +315,7 @@ export function getEventDisplayStatus(
     return 'running';
   }
   if (dur.kind === 'worldMonths') {
-    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth);
+    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth, ev.anchorWorldDay);
     return phase.daysUntilStart !== null ? 'upcoming' : 'expired';
   }
   if (dur.kind === 'window') {
@@ -343,7 +343,7 @@ export function getMsUntilUpcomingStart(
   if (status !== 'upcoming') return null;
   const { worldDay, daysPerMonth, secondsPerDay } = resolveWorldEvalParams(ctx);
   if (ev.duration.kind === 'worldMonths') {
-    const phase = getWorldMonthsPhase(ev.duration, worldDay, daysPerMonth);
+    const phase = getWorldMonthsPhase(ev.duration, worldDay, daysPerMonth, ev.anchorWorldDay);
     if (phase.daysUntilStart === null) return null;
     return phase.daysUntilStart * secondsPerDay * 1000;
   }
@@ -390,7 +390,7 @@ export function formatEventRemainingText(
     resolveWorldEvalParams(worldCtx);
 
   if (dur.kind === 'worldMonths') {
-    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth);
+    const phase = getWorldMonthsPhase(dur, worldDay, daysPerMonth, ev.anchorWorldDay);
     if (phase.active) {
       if (phase.daysLeft === null) {
         return '';

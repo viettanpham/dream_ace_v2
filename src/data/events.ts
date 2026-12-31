@@ -82,6 +82,8 @@ export const EVENT_MODIFIER_TARGETS: readonly EventModifierTarget[] = [
   'enemyGear',
   'merchantUpgradePct',
   'merchantExtraItems',
+  'ifPoints',
+  'raidBoxRate',
 ] as const;
 
 export const EVENT_ICON_IDS: readonly string[] = [
@@ -154,6 +156,14 @@ export const DEFAULT_EVENT_CAPS: Record<EventModifierTarget, EventCapRule> = {
     maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
     minPct: DEFAULT_EVENT_CAP_MIN_PCT,
   },
+  ifPoints: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
+  raidBoxRate: {
+    maxPct: DEFAULT_EVENT_CAP_MAX_PCT,
+    minPct: DEFAULT_EVENT_CAP_MIN_PCT,
+  },
 };
 
 export const SYS_EVENT_GOLDEN_HOUR_ID = 'sys_golden_hour';
@@ -162,6 +172,7 @@ export const SYS_EVENT_WP_WEEK_ID = 'sys_wp_week';
 export const SYS_EVENT_ENEMY_REINFORCE_ID = 'sys_enemy_reinforce';
 export const SYS_EVENT_INTEL_FESTIVAL_ID = 'sys_intel_festival';
 export const SYS_EVENT_SCOUT_CONTEST_ID = 'sys_scout_contest';
+export const SYS_EVENT_GALACTIC_FEDERATION_ID = 'sys_galactic_federation';
 
 // EVENT3-ALL IDs
 export const EVENT3_MUA_THIEN_THACH_ID = 'mua_thien_thach';
@@ -233,6 +244,36 @@ export const SYS_EVENT_TEMPLATES: readonly GameEvent[] = [
     winOnly: true,
     layer: 'world',
     faction: 'both',
+    trigger: 'calendar',
+  },
+  {
+    id: SYS_EVENT_GALACTIC_FEDERATION_ID,
+    nameVi: 'Liên Minh Liên Bang Ngân Hà',
+    nameEn: 'Galactic Federation Alliance',
+    descriptionVi:
+      'Các thế lực ngoại xâm lăm le đe dọa sự sống còn của nhân loại. Dưới áp lực đó, Liên minh được thành lập và quyết tâm đánh lui mọi thế lực ngoại xâm.',
+    descriptionEn:
+      'Hostile invaders threaten humanity\'s survival. Under that pressure, the Alliance is formed, determined to drive back every invading force.',
+    iconId: 'EV07',
+    enabled: true,
+    modifiers: [
+      { target: 'exp', percent: 100, side: 'player' },
+      { target: 'credits', percent: 100, side: 'player' },
+      { target: 'wp', percent: 100, side: 'player' },
+      { target: 'ifPoints', percent: 100, side: 'player' },
+    ],
+    scope: 'global',
+    duration: {
+      kind: 'worldMonths',
+      activeMonths: 24,
+      cooldownMonths: 6,
+      offsetMonths: 0,
+      repeat: true,
+    },
+    createdBy: 'sys',
+    priority: 98,
+    layer: 'world',
+    faction: 'allied',
     trigger: 'calendar',
   },
   {

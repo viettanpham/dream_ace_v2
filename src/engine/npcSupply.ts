@@ -74,8 +74,8 @@ const FALLBACK_DEFAULT_NPC_SUPPLY: NpcSupplyConfig = {
   baseStatusMult: { operational: 1, damaged: 0.7, repairing: 0.5 },
   tierOffset: { Standard: -1, Hard: 0, Elite: 1, boss: 1, event: 1 },
   kindMult: {
-    enemy: { assault: 1.5, defend: 1, patrol: 0.75, mission: 1, event: 1.25 },
-    ally: { assault: 1, defend: 1.5, patrol: 0.75, mission: 1, event: 1.25 },
+    enemy: { assault: 1.5, defend: 1, patrol: 0.75, mission: 1, event: 1.25, raid: 1 },
+    ally: { assault: 1, defend: 1.5, patrol: 0.75, mission: 1, event: 1.25, raid: 1 },
   },
   diffMult: { Standard: 1, Hard: 1.25, Elite: 1.5 },
   bossQtyMult: 2,
@@ -146,6 +146,7 @@ function sanitizeSideKindMult(
     patrol: clampFinite(src?.patrol, 0, 10, def.patrol),
     mission: clampFinite(src?.mission, 0, 10, def.mission),
     event: clampFinite(src?.event, 0, 10, def.event),
+    raid: clampFinite(src?.raid, 0, 10, def.raid),
   };
 }
 

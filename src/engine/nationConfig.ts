@@ -47,6 +47,7 @@ const BATTLE_FUND_KINDS: readonly BattleKind[] = [
   'patrol',
   'mission',
   'event',
+  'raid',
 ];
 
 const NATION_DOMAINS: readonly NationDomain[] = [
@@ -506,6 +507,7 @@ export const DEFAULT_NATION_CONFIG: NationConfig = {
       patrol: { crMin: 10, crMax: 30, wpMin: 10, wpMax: 30 },
       mission: { crMin: 30, crMax: 70, wpMin: 30, wpMax: 70 },
       event: { crMin: 30, crMax: 80, wpMin: 30, wpMax: 80 },
+      raid: { crMin: 0, crMax: 0, wpMin: 0, wpMax: 0 },
     },
     taxCrPct: 30,
     taxWpPct: 30,
@@ -641,6 +643,7 @@ export function cloneNationConfig(
         patrol: { ...(cfg.battleFund?.shareByKind?.patrol ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.patrol) },
         mission: { ...(cfg.battleFund?.shareByKind?.mission ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.mission) },
         event: { ...(cfg.battleFund?.shareByKind?.event ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.event) },
+        raid: { ...(cfg.battleFund?.shareByKind?.raid ?? DEFAULT_NATION_CONFIG.battleFund.shareByKind.raid) },
       },
       taxCrPct: cfg.battleFund?.taxCrPct ?? DEFAULT_NATION_CONFIG.battleFund.taxCrPct,
       taxWpPct: cfg.battleFund?.taxWpPct ?? DEFAULT_NATION_CONFIG.battleFund.taxWpPct,

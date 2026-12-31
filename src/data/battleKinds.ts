@@ -74,6 +74,18 @@ export const BATTLE_KIND_RULES: Record<BattleKind, BattleKindRule> = {
     requiresSource: true,
     completesBonusMissionOnWin: false,
   },
+  raid: {
+    kind: 'raid',
+    needsVisible: false,
+    needsFrontline: false,
+    needsAllied: false,
+    needsUnderAttack: false,
+    allowEndgamePatrol: false,
+    capturesOnWin: false,
+    clearsRaid: false,
+    requiresSource: false,
+    completesBonusMissionOnWin: false,
+  },
 };
 
 export interface BattleSourceStatus {

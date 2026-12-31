@@ -138,6 +138,7 @@ describe('TASK SWITCHES-ON-1 — all feature switches default ON + one-time upgr
             patrol: false,
             mission: false,
             event: false,
+            raid: false,
           },
         },
       },

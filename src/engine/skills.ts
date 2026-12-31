@@ -901,6 +901,20 @@ export function canUnitUseSkill(
     };
   }
 
+  if (
+    unit.raidSkillLock &&
+    unit.raidSkillLock.roundsLeft > 0 &&
+    unit.raidSkillLock.skillId === skillId
+  ) {
+    return {
+      canUse: false,
+      reason: 'silenced',
+      cooldownRemaining: cd,
+      spCost: effectiveSpCost,
+      isToggleActive,
+    };
+  }
+
   if (cd > 0) {
     return {
       canUse: false,

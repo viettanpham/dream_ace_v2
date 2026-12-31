@@ -25,11 +25,59 @@ function compareUnitTurnPriority(a: CombatUnit, b: CombatUnit): number {
   return a.id.localeCompare(b.id);
 }
 
+function hasRaidTurnOrderSpecials(units: CombatUnit[]): boolean {
+  return units.some(
+    (u) => Boolean(u.raidPassive) || (u.raidActsPerRound ?? 1) > 1
+  );
+}
+
+function spreadMultiActionIds(
+  baseIds: string[],
+  multiUnits: CombatUnit[]
+): string[] {
+  let result = [...baseIds];
+  for (const mu of multiUnits) {
+    const acts = Math.max(2, Math.floor(mu.raidActsPerRound ?? 1));
+    const totalLen = result.length + acts;
+    const bossIndices = new Set<number>();
+    for (let k = 0; k < acts; k++) {
+      let pos = Math.floor((k * totalLen) / acts);
+      while (bossIndices.has(pos) && pos < totalLen - 1) pos += 1;
+      bossIndices.add(pos);
+    }
+    const next: string[] = [];
+    let baseIdx = 0;
+    for (let i = 0; i < totalLen; i++) {
+      if (bossIndices.has(i)) {
+        next.push(mu.id);
+      } else if (baseIdx < result.length) {
+        next.push(result[baseIdx++]);
+      }
+    }
+    while (baseIdx < result.length) {
+      next.push(result[baseIdx++]);
+    }
+    result = next;
+  }
+  return result;
+}
+
 export function sortTurnOrder(units: CombatUnit[]): string[] {
-  return units
-    .filter((u) => u.alive)
+  if (!hasRaidTurnOrderSpecials(units)) {
+    return units
+      .filter((u) => u.alive)
+      .sort(compareUnitTurnPriority)
+      .map((u) => u.id);
+  }
+  const activeAlive = units.filter((u) => u.alive && !u.raidPassive);
+  const singleIds = activeAlive
+    .filter((u) => (u.raidActsPerRound ?? 1) <= 1)
     .sort(compareUnitTurnPriority)
     .map((u) => u.id);
+  const multiUnits = activeAlive
+    .filter((u) => (u.raidActsPerRound ?? 1) > 1)
+    .sort(compareUnitTurnPriority);
+  return spreadMultiActionIds(singleIds, multiUnits);
 }
 
 export function createRoundHpSnapshot(
@@ -74,18 +122,61 @@ export function reconcileRemainingTurnOrder(
   const unitMap = new Map(units.map((u) => [u.id, u]));
   const actedAndCurrent = turnOrder.slice(0, activeTurnIndex + 1);
   const existingIds = new Set(turnOrder);
-  const remaining = turnOrder
-    .slice(activeTurnIndex + 1)
-    .filter((id) => Boolean(unitMap.get(id)?.alive));
 
-  // Include newly summoned alive units that are not yet in turnOrder
-  for (const u of units) {
-    if (u.alive && !existingIds.has(u.id)) {
-      remaining.push(u.id);
+  if (!hasRaidTurnOrderSpecials(units)) {
+    const remaining = turnOrder
+      .slice(activeTurnIndex + 1)
+      .filter((id) => Boolean(unitMap.get(id)?.alive));
+
+    // Include newly summoned alive units that are not yet in turnOrder
+    for (const u of units) {
+      if (u.alive && !existingIds.has(u.id)) {
+        remaining.push(u.id);
+      }
     }
+
+    const sortedRemaining = [...remaining].sort((idA, idB) => {
+      const a = unitMap.get(idA);
+      const b = unitMap.get(idB);
+      if (!a && !b) return idA.localeCompare(idB);
+      if (!a) return 1;
+      if (!b) return -1;
+      return compareUnitTurnPriority(a, b);
+    });
+
+    return [...actedAndCurrent, ...sortedRemaining];
   }
 
-  const sortedRemaining = [...remaining].sort((idA, idB) => {
+  // Raid multi-action / passive-aware reconciliation:
+  // Preserve remaining slot positions of multi-action units while re-sorting single-action units
+  // and inserting newly spawned non-passive alive units.
+  const rawRemaining = turnOrder.slice(activeTurnIndex + 1).filter((id) => {
+    const u = unitMap.get(id);
+    return Boolean(u && u.alive && !u.raidPassive);
+  });
+  const multiCounts = new Map<string, number>();
+  const singleRemaining: string[] = [];
+  for (const id of rawRemaining) {
+    const u = unitMap.get(id);
+    if (u && (u.raidActsPerRound ?? 1) > 1) {
+      multiCounts.set(id, (multiCounts.get(id) ?? 0) + 1);
+    } else {
+      singleRemaining.push(id);
+    }
+  }
+  for (const u of units) {
+    if (u.alive && !u.raidPassive && !existingIds.has(u.id)) {
+      if ((u.raidActsPerRound ?? 1) > 1) {
+        multiCounts.set(
+          u.id,
+          Math.max(1, Math.floor(u.raidActsPerRound ?? 1))
+        );
+      } else {
+        singleRemaining.push(u.id);
+      }
+    }
+  }
+  singleRemaining.sort((idA, idB) => {
     const a = unitMap.get(idA);
     const b = unitMap.get(idB);
     if (!a && !b) return idA.localeCompare(idB);
@@ -93,8 +184,25 @@ export function reconcileRemainingTurnOrder(
     if (!b) return -1;
     return compareUnitTurnPriority(a, b);
   });
-
-  return [...actedAndCurrent, ...sortedRemaining];
+  let merged = singleRemaining;
+  for (const [id, count] of multiCounts.entries()) {
+    const totalLen = merged.length + count;
+    const positions = new Set<number>();
+    for (let k = 0; k < count; k++) {
+      let pos = Math.floor(((k + 1) * totalLen) / (count + 1));
+      while (positions.has(pos) && pos < totalLen - 1) pos += 1;
+      positions.add(pos);
+    }
+    const next: string[] = [];
+    let si = 0;
+    for (let i = 0; i < totalLen; i++) {
+      if (positions.has(i)) next.push(id);
+      else if (si < merged.length) next.push(merged[si++]);
+    }
+    while (si < merged.length) next.push(merged[si++]);
+    merged = next;
+  }
+  return [...actedAndCurrent, ...merged];
 }
 
 function toTurnQueueEntry(
@@ -138,7 +246,7 @@ export function buildTurnQueue(battle: BattleState): TurnQueueView {
     const id = battle.turnOrder[i];
     seenIds.add(id);
     const u = unitMap.get(id);
-    if (!u || !u.alive) continue;
+    if (!u || !u.alive || u.raidPassive) continue;
     // Units with index < activeTurnIndex have already acted -> NOT in current
     if (i < battle.activeTurnIndex) continue;
     if (i === battle.activeTurnIndex) {
@@ -150,13 +258,15 @@ export function buildTurnQueue(battle: BattleState): TurnQueueView {
 
   // Insert newly summoned/revived alive units not yet present in turnOrder
   for (const u of battle.units) {
-    if (u.alive && !seenIds.has(u.id)) {
+    if (u.alive && !u.raidPassive && !seenIds.has(u.id)) {
       upcomingUnits.push(u);
     }
   }
 
   // Remaining un-acted units sorted strictly by live effective Speed DESC
-  const sortedUpcomingUnits = [...upcomingUnits].sort(compareUnitTurnPriority);
+  const sortedUpcomingUnits = hasRaidTurnOrderSpecials(battle.units)
+    ? upcomingUnits
+    : [...upcomingUnits].sort(compareUnitTurnPriority);
 
   // If the unit at activeTurnIndex died mid-turn, promote the next fastest un-acted living unit
   if (!actingUnit && sortedUpcomingUnits.length > 0) {
@@ -171,10 +281,11 @@ export function buildTurnQueue(battle: BattleState): TurnQueueView {
     current.push(toTurnQueueEntry(u, 'upcoming'));
   }
 
-  // Next round: ALL living units sorted strictly by live effective Speed DESC
-  const next: TurnQueueEntry[] = battle.units
-    .filter((u) => u.alive)
-    .sort(compareUnitTurnPriority)
+  // Next round: ALL living non-passive units
+  const nextIds = sortTurnOrder(battle.units);
+  const next: TurnQueueEntry[] = nextIds
+    .map((id) => unitMap.get(id))
+    .filter((u): u is CombatUnit => Boolean(u && u.alive && !u.raidPassive))
     .map((u) => toTurnQueueEntry(u, 'next_round'));
 
   return {

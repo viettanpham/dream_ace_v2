@@ -7,11 +7,13 @@ import {
   EVENT_MODIFIER_TARGETS,
 } from '../../data/events';
 import {
+  applyEventReactivationToPilot,
   formatEventModifierPhrase,
   formatEventPercent,
   getEventModifierTargetLabel,
   getEventStartGate,
   getWorldMonthsPhase,
+  reactivateEvent,
   sanitizeGameEvent,
   sanitizeGameEvents,
 } from '../../engine/events';
@@ -337,11 +339,38 @@ export function EventsAdminBlock({
     return sanitizeGameEvent(draftToRawGameEvent(draft));
   }, [draft]);
 
+  const [scheduleHint, setScheduleHint] = useState<string | null>(null);
+
   const handleToggleEnabled = (ev: GameEvent) => {
+    if (ev.enabled) {
+      setScheduleHint(null);
+      const updated = events.map((item) =>
+        item.id === ev.id ? { ...item, enabled: false } : item
+      );
+      adminUpdateConfig({ events: updated });
+      return;
+    }
+    const res = reactivateEvent(ev, worldDay, daysPerMonth, {
+      nowMs: Date.now(),
+      timeZone: timezone,
+      eventSystem: adminConfig.eventSystem,
+    });
     const updated = events.map((item) =>
-      item.id === ev.id ? { ...item, enabled: !item.enabled } : item
+      item.id === ev.id ? res.event : item
     );
     adminUpdateConfig({ events: updated });
+    const nextPilot = applyEventReactivationToPilot(
+      useGameStore.getState().pilot,
+      res
+    );
+    if (nextPilot !== useGameStore.getState().pilot) {
+      useGameStore.setState({ pilot: nextPilot, hasSaveData: true });
+    }
+    const hint = lang === 'vi' ? res.scheduleHintVi : res.scheduleHintEn;
+    setScheduleHint(hint);
+    if (hint) {
+      onFlash?.(hint);
+    }
   };
 
   const handleDuplicate = (ev: GameEvent) => {
@@ -413,16 +442,44 @@ export function EventsAdminBlock({
       return;
     }
 
+    const prevEv = !draft.isNew
+      ? events.find((item) => item.id === draft.originalId) ?? null
+      : null;
+    let finalEvent: GameEvent =
+      prevEv?.anchorWorldDay !== undefined &&
+      sanitized.anchorWorldDay === undefined
+        ? { ...sanitized, anchorWorldDay: prevEv.anchorWorldDay }
+        : sanitized;
+    let reactivatedHint: string | null = null;
+    if (prevEv && !prevEv.enabled && finalEvent.enabled) {
+      const res = reactivateEvent(finalEvent, worldDay, daysPerMonth, {
+        nowMs: Date.now(),
+        timeZone: timezone,
+        eventSystem: adminConfig.eventSystem,
+      });
+      finalEvent = res.event;
+      const nextPilot = applyEventReactivationToPilot(
+        useGameStore.getState().pilot,
+        res
+      );
+      if (nextPilot !== useGameStore.getState().pilot) {
+        useGameStore.setState({ pilot: nextPilot, hasSaveData: true });
+      }
+      reactivatedHint = lang === 'vi' ? res.scheduleHintVi : res.scheduleHintEn;
+      setScheduleHint(reactivatedHint);
+    }
+
     const nextList = draft.isNew
-      ? [...events, sanitized]
+      ? [...events, finalEvent]
       : events.map((item) =>
-          item.id === draft.originalId ? sanitized : item
+          item.id === draft.originalId ? finalEvent : item
         );
     adminUpdateConfig({ events: nextList });
     onFlash?.(
-      t('admin.events.savedFlash', {
-        name: getEventLocalizedName(sanitized, lang),
-      })
+      reactivatedHint ??
+        t('admin.events.savedFlash', {
+          name: getEventLocalizedName(finalEvent, lang),
+        })
     );
     setDraft(null);
   };
@@ -432,6 +489,14 @@ export function EventsAdminBlock({
 
   return (
     <div className="space-y-3 min-w-0" data-testid="admin-events-block">
+      {scheduleHint && (
+        <div
+          data-testid="admin-event-schedule-hint"
+          className="rounded border border-sky-500/40 bg-sky-950/30 px-2.5 py-1.5 text-[11px] text-sky-200"
+        >
+          {scheduleHint}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -1085,6 +1150,9 @@ export function EventsAdminBlock({
                 const activeM = parseMonthsInput(draft.wmActiveMonths);
                 const cooldownM = parseMonthsInput(draft.wmCooldownMonths);
                 const offsetM = parseMonthsInput(draft.wmOffsetMonths);
+                const prevAnchor = !draft.isNew
+                  ? events.find((e) => e.id === draft.originalId)?.anchorWorldDay
+                  : undefined;
                 const phase = getWorldMonthsPhase(
                   {
                     kind: 'worldMonths',
@@ -1094,7 +1162,8 @@ export function EventsAdminBlock({
                     repeat: draft.wmRepeat,
                   },
                   worldDay,
-                  daysPerMonth
+                  daysPerMonth,
+                  prevAnchor
                 );
                 const cycleMonths =
                   draft.wmRepeat && cooldownM > 0 ? activeM + cooldownM : activeM;

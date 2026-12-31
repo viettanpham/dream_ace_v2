@@ -628,6 +628,8 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
       : undefined;
   const peoplePerCr = optNonNegNum(rec.peoplePerCr);
 
+  const anchorWorldDay = optNonNegNum(rec.anchorWorldDay);
+
   return {
     id,
     nameVi,
@@ -646,6 +648,7 @@ export function sanitizeGameEvent(raw: unknown): GameEvent | null {
     priority,
     winOnly: rec.winOnly === true,
     startAfterMonths,
+    ...(anchorWorldDay !== undefined ? { anchorWorldDay } : {}),
     layer,
     faction,
     ...(trigger !== undefined ? { trigger } : {}),
@@ -1041,7 +1044,8 @@ export interface WorldMonthsPhaseResult {
 export function getWorldMonthsPhase(
   dur: Extract<EventDuration, { kind: 'worldMonths' }>,
   worldDay: number,
-  daysPerMonth: number
+  daysPerMonth: number,
+  anchorWorldDay?: number
 ): WorldMonthsPhaseResult {
   const safeDpm =
     typeof daysPerMonth === 'number' &&
@@ -1051,6 +1055,12 @@ export function getWorldMonthsPhase(
       : 30;
   const safeDay =
     typeof worldDay === 'number' && Number.isFinite(worldDay) ? worldDay : 0;
+  const safeAnchor =
+    typeof anchorWorldDay === 'number' &&
+    Number.isFinite(anchorWorldDay) &&
+    anchorWorldDay >= 0
+      ? anchorWorldDay
+      : 0;
   const activeMonths =
     typeof dur.activeMonths === 'number' && Number.isFinite(dur.activeMonths)
       ? Math.max(0, Math.min(999_999_999, dur.activeMonths))
@@ -1077,7 +1087,7 @@ export function getWorldMonthsPhase(
 
   const activeDays = activeMonths * safeDpm;
   const cooldownDays = cooldownMonths * safeDpm;
-  const t = safeDay - offsetMonths * safeDpm;
+  const t = safeDay - safeAnchor - offsetMonths * safeDpm;
 
   if (t < 0) {
     return {
@@ -1140,7 +1150,7 @@ export interface EventStartGateResult {
 }
 
 export function getEventStartGate(
-  ev: Pick<GameEvent, 'duration' | 'startAfterMonths'>,
+  ev: Pick<GameEvent, 'duration' | 'startAfterMonths' | 'anchorWorldDay'>,
   worldDay: number,
   daysPerMonth: number
 ): EventStartGateResult {
@@ -1163,11 +1173,245 @@ export function getEventStartGate(
       : 30;
   const safeDay =
     typeof worldDay === 'number' && Number.isFinite(worldDay) ? worldDay : 0;
-  const startDay = startAfterMonths * safeDpm;
+  const safeAnchor =
+    typeof ev.anchorWorldDay === 'number' &&
+    Number.isFinite(ev.anchorWorldDay) &&
+    ev.anchorWorldDay >= 0
+      ? ev.anchorWorldDay
+      : 0;
+  const startDay = safeAnchor + startAfterMonths * safeDpm;
   if (safeDay < startDay) {
     return { waiting: true, daysUntilStart: startDay - safeDay };
   }
   return { waiting: false, daysUntilStart: 0 };
+}
+
+export interface ReactivateEventResult {
+  event: GameEvent;
+  resetCombatState: boolean;
+  newInstance: EventInstance | null;
+  scheduleHintVi: string | null;
+  scheduleHintEn: string | null;
+}
+
+const WEEKDAY_NAMES_VI = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const WEEKDAY_NAMES_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * Shared helper for re-enabling an event (Admin toggles + save form false -> true).
+ * - worldMonths: anchors at current worldDay so offset 0 starts at once, offset n after n months.
+ * - startAfterMonths on other kinds: anchors at current worldDay.
+ * - combats: marks resetCombatState = true (resets remainingCombats & skipped in pilot.eventState).
+ * - trigger random / auto (world or nation layer): returns a fresh active EventInstance starting now.
+ * - calendar / weekly / window: keeps fixed dates and returns a one-line next-run hint.
+ */
+export function reactivateEvent(
+  ev: GameEvent,
+  worldDay: number,
+  daysPerMonth: number,
+  opts?: {
+    nowMs?: number;
+    timeZone?: string;
+    eventSystem?: EventSystemConfig;
+  }
+): ReactivateEventResult {
+  const safeDay =
+    typeof worldDay === 'number' && Number.isFinite(worldDay)
+      ? Math.max(0, Math.floor(worldDay))
+      : 0;
+  const safeDpm =
+    typeof daysPerMonth === 'number' &&
+    Number.isFinite(daysPerMonth) &&
+    daysPerMonth > 0
+      ? daysPerMonth
+      : 30;
+  const nowMs = opts?.nowMs ?? Date.now();
+  const tz = opts?.timeZone ?? DEFAULT_EVENT_TIMEZONE;
+  const nextEvent: GameEvent = {
+    ...ev,
+    modifiers: ev.modifiers.map((m) => ({ ...m })),
+    ...(ev.baseEffects
+      ? { baseEffects: ev.baseEffects.map((b) => ({ ...b })) }
+      : {}),
+    ...(ev.calendar ? { calendar: { ...ev.calendar } } : {}),
+    duration:
+      ev.duration.kind === 'weekly'
+        ? { ...ev.duration, days: [...ev.duration.days] }
+        : { ...ev.duration },
+    enabled: true,
+  };
+
+  let resetCombatState = false;
+  let newInstance: EventInstance | null = null;
+  let scheduleHintVi: string | null = null;
+  let scheduleHintEn: string | null = null;
+
+  const hasStartDelay =
+    typeof nextEvent.startAfterMonths === 'number' &&
+    Number.isFinite(nextEvent.startAfterMonths) &&
+    nextEvent.startAfterMonths > 0;
+
+  if (nextEvent.calendar) {
+    const activeNow = isCalendarEventActiveOnDay(
+      nextEvent,
+      safeDay,
+      safeDpm,
+      opts?.eventSystem
+    );
+    const targetMonth =
+      nextEvent.id === 'quoc_khanh' && opts?.eventSystem?.quocKhanhMonth
+        ? opts.eventSystem.quocKhanhMonth
+        : nextEvent.calendar.month;
+    const fromDay = nextEvent.calendar.fromDay ?? 1;
+    if (activeNow) {
+      scheduleHintVi = `Lịch cố định (Tháng ${targetMonth} ngày ${fromDay}) — đang chạy hôm nay.`;
+      scheduleHintEn = `Fixed calendar (Month ${targetMonth} day ${fromDay}) — active today.`;
+    } else {
+      const yearDays = safeDpm * 12;
+      const dayInYear = safeDay % yearDays;
+      const targetDayInYear = (targetMonth - 1) * safeDpm + (fromDay - 1);
+      const waitDays =
+        targetDayInYear > dayInYear
+          ? targetDayInYear - dayInYear
+          : yearDays - dayInYear + targetDayInYear;
+      scheduleHintVi = `Lịch cố định giữ nguyên — chạy tiếp vào Tháng ${targetMonth} ngày ${fromDay} (còn ${Math.ceil(waitDays)} ngày).`;
+      scheduleHintEn = `Calendar dates kept — next run on Month ${targetMonth} day ${fromDay} (in ${Math.ceil(waitDays)} days).`;
+    }
+    return {
+      event: nextEvent,
+      resetCombatState,
+      newInstance,
+      scheduleHintVi,
+      scheduleHintEn,
+    };
+  }
+
+  const trigger = getEventTrigger(nextEvent);
+  const layer = getEventLayer(nextEvent);
+  if (
+    (trigger === 'random' || trigger === 'auto') &&
+    nextEvent.id !== 'sys_enemy_reinforce' &&
+    nextEvent.id !== SYS_STARTER_SUPPORT_EVENT_ID
+  ) {
+    if (layer === 'world' || layer === 'nation') {
+      const durDays =
+        typeof nextEvent.durationDays === 'number' &&
+        Number.isFinite(nextEvent.durationDays) &&
+        nextEvent.durationDays > 0
+          ? Math.max(1, Math.floor(nextEvent.durationDays))
+          : Math.max(
+              1,
+              Math.round((nextEvent.durationMonths ?? 1) * safeDpm)
+            );
+      newInstance = {
+        id: `inst_${nextEvent.id}_d${safeDay}_react`,
+        rowId: nextEvent.id,
+        layer,
+        faction: getEventFaction(nextEvent),
+        startDay: safeDay,
+        endDay: safeDay + durDays,
+      };
+    }
+    if (hasStartDelay) {
+      nextEvent.anchorWorldDay = safeDay;
+    }
+    return {
+      event: nextEvent,
+      resetCombatState,
+      newInstance,
+      scheduleHintVi,
+      scheduleHintEn,
+    };
+  }
+
+  const dur = nextEvent.duration;
+  if (dur.kind === 'worldMonths') {
+    nextEvent.anchorWorldDay = safeDay;
+  } else if (dur.kind === 'combats') {
+    resetCombatState = true;
+    if (hasStartDelay) {
+      nextEvent.anchorWorldDay = safeDay;
+    }
+  } else if (dur.kind === 'window') {
+    if (hasStartDelay) {
+      nextEvent.anchorWorldDay = safeDay;
+    }
+    if (dur.endAt > dur.startAt && nowMs >= dur.startAt && nowMs < dur.endAt) {
+      const endStr = new Date(dur.endAt).toLocaleString('vi-VN');
+      scheduleHintVi = `Giữ nguyên khung giờ cố định — đang chạy đến ${endStr}.`;
+      scheduleHintEn = `Fixed window kept — active until ${new Date(dur.endAt).toISOString().slice(0, 16).replace('T', ' ')}.`;
+    } else if (dur.endAt > dur.startAt && nowMs < dur.startAt) {
+      const startStr = new Date(dur.startAt).toLocaleString('vi-VN');
+      scheduleHintVi = `Giữ nguyên khung giờ cố định — sẽ chạy từ ${startStr}.`;
+      scheduleHintEn = `Fixed window kept — next runs from ${new Date(dur.startAt).toISOString().slice(0, 16).replace('T', ' ')}.`;
+    } else {
+      scheduleHintVi =
+        'Khung giờ cố định đã qua — hãy chỉnh lại ngày bắt đầu/kết thúc nếu muốn chạy lại.';
+      scheduleHintEn =
+        'Fixed window has already ended — update start/end dates to run again.';
+    }
+  } else if (dur.kind === 'weekly') {
+    if (hasStartDelay) {
+      nextEvent.anchorWorldDay = safeDay;
+    }
+    const daysVi = dur.days.map((d) => WEEKDAY_NAMES_VI[d] ?? String(d)).join(', ');
+    const daysEn = dur.days.map((d) => WEEKDAY_NAMES_EN[d] ?? String(d)).join(', ');
+    if (isWithinWeeklyWindow(dur, nowMs, tz)) {
+      scheduleHintVi = `Lịch tuần giữ nguyên (${daysVi} lúc ${dur.start}) — đang chạy.`;
+      scheduleHintEn = `Weekly schedule kept (${daysEn} at ${dur.start}) — active now.`;
+    } else {
+      scheduleHintVi = `Lịch tuần giữ nguyên — chạy tiếp vào ${daysVi || '—'} lúc ${dur.start}.`;
+      scheduleHintEn = `Weekly schedule kept — next runs on ${daysEn || '—'} at ${dur.start}.`;
+    }
+  } else if (hasStartDelay) {
+    nextEvent.anchorWorldDay = safeDay;
+  }
+
+  return {
+    event: nextEvent,
+    resetCombatState,
+    newInstance,
+    scheduleHintVi,
+    scheduleHintEn,
+  };
+}
+
+export function applyEventReactivationToPilot<
+  T extends Pick<PilotAccount, 'eventState' | 'eventInstances'>,
+>(pilot: T, result: ReactivateEventResult): T {
+  let nextEventState = pilot.eventState;
+  const evId = result.event.id;
+  if (
+    result.resetCombatState ||
+    nextEventState?.[evId]?.skipped
+  ) {
+    const copy = { ...(nextEventState ?? {}) };
+    if (result.resetCombatState) {
+      delete copy[evId];
+    } else if (copy[evId]) {
+      copy[evId] = { ...copy[evId], skipped: false };
+    }
+    nextEventState = copy;
+  }
+  let nextInstances = pilot.eventInstances;
+  if (result.newInstance) {
+    const inst = result.newInstance;
+    const filtered = (nextInstances ?? []).filter(
+      (x) => !(x.rowId === inst.rowId && x.layer === inst.layer)
+    );
+    nextInstances = [...filtered, inst];
+  }
+  if (
+    nextEventState === pilot.eventState &&
+    nextInstances === pilot.eventInstances
+  ) {
+    return pilot;
+  }
+  return {
+    ...pilot,
+    eventState: nextEventState,
+    ...(nextInstances !== undefined ? { eventInstances: nextInstances } : {}),
+  };
 }
 
 /**
@@ -1285,7 +1529,7 @@ export function isEventActive(
       return remaining > 0;
     }
     case 'worldMonths': {
-      return getWorldMonthsPhase(dur, worldDay, dpm).active;
+      return getWorldMonthsPhase(dur, worldDay, dpm, event.anchorWorldDay).active;
     }
     default:
       return false;
@@ -1753,6 +1997,8 @@ const TARGET_SHORT_LABELS: Record<
     enemyGear: 'Cấp GEAR địch',
     merchantUpgradePct: 'Nâng cấp tình báo',
     merchantExtraItems: 'Thêm hàng tình báo',
+    ifPoints: 'IF-Point',
+    raidBoxRate: 'Tỉ lệ hòm Raid',
   },
   en: {
     exp: 'EXP',
@@ -1770,6 +2016,8 @@ const TARGET_SHORT_LABELS: Record<
     enemyGear: 'Enemy GEAR level',
     merchantUpgradePct: 'Merchant intel upgrade',
     merchantExtraItems: 'Merchant extra items',
+    ifPoints: 'IF-Point',
+    raidBoxRate: 'Raid box rate',
   },
 };
 

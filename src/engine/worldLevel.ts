@@ -593,5 +593,8 @@ export function isBattleKindInEnemyFloor(
   if (isPirateBattle) {
     return kinds.includes('pirate') || kinds.includes('event');
   }
+  if (resolvedKind === 'raid') {
+    return false;
+  }
   return kinds.includes(resolvedKind);
 }

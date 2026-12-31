@@ -144,7 +144,10 @@ export const CONFIG_SECTIONS: Record<ConfigSectionId, readonly AdminConfigKey[]>
     'eventTimezone',
     'eventsMonthV1',
     'merchantEventsV1',
+    'galacticFederationEventV1',
     'wpWeekMonthsV1',
+    'raids',
+    'raidRewards',
   ],
   ui: [
     'iconCatalogMods',

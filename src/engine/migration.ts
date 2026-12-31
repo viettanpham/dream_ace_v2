@@ -48,6 +48,7 @@ import {
   cloneGameEvent,
   DEFAULT_EVENT_TIMEZONE,
   SYS_EVENT_ENEMY_REINFORCE_ID,
+  SYS_EVENT_GALACTIC_FEDERATION_ID,
   SYS_EVENT_GOLDEN_HOUR_ID,
   SYS_EVENT_INTEL_FESTIVAL_ID,
   SYS_EVENT_NATIONAL_SUPPORT_ID,
@@ -448,6 +449,17 @@ import {
   sanitizePilotSecretaries,
   sanitizeSecretariesConfig,
 } from './secretaries';
+import {
+  cloneRaidsConfig,
+  DEFAULT_RAIDS_CONFIG,
+  sanitizeRaidsConfig,
+} from '../data/raids';
+import {
+  cloneRaidRewardsConfig,
+  DEFAULT_RAID_REWARDS_CONFIG,
+  sanitizeRaidRewardsConfig,
+} from './raidReward';
+import { sanitizePilotRaids } from './raid';
 import {
   initEnemyFactionState,
   sanitizePilotEnemyFaction,
@@ -1065,6 +1077,7 @@ export const DEFAULT_THREAT_CONFIG: ThreatConfig = {
       patrol: true,
       mission: true,
       event: true,
+      raid: false,
     },
   },
   templateAdded: false,
@@ -1125,6 +1138,7 @@ const THREAT_BATTLE_KINDS: readonly BattleKind[] = [
   'patrol',
   'mission',
   'event',
+  'raid',
 ];
 
 export function sanitizeThreatConfig(raw?: unknown): ThreatConfig {
@@ -1325,6 +1339,8 @@ export function createDefaultAdminConfig(): AdminConfig {
     travel: cloneTravelConfig(DEFAULT_TRAVEL_CONFIG),
     admirals: cloneAdmiralsConfig(DEFAULT_ADMIRALS_CONFIG),
     secretaries: cloneSecretariesConfig(DEFAULT_SECRETARIES_CONFIG),
+    raids: cloneRaidsConfig(DEFAULT_RAIDS_CONFIG),
+    raidRewards: cloneRaidRewardsConfig(DEFAULT_RAID_REWARDS_CONFIG),
     buffCards: cloneBuffCardsConfig(DEFAULT_BUFF_CARDS_CONFIG),
     npcBuffCards: cloneNpcBuffCardsConfig(DEFAULT_NPC_BUFF_CARDS_CONFIG),
     voice: cloneVoiceConfig(),
@@ -1356,6 +1372,7 @@ export function createDefaultAdminConfig(): AdminConfig {
     intelBagMigrated: true,
     eventsMonthV1: true,
     merchantEventsV1: true,
+    galacticFederationEventV1: true,
     wpWeekMonthsV1: true,
     voiceV2Applied: true,
     supplyPassiveV2Applied: true,
@@ -1366,6 +1383,7 @@ export function createDefaultAdminConfig(): AdminConfig {
 
 const SYS_EVENT_ID_SET = new Set<string>([
   SYS_EVENT_GOLDEN_HOUR_ID,
+  SYS_EVENT_GALACTIC_FEDERATION_ID,
   SYS_EVENT_NATIONAL_SUPPORT_ID,
   SYS_EVENT_WP_WEEK_ID,
   SYS_EVENT_ENEMY_REINFORCE_ID,
@@ -1767,6 +1785,10 @@ export function sanitizeMerchantEventsV1(raw: unknown): boolean {
   return raw === true;
 }
 
+export function sanitizeGalacticFederationEventV1(raw: unknown): boolean {
+  return raw === true;
+}
+
 export function applyEvents3V1Migration(
   adminConfig: AdminConfig
 ): AdminConfig {
@@ -1815,6 +1837,41 @@ export function applyMerchantEventsV1Migration(
     ...adminConfig,
     events: nextEvents,
     merchantEventsV1: true,
+  };
+}
+
+export function applyGalacticFederationEventV1Migration(
+  adminConfig: AdminConfig,
+  worldDay: number = 0
+): AdminConfig {
+  if (adminConfig.galacticFederationEventV1 === true) {
+    return adminConfig;
+  }
+  const baseEvents = sanitizeGameEvents(adminConfig.events);
+  const hasEvent = baseEvents.some(
+    (ev) => ev.id === SYS_EVENT_GALACTIC_FEDERATION_ID
+  );
+  const nextEvents = [...baseEvents];
+  if (!hasEvent) {
+    const tpl = SYS_EVENT_TEMPLATES.find(
+      (ev) => ev.id === SYS_EVENT_GALACTIC_FEDERATION_ID
+    );
+    if (tpl) {
+      const safeDay =
+        typeof worldDay === 'number' && Number.isFinite(worldDay)
+          ? Math.max(0, Math.floor(worldDay))
+          : 0;
+      nextEvents.push({
+        ...cloneGameEvent(tpl),
+        enabled: true,
+        anchorWorldDay: safeDay,
+      });
+    }
+  }
+  return {
+    ...adminConfig,
+    events: nextEvents,
+    galacticFederationEventV1: true,
   };
 }
 
@@ -1957,6 +2014,10 @@ export function cloneAdminConfig(
     threat: cfg.threat ? cloneThreatConfig(cfg.threat) : undefined,
     baseLife: cfg.baseLife ? cloneBaseLifeConfig(cfg.baseLife) : undefined,
     nation: cfg.nation ? cloneNationConfig(cfg.nation) : undefined,
+    raids: cfg.raids ? cloneRaidsConfig(cfg.raids) : undefined,
+    raidRewards: cfg.raidRewards
+      ? cloneRaidRewardsConfig(cfg.raidRewards)
+      : undefined,
     ui: sanitizeAdminUiConfig(cfg.ui),
     bannerDefaultsV1: sanitizeBannerDefaultsV1(cfg.bannerDefaultsV1),
     switchesOnV1: sanitizeSwitchesOnV1(cfg.switchesOnV1),
@@ -1964,6 +2025,9 @@ export function cloneAdminConfig(
     intelBagMigrated: sanitizeIntelBagMigrated(cfg.intelBagMigrated),
     eventsMonthV1: sanitizeEventsMonthV1(cfg.eventsMonthV1),
     merchantEventsV1: sanitizeMerchantEventsV1(cfg.merchantEventsV1),
+    galacticFederationEventV1: sanitizeGalacticFederationEventV1(
+      cfg.galacticFederationEventV1
+    ),
     wpWeekMonthsV1: sanitizeWpWeekMonthsV1(cfg.wpWeekMonthsV1),
   };
 }
@@ -2386,52 +2450,58 @@ export function migrateV15ToV16(
       ? rawPilot.eventState
       : state.pilot.eventState
   );
-  const nextAdminWithEvents = applyEvents3V1Migration(
-    applyMerchantEventsV1Migration(
-      applyBannerDefaultsV1Migration(
-        applyEventsMonthV1Migration(
-          applyIntelDefaultsV2Migration(
-            applyIntelBagMigration(
-              applyDefaultSkillMaxV30(
-                applyDefaultSwitchesOn({
-                  ...state.adminConfig,
-                  events: nextEvents,
-                  eventCaps: nextEventCaps,
-                  eventTimezone: nextEventTimezone,
-                  eventScales: sanitizeEventScales(
-                    rawAdmin.eventScales !== undefined
-                      ? rawAdmin.eventScales
-                      : state.adminConfig.eventScales
-                  ),
-                  eventSystem: sanitizeEventSystemConfig(
-                    rawAdmin.eventSystem !== undefined
-                      ? rawAdmin.eventSystem
-                      : state.adminConfig.eventSystem
-                  ),
-                  events3V1:
-                    rawAdmin.events3V1 === true || state.adminConfig.events3V1 === true,
-                  ui: sanitizeAdminUiConfig(rawAdmin.ui),
-                  bannerDefaultsV1: sanitizeBannerDefaultsV1(
-                    rawAdmin.bannerDefaultsV1
-                  ),
-                  switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
-                  skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
-                  intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
-                  eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
-                  merchantEventsV1: sanitizeMerchantEventsV1(
-                    rawAdmin.merchantEventsV1
-                  ),
-                  wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
-                    rawAdmin.wpWeekMonthsV1
-                  ),
-                })
-              ),
-              rawAdmin.prestage
+  const nextAdminWithEvents = applyGalacticFederationEventV1Migration(
+    applyEvents3V1Migration(
+      applyMerchantEventsV1Migration(
+        applyBannerDefaultsV1Migration(
+          applyEventsMonthV1Migration(
+            applyIntelDefaultsV2Migration(
+              applyIntelBagMigration(
+                applyDefaultSkillMaxV30(
+                  applyDefaultSwitchesOn({
+                    ...state.adminConfig,
+                    events: nextEvents,
+                    eventCaps: nextEventCaps,
+                    eventTimezone: nextEventTimezone,
+                    eventScales: sanitizeEventScales(
+                      rawAdmin.eventScales !== undefined
+                        ? rawAdmin.eventScales
+                        : state.adminConfig.eventScales
+                    ),
+                    eventSystem: sanitizeEventSystemConfig(
+                      rawAdmin.eventSystem !== undefined
+                        ? rawAdmin.eventSystem
+                        : state.adminConfig.eventSystem
+                    ),
+                    events3V1:
+                      rawAdmin.events3V1 === true || state.adminConfig.events3V1 === true,
+                    ui: sanitizeAdminUiConfig(rawAdmin.ui),
+                    bannerDefaultsV1: sanitizeBannerDefaultsV1(
+                      rawAdmin.bannerDefaultsV1
+                    ),
+                    switchesOnV1: sanitizeSwitchesOnV1(rawAdmin.switchesOnV1),
+                    skillMaxV30: sanitizeSkillMaxV30(rawAdmin.skillMaxV30),
+                    intelBagMigrated: sanitizeIntelBagMigrated(rawAdmin.intelBagMigrated),
+                    eventsMonthV1: sanitizeEventsMonthV1(rawAdmin.eventsMonthV1),
+                    merchantEventsV1: sanitizeMerchantEventsV1(
+                      rawAdmin.merchantEventsV1
+                    ),
+                    galacticFederationEventV1: sanitizeGalacticFederationEventV1(
+                      rawAdmin.galacticFederationEventV1
+                    ),
+                    wpWeekMonthsV1: sanitizeWpWeekMonthsV1(
+                      rawAdmin.wpWeekMonthsV1
+                    ),
+                  })
+                ),
+                rawAdmin.prestage
+              )
             )
           )
         )
       )
-    )
+    ),
+    state.pilot?.worldClock?.worldDay ?? 0
   );
   const nextEventInstances = sanitizeEventInstances(
     rawPilot.eventInstances !== undefined
@@ -2467,6 +2537,7 @@ export interface SanitizeAdminConfigOptions {
   saveVersion?: number;
   applyLegacyMigrations?: boolean;
   sanitizedMapPack?: AdminConfig['mapPack'];
+  worldDay?: number;
 }
 
 /**
@@ -2738,6 +2809,8 @@ export function sanitizeAdminConfig(
     travel: sanitizeTravelConfig(rawAdmin.travel),
     admirals: sanitizeAdmiralsConfig(rawAdmin.admirals),
     secretaries: sanitizeSecretariesConfig(rawAdmin.secretaries),
+    raids: sanitizeRaidsConfig(rawAdmin.raids),
+    raidRewards: sanitizeRaidRewardsConfig(rawAdmin.raidRewards),
     buffCards: sanitizeBuffCardsConfig(rawAdmin.buffCards),
     npcBuffCards: sanitizeNpcBuffCardsConfig(rawAdmin.npcBuffCards),
     voice: sanitizeVoiceConfig(rawAdmin.voice as AdminConfig['voice']),
@@ -2813,6 +2886,10 @@ export function sanitizeAdminConfig(
       !applyLegacyMigrations && rawAdmin.merchantEventsV1 === undefined
         ? defAdmin.merchantEventsV1
         : sanitizeMerchantEventsV1(rawAdmin.merchantEventsV1),
+    galacticFederationEventV1:
+      !applyLegacyMigrations && rawAdmin.galacticFederationEventV1 === undefined
+        ? defAdmin.galacticFederationEventV1
+        : sanitizeGalacticFederationEventV1(rawAdmin.galacticFederationEventV1),
     wpWeekMonthsV1:
       !applyLegacyMigrations && rawAdmin.wpWeekMonthsV1 === undefined
         ? defAdmin.wpWeekMonthsV1
@@ -2836,21 +2913,23 @@ export function sanitizeAdminConfig(
     return rawBuiltAdminConfig;
   }
 
-  return applyPoliciesV2Migration(
-    applySupplyPassiveV2Migration(
-      applyVoiceV2Migration(
-        applyEnemyLevelRangesV2Migration(
-          applyThreatReinforceOffMigration(
-            applyWpWeekMonthsV1Migration(
-              applyMerchantEventsV1Migration(
-                applyBannerDefaultsV1Migration(
-                  applyEventsMonthV1Migration(
-                    applyIntelDefaultsV2Migration(
-                      applyIntelBagMigration(
-                        applyDefaultSkillMaxV30(
-                          applyDefaultSwitchesOn(rawBuiltAdminConfig)
-                        ),
-                        rawAdmin.prestage
+  return applyGalacticFederationEventV1Migration(
+    applyPoliciesV2Migration(
+      applySupplyPassiveV2Migration(
+        applyVoiceV2Migration(
+          applyEnemyLevelRangesV2Migration(
+            applyThreatReinforceOffMigration(
+              applyWpWeekMonthsV1Migration(
+                applyMerchantEventsV1Migration(
+                  applyBannerDefaultsV1Migration(
+                    applyEventsMonthV1Migration(
+                      applyIntelDefaultsV2Migration(
+                        applyIntelBagMigration(
+                          applyDefaultSkillMaxV30(
+                            applyDefaultSwitchesOn(rawBuiltAdminConfig)
+                          ),
+                          rawAdmin.prestage
+                        )
                       )
                     )
                   )
@@ -2860,7 +2939,8 @@ export function sanitizeAdminConfig(
           )
         )
       )
-    )
+    ),
+    options.worldDay ?? 0
   );
 }
 
@@ -2901,10 +2981,17 @@ export function migrateSaveData(
       : getDefaultSelectedNodeId();
 
   const hadSwitchesOnV1 = sanitizeSwitchesOnV1(rawAdmin.switchesOnV1);
+  const rawPilotWorldDay =
+    raw.pilot &&
+    typeof raw.pilot === 'object' &&
+    typeof (raw.pilot as Partial<PilotAccount>).worldClock?.worldDay === 'number'
+      ? (raw.pilot as Partial<PilotAccount>).worldClock!.worldDay
+      : 0;
   const adminConfig = sanitizeAdminConfig(rawAdmin, {
     saveVersion: version,
     applyLegacyMigrations: true,
     sanitizedMapPack,
+    worldDay: rawPilotWorldDay,
   });
 
   const rawInvFilter = (raw.inventoryFilterState ?? {}) as Partial<InventoryFilterState>;
@@ -3675,6 +3762,13 @@ export function migrateSaveData(
             secretaries: sanitizedSecretariesRaw,
           } as PilotAccount).secretaries
         : undefined;
+    const sanitizedIfPoints =
+      typeof rawPilot.ifPoints === 'number' &&
+      Number.isFinite(rawPilot.ifPoints) &&
+      rawPilot.ifPoints >= 0
+        ? Math.floor(rawPilot.ifPoints)
+        : undefined;
+    const sanitizedRaids = sanitizePilotRaids(rawPilot.raids);
     const sanitizedCommanderDebt =
       typeof rawPilot.commanderDebt === 'number' &&
       Number.isFinite(rawPilot.commanderDebt) &&
@@ -3918,6 +4012,10 @@ export function migrateSaveData(
       ...(sanitizedSecretaries !== undefined
         ? { secretaries: sanitizedSecretaries }
         : {}),
+      ...(sanitizedIfPoints !== undefined
+        ? { ifPoints: sanitizedIfPoints }
+        : {}),
+      ...(sanitizedRaids !== undefined ? { raids: sanitizedRaids } : {}),
       ...(sanitizedLastBattleSectorId !== undefined
         ? { lastBattleSectorId: sanitizedLastBattleSectorId }
         : {}),

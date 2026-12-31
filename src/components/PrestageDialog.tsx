@@ -100,6 +100,7 @@ const KIND_BADGE_CLASSES: Record<BattleKind, string> = {
   patrol: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200',
   mission: 'bg-violet-500/20 border-violet-500/50 text-violet-200',
   event: 'bg-amber-500/20 border-amber-500/50 text-amber-200',
+  raid: 'bg-cyan-500/20 border-cyan-500/50 text-cyan-200',
 };
 
 function formatMixText(

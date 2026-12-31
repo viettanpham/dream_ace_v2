@@ -886,6 +886,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.events.sectionTitle',
     descKey: 'admin.events.sectionDesc',
   },
+  'events-raids-last-hope': {
+    icon: Skull,
+    group: 'events',
+    tab: 'events',
+    titleKey: 'raid.admin.sectionTitle',
+    descKey: 'raid.admin.sectionDesc',
+  },
   'starter-support': {
     icon: ShieldPlus,
     group: 'world',

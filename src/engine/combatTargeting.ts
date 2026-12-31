@@ -685,6 +685,15 @@ export function applyDamageToUnit(
   ) {
     finalDamage = Math.round(finalDamage * 0.9);
   }
+  // RAID-1-ENGINE: Kemete Phase 1 Firewall (-30% non-Siege) and Shield Break (+50% dmg taken)
+  if (!isOneHit && curTarget.raidRole === 'kemete') {
+    if (curTarget.raidFirewallActive && curAttacker.classId !== 'siege') {
+      finalDamage = Math.round(finalDamage * 0.7);
+    }
+    if (curTarget.raidBrokenActive) {
+      finalDamage = Math.round(finalDamage * 1.5);
+    }
+  }
   finalDamage = Math.max(6, finalDamage);
 
   // Shield ALWAYS absorbs first (Starbreaker ignores DEF only; SH2b applies shield mult on skill hits)
@@ -707,6 +716,10 @@ export function applyDamageToUnit(
       Math.max(attackerMult, crackedMult),
       1
     );
+  }
+  // RAID-1-ENGINE ITEM 7: Siege GEARs deal x3 damage to Kemete's shield
+  if (curTarget.raidRole === 'kemete' && curAttacker.classId === 'siege') {
+    effectiveShieldMult *= 3;
   }
 
   const dmgRes = applyShieldThenHull(curTarget, finalDamage, {

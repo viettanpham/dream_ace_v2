@@ -432,6 +432,7 @@ import {
   applyDefaultSwitchesOn,
   applyEnemyLevelRangesV2Migration,
   applyEventsMonthV1Migration,
+  applyGalacticFederationEventV1Migration,
   applyIntelBagMigration,
   applyIntelDefaultsV2Migration,
   applyMerchantEventsV1Migration,
@@ -451,6 +452,7 @@ import {
   sanitizeCardFramesPerRowPhone,
   sanitizeEventsMonthV1,
   sanitizeFrameFxConfig,
+  sanitizeGalacticFederationEventV1,
   sanitizeLogExpandedRecentRounds,
   sanitizeMerchantEventsV1,
   sanitizeNoticeDurationSec,
@@ -775,7 +777,34 @@ import type {
   WpMarketOffer,
   FleetBattleType,
   FleetSelfFightConfig,
+  RaidId,
+  RaidModeId,
+  BattleRaidState,
+  BattleRaidSummary,
 } from '../types/game';
+import { sanitizeRaidsConfig } from '../data/raids';
+import {
+  abandonRaidRun,
+  buildRaidStageBattleState,
+  getPilotRaidProgress,
+  onStageLoss,
+  onStageWin,
+  spawnRaidStage2Wave2,
+  startRaidRun,
+  type StartRaidRunResult,
+} from '../engine/raid';
+import {
+  applyRaidPostActionChecks,
+  onRaidRoundStart,
+  resolveKemeteRaidTurn,
+  resolveSentinelRaidTurn,
+} from '../engine/raidKemete';
+import {
+  computeStageIfPointsPayout,
+  getRaidRewardPreview,
+  getRaidWorldMonthIndex,
+  rollRaidStage3Drops,
+} from '../engine/raidReward';
 import {
   sanitizeCardPopupEndScalePct,
   sanitizeCardPopupFlightDir,
@@ -1672,6 +1701,17 @@ interface GameStoreState {
   returnToHangar: () => void;
   skipEvent: (eventId: string) => void;
 
+  // RAID-1-ENGINE: Infinity Mode "LAST HOPE" actions
+  startRaid: (
+    mk: number,
+    mode: RaidModeId,
+    raidId?: RaidId
+  ) => StartRaidRunResult;
+  launchRaidStage: (raidId?: RaidId) => BattleState | null;
+  abandonRaid: (raidId?: RaidId) => void;
+  adminSetRaidMk: (mk: number, raidId?: RaidId) => void;
+  adminSetRaidBar: (barPct: number, raidId?: RaidId) => void;
+
   // Audio, View & Speed controls
   toggleMute: () => void;
   setBattleSpeed: (speed: BattleSpeed) => void;
@@ -1886,6 +1926,376 @@ function stampTurnEvents(
   return events.map((e) => ({ ...e, turn: turnNumber }));
 }
 
+function applyRaidPostActionAndWave2(params: {
+  battle: BattleState;
+  pilot: PilotAccount;
+  prevUnits: CombatUnit[];
+  updatedUnits: CombatUnit[];
+  adminConfig: AdminConfig;
+  skipVisualFx: boolean;
+  nextLog: CombatLogEntry[];
+  nextPopups: FloatingPopup[];
+  nextEvents: BattleEvent[];
+  nextTurnCounter: number;
+}): {
+  units: CombatUnit[];
+  raid: BattleRaidState | undefined;
+  log: CombatLogEntry[];
+  popups: FloatingPopup[];
+  events: BattleEvent[];
+  turnOrder: string[];
+  enemySize: number | undefined;
+  selectedTargetId: string | null;
+} {
+  const {
+    battle,
+    pilot,
+    prevUnits,
+    updatedUnits,
+    adminConfig,
+    skipVisualFx,
+    nextTurnCounter,
+  } = params;
+  if (!battle.raid) {
+    return {
+      units: updatedUnits,
+      raid: undefined,
+      log: params.nextLog,
+      popups: params.nextPopups,
+      events: params.nextEvents,
+      turnOrder: battle.turnOrder,
+      enemySize: battle.enemySize,
+      selectedTargetId: battle.selectedTargetId,
+    };
+  }
+
+  let log = params.nextLog;
+  let popups = params.nextPopups;
+  let events = params.nextEvents;
+
+  const post = applyRaidPostActionChecks(
+    battle,
+    prevUnits,
+    updatedUnits,
+    adminConfig
+  );
+  let units = post.units;
+  let raid = post.raid;
+  let turnOrder = battle.turnOrder;
+  let enemySize = battle.enemySize;
+  let selectedTargetId = battle.selectedTargetId;
+
+  if (post.logs.length > 0) log = [...log, ...post.logs];
+  if (!skipVisualFx && post.popups.length > 0) {
+    popups = [...popups, ...post.popups].slice(-18);
+  }
+  if (post.events.length > 0) {
+    events = [...events, ...stampTurnEvents(post.events, nextTurnCounter)].slice(
+      -5000
+    );
+  }
+
+  // Stage 2 Wave 1 -> Wave 2 (SENTINEL-4) in the SAME battle, allies keep exact HP/SP/statuses
+  const aliveEnemiesNow = units.filter((u) => u.side === 'enemy' && u.alive);
+  const aliveAlliesNow = units.filter((u) => u.side === 'ally' && u.alive);
+  if (
+    raid.stage === 2 &&
+    !raid.wave2Spawned &&
+    aliveEnemiesNow.length === 0 &&
+    aliveAlliesNow.length > 0
+  ) {
+    const wave2Battle = spawnRaidStage2Wave2(
+      {
+        ...battle,
+        units,
+        raid,
+        log,
+        turnOrder,
+      },
+      pilot,
+      adminConfig
+    );
+    units = wave2Battle.units;
+    raid = wave2Battle.raid!;
+    log = wave2Battle.log;
+    turnOrder = wave2Battle.turnOrder;
+    enemySize = wave2Battle.enemySize;
+    selectedTargetId = wave2Battle.selectedTargetId;
+  }
+
+  return {
+    units,
+    raid,
+    log,
+    popups,
+    events,
+    turnOrder,
+    enemySize,
+    selectedTargetId,
+  };
+}
+
+function finalizeRaidOutcome(
+  state: GameStoreState,
+  battle: BattleState,
+  updatedUnits: CombatUnit[],
+  won: boolean,
+  retreated: boolean,
+  extraLog = battle.log,
+  extraPopups = battle.popups,
+  extraFx = battle.fxEvents,
+  extraExploded = battle.explodedUnitIds,
+  extraEvents = battle.events,
+  extraTurnCounter = battle.turnCounter
+): Partial<GameStoreState> {
+  const raid = battle.raid!;
+  const raidsCfg = sanitizeRaidsConfig(state.adminConfig.raids);
+  const deployedGearId = battle.deployedGearId;
+  const deployedGear = state.pilot.gears[deployedGearId];
+  const progress = getPilotRaidProgress(state.pilot, raid.raidId);
+  const activeRun = progress.run;
+  const worldMonthIndex = getRaidWorldMonthIndex(state.pilot, state.adminConfig);
+  const preview = getRaidRewardPreview(raid.raidId, raid.mk, raid.mode, {
+    pilot: state.pilot,
+    adminConfig: state.adminConfig,
+    playerLevel: deployedGear.level,
+    worldMonthIndex,
+    nowMs: battle.startedAtMs,
+    worldDay: battle.startedAtWorldDay ?? state.pilot.worldClock?.worldDay,
+  });
+
+  let expGained = 0;
+  let creditsGained = 0;
+  let warPointsGained = 0;
+  let ifPointsGained = 0;
+  let bonusWinApplied = false;
+  let bonusWinMult = 1;
+  let nextStageIfPaid = activeRun?.stageIfPaid ?? 0;
+  let droppedItems: ItemInstance[] = [];
+  let nextConsumables = state.pilot.consumables;
+  let boxesGranted: Array<{ id: string; qty: number }> = [];
+  let skillChestsGranted = { active: 0, passive: 0 };
+
+  if (won) {
+    const ifRes = computeStageIfPointsPayout(
+      preview,
+      raid.stage,
+      activeRun?.stageIfPaid ?? 0
+    );
+    ifPointsGained = ifRes.ifPointsGained;
+    bonusWinApplied = ifRes.bonusWinApplied;
+    bonusWinMult = ifRes.bonusWinMult;
+    nextStageIfPaid = ifRes.nextStageIfPaid;
+
+    if (raid.stage === 3) {
+      expGained = preview.stage3Exp;
+      creditsGained = preview.stage3Credits;
+      warPointsGained = preview.stage3WarPoints;
+      const drops = rollRaidStage3Drops(preview, nextConsumables ?? [], {
+        playerLevel: deployedGear.level,
+        playerClassId: deployedGear.classId,
+        adminConfig: state.adminConfig,
+      });
+      droppedItems = [drops.equipmentDrop];
+      nextConsumables = drops.consumables;
+      boxesGranted = drops.boxesGranted;
+      skillChestsGranted = drops.skillChestsGranted;
+    } else {
+      const normalKill = calculateBattleRewards(
+        updatedUnits,
+        true,
+        state.adminConfig.rewardMultiplier,
+        undefined,
+        true,
+        state.adminConfig,
+        deployedGear.level,
+        false,
+        0
+      );
+      expGained = Math.max(
+        0,
+        Math.round(
+          normalKill.expGained *
+            Math.max(0, 1 + preview.additivePct.expPct / 100)
+        )
+      );
+      creditsGained = Math.max(
+        0,
+        Math.round(
+          normalKill.creditsGained *
+            Math.max(0, 1 + preview.additivePct.creditsPct / 100)
+        )
+      );
+      warPointsGained = Math.max(
+        0,
+        Math.round(
+          normalKill.warPointsGained *
+            Math.max(0, 1 + preview.additivePct.wpPct / 100)
+        )
+      );
+    }
+  }
+
+  // Apply EXP only to deployed GEAR; NO repair fee, NO retreat penalty, NO defeat EXP penalty!
+  const levelResult = applyExpToGear(deployedGear, expGained, { won });
+  const { nextActiveBuffs } = decrementActiveBuffsAfterBattle(
+    state.pilot.activeBuffs,
+    state.pilot.activeExpBoostBattles
+  );
+
+  let nextPilot: PilotAccount = {
+    ...state.pilot,
+    credits: state.pilot.credits + creditsGained,
+    warPoints: state.pilot.warPoints + warPointsGained,
+    ifPoints: Math.max(0, Math.floor(state.pilot.ifPoints ?? 0)) + ifPointsGained,
+    consumables: nextConsumables,
+    inventory:
+      droppedItems.length > 0
+        ? [...state.pilot.inventory, ...droppedItems]
+        : state.pilot.inventory,
+    gears: {
+      ...state.pilot.gears,
+      [deployedGearId]: levelResult.updatedGear,
+    },
+    activeBuffs: nextActiveBuffs,
+    activeExpBoostBattles: 0,
+  };
+
+  let runEnded = false;
+  let missionFailed = false;
+  let barDeltaPct = 0;
+  let barAfterPct = progress.barPct;
+  let unlockedNewMk: number | null = null;
+
+  if (won) {
+    const winRes = onStageWin(nextPilot, state.adminConfig, {
+      raidId: raid.raidId,
+      stageIfPaid: nextStageIfPaid,
+      consumeBonusWinKey:
+        raid.stage === 3 && bonusWinApplied ? preview.bonusWin.key : null,
+    });
+    nextPilot = winRes.pilot;
+    runEnded = winRes.runEnded;
+    barDeltaPct = winRes.barDeltaPct;
+    barAfterPct = winRes.barAfterPct;
+    unlockedNewMk = winRes.unlockedNewMk;
+    if (winRes.unlockedNewMk && winRes.unlockNewsVi) {
+      nextPilot = {
+        ...nextPilot,
+        worldNews: [
+          ...(nextPilot.worldNews ?? []),
+          {
+            day: Math.floor(nextPilot.worldClock?.worldDay ?? 0),
+            kind: 'raid' as const,
+            sectorId: '',
+            otherId: raid.raidId,
+            params: {
+              raidUnlockMk: winRes.unlockedNewMk,
+              textVi: winRes.unlockNewsVi,
+              textEn: winRes.unlockNewsEn ?? winRes.unlockNewsVi,
+            },
+          },
+        ].slice(-120),
+      };
+    }
+  } else {
+    const lossRes = onStageLoss(nextPilot, state.adminConfig, {
+      raidId: raid.raidId,
+    });
+    nextPilot = lossRes.pilot;
+    runEnded = lossRes.runEnded;
+    missionFailed = lossRes.missionFailed;
+    barDeltaPct = lossRes.barDeltaPct;
+    barAfterPct = lossRes.barAfterPct;
+  }
+
+  const enemies = updatedUnits.filter((u) => u.side === 'enemy');
+  const aliveAllies = updatedUnits.filter((u) => u.side === 'ally' && u.alive);
+  const raidSummary: BattleRaidSummary = {
+    raidId: raid.raidId,
+    mk: raid.mk,
+    mode: raid.mode,
+    stage: raid.stage,
+    tryNo: raid.tryNo,
+    maxTry: raidsCfg.maxTry,
+    runEnded,
+    missionFailed,
+    lossReason: raid.lossReason ?? null,
+    ifPointsGained,
+    bonusWinApplied,
+    bonusWinMult,
+    boxesGranted,
+    skillChestsGranted,
+    barDeltaPct,
+    barAfterPct,
+    unlockedNewMk,
+  };
+
+  return {
+    pilot: nextPilot,
+    hasSaveData: true,
+    battle: {
+      ...battle,
+      units: updatedUnits,
+      turnCounter: extraTurnCounter,
+      log: extraLog,
+      events: extraEvents,
+      roundSnapshots: appendRoundSnapshot(
+        battle.roundSnapshots,
+        battle.round,
+        updatedUnits
+      ),
+      popups: extraPopups,
+      fxEvents: extraFx,
+      explodedUnitIds: extraExploded,
+      isResolving: false,
+      summary: {
+        outcome: won ? 'victory' : 'defeat',
+        retreated,
+        kind: 'raid',
+        sourceId: battle.sourceId ?? null,
+        deployedGearId,
+        sectorId: battle.sectorId,
+        rounds: battle.round,
+        expGained,
+        creditsGained,
+        warPointsGained,
+        baseCaptureBonusWp: 0,
+        supportExpPct: 0,
+        supportCreditPct: 0,
+        repairFee: 0,
+        repairFeeGross: 0,
+        repairSubsidy: 0,
+        repairFree: true,
+        retreatPenaltyExp: 0,
+        retreatPenaltyCredit: 0,
+        retreatPenaltyWp: 0,
+        defeatPenaltyExp: 0,
+        expBeforePenalty: levelResult.updatedGear.exp,
+        leveledUp: levelResult.leveledUp,
+        previousLevel: levelResult.previousLevel,
+        newLevel: levelResult.newLevel,
+        statPointsGained: levelResult.statPointsGained,
+        battlesToNextLevel: estimateBattlesToNextLevel(
+          levelResult.updatedGear,
+          Math.max(1, expGained)
+        ),
+        unlockedSectorId: null,
+        enemiesDestroyed: enemies.filter((e) => !e.alive).length,
+        totalEnemies: enemies.length,
+        alliesSurviving: aliveAllies.length,
+        totalAllies: updatedUnits.filter((u) => u.side === 'ally').length,
+        allySize:
+          battle.allySize ??
+          updatedUnits.filter((u) => u.side === 'ally').length,
+        enemySize: battle.enemySize ?? enemies.length,
+        droppedItems,
+        raid: raidSummary,
+      },
+    },
+  };
+}
+
 function finalizeBattleOutcome(
   state: GameStoreState,
   battle: BattleState,
@@ -1900,6 +2310,21 @@ function finalizeBattleOutcome(
   extraTurnCounter = battle.turnCounter
 ): Partial<GameStoreState> {
   const battleKind: BattleKind = battle.kind ?? 'assault';
+  if (battleKind === 'raid' && battle.raid) {
+    return finalizeRaidOutcome(
+      state,
+      battle,
+      updatedUnits,
+      won,
+      retreated,
+      extraLog,
+      extraPopups,
+      extraFx,
+      extraExploded,
+      extraEvents,
+      extraTurnCounter
+    );
+  }
   const kindRule = BATTLE_KIND_RULES[battleKind];
   const deployedGearId = battle.deployedGearId;
   const deployedGear = state.pilot.gears[deployedGearId];
@@ -10278,25 +10703,50 @@ export const useGameStore = create<GameStoreState>()(
           ? [...battle.explodedUnitIds, ...resolution.destroyedUnitIds].slice(-8)
           : battle.explodedUnitIds;
 
+        const raidPostPlayer = applyRaidPostActionAndWave2({
+          battle,
+          pilot: state.pilot,
+          prevUnits: battle.units,
+          updatedUnits: resolution.updatedUnits,
+          adminConfig: state.adminConfig,
+          skipVisualFx,
+          nextLog,
+          nextPopups,
+          nextEvents,
+          nextTurnCounter,
+        });
+        let nextRaidPlayer = raidPostPlayer.raid;
+        let playerResolvedUnits = raidPostPlayer.units;
+        nextLog = raidPostPlayer.log;
+        nextPopups = raidPostPlayer.popups;
+        nextEvents = raidPostPlayer.events;
+        const aliveEnemiesAfterRaid = playerResolvedUnits.filter(
+          (u) => u.side === 'enemy' && u.alive
+        );
+        const aliveAlliesAfterRaid = playerResolvedUnits.filter(
+          (u) => u.side === 'ally' && u.alive
+        );
+
         const msRetreatedHere = shouldMothershipRetreatNow(
-          resolution.updatedUnits,
+          playerResolvedUnits,
           battle.fleetEventPoolRemaining
         );
         if (
-          aliveEnemies.length === 0 ||
-          aliveAllies.length === 0 ||
+          aliveEnemiesAfterRaid.length === 0 ||
+          aliveAlliesAfterRaid.length === 0 ||
           msRetreatedHere
         ) {
-          const won = msRetreatedHere || aliveEnemies.length === 0;
+          const won = msRetreatedHere || aliveEnemiesAfterRaid.length === 0;
           set(
             finalizeBattleOutcome(
               state,
               {
                 ...battle,
+                ...(nextRaidPlayer ? { raid: nextRaidPlayer } : {}),
                 voice: nextVoice,
                 ...(msRetreatedHere ? { mothershipRetreated: true } : {}),
               },
-              resolution.updatedUnits,
+              playerResolvedUnits,
               won,
               false,
               nextLog,
@@ -10309,6 +10759,7 @@ export const useGameStore = create<GameStoreState>()(
           );
           return;
         }
+        resolution.updatedUnits = playerResolvedUnits;
 
         const actorAfter = resolution.updatedUnits.find(
           (u) => u.id === activeUnit.id
@@ -10349,6 +10800,11 @@ export const useGameStore = create<GameStoreState>()(
             battle: {
               ...battle,
               units: resolution.updatedUnits,
+              ...(nextRaidPlayer ? { raid: nextRaidPlayer } : {}),
+              ...(raidPostPlayer.enemySize !== undefined
+                ? { enemySize: raidPostPlayer.enemySize }
+                : {}),
+              turnOrder: raidPostPlayer.turnOrder,
               voice: nextVoice,
               log: nextLog,
               events: nextEvents,
@@ -10357,10 +10813,10 @@ export const useGameStore = create<GameStoreState>()(
               explodedUnitIds: nextExploded,
               selectedTargetId: currentTargetStillAlive
                 ? battle.selectedTargetId
-                : validFrontEnemies[0]?.id ?? aliveEnemies[0]?.id ?? null,
+                : validFrontEnemies[0]?.id ?? aliveEnemiesAfterRaid[0]?.id ?? null,
               selectedAllyTargetId: currentAllyStillAlive
                 ? battle.selectedAllyTargetId
-                : aliveAllies[0]?.id ?? null,
+                : aliveAlliesAfterRaid[0]?.id ?? null,
               lastPlayerTargetId: targetedEnemy,
               turnStep2Used: phaseOutcome.nextTurnStep2Used,
               turnLockedSkillIds: phaseOutcome.nextTurnLockedSkillIds,
@@ -10373,7 +10829,7 @@ export const useGameStore = create<GameStoreState>()(
 
         // Reconcile upcoming units in current round by live Speed DESC
         const reconciledOrder = reconcileRemainingTurnOrder(
-          battle.turnOrder,
+          raidPostPlayer.turnOrder,
           battle.activeTurnIndex,
           resolution.updatedUnits
         );
@@ -10458,6 +10914,43 @@ export const useGameStore = create<GameStoreState>()(
             nextAllySize = cvArr.allySize;
             nextEnemySize = cvArr.enemySize;
           }
+          if (nextRaidPlayer) {
+            const raidRs = onRaidRoundStart(
+              { ...battle, units: finalUnits, raid: nextRaidPlayer },
+              nextRound,
+              get().adminConfig
+            );
+            finalUnits = raidRs.units;
+            nextRaidPlayer = raidRs.raid;
+            if (raidRs.logs.length > 0) nextLog = [...nextLog, ...raidRs.logs];
+            if (!skipVisualFx && raidRs.popups.length > 0) {
+              nextPopups = [...nextPopups, ...raidRs.popups].slice(-18);
+            }
+            if (raidRs.events.length > 0) {
+              nextEvents = [
+                ...nextEvents,
+                ...stampTurnEvents(raidRs.events, nextTurnCounter),
+              ].slice(-5000);
+            }
+            if (raidRs.crashLost) {
+              set(
+                finalizeBattleOutcome(
+                  state,
+                  { ...battle, round: nextRound, raid: nextRaidPlayer, voice: nextVoice },
+                  finalUnits,
+                  false,
+                  false,
+                  nextLog,
+                  nextPopups,
+                  nextFx,
+                  nextExploded,
+                  nextEvents,
+                  nextTurnCounter
+                )
+              );
+              return;
+            }
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -10487,8 +10980,13 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextRaidPlayer ? { raid: nextRaidPlayer } : {}),
             ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
-            ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+            ...(nextEnemySize !== undefined
+              ? { enemySize: nextEnemySize }
+              : raidPostPlayer.enemySize !== undefined
+              ? { enemySize: raidPostPlayer.enemySize }
+              : {}),
             ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
             ...(nextPendingChiVien !== undefined
               ? { pendingChiVien: nextPendingChiVien }
@@ -10869,25 +11367,50 @@ export const useGameStore = create<GameStoreState>()(
           ? [...battle.explodedUnitIds, ...resolution.destroyedUnitIds].slice(-8)
           : battle.explodedUnitIds;
 
+        const raidPostAuto = applyRaidPostActionAndWave2({
+          battle,
+          pilot: state.pilot,
+          prevUnits: battle.units,
+          updatedUnits: resolution.updatedUnits,
+          adminConfig: state.adminConfig,
+          skipVisualFx,
+          nextLog,
+          nextPopups,
+          nextEvents,
+          nextTurnCounter,
+        });
+        let nextRaidAuto = raidPostAuto.raid;
+        const autoResolvedUnits = raidPostAuto.units;
+        nextLog = raidPostAuto.log;
+        nextPopups = raidPostAuto.popups;
+        nextEvents = raidPostAuto.events;
+        const aliveEnemiesAuto = autoResolvedUnits.filter(
+          (u) => u.side === 'enemy' && u.alive
+        );
+        const aliveAlliesAuto = autoResolvedUnits.filter(
+          (u) => u.side === 'ally' && u.alive
+        );
+
         const msRetreatedAuto = shouldMothershipRetreatNow(
-          resolution.updatedUnits,
+          autoResolvedUnits,
           battle.fleetEventPoolRemaining
         );
         if (
-          aliveEnemies.length === 0 ||
-          aliveAllies.length === 0 ||
+          aliveEnemiesAuto.length === 0 ||
+          aliveAlliesAuto.length === 0 ||
           msRetreatedAuto
         ) {
-          const won = msRetreatedAuto || aliveEnemies.length === 0;
+          const won = msRetreatedAuto || aliveEnemiesAuto.length === 0;
           set(
             finalizeBattleOutcome(
               state,
               {
                 ...battle,
+                ...(nextRaidAuto ? { raid: nextRaidAuto } : {}),
                 voice: nextVoice,
                 ...(msRetreatedAuto ? { mothershipRetreated: true } : {}),
               },
-              resolution.updatedUnits,
+              autoResolvedUnits,
               won,
               false,
               nextLog,
@@ -10900,9 +11423,10 @@ export const useGameStore = create<GameStoreState>()(
           );
           return;
         }
+        resolution.updatedUnits = autoResolvedUnits;
 
         const reconciledOrder = reconcileRemainingTurnOrder(
-          battle.turnOrder,
+          raidPostAuto.turnOrder,
           battle.activeTurnIndex,
           resolution.updatedUnits
         );
@@ -10982,6 +11506,43 @@ export const useGameStore = create<GameStoreState>()(
             nextAllySize = cvArr.allySize;
             nextEnemySize = cvArr.enemySize;
           }
+          if (nextRaidAuto) {
+            const raidRs = onRaidRoundStart(
+              { ...battle, units: finalUnits, raid: nextRaidAuto },
+              nextRound,
+              get().adminConfig
+            );
+            finalUnits = raidRs.units;
+            nextRaidAuto = raidRs.raid;
+            if (raidRs.logs.length > 0) nextLog = [...nextLog, ...raidRs.logs];
+            if (!skipVisualFx && raidRs.popups.length > 0) {
+              nextPopups = [...nextPopups, ...raidRs.popups].slice(-18);
+            }
+            if (raidRs.events.length > 0) {
+              nextEvents = [
+                ...nextEvents,
+                ...stampTurnEvents(raidRs.events, nextTurnCounter),
+              ].slice(-5000);
+            }
+            if (raidRs.crashLost) {
+              set(
+                finalizeBattleOutcome(
+                  state,
+                  { ...battle, round: nextRound, raid: nextRaidAuto, voice: nextVoice },
+                  finalUnits,
+                  false,
+                  false,
+                  nextLog,
+                  nextPopups,
+                  nextFx,
+                  nextExploded,
+                  nextEvents,
+                  nextTurnCounter
+                )
+              );
+              return;
+            }
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -11002,10 +11563,10 @@ export const useGameStore = create<GameStoreState>()(
           }
         }
 
-        const currentTargetStillAlive = aliveEnemies.some(
+        const currentTargetStillAlive = aliveEnemiesAuto.some(
           (e) => e.id === (targetedEnemy ?? battle.selectedTargetId)
         );
-        const currentAllyStillAlive = aliveAllies.some(
+        const currentAllyStillAlive = aliveAlliesAuto.some(
           (a) => a.id === battle.selectedAllyTargetId
         );
 
@@ -11018,8 +11579,13 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...battle,
             units: finalUnits,
+            ...(nextRaidAuto ? { raid: nextRaidAuto } : {}),
             ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
-            ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
+            ...(nextEnemySize !== undefined
+              ? { enemySize: nextEnemySize }
+              : raidPostAuto.enemySize !== undefined
+              ? { enemySize: raidPostAuto.enemySize }
+              : {}),
             ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
             ...(nextPendingChiVien !== undefined
               ? { pendingChiVien: nextPendingChiVien }
@@ -11139,6 +11705,40 @@ export const useGameStore = create<GameStoreState>()(
               nextAllySize = cvArr.allySize;
               nextEnemySize = cvArr.enemySize;
             }
+            if (battle.raid) {
+              const raidRs = onRaidRoundStart(
+                { ...battle, units: nextUnits, raid: battle.raid },
+                nextRound,
+                get().adminConfig
+              );
+              nextUnits = raidRs.units;
+              if (raidRs.logs.length > 0) nextLog = [...nextLog, ...raidRs.logs];
+              if (raidRs.popups.length > 0) {
+                nextPopups = [...nextPopups, ...raidRs.popups].slice(-18);
+              }
+              if (raidRs.events.length > 0) {
+                nextEvents = [...nextEvents, ...raidRs.events].slice(-5000);
+              }
+              if (raidRs.crashLost) {
+                set(
+                  finalizeBattleOutcome(
+                    state,
+                    { ...battle, round: nextRound, raid: raidRs.raid },
+                    nextUnits,
+                    false,
+                    false,
+                    nextLog,
+                    nextPopups,
+                    battle.fxEvents,
+                    battle.explodedUnitIds,
+                    nextEvents,
+                    battle.turnCounter
+                  )
+                );
+                return;
+              }
+              battle.raid = raidRs.raid;
+            }
             nextTurnOrder = sortTurnOrder(nextUnits);
             finalTurnIndex = Math.max(
               0,
@@ -11151,6 +11751,7 @@ export const useGameStore = create<GameStoreState>()(
             battle: {
               ...battle,
               units: nextUnits,
+              ...(battle.raid ? { raid: battle.raid } : {}),
               ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
               ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
               ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
@@ -11219,40 +11820,82 @@ export const useGameStore = create<GameStoreState>()(
           }
         }
 
-        const resolution = resolveMultiStepTurn({
-          units: workingBattle.units,
-          actorId: workingActor.id,
-          round: workingBattle.round,
-          adminConfig: state.adminConfig,
-          rng: Math.random,
-          initialTurnStep2Used: workingBattle.turnStep2Used ?? 0,
-          initialTurnLockedSkillIds: workingBattle.turnLockedSkillIds ?? [],
-          chooseNextDecision: (
-            curUnits,
-            curActor,
-            lockedSkillIds,
-            _stepIdx,
-            step2UsedSoFar
-          ) =>
-            playerIsStunned
-              ? {
-                  action: 'defend',
-                  targetId: null,
-                }
-              : playerIsCharging
-              ? {
-                  action: 'attack',
-                  targetId: workingBattle.selectedTargetId,
-                }
-              : chooseAiDecision(
-                  curActor,
-                  curUnits,
-                  Math.random,
+        let raidTurnOverride: ReturnType<typeof resolveKemeteRaidTurn> | null =
+          null;
+        if (
+          workingBattle.raid &&
+          !workingActor.isPlayer &&
+          workingActor.alive &&
+          (workingActor.raidRole === 'kemete' ||
+            workingActor.raidRole === 'sentinel')
+        ) {
+          raidTurnOverride =
+            workingActor.raidRole === 'kemete'
+              ? resolveKemeteRaidTurn(
+                  workingBattle,
+                  workingActor.id,
                   state.adminConfig,
-                  lockedSkillIds,
-                  step2UsedSoFar
-                ),
-        });
+                  Math.random
+                )
+              : resolveSentinelRaidTurn(
+                  workingBattle,
+                  workingActor.id,
+                  state.adminConfig,
+                  Math.random
+                );
+          if (raidTurnOverride.handled) {
+            workingBattle = { ...workingBattle, raid: raidTurnOverride.raid };
+          } else {
+            raidTurnOverride = null;
+          }
+        }
+
+        const resolution = raidTurnOverride
+          ? {
+              updatedUnits: raidTurnOverride.units,
+              logEntries: raidTurnOverride.logs,
+              popups: raidTurnOverride.popups,
+              events: raidTurnOverride.events,
+              fxEvents: [] as CombatFxEvent[],
+              destroyedUnitIds: raidTurnOverride.units
+                .filter((u, idx) => workingBattle.units[idx]?.alive && !u.alive)
+                .map((u) => u.id),
+              soundCue: 'laser' as const,
+            }
+          : resolveMultiStepTurn({
+              units: workingBattle.units,
+              actorId: workingActor.id,
+              round: workingBattle.round,
+              adminConfig: state.adminConfig,
+              rng: Math.random,
+              initialTurnStep2Used: workingBattle.turnStep2Used ?? 0,
+              initialTurnLockedSkillIds: workingBattle.turnLockedSkillIds ?? [],
+              chooseNextDecision: (
+                curUnits,
+                curActor,
+                lockedSkillIds,
+                _stepIdx,
+                step2UsedSoFar
+              ) =>
+                playerIsStunned
+                  ? {
+                      action: 'defend',
+                      targetId: null,
+                    }
+                  : playerIsCharging
+                  ? {
+                      action: 'attack',
+                      targetId: workingBattle.selectedTargetId,
+                    }
+                  : chooseAiDecision(
+                      curActor,
+                      curUnits,
+                      Math.random,
+                      state.adminConfig,
+                      lockedSkillIds,
+                      step2UsedSoFar
+                    ),
+            });
         playCue(resolution.soundCue, muteSound);
 
         const aliveEnemies = resolution.updatedUnits.filter(
@@ -11311,6 +11954,24 @@ export const useGameStore = create<GameStoreState>()(
           nextUnitsAfterAi = msTurn.units;
           nextPoolRemainingAfterAi = msTurn.fleetEventPoolRemaining;
         }
+        const raidPostAi = applyRaidPostActionAndWave2({
+          battle: workingBattle,
+          pilot: state.pilot,
+          prevUnits: workingBattle.units,
+          updatedUnits: nextUnitsAfterAi,
+          adminConfig: state.adminConfig,
+          skipVisualFx,
+          nextLog,
+          nextPopups,
+          nextEvents,
+          nextTurnCounter,
+        });
+        let nextRaidAi = raidPostAi.raid;
+        nextUnitsAfterAi = raidPostAi.units;
+        nextLog = raidPostAi.log;
+        nextPopups = raidPostAi.popups;
+        nextEvents = raidPostAi.events;
+
         const aliveEnemiesAfterMs = nextUnitsAfterAi.filter(
           (u) => u.side === 'enemy' && u.alive
         );
@@ -11332,6 +11993,7 @@ export const useGameStore = create<GameStoreState>()(
               state,
               {
                 ...workingBattle,
+                ...(nextRaidAi ? { raid: nextRaidAi } : {}),
                 fleetEventPoolRemaining: nextPoolRemainingAfterAi,
                 voice: nextVoice,
                 ...(msRetreatedAi ? { mothershipRetreated: true } : {}),
@@ -11352,6 +12014,11 @@ export const useGameStore = create<GameStoreState>()(
         resolution.updatedUnits = nextUnitsAfterAi;
         workingBattle = {
           ...workingBattle,
+          ...(nextRaidAi ? { raid: nextRaidAi } : {}),
+          turnOrder: raidPostAi.turnOrder,
+          ...(raidPostAi.enemySize !== undefined
+            ? { enemySize: raidPostAi.enemySize }
+            : {}),
           fleetEventPoolRemaining: nextPoolRemainingAfterAi,
         };
 
@@ -11439,6 +12106,48 @@ export const useGameStore = create<GameStoreState>()(
             nextAllySize = cvArr.allySize;
             nextEnemySize = cvArr.enemySize;
           }
+          if (nextRaidAi) {
+            const raidRs = onRaidRoundStart(
+              { ...workingBattle, units: finalUnits, raid: nextRaidAi },
+              nextRound,
+              get().adminConfig
+            );
+            finalUnits = raidRs.units;
+            nextRaidAi = raidRs.raid;
+            if (raidRs.logs.length > 0) nextLog = [...nextLog, ...raidRs.logs];
+            if (!skipVisualFx && raidRs.popups.length > 0) {
+              nextPopups = [...nextPopups, ...raidRs.popups].slice(-18);
+            }
+            if (raidRs.events.length > 0) {
+              nextEvents = [
+                ...nextEvents,
+                ...stampTurnEvents(raidRs.events, nextTurnCounter),
+              ].slice(-5000);
+            }
+            if (raidRs.crashLost) {
+              set(
+                finalizeBattleOutcome(
+                  state,
+                  {
+                    ...workingBattle,
+                    round: nextRound,
+                    raid: nextRaidAi,
+                    voice: nextVoice,
+                  },
+                  finalUnits,
+                  false,
+                  false,
+                  nextLog,
+                  nextPopups,
+                  nextFx,
+                  nextExploded,
+                  nextEvents,
+                  nextTurnCounter
+                )
+              );
+              return;
+            }
+          }
           nextTurnOrder = sortTurnOrder(finalUnits);
           const firstAliveIdx = nextTurnOrder.findIndex((id) =>
             finalUnits.some((u) => u.id === id && u.alive)
@@ -11464,11 +12173,11 @@ export const useGameStore = create<GameStoreState>()(
         const playerNext = finalUnits.find((u) => u.isPlayer);
         const validFrontEnemies = playerNext
           ? getValidEnemyTargets(finalUnits, playerNext, 'attack')
-          : aliveEnemies;
-        const currentTargetStillAlive = aliveEnemies.some(
+          : aliveEnemiesAfterMs;
+        const currentTargetStillAlive = aliveEnemiesAfterMs.some(
           (e) => e.id === workingBattle.selectedTargetId
         );
-        const currentAllyStillAlive = aliveAllies.some(
+        const currentAllyStillAlive = aliveAlliesAfterMs.some(
           (a) => a.id === workingBattle.selectedAllyTargetId
         );
 
@@ -11476,6 +12185,7 @@ export const useGameStore = create<GameStoreState>()(
           battle: {
             ...workingBattle,
             units: finalUnits,
+            ...(nextRaidAi ? { raid: nextRaidAi } : {}),
             ...(nextAllySize !== undefined ? { allySize: nextAllySize } : {}),
             ...(nextEnemySize !== undefined ? { enemySize: nextEnemySize } : {}),
             ...(nextLifeInfo !== undefined ? { lifeInfo: nextLifeInfo } : {}),
@@ -11549,6 +12259,92 @@ export const useGameStore = create<GameStoreState>()(
           pilot: skipEventForPilot(state.pilot, eventId),
           hasSaveData: true,
         }));
+      },
+
+      startRaid: (mk, mode, raidId = 'kemete') => {
+        const state = get();
+        const res = startRaidRun(state.pilot, mk, mode, state.adminConfig, {
+          raidId,
+        });
+        if (res.ok) {
+          set({
+            pilot: res.pilot,
+            hasSaveData: true,
+          });
+        }
+        return res;
+      },
+
+      launchRaidStage: (raidId = 'kemete') => {
+        const state = get();
+        const battle = buildRaidStageBattleState({
+          pilot: state.pilot,
+          raidId,
+          adminConfig: state.adminConfig,
+        });
+        if (!battle) return null;
+        set({
+          battle,
+          screen: 'BATTLE',
+          autoRepeatSession: null,
+          autoRepeatToast: null,
+        });
+        return battle;
+      },
+
+      abandonRaid: (raidId = 'kemete') => {
+        const state = get();
+        const res = abandonRaidRun(state.pilot, state.adminConfig, { raidId });
+        set({
+          pilot: res.pilot,
+          hasSaveData: true,
+          ...(state.battle?.kind === 'raid' ? { battle: null, screen: 'HANGAR' } : {}),
+        });
+      },
+
+      adminSetRaidMk: (mk, raidId = 'kemete') => {
+        const state = get();
+        const raidsCfg = sanitizeRaidsConfig(state.adminConfig.raids);
+        const safeMk = Math.max(
+          1,
+          Math.min(raidsCfg.maxMk, Math.floor(Number.isFinite(mk) ? mk : 1))
+        );
+        const progress = getPilotRaidProgress(state.pilot, raidId);
+        set({
+          pilot: {
+            ...state.pilot,
+            raids: {
+              ...(state.pilot.raids ?? {}),
+              [raidId]: {
+                ...progress,
+                unlockedMk: safeMk,
+              },
+            },
+          },
+          hasSaveData: true,
+        });
+      },
+
+      adminSetRaidBar: (barPct, raidId = 'kemete') => {
+        const state = get();
+        const safeBar = Math.max(
+          0,
+          Math.min(100, Number.isFinite(barPct) ? barPct : 0)
+        );
+        const progress = getPilotRaidProgress(state.pilot, raidId);
+        set({
+          pilot: {
+            ...state.pilot,
+            raids: {
+              ...(state.pilot.raids ?? {}),
+              [raidId]: {
+                ...progress,
+                barPct: safeBar,
+              },
+            },
+          },
+          hasSaveData: true,
+        });
       },
 
       forceWinBattle: () => {
@@ -13134,6 +13930,12 @@ export const useGameStore = create<GameStoreState>()(
                 : typeof state.adminConfig.merchantEventsV1 === 'boolean'
                   ? state.adminConfig.merchantEventsV1
                   : true,
+            galacticFederationEventV1:
+              typeof patch.galacticFederationEventV1 === 'boolean'
+                ? patch.galacticFederationEventV1
+                : typeof state.adminConfig.galacticFederationEventV1 === 'boolean'
+                  ? state.adminConfig.galacticFederationEventV1
+                  : true,
             wpWeekMonthsV1:
               typeof patch.wpWeekMonthsV1 === 'boolean'
                 ? patch.wpWeekMonthsV1
@@ -13751,6 +14553,10 @@ export const useGameStore = create<GameStoreState>()(
             const hadMerchantEventsV1 = sanitizeMerchantEventsV1(
               rawAdmin.merchantEventsV1
             );
+            const hadGalacticFederationEventV1 =
+              sanitizeGalacticFederationEventV1(
+                rawAdmin.galacticFederationEventV1
+              );
             const hadWpWeekMonthsV1 = sanitizeWpWeekMonthsV1(
               rawAdmin.wpWeekMonthsV1
             );
@@ -13935,6 +14741,7 @@ export const useGameStore = create<GameStoreState>()(
               skillMaxV30: hadSkillMaxV30,
               eventsMonthV1: hadEventsMonthV1,
               merchantEventsV1: hadMerchantEventsV1,
+              galacticFederationEventV1: hadGalacticFederationEventV1,
               wpWeekMonthsV1: hadWpWeekMonthsV1,
               rewardMultiplier:
                 typeof state.adminConfig.rewardMultiplier === 'number' &&
@@ -13957,6 +14764,10 @@ export const useGameStore = create<GameStoreState>()(
             state.adminConfig = applyIntelDefaultsV2Migration(state.adminConfig);
             state.adminConfig = applyEventsMonthV1Migration(state.adminConfig);
             state.adminConfig = applyMerchantEventsV1Migration(state.adminConfig);
+            state.adminConfig = applyGalacticFederationEventV1Migration(
+              state.adminConfig,
+              state.pilot?.worldClock?.worldDay ?? 0
+            );
             state.adminConfig = applyWpWeekMonthsV1Migration(state.adminConfig);
             state.adminConfig = applyBannerDefaultsV1Migration(state.adminConfig);
             state.adminConfig = applyThreatReinforceOffMigration(state.adminConfig);

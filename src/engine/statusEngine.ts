@@ -67,7 +67,7 @@ export interface ApplyStatusOptions {
   logContext?: ApplyStatusLogContext;
   onResist?: (entry: StatusEffectEntry) => void;
   adminConfig?: Partial<AdminConfig>;
-  targetUnit?: Pick<CombatUnit, 'isBoss' | 'bossId' | 'archetype' | 'id'>;
+  targetUnit?: Pick<CombatUnit, 'isBoss' | 'bossId' | 'archetype' | 'id' | 'raidRole'>;
 }
 
 export interface ApplyStatusResult {
@@ -242,6 +242,39 @@ export function applyStatusWithMeta(
         logEntry,
       };
     }
+  }
+
+  // RAID-1-ENGINE ITEM 6: Kemete is immune to stun (except ITEM 7 shield break)
+  if (
+    isRegistryOnly &&
+    reg?.id === 'CC02' &&
+    opts?.targetUnit?.raidRole === 'kemete'
+  ) {
+    opts?.onResist?.(reg);
+    const logEntry: CombatLogEntry | undefined = opts?.logContext
+      ? {
+          id: opts.logContext.nextId
+            ? opts.logContext.nextId('log')
+            : `log_res_kemete_${opts.logContext.round}_${reg.id}`,
+          round: opts.logContext.round,
+          actorName: opts.logContext.targetName,
+          actorSide: opts.logContext.targetSide,
+          tag: 'STATUS',
+          templateKey: 'log.controlResisted',
+          params: {
+            target: opts.logContext.targetName,
+            registryId: reg.id,
+          },
+        }
+      : undefined;
+    return {
+      statuses,
+      applied: false,
+      resisted: true,
+      resistReason: 'immunity',
+      resistedEntry: reg,
+      logEntry,
+    };
   }
 
   // Boss "Kháng tê liệt" buff stacks resist CC02 (only when stun is enabled).

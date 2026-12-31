@@ -213,7 +213,7 @@ function getCalendarOrWorldMonthBaseEffectRows(
     getEventTrigger(ev) === 'calendar' &&
     ev.duration.kind === 'worldMonths'
   ) {
-    active = getWorldMonthsPhase(ev.duration, worldDay, dpm).active;
+    active = getWorldMonthsPhase(ev.duration, worldDay, dpm, ev.anchorWorldDay).active;
   }
   if (!active) return [];
 
@@ -362,7 +362,7 @@ export function getNationEventEffectSum(
     if (ev.calendar) {
       active = isCalendarEventActiveOnDay(ev, worldDay, dpm, adminConfig?.eventSystem);
     } else if (getEventTrigger(ev) === 'calendar' && ev.duration.kind === 'worldMonths') {
-      active = getWorldMonthsPhase(ev.duration, worldDay, dpm).active;
+      active = getWorldMonthsPhase(ev.duration, worldDay, dpm, ev.anchorWorldDay).active;
     }
     if (!active) continue;
     for (const eff of ev.baseEffects) {
@@ -1105,10 +1105,10 @@ export function tickMonthlyWorldAndNationEvents(
       ) {
         continue;
       }
-      const phaseNow = getWorldMonthsPhase(ev.duration, safeDay, dpm);
+      const phaseNow = getWorldMonthsPhase(ev.duration, safeDay, dpm, ev.anchorWorldDay);
       const phasePrev =
         safeDay > 0
-          ? getWorldMonthsPhase(ev.duration, safeDay - 1, dpm)
+          ? getWorldMonthsPhase(ev.duration, safeDay - 1, dpm, ev.anchorWorldDay)
           : { active: false };
       if (phaseNow.active && !phasePrev.active && phaseNow.daysLeft !== null) {
         const endDay = safeDay + Math.max(1, Math.round(phaseNow.daysLeft));
@@ -1540,7 +1540,7 @@ export function getActiveEventEffects(
       getEventTrigger(ev) === 'calendar' &&
       ev.duration.kind === 'worldMonths'
     ) {
-      const ph = getWorldMonthsPhase(ev.duration, worldDay, dpm);
+      const ph = getWorldMonthsPhase(ev.duration, worldDay, dpm, ev.anchorWorldDay);
       if (ph.active) {
         active = true;
         startDay = worldDay;
@@ -1806,7 +1806,7 @@ export function getEventCatalogScheduleView(
         }
       }
     } else if (ev.duration?.kind === 'worldMonths') {
-      const phase = getWorldMonthsPhase(ev.duration, worldDay, dpm);
+      const phase = getWorldMonthsPhase(ev.duration, worldDay, dpm, ev.anchorWorldDay);
       if (
         !phase.active &&
         phase.daysUntilStart !== null &&
