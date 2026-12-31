@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import { COMBAT_FORMULAS } from '../data/balance';
 import { MECH_CLASS_LIST } from '../data/classes';
 import { getMapNodeById, getMapNodes } from '../data/maps';
@@ -155,6 +156,8 @@ export function cloneBaseSiegeConfig(cfg: BaseSiegeConfig): BaseSiegeConfig {
   };
 }
 
+const baseSiegeConfigCache = new WeakMap<object, BaseSiegeConfig>();
+
 export function sanitizeBaseSiegeConfig(
   raw?: BaseSiegeConfigInput
 ): BaseSiegeConfig {
@@ -162,6 +165,8 @@ export function sanitizeBaseSiegeConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneBaseSiegeConfig(def);
   }
+  const cached = getCachedConfig(baseSiegeConfigCache, raw);
+  if (cached) return cached;
   const byType = {} as Record<BaseType, BaseSiegePoolMax>;
   const rawByType =
     raw.byType && typeof raw.byType === 'object' ? raw.byType : undefined;
@@ -180,7 +185,7 @@ export function sanitizeBaseSiegeConfig(
   const rawRaid =
     raw.raid && typeof raw.raid === 'object' ? raw.raid : undefined;
 
-  return {
+  return setCachedConfig(baseSiegeConfigCache, raw, {
     byType,
     shieldDamagePerWin: clampInt(
       raw.shieldDamagePerWin,
@@ -221,7 +226,7 @@ export function sanitizeBaseSiegeConfig(
       ),
       hpDamage: clampInt(rawRaid?.hpDamage, def.raid.hpDamage, 0, 100_000),
     },
-  };
+  });
 }
 
 export interface BaseSiegeBonusMods {

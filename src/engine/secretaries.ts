@@ -3,6 +3,7 @@
 // highest-secretary resolution per fleet / task force, travel hours math,
 // personal GEAR stat multiplier, leader priority, and seat/fleet cleanup.
 
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   AdminConfig,
   CombatUnit,
@@ -85,11 +86,18 @@ export function cloneSecretariesConfig(
   };
 }
 
+const secretariesConfigCache = new WeakMap<object, SecretariesConfig>();
+
 export function sanitizeSecretariesConfig(
   raw?: Partial<SecretariesConfig> | null
 ): SecretariesConfig {
   const def = DEFAULT_SECRETARIES_CONFIG;
-  const rawLevels = Array.isArray(raw?.levels) ? raw.levels : [];
+  if (!raw || typeof raw !== 'object') {
+    return cloneSecretariesConfig(def);
+  }
+  const cached = getCachedConfig(secretariesConfigCache, raw);
+  if (cached) return cached;
+  const rawLevels = Array.isArray(raw.levels) ? raw.levels : [];
   const byId = new Map<SecretaryLevelId, Partial<SecretaryLevelDef>>();
   for (const item of rawLevels) {
     if (
@@ -122,10 +130,10 @@ export function sanitizeSecretariesConfig(
       max: clampNonNegativeInt(r.max, defRow.max),
     };
   });
-  return {
-    switchOn: typeof raw?.switchOn === 'boolean' ? raw.switchOn : def.switchOn,
+  return setCachedConfig(secretariesConfigCache, raw, {
+    switchOn: typeof raw.switchOn === 'boolean' ? raw.switchOn : def.switchOn,
     levels,
-  };
+  });
 }
 
 export function getSecretaryLevelPriority(

@@ -1,6 +1,18 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  adjustCatchUpStepDays,
+  CATCH_UP_DEFAULT_STEP_DAYS,
+  CATCH_UP_EXIT_MS,
+  CATCH_UP_MIN_HOLD_BEFORE_EXIT_MS,
+  computeNextCatchUpStepMs,
+  estimateMissedWorldDays,
+  waitCatchUpFrame,
+  waitCatchUpMs,
+  type WorldCatchUpProgress,
+  type WorldCatchUpRunResult,
+} from '../engine/worldCatchUp';
+import {
   getHubForTab,
   resolveHubTargetTab,
   type HubId,
@@ -967,6 +979,7 @@ interface GameStoreState {
     lastSummary: MonthAdvanceSummary | null;
     count: number;
   } | null;
+  worldCatchUp: WorldCatchUpProgress | null;
   mapFocusRequest: { sectorId: string; nonce: number } | null;
   mapLaunchRequest: { nonce: number } | null;
   libraryTarget: { group: RosterGroup | 'pilot'; id: string; nonce: number } | null;
@@ -982,6 +995,7 @@ interface GameStoreState {
     name?: string;
     role?: 'reserve' | 'patrol' | 'defend' | 'assault' | 'pirate';
     replaceTaskForceId?: string;
+    sourceInboxItemId?: string;
     nonce: number;
   } | null;
   systemToastQueue: SystemToastBanner[];
@@ -1012,6 +1026,7 @@ interface GameStoreState {
     name?: string;
     role?: 'reserve' | 'patrol' | 'defend' | 'assault' | 'pirate';
     replaceTaskForceId?: string;
+    sourceInboxItemId?: string;
   }) => void;
   clearPendingTaskForceDraft: () => void;
   openBaseScreen: (sectorId: string | null) => void;
@@ -1019,6 +1034,18 @@ interface GameStoreState {
   openWarPointShop: () => void;
   startCampaign: (pilotName?: string, starterClassId?: MechClassId) => void;
   continueCampaign: () => void;
+  enterCampaignWithLoading: (
+    action: 'continue' | 'new',
+    opts?: {
+      pilotName?: string;
+      starterClassId?: MechClassId;
+      nowMs?: number;
+      yieldFrame?: () => Promise<void>;
+      waitMs?: (ms: number) => Promise<void>;
+      minHoldBeforeExitMs?: number;
+      exitDurationMs?: number;
+    }
+  ) => Promise<void>;
   resetCampaign: () => void;
 
   // Pilot & Garage (per-Gear) actions
@@ -1044,7 +1071,19 @@ interface GameStoreState {
     healed?: number;
   };
   advanceMonth: () => MonthAdvanceSummary;
-  tickWorldClock: (nowMs?: number) => WorldTickResult;
+  tickWorldClock: (
+    nowMs?: number,
+    opts?: { maxMonthsBudget?: number }
+  ) => WorldTickResult;
+  runWorldCatchUp: (opts?: {
+    nowMs?: number;
+    mode?: 'full' | 'banner';
+    yieldFrame?: () => Promise<void>;
+    shouldAbort?: () => boolean;
+    maxStepDays?: number;
+    manageOverlay?: boolean;
+  }) => Promise<WorldCatchUpRunResult>;
+  cancelWorldCatchUp: () => void;
   setWorldMonthSeconds: (monthSeconds: number, nowMs?: number) => void;
   setWorldPaused: (paused: boolean, nowMs?: number) => void;
   clearLastMonthTicks: () => void;
@@ -3622,6 +3661,9 @@ function applyQueuedMonthTicks(
   };
 }
 
+let activeCatchUpRunId = 0;
+let activeCatchUpRunning = false;
+
 export function isBattleActive(
   state?: Pick<GameStoreState, 'screen' | 'battle'>
 ): boolean {
@@ -3662,6 +3704,7 @@ export const useGameStore = create<GameStoreState>()(
       pendingMonthTicks: 0,
       pendingDays: 0,
       lastMonthTicks: null,
+      worldCatchUp: null,
       mapFocusRequest: null,
       mapLaunchRequest: null,
       libraryTarget: null,
@@ -3947,7 +3990,128 @@ export const useGameStore = create<GameStoreState>()(
         }));
       },
 
+      enterCampaignWithLoading: async (action, opts) => {
+        const curState = get();
+        if (
+          curState.worldCatchUp?.active &&
+          curState.worldCatchUp.mode === 'full'
+        ) {
+          return;
+        }
+        const startedAtMs = Date.now();
+        const nowMs = opts?.nowMs ?? startedAtMs;
+        const classId =
+          action === 'new'
+            ? (opts?.starterClassId ?? curState.pilot.activeGearId ?? 'striker')
+            : curState.pilot.activeGearId;
+        const estimate =
+          action === 'continue'
+            ? estimateMissedWorldDays(
+                curState.pilot.worldClock,
+                curState.adminConfig.worldTime,
+                nowMs,
+                false
+              )
+            : null;
+        const totalDays =
+          estimate && estimate.daysToCross > 0 ? estimate.daysToCross : 0;
+
+        if (action === 'continue') {
+          soundFx.playConfirm();
+        }
+
+        // First paint: show the full-screen loading scene immediately before any catch-up work
+        set({
+          worldCatchUp: {
+            active: true,
+            mode: 'full',
+            phase: 'running',
+            totalDays,
+            doneDays: 0,
+            remainingDays: totalDays,
+            startedAtMs,
+            classId,
+          },
+        });
+
+        const yieldFrame = opts?.yieldFrame ?? waitCatchUpFrame;
+        const waitMs = opts?.waitMs ?? waitCatchUpMs;
+        const minHoldMs =
+          opts?.minHoldBeforeExitMs ?? CATCH_UP_MIN_HOLD_BEFORE_EXIT_MS;
+        const exitMs = opts?.exitDurationMs ?? CATCH_UP_EXIT_MS;
+
+        try {
+          await yieldFrame();
+
+          if (action === 'new') {
+            get().startCampaign(opts?.pilotName, opts?.starterClassId);
+            if (get().pilot.worldClock.lastTickAt === null) {
+              get().tickWorldClock(nowMs);
+            }
+          } else {
+            await get().runWorldCatchUp({
+              nowMs,
+              mode: 'full',
+              manageOverlay: false,
+              yieldFrame,
+            });
+            const afterOverlay = get().worldCatchUp;
+            if (afterOverlay && afterOverlay.mode === 'full') {
+              set({
+                worldCatchUp: {
+                  ...afterOverlay,
+                  doneDays: afterOverlay.totalDays,
+                  remainingDays: 0,
+                },
+              });
+            }
+            set((s) => ({
+              screen: 'HANGAR',
+              activeTab: 'map',
+              hubLastTab: { ...s.hubLastTab, map: 'map' },
+              battleLaunchToast: null,
+            }));
+          }
+
+          const elapsed = Date.now() - startedAtMs;
+          const waitBeforeExit = Math.max(0, minHoldMs - elapsed);
+          if (waitBeforeExit > 0) {
+            await waitMs(waitBeforeExit);
+          }
+
+          const exitingOverlay = get().worldCatchUp;
+          if (exitingOverlay && exitingOverlay.mode === 'full') {
+            set({
+              worldCatchUp: {
+                ...exitingOverlay,
+                phase: 'exiting',
+                doneDays: exitingOverlay.totalDays,
+                remainingDays: 0,
+              },
+            });
+            await waitMs(exitMs);
+          }
+
+          if (get().worldCatchUp?.mode === 'full') {
+            set({ worldCatchUp: null });
+          }
+        } catch (err) {
+          console.error('[WorldCatchUp] Campaign loading error:', err);
+          activeCatchUpRunId += 1;
+          activeCatchUpRunning = false;
+          set((s) => ({
+            screen: 'HANGAR',
+            activeTab: 'map',
+            hubLastTab: { ...s.hubLastTab, map: 'map' },
+            battleLaunchToast: null,
+            worldCatchUp: null,
+          }));
+        }
+      },
+
       resetCampaign: () => {
+        activeCatchUpRunId += 1;
+        activeCatchUpRunning = false;
         const state = get();
         soundFx.playClick();
         clearImportBackupRaw();
@@ -3994,6 +4158,7 @@ export const useGameStore = create<GameStoreState>()(
           pendingMonthTicks: 0,
           pendingDays: 0,
           lastMonthTicks: null,
+          worldCatchUp: null,
         });
       },
 
@@ -6440,7 +6605,7 @@ export const useGameStore = create<GameStoreState>()(
         return res.summary;
       },
 
-      tickWorldClock: (nowMs = Date.now()) => {
+      tickWorldClock: (nowMs = Date.now(), opts) => {
         const state = get();
         const battleActive = isBattleActive(state);
         const worldTime = sanitizeWorldTimeConfig(state.adminConfig.worldTime);
@@ -6556,8 +6721,18 @@ export const useGameStore = create<GameStoreState>()(
           state.adminConfig
         );
 
+        const monthCap =
+          opts?.maxMonthsBudget !== undefined
+            ? Math.max(
+                0,
+                Math.min(
+                  worldTime.maxMonthsPerTick,
+                  Math.floor(opts.maxMonthsBudget)
+                )
+              )
+            : worldTime.maxMonthsPerTick;
         const totalMonthsDue = Math.min(
-          worldTime.maxMonthsPerTick,
+          monthCap,
           state.pendingMonthTicks + tickResult.monthsDue
         );
         if (totalMonthsDue > 0) {
@@ -6637,6 +6812,246 @@ export const useGameStore = create<GameStoreState>()(
           });
         }
         return tickResult;
+      },
+
+      cancelWorldCatchUp: () => {
+        activeCatchUpRunId += 1;
+        activeCatchUpRunning = false;
+        if (get().worldCatchUp !== null) {
+          set({ worldCatchUp: null });
+        }
+      },
+
+      runWorldCatchUp: async (opts) => {
+        if (activeCatchUpRunning) {
+          return {
+            daysCrossed: 0,
+            monthsApplied: 0,
+            stepsRun: 0,
+            interrupted: false,
+            totalMissedDays: 0,
+            skippedConcurrent: true,
+          };
+        }
+
+        const nowMs = opts?.nowMs ?? Date.now();
+        const mode = opts?.mode ?? 'banner';
+        const manageOverlay = opts?.manageOverlay ?? mode === 'banner';
+        const initialState = get();
+        const worldTime = sanitizeWorldTimeConfig(
+          initialState.adminConfig.worldTime
+        );
+        const estimate = estimateMissedWorldDays(
+          initialState.pilot.worldClock,
+          worldTime,
+          nowMs,
+          isBattleActive(initialState)
+        );
+
+        if (!estimate.needsStepped) {
+          const prevPending = initialState.pendingMonthTicks;
+          const battleActiveNow = isBattleActive(initialState);
+          const res = get().tickWorldClock(nowMs);
+          const monthsApplied = battleActiveNow
+            ? 0
+            : Math.min(worldTime.maxMonthsPerTick, prevPending + res.monthsDue);
+          return {
+            daysCrossed: res.daysCrossed,
+            monthsApplied,
+            stepsRun: 1,
+            interrupted: false,
+            totalMissedDays: estimate.daysToCross,
+            skippedConcurrent: false,
+          };
+        }
+
+        const myRunId = ++activeCatchUpRunId;
+        activeCatchUpRunning = true;
+        try {
+          const yieldFrame = opts?.yieldFrame ?? waitCatchUpFrame;
+          const totalDays = Math.max(
+            1,
+            estimate.daysToCross || Math.ceil(estimate.missedDays)
+          );
+          let stepDays = Math.max(
+            1,
+            Math.min(
+              CATCH_UP_DEFAULT_STEP_DAYS,
+              opts?.maxStepDays ?? CATCH_UP_DEFAULT_STEP_DAYS
+            )
+          );
+          let remainingMonthBudget = worldTime.maxMonthsPerTick;
+          let totalDaysCrossed = 0;
+          let totalMonthsApplied = 0;
+          let lastAppliedMonthSummary: MonthAdvanceSummary | null = null;
+          let stepsRun = 0;
+          let interrupted = false;
+
+          // If elapsed time exceeded maxCatchUpDays, anchor lastTickAt to the cap boundary
+          // so interrupting mid-catch-up never replays capped-out days or loses remaining days.
+          if (estimate.needsAnchorClamp) {
+            set((s) => ({
+              pilot: {
+                ...s.pilot,
+                worldClock: {
+                  ...s.pilot.worldClock,
+                  lastTickAt: estimate.effectiveStartMs,
+                },
+              },
+            }));
+          }
+
+          if (manageOverlay) {
+            set({
+              worldCatchUp: {
+                active: true,
+                mode,
+                phase: 'running',
+                totalDays,
+                doneDays: 0,
+                remainingDays: totalDays,
+                startedAtMs: Date.now(),
+              },
+            });
+          } else {
+            const existing = get().worldCatchUp;
+            if (existing && existing.active) {
+              set({
+                worldCatchUp: {
+                  ...existing,
+                  totalDays,
+                  doneDays: 0,
+                  remainingDays: totalDays,
+                },
+              });
+            }
+          }
+
+          while (true) {
+            if (activeCatchUpRunId !== myRunId) {
+              interrupted = true;
+              break;
+            }
+            if (opts?.shouldAbort?.()) {
+              interrupted = true;
+              break;
+            }
+            const cur = get();
+            if (isBattleActive(cur) || cur.pilot.worldClock.paused) {
+              interrupted = true;
+              break;
+            }
+            if (mode === 'banner' && cur.screen === 'TITLE') {
+              interrupted = true;
+              break;
+            }
+
+            const currentLastTickAt =
+              cur.pilot.worldClock.lastTickAt ?? estimate.effectiveStartMs;
+            if (currentLastTickAt >= estimate.targetEndMs - 1) {
+              break;
+            }
+
+            const stepNowMs = computeNextCatchUpStepMs(
+              currentLastTickAt,
+              estimate.targetEndMs,
+              stepDays,
+              estimate.msPerDay
+            );
+
+            const t0 =
+              typeof performance !== 'undefined' &&
+              typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now();
+            const prevPending = cur.pendingMonthTicks;
+            const res = get().tickWorldClock(stepNowMs, {
+              maxMonthsBudget: remainingMonthBudget,
+            });
+            const stepElapsedMs =
+              (typeof performance !== 'undefined' &&
+              typeof performance.now === 'function'
+                ? performance.now()
+                : Date.now()) - t0;
+
+            stepsRun += 1;
+            totalDaysCrossed += res.daysCrossed;
+
+            const appliedThisStep = Math.min(
+              remainingMonthBudget,
+              prevPending + res.monthsDue
+            );
+            if (appliedThisStep > 0) {
+              totalMonthsApplied += appliedThisStep;
+              remainingMonthBudget = Math.max(
+                0,
+                remainingMonthBudget - appliedThisStep
+              );
+              const latestSummary = get().lastMonthTicks?.lastSummary ?? null;
+              if (latestSummary) {
+                lastAppliedMonthSummary = latestSummary;
+              }
+            }
+
+            stepDays = adjustCatchUpStepDays(stepDays, stepElapsedMs);
+
+            const afterLastTickAt =
+              get().pilot.worldClock.lastTickAt ?? stepNowMs;
+            const remainingDays = Math.max(
+              0,
+              Math.ceil(
+                (estimate.targetEndMs - afterLastTickAt) / estimate.msPerDay
+              )
+            );
+            const doneDays = Math.min(
+              totalDays,
+              Math.max(totalDaysCrossed, totalDays - remainingDays)
+            );
+            const curOverlay = get().worldCatchUp;
+            if (curOverlay && curOverlay.active && activeCatchUpRunId === myRunId) {
+              set({
+                worldCatchUp: {
+                  ...curOverlay,
+                  totalDays,
+                  doneDays,
+                  remainingDays,
+                },
+              });
+            }
+
+            if (stepNowMs >= estimate.targetEndMs) {
+              break;
+            }
+
+            await yieldFrame();
+          }
+
+          if (totalMonthsApplied > 0 && lastAppliedMonthSummary) {
+            set({
+              lastMonthTicks: {
+                lastSummary: lastAppliedMonthSummary,
+                count: totalMonthsApplied,
+              },
+            });
+          }
+
+          if (manageOverlay && activeCatchUpRunId === myRunId) {
+            set({ worldCatchUp: null });
+          }
+
+          return {
+            daysCrossed: totalDaysCrossed,
+            monthsApplied: totalMonthsApplied,
+            stepsRun,
+            interrupted,
+            totalMissedDays: estimate.daysToCross,
+            skippedConcurrent: false,
+          };
+        } finally {
+          if (activeCatchUpRunId === myRunId) {
+            activeCatchUpRunning = false;
+          }
+        }
       },
 
       setWorldMonthSeconds: (monthSeconds, nowMs = Date.now()) => {

@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import {
   cloneManagerEffectsTable,
   DEFAULT_MANAGER_EFFECTS,
@@ -1133,10 +1134,14 @@ export function sanitizeNationInitConfig(raw?: unknown): NationInitConfig {
   };
 }
 
+const nationConfigCache = new WeakMap<object, NationConfig>();
+
 export function sanitizeNationConfig(raw?: unknown): NationConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneNationConfig(DEFAULT_NATION_CONFIG);
   }
+  const cached = getCachedConfig(nationConfigCache, raw);
+  if (cached) return cached;
   const obj = raw as Partial<NationConfig>;
   const def = DEFAULT_NATION_CONFIG;
 
@@ -1548,7 +1553,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     }
   }
 
-  return {
+  return setCachedConfig(nationConfigCache, raw, {
     switches,
     managers,
     inbox,
@@ -1567,7 +1572,7 @@ export function sanitizeNationConfig(raw?: unknown): NationConfig {
     intelMerchant: sanitizeIntelMerchantConfig(obj.intelMerchant),
     init: sanitizeNationInitConfig(obj.init),
     gearSubsidy: sanitizeNationGearSubsidyConfig(obj.gearSubsidy),
-  };
+  });
 }
 
 export const DEFAULT_NATION_GEAR_SUBSIDY_CONFIG: NationGearSubsidyConfig = {

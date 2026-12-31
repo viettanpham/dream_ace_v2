@@ -10868,6 +10868,15 @@ export const EN_TRANSLATIONS = {
   'command.overview.leaderCollapse': 'Collapse',
   'command.overview.supportSummary': 'Support {score}',
   'command.overview.enemyLeaderCompact': '{name} · {faction}',
+  'loading.updatingWorld': 'Updating world: {days} days left',
+  'loading.enteringCampaign': 'Entering campaign',
+  'loading.progressLabel': 'World catch-up progress',
+  'command.inbox.cmdrHelpNoFleet': 'No fleet selected',
+  'command.inbox.cmdrHelpPickFleetBtn': 'Choose fleet to send',
+  'command.inbox.kind.council_op': 'Council operation',
+  'command.inbox.kind.base_event': 'Base event',
+  'command.inbox.kind.nation_event': 'Nation event',
+  'command.inbox.kind.reinforce_request': 'Base reinforcement request',
 } as const;
 
 

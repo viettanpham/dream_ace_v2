@@ -1,4 +1,5 @@
 import { getMapNodeById, getSectorById } from '../data/maps';
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   BaseBuffsConfig,
   BaseCaptureConfig,
@@ -82,6 +83,8 @@ export function cloneBaseCaptureConfig(
   };
 }
 
+const baseCaptureConfigCache = new WeakMap<object, BaseCaptureConfig>();
+
 export function sanitizeBaseCaptureConfig(
   raw: unknown
 ): BaseCaptureConfig {
@@ -89,6 +92,8 @@ export function sanitizeBaseCaptureConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneBaseCaptureConfig(def);
   }
+  const cached = getCachedConfig(baseCaptureConfigCache, raw);
+  if (cached) return cached;
   const src = raw as Partial<BaseCaptureConfig>;
   const rawLost =
     src.lost && typeof src.lost === 'object'
@@ -99,7 +104,7 @@ export function sanitizeBaseCaptureConfig(
       ? (src.takeover as Partial<BaseCaptureTakeoverConfig>)
       : {};
 
-  return {
+  return setCachedConfig(baseCaptureConfigCache, raw, {
     switchOn: typeof src.switchOn === 'boolean' ? src.switchOn : def.switchOn,
     lost: {
       buildingsPct: clampPct(rawLost.buildingsPct, def.lost.buildingsPct),
@@ -130,7 +135,7 @@ export function sanitizeBaseCaptureConfig(
       defPct: clampNonNegNum(rawTakeover.defPct, def.takeover.defPct),
       evaPct: clampNonNegNum(rawTakeover.evaPct, def.takeover.evaPct),
     },
-  };
+  });
 }
 
 export function sanitizeBaseTakeoverState(

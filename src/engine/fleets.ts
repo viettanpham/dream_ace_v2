@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import { getActiveMap, getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
@@ -1129,6 +1130,8 @@ export function endCommanderLoansForFleet(
   return nextPilot;
 }
 
+const commanderFleetsConfigCache = new WeakMap<object, CommanderFleetsConfig>();
+
 export function sanitizeCommanderFleetsConfig(
   raw?: Partial<CommanderFleetsConfig> | null
 ): CommanderFleetsConfig {
@@ -1136,6 +1139,8 @@ export function sanitizeCommanderFleetsConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneCommanderFleetsConfig(def);
   }
+  const cached = getCachedConfig(commanderFleetsConfigCache, raw);
+  if (cached) return cached;
   const rawElite =
     raw.elite && typeof raw.elite === 'object'
       ? (raw.elite as unknown as Record<string, unknown>)
@@ -1145,7 +1150,7 @@ export function sanitizeCommanderFleetsConfig(
     joinDaysMin,
     clampInt(raw.joinDaysMax, def.joinDaysMax, 1, FLEETS_MAX_NUM)
   );
-  return {
+  return setCachedConfig(commanderFleetsConfigCache, raw, {
     switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
     startFleets: clampInt(raw.startFleets, def.startFleets, 0, FLEETS_MAX_NUM),
     startGearPerFleet: clampInt(
@@ -1222,7 +1227,7 @@ export function sanitizeCommanderFleetsConfig(
     orderPriority: sanitizeCommanderOrderPriorityConfig(raw.orderPriority),
     openRoad: sanitizeCommanderOpenRoadConfig(raw.openRoad),
     selfFight: sanitizeCommanderSelfFightConfig(raw.selfFight),
-  };
+  });
 }
 
 /**
@@ -1409,6 +1414,8 @@ export function cloneFleetsConfig(
   };
 }
 
+const fleetsConfigCache = new WeakMap<object, FleetsConfig>();
+
 export function sanitizeFleetsConfig(
   raw?: Partial<FleetsConfig> | null
 ): FleetsConfig {
@@ -1416,6 +1423,8 @@ export function sanitizeFleetsConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneFleetsConfig(def);
   }
+  const cached = getCachedConfig(fleetsConfigCache, raw);
+  if (cached) return cached;
 
   const sanitizeNamePool = (arr: unknown, fallback: readonly string[]): string[] => {
     if (!Array.isArray(arr)) return [...fallback];
@@ -1471,7 +1480,7 @@ export function sanitizeFleetsConfig(
     flagships = DEFAULT_FLEET_FLAGSHIPS.map((f) => ({ ...f }));
   }
 
-  return {
+  return setCachedConfig(fleetsConfigCache, raw, {
     switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
     autoCommandOn:
       raw.autoCommandOn !== undefined
@@ -1505,7 +1514,7 @@ export function sanitizeFleetsConfig(
     speedMult: sanitizeFleetSpeedMultConfig(raw.speedMult),
     support: sanitizeFleetSupportConfig(raw.support),
     ranks: sanitizeFleetRanksConfig(raw.ranks),
-  };
+  });
 }
 
 /**

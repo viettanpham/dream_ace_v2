@@ -10864,6 +10864,15 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.overview.leaderCollapse': 'Thu gọn',
   'command.overview.supportSummary': 'Lòng dân {score}',
   'command.overview.enemyLeaderCompact': '{name} · {faction}',
+  'loading.updatingWorld': 'Đang cập nhật thế giới: còn {days} ngày',
+  'loading.enteringCampaign': 'Đang vào chiến dịch',
+  'loading.progressLabel': 'Tiến độ cập nhật thế giới',
+  'command.inbox.cmdrHelpNoFleet': 'Chưa có hạm nào được chọn',
+  'command.inbox.cmdrHelpPickFleetBtn': 'Chọn hạm gửi đi',
+  'command.inbox.kind.council_op': 'Chiến dịch hội đồng',
+  'command.inbox.kind.base_event': 'Sự kiện căn cứ',
+  'command.inbox.kind.nation_event': 'Sự kiện quốc gia',
+  'command.inbox.kind.reinforce_request': 'Xin tăng cường căn cứ',
 };
 
 

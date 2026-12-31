@@ -2839,3 +2839,16 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/components/command/CommandView.tsx + src/components/command/CommandFleetTab.tsx + src/components/command/CommandFleetCard.tsx — removed `fleet` section from CommandView; military tab labeled `"Tình báo"`; added `focusFleetId` expand/scroll; responsive `<1024px` summary/card rows.
 - src/components/command/CommandOverviewTab.tsx + src/components/command/CommandInboxTab.tsx — `"Việc cần xử lý"` top block (`overview-action-needed`), compact summary box, collapsed expandable leaders/ops/news; inbox decimal days formatted via `formatWorldDuration`.
 - src/components/__tests__/uiHaucanChihuy.test.tsx — 6 tests covering filter button, row detail buy, CR/WP switch, warehouse 72px, fleets switch/routing, command no-fleet, action-needed/empty & inbox days/hours format.
+
+## LOAD-FIX-1
+- src/engine/configCache.ts — WeakMap cache helpers (`getCachedConfig`, `setCachedConfig`) keying both raw and clean objects for pure config sanitizers.
+- src/engine/{baseLifeConfig,nationConfig,fleets,admirals,baseTypes,events,forceCommit,baseSiege,autoMissions,baseBuffs,baseCapture,migration,worldFx,secretaries,baseReinforce,civilForce}.ts — WeakMap-cached sanitizers (17 total) eliminating redundant deep re-sanitization during `tickWorldClock()`.
+- src/engine/worldCatchUp.ts — stepped catch-up planner (`estimateMissedWorldDays`, `computeNextCatchUpStepMs`, `adjustCatchUpStepDays`, `waitCatchUpFrame`, `waitCatchUpMs`, 5-day threshold / 3-day default step / 50ms slow-step shrink).
+- src/store/useGameStore.ts — transient `worldCatchUp` state, `tickWorldClock(..., { maxMonthsBudget })`, single-flight `runWorldCatchUp`, `cancelWorldCatchUp`, `enterCampaignWithLoading`, and `sourceInboxItemId` passthrough on `pendingTaskForceDraft` / `openTaskForceDispatch`.
+- src/components/CampaignLoadingOverlay.tsx + src/index.css + src/App.tsx — full-screen flying `FighterSvg` + CSS parallax starfield (`transform`/`opacity` only, reduced-motion/low-perf still ship, 0.7s min / 0.4s exit) and non-blocking top `'banner'` mode on tab return.
+- src/components/WorldClockTicker.tsx — runs `runWorldCatchUp({ mode: 'banner' })` on mount & visibility return while guarding normal 5s ticks during active catch-up.
+- src/components/TitleScreen.tsx — wires Continue & New Game through `enterCampaignWithLoading`; compacts `title-top-controls` with icon-only `>=44px` `aria-label` buttons and safe top padding to fit 360px.
+- src/engine/fleetSupport.ts + src/components/command/{CmdrHelpInboxCard,CommandCmdrDispatch,CommandInboxTab}.tsx — `hasValidCmdrHelpFleet` / `closeCmdrHelpInboxAsApproved`, fleetless `cmdr_help` dispatch redirect closing letter as approved, and localized `command.inbox.kind.*` labels for all 9 `NationInboxKind`.
+- src/i18n/{vi,en}.ts — added `loading.*`, `command.inbox.cmdrHelpNoFleet`, `command.inbox.cmdrHelpPickFleetBtn`, and missing `command.inbox.kind.*` keys.
+- src/engine/__tests__/loadFix1.test.ts + src/components/__tests__/loadFix1Ui.test.tsx + src/engine/__tests__/{cardShopCard2,cratePrice1}.test.tsx — 10 LOAD-FIX-1 tests + updated shop row selectors.
+

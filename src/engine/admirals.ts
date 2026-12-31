@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import rawAdmiralsData from '../data/admirals.json';
 import type {
   ActiveBattleAdmiralEffect,
@@ -96,6 +97,8 @@ export function cloneAdmiralsConfig(
   };
 }
 
+const admiralsConfigCache = new WeakMap<object, AdmiralsConfig>();
+
 export function sanitizeAdmiralsConfig(
   raw?: Partial<AdmiralsConfig> | null
 ): AdmiralsConfig {
@@ -103,7 +106,9 @@ export function sanitizeAdmiralsConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneAdmiralsConfig(def);
   }
-  return {
+  const cached = getCachedConfig(admiralsConfigCache, raw);
+  if (cached) return cached;
+  return setCachedConfig(admiralsConfigCache, raw, {
     switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
     recruitBuffPct: clampInt(raw.recruitBuffPct, def.recruitBuffPct, 0, 100),
     recruitCost: clampInt(raw.recruitCost, def.recruitCost, 0, ADMIRALS_MAX_NUM),
@@ -119,7 +124,7 @@ export function sanitizeAdmiralsConfig(
       1,
       ADMIRALS_MAX_NUM
     ),
-  };
+  });
 }
 
 export function getAdmiralClassById(

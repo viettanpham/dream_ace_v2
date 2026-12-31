@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import { BALANCE_CONFIG } from '../data/balance';
 import { getMapNodeById, getMapNodes, getSectorById } from '../data/maps';
 import type {
@@ -145,6 +146,8 @@ export function cloneAutoMissionsConfig(
   };
 }
 
+const autoMissionsConfigCache = new WeakMap<object, AutoMissionsConfig>();
+
 export function sanitizeAutoMissionsConfig(
   raw?: Partial<AutoMissionsConfig> | null
 ): AutoMissionsConfig {
@@ -152,7 +155,9 @@ export function sanitizeAutoMissionsConfig(
   if (!raw || typeof raw !== 'object') {
     return cloneAutoMissionsConfig(def);
   }
-  return {
+  const cached = getCachedConfig(autoMissionsConfigCache, raw);
+  if (cached) return cached;
+  return setCachedConfig(autoMissionsConfigCache, raw, {
     switchOn: typeof raw.switchOn === 'boolean' ? raw.switchOn : def.switchOn,
     autoPatrolEveryDays: clampInt(
       raw.autoPatrolEveryDays,
@@ -179,7 +184,7 @@ export function sanitizeAutoMissionsConfig(
       0,
       AUTO_MISSIONS_MAX
     ),
-  };
+  });
 }
 
 function sanitizeAutoOrderSetBy(raw: unknown): AutoOrderSetBy {

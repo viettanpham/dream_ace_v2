@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   BaseLifeState,
   BaseTokenShape,
@@ -621,12 +622,16 @@ export function cloneBaseTypesConfig(
   };
 }
 
+const baseTypesConfigCache = new WeakMap<object, BaseTypesConfig>();
+
 export function sanitizeBaseTypesConfig(
   raw?: Partial<BaseTypesConfig> | unknown | null
 ): BaseTypesConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return cloneBaseTypesConfig(DEFAULT_BASE_TYPES_CONFIG);
   }
+  const cached = getCachedConfig(baseTypesConfigCache, raw);
+  if (cached) return cached;
   const obj = raw as Record<string, unknown>;
   const capitalMult = clampNum(obj.capitalMult, DEFAULT_CAPITAL_MULT, 1);
   const rawRows =
@@ -638,11 +643,11 @@ export function sanitizeBaseTypesConfig(
     rows[bt] = sanitizeBuiltInRow(bt, rawRows[bt], DEFAULT_BASE_TYPE_TABLE[bt]);
   }
   const customRows = sanitizeCustomRows(obj.customRows);
-  return {
+  return setCachedConfig(baseTypesConfigCache, raw, {
     capitalMult,
     rows,
     ...(customRows.length > 0 ? { customRows } : {}),
-  };
+  });
 }
 
 export function getCustomBaseTypeRow(

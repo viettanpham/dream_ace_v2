@@ -187,11 +187,6 @@ describe('TASK CRATE-PRICE-1 — Crate shop default pricing & optional level-sca
       )?.textContent ?? '';
     expect(crRowText).toContain(`${expectedLv20.toLocaleString()} CR`);
 
-    const wpRowText =
-      container.querySelector('[data-testid="crate-wp-row-crate-wp-0"]')
-        ?.textContent ?? '';
-    expect(wpRowText).toContain('10 WP');
-
     const crBuyBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="crate-credit-buy-crate-credit-0"]'
     )!;
@@ -210,6 +205,17 @@ describe('TASK CRATE-PRICE-1 — Crate shop default pricing & optional level-sca
       confirmOk.click();
     });
     expect(useGameStore.getState().pilot.credits).toBe(50_000 - expectedLv20);
+
+    const wpTabBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="supply-tab-wp"]'
+    )!;
+    act(() => {
+      wpTabBtn.click();
+    });
+    const wpRowText =
+      container.querySelector('[data-testid="crate-wp-row-crate-wp-0"]')
+        ?.textContent ?? '';
+    expect(wpRowText).toContain('10 WP');
 
     // WP purchase remains fixed at 10 WP
     let wpRes: ReturnType<ReturnType<typeof useGameStore.getState>['buyCrateWp']>;

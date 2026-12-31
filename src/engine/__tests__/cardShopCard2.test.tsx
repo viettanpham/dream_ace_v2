@@ -184,9 +184,9 @@ describe('CARD-2 — WP shop skill cards appear by chance', () => {
     expect(
       container.querySelector('[data-testid="shop-wp-cards-empty"]')
     ).toBeNull();
-    const desktopCards = container.querySelectorAll(
-      '[data-testid="shop-wp-cards-section"] .md\\:grid > div'
+    const cardRows = container.querySelectorAll(
+      '[data-testid="shop-wp-cards-section"] [data-testid^="wp-card-row-"]'
     );
-    expect(desktopCards.length).toBe(allCards.length);
+    expect(cardRows.length).toBe(allCards.length);
   });
 });

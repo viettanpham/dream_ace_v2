@@ -13,6 +13,7 @@
  */
 
 import { getMapNodeById, getMapNodes } from '../data/maps';
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   AdminConfig,
   BaseLifeConfig,
@@ -54,17 +55,21 @@ export function cloneBaseReinforceConfig(
   return { ...cfg };
 }
 
+const baseReinforceConfigCache = new WeakMap<object, BaseReinforceConfig>();
+
 export function sanitizeBaseReinforceConfig(
   raw?: Partial<BaseReinforceConfig> | null
 ): BaseReinforceConfig {
   const def = DEFAULT_BASE_REINFORCE_CONFIG;
   if (!raw || typeof raw !== 'object') return cloneBaseReinforceConfig(def);
+  const cached = getCachedConfig(baseReinforceConfigCache, raw);
+  if (cached) return cached;
   const clampNum = (v: unknown, fb: number, min: number, max?: number) => {
     const n = typeof v === 'number' && Number.isFinite(v) ? v : fb;
     const lo = Math.max(min, n);
     return max !== undefined ? Math.min(max, lo) : lo;
   };
-  return {
+  return setCachedConfig(baseReinforceConfigCache, raw, {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : def.enabled,
     triggerReadyBelowPct: Math.round(
       clampNum(raw.triggerReadyBelowPct, def.triggerReadyBelowPct, 0, 100)
@@ -75,7 +80,7 @@ export function sanitizeBaseReinforceConfig(
     maxHops: Math.floor(clampNum(raw.maxHops, def.maxHops, 0)),
     stayDays: Math.floor(clampNum(raw.stayDays, def.stayDays, 1)),
     daysPerHop: Math.floor(clampNum(raw.daysPerHop, def.daysPerHop, 1)),
-  };
+  });
 }
 
 export function sanitizePilotBaseReinforcements(

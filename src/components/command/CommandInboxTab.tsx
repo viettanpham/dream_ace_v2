@@ -1088,7 +1088,7 @@ export function CommandInboxTab({
                     ? lang === 'en'
                       ? row.nameEn
                       : row.nameVi
-                    : rowId || item.kind;
+                    : rowId || t(`command.inbox.kind.${item.kind}` as TranslationKey);
                   const sId = String(item.payload?.sectorId ?? item.sectorId ?? '');
                   const place = sId
                     ? ` · ${safeGetSectorDisplayName(lang, sId)}`

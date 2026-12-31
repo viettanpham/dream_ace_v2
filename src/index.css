@@ -1550,3 +1550,116 @@ html[data-perf="low"] [class*="drop-shadow"] {
   clip-path: polygon(25% 3%, 75% 3%, 98% 50%, 75% 97%, 25% 97%, 2% 50%);
 }
 
+/* Campaign loading screen animations (strictly transform & opacity only) */
+@keyframes loading-stars-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes loading-ship-drift {
+  0%,
+  100% {
+    transform: translate3d(0, -6px, 0);
+  }
+  50% {
+    transform: translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes loading-trail-pulse {
+  0%,
+  100% {
+    transform: scaleX(0.84);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleX(1.16);
+    opacity: 1;
+  }
+}
+
+@keyframes loading-ship-exit {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(-14px, 0, 0) scale(0.98);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(110vw, 0, 0) scale(1.06);
+    opacity: 0;
+  }
+}
+
+@keyframes loading-overlay-exit {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.anim-loading-stars-slow {
+  animation: loading-stars-scroll 14s linear infinite;
+  will-change: transform;
+}
+
+.anim-loading-stars-fast {
+  animation: loading-stars-scroll 6s linear infinite;
+  will-change: transform;
+}
+
+.anim-loading-ship-drift {
+  animation: loading-ship-drift 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-loading-trail {
+  animation: loading-trail-pulse 0.45s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.anim-loading-ship-exit {
+  animation: loading-ship-exit 400ms cubic-bezier(0.32, 0, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.anim-loading-overlay-exit {
+  animation: loading-overlay-exit 400ms ease-out forwards;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-loading-stars-slow,
+  .anim-loading-stars-fast,
+  .anim-loading-ship-drift,
+  .anim-loading-trail,
+  .anim-loading-ship-exit {
+    animation: none !important;
+  }
+}
+
+[data-reduced-motion="true"] .anim-loading-stars-slow,
+[data-reduced-motion="true"] .anim-loading-stars-fast,
+[data-reduced-motion="true"] .anim-loading-ship-drift,
+[data-reduced-motion="true"] .anim-loading-trail,
+[data-reduced-motion="true"] .anim-loading-ship-exit,
+html[data-perf="low"] .anim-loading-stars-slow,
+html[data-perf="low"] .anim-loading-stars-fast,
+html[data-perf="low"] .anim-loading-ship-drift,
+html[data-perf="low"] .anim-loading-trail,
+html[data-perf="low"] .anim-loading-ship-exit {
+  animation: none !important;
+}
+
+

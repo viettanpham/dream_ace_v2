@@ -4,6 +4,7 @@ import { useGameStore } from '../store/useGameStore';
 
 export function WorldClockTicker() {
   const tickWorldClock = useGameStore((s) => s.tickWorldClock);
+  const runWorldCatchUp = useGameStore((s) => s.runWorldCatchUp);
   const rawTickSeconds = useGameStore(
     (s) => s.adminConfig.worldTime?.tickSeconds
   );
@@ -12,16 +13,24 @@ export function WorldClockTicker() {
   }).tickSeconds;
 
   useEffect(() => {
-    tickWorldClock();
+    if (!useGameStore.getState().worldCatchUp?.active) {
+      void runWorldCatchUp({ mode: 'banner' }).catch((err) => {
+        console.error('[WorldClockTicker] Catch-up error on mount:', err);
+      });
+    }
 
     const intervalMs = Math.max(1, tickSeconds) * 1000;
     const timer = window.setInterval(() => {
+      if (useGameStore.getState().worldCatchUp?.active) return;
       tickWorldClock();
     }, intervalMs);
 
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        tickWorldClock();
+        if (useGameStore.getState().worldCatchUp?.active) return;
+        void runWorldCatchUp({ mode: 'banner' }).catch((err) => {
+          console.error('[WorldClockTicker] Catch-up error on tab return:', err);
+        });
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -30,7 +39,7 @@ export function WorldClockTicker() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [tickWorldClock, tickSeconds]);
+  }, [tickWorldClock, runWorldCatchUp, tickSeconds]);
 
   return null;
 }

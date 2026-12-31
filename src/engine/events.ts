@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import {
   cloneDefaultEventCaps,
   cloneDefaultEvents,
@@ -390,7 +391,11 @@ export function sanitizeEventScales(raw: unknown): EventScaleDef[] {
   return out.length > 0 ? out : cloneDefaultEventScales();
 }
 
+const eventSystemConfigCache = new WeakMap<object, EventSystemConfig>();
+
 export function sanitizeEventSystemConfig(raw: unknown): EventSystemConfig {
+  const cached = getCachedConfig(eventSystemConfigCache, raw);
+  if (cached) return cached;
   const def = cloneDefaultEventSystemConfig();
   if (!raw || typeof raw !== 'object') return def;
   const rec = raw as Record<string, unknown>;
@@ -402,7 +407,7 @@ export function sanitizeEventSystemConfig(raw: unknown): EventSystemConfig {
     if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
     return Math.max(min, Math.floor(v));
   };
-  return {
+  return setCachedConfig(eventSystemConfigCache, raw, {
     enabled: typeof rec.enabled === 'boolean' ? rec.enabled : def.enabled,
     councilIntervalMonths: int(rec.councilIntervalMonths, def.councilIntervalMonths, 1),
     councilScandalEndFundPct: num(rec.councilScandalEndFundPct, def.councilScandalEndFundPct, 0),
@@ -424,7 +429,7 @@ export function sanitizeEventSystemConfig(raw: unknown): EventSystemConfig {
     shoppingMonthFundMinBig: int(rec.shoppingMonthFundMinBig, def.shoppingMonthFundMinBig, 0),
     shoppingMonthFundMinHuge: int(rec.shoppingMonthFundMinHuge, def.shoppingMonthFundMinHuge, 0),
     quocKhanhMonth: Math.max(1, Math.min(12, int(rec.quocKhanhMonth, def.quocKhanhMonth, 1))),
-  };
+  });
 }
 
 export function resolveEventScale(

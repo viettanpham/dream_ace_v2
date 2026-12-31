@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import {
   cloneBaseBuildingCatalog,
   clonePrebuiltByTier,
@@ -1330,10 +1331,14 @@ function sanitizeEconomy(raw: unknown): BaseLifeEconomyConfig {
   };
 }
 
+const baseLifeConfigCache = new WeakMap<object, BaseLifeConfig>();
+
 export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneBaseLifeConfig(DEFAULT_BASE_LIFE_CONFIG);
   }
+  const cached = getCachedConfig(baseLifeConfigCache, raw);
+  if (cached) return cached;
   const obj = raw as Partial<BaseLifeConfig>;
   const def = DEFAULT_BASE_LIFE_CONFIG;
 
@@ -1785,7 +1790,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     table: sanitizeBaseTraitsTable(rawTraits.table),
   };
 
-  return {
+  return setCachedConfig(baseLifeConfigCache, raw, {
     switches,
     updateEveryDays,
     maxCatchUpDays,
@@ -1812,7 +1817,7 @@ export function sanitizeBaseLifeConfig(raw?: unknown): BaseLifeConfig {
     transport: sanitizeBaseLifeTransportConfig(obj.transport),
     relocation: sanitizeBaseLifeRelocationConfig(obj.relocation),
     production: sanitizeBaseLifeProductionConfig(obj.production),
-  };
+  });
 }
 
 export const TRADE_MAX_NUMBER = 999_999_999;

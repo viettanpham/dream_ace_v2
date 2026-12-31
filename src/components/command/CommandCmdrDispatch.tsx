@@ -14,6 +14,7 @@ import {
 import { useMemo, useState } from 'react';
 import { formatAdmiralDisplayName, resolveAdmiralById } from '../../engine/admirals';
 import { isCommanderFleet } from '../../engine/fleets';
+import { closeCmdrHelpInboxAsApproved } from '../../engine/fleetSupport';
 import {
   createTaskForce,
   getBaseDispatchStatus,
@@ -467,6 +468,7 @@ export interface TaskForceDispatchDraft {
   name?: string;
   role?: FleetRole;
   replaceTaskForceId?: string;
+  sourceInboxItemId?: string;
 }
 
 export interface CommandCmdrDispatchProps {
@@ -864,7 +866,14 @@ export function CommandCmdrDispatch({
       });
       return;
     }
-    commitFleetPilotUpdate(res.pilot);
+    const nextPilot = initialDraft?.sourceInboxItemId
+      ? closeCmdrHelpInboxAsApproved(
+          res.pilot,
+          initialDraft.sourceInboxItemId,
+          worldDay
+        )
+      : res.pilot;
+    commitFleetPilotUpdate(nextPilot);
     onDispatched(res.taskForce?.name ?? trimmedName);
   };
 

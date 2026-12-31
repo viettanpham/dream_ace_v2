@@ -31,8 +31,9 @@ export function TitleScreen() {
   const hasSaveData = useGameStore((s) => s.hasSaveData);
   const muted = useGameStore((s) => s.muted);
   const adminUnlocked = useGameStore((s) => s.adminUnlocked);
-  const startCampaign = useGameStore((s) => s.startCampaign);
-  const continueCampaign = useGameStore((s) => s.continueCampaign);
+  const enterCampaignWithLoading = useGameStore(
+    (s) => s.enterCampaignWithLoading
+  );
   const resetCampaign = useGameStore((s) => s.resetCampaign);
   const toggleMute = useGameStore((s) => s.toggleMute);
   const unlockAdminMode = useGameStore((s) => s.unlockAdminMode);
@@ -128,50 +129,61 @@ export function TitleScreen() {
       </div>
 
       {/* Top Controls */}
-      <div className="relative z-10 flex items-center justify-end gap-2 px-4 sm:px-6 pt-4 pt-safe">
+      <div
+        data-testid="title-top-controls"
+        className="relative z-10 flex items-center justify-end gap-1.5 sm:gap-2 px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-1"
+      >
         {ENABLE_ADMIN_CP && adminUnlocked && (
           <button
             type="button"
             onClick={toggleAdminPanel}
-            className="min-h-[44px] sm:min-h-0 sm:h-9 px-3 inline-flex items-center gap-1.5 rounded-lg sm:rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-bold text-amber-300 cursor-pointer"
+            aria-label={t('admin.btnLabel')}
+            title={t('admin.btnLabel')}
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-bold text-amber-300 cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>{t('admin.btnLabel')}</span>
+            <Sliders className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{t('admin.btnLabel')}</span>
           </button>
         )}
         <button
           type="button"
           data-testid="title-save-transfer-btn"
           onClick={() => setSaveSheetOpen(true)}
-          className="min-h-[44px] sm:min-h-0 sm:h-9 px-3 inline-flex items-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+          aria-label={t('save.titleManageBtn')}
+          title={t('save.titleManageBtn')}
+          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <HardDrive className="w-4 h-4 text-sky-400" />
-          <span>{t('save.titleManageBtn')}</span>
+          <HardDrive className="w-4 h-4 text-sky-400 shrink-0" />
+          <span className="hidden sm:inline">{t('save.titleManageBtn')}</span>
         </button>
-        <LanguageToggle />
+        <div className="shrink-0">
+          <LanguageToggle />
+        </div>
         <button
           type="button"
           data-testid="title-perf-mode-btn"
           onClick={() => setPerfMode(getNextPerfMode(perfMode))}
           title={t('perf.toggleTitle', { mode: perfModeLabel })}
           aria-label={t('perf.toggleTitle', { mode: perfModeLabel })}
-          className="min-h-[44px] sm:min-h-0 sm:h-9 px-3 inline-flex items-center gap-1.5 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
+          className="min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
           <span>
-            {t('perf.label')}: <strong className="text-slate-100">{perfModeLabel}</strong>
+            <span className="hidden sm:inline">{t('perf.label')}: </span>
+            <strong className="text-slate-100">{perfModeLabel}</strong>
           </span>
         </button>
         <button
           type="button"
           onClick={toggleMute}
           aria-label={muted ? t('common.unmuteTitle') : t('common.muteTitle')}
-          className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 inline-flex items-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+          title={muted ? t('common.unmuteTitle') : t('common.muteTitle')}
+          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3.5 inline-flex items-center justify-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
         >
           {muted ? (
-            <VolumeX className="w-4 h-4" />
+            <VolumeX className="w-4 h-4 shrink-0" />
           ) : (
-            <Volume2 className="w-4 h-4" />
+            <Volume2 className="w-4 h-4 shrink-0" />
           )}
           <span className="hidden sm:inline">
             {muted ? t('common.audioMuted') : t('common.audioOn')}
@@ -243,7 +255,7 @@ export function TitleScreen() {
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={continueCampaign}
+                  onClick={() => void enterCampaignWithLoading('continue')}
                   className="h-12 px-8 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold text-sm tracking-wide rounded transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t('title.continue')}
@@ -367,7 +379,12 @@ export function TitleScreen() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => startCampaign(newPilotName, starterClass)}
+                  onClick={() =>
+                    void enterCampaignWithLoading('new', {
+                      pilotName: newPilotName,
+                      starterClassId: starterClass,
+                    })
+                  }
                   className="w-full sm:w-auto min-h-[48px] px-8 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-sm tracking-wide rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t('title.start')}

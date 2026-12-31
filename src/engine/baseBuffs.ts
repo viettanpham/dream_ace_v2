@@ -1,4 +1,5 @@
 import { getMapLanes, getMapNodeById } from '../data/maps';
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   BaseBuffBattleKind,
   BaseBuffDecayInfo,
@@ -439,10 +440,14 @@ export function sanitizeBaseTangVienState(
   return { stacks, monthLog };
 }
 
+const baseBuffsConfigCache = new WeakMap<object, BaseBuffsConfig>();
+
 export function sanitizeBaseBuffsConfig(raw?: unknown): BaseBuffsConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return cloneBaseBuffsConfig(DEFAULT_BASE_BUFFS_CONFIG);
   }
+  const cached = getCachedConfig(baseBuffsConfigCache, raw);
+  if (cached) return cached;
   const obj = raw as Record<string, unknown>;
   const rawBuffs = Array.isArray(obj.buffs) ? obj.buffs : [];
   const rawById = new Map<string, unknown>();
@@ -482,12 +487,12 @@ export function sanitizeBaseBuffsConfig(raw?: unknown): BaseBuffsConfig {
     }
   }
 
-  return {
+  return setCachedConfig(baseBuffsConfigCache, raw, {
     switchOn: typeof obj.switchOn === 'boolean' ? obj.switchOn : true,
     npcRankFactor: sanitizeNonNegNum(obj.npcRankFactor, 1),
     buffs,
     tangVien: sanitizeTangVienConfig(obj.tangVien),
-  };
+  });
 }
 
 export function sanitizeBaseBuffsMap(raw?: unknown): BaseBuffsMap | undefined {

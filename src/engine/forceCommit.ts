@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
@@ -391,12 +392,16 @@ export function cloneForceCommitConfig(
   };
 }
 
+const forceCommitConfigCache = new WeakMap<object, ForceCommitConfig>();
+
 export function sanitizeForceCommitConfig(
   raw?: Partial<ForceCommitConfig> | unknown | null
 ): ForceCommitConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return cloneForceCommitConfig(DEFAULT_FORCE_COMMIT_CONFIG);
   }
+  const cached = getCachedConfig(forceCommitConfigCache, raw);
+  if (cached) return cached;
   const src = raw as Partial<ForceCommitConfig>;
   const switchOn =
     typeof src.switchOn === 'boolean'
@@ -478,7 +483,7 @@ export function sanitizeForceCommitConfig(
     src.civilRow,
     DEFAULT_CIVIL_FORCE_COMMIT_ROW
   );
-  return {
+  return setCachedConfig(forceCommitConfigCache, raw, {
     switchOn,
     rowBudget,
     rows,
@@ -491,7 +496,7 @@ export function sanitizeForceCommitConfig(
     muster,
     civilRowBudget,
     civilRow,
-  };
+  });
 }
 
 function sanitizePartialForceCommitRows(

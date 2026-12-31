@@ -1,3 +1,4 @@
+import { getCachedConfig, setCachedConfig } from './configCache';
 import {
   BALANCE_CONFIG,
   cloneActiveSlotsConfig,
@@ -701,10 +702,14 @@ export function cloneWorldTimeConfig(
   return { ...cfg };
 }
 
+const worldTimeConfigCache = new WeakMap<object, WorldTimeConfig>();
+
 export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneWorldTimeConfig(DEFAULT_WORLD_TIME_CONFIG);
   }
+  const cached = getCachedConfig(worldTimeConfigCache, raw);
+  if (cached) return cached;
   const obj = raw as Record<string, unknown>;
   const hasCalendarV2 = obj.calendarV2 === true;
   const monthSeconds =
@@ -742,7 +747,7 @@ export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
       ? Math.min(999_999_999, Math.max(1, Math.floor(obj.startYear)))
       : (DEFAULT_WORLD_TIME_CONFIG.startYear ?? 2150);
 
-  return {
+  return setCachedConfig(worldTimeConfigCache, raw, {
     monthSeconds,
     daysPerMonth,
     maxCatchUpDays,
@@ -751,7 +756,7 @@ export function sanitizeWorldTimeConfig(raw: unknown): WorldTimeConfig {
     tickSeconds,
     startYear,
     calendarV2: true,
-  };
+  });
 }
 
 export function sanitizeBoxCapacity(raw: unknown): number {

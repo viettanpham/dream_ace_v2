@@ -15,6 +15,7 @@ import type {
   FleetSupportConfig,
   ForceCommitColumnId,
   GearUnit,
+  NationInboxItem,
   PilotAccount,
 } from '../types/game';
 import {
@@ -3506,5 +3507,64 @@ export function applyCmdrHelpInboxHandler(
 }
 
 registerInboxKindHandler('cmdr_help', applyCmdrHelpInboxHandler);
+
+/**
+ * LOAD-FIX-1 ITEM 4: Returns true when a `'cmdr_help'` inbox letter references
+ * an existing Commander fleet in `pilot.fleets.ally`.
+ */
+export function hasValidCmdrHelpFleet(
+  pilot: PilotAccount,
+  item: NationInboxItem
+): boolean {
+  const payload =
+    item.payload && typeof item.payload === 'object'
+      ? (item.payload as Record<string, unknown>)
+      : {};
+  const fleetId = typeof payload.fleetId === 'string' ? payload.fleetId : '';
+  if (!fleetId) return false;
+  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  return Boolean(fleet && isCommanderFleet(fleet));
+}
+
+/**
+ * LOAD-FIX-1 ITEM 4: Closes an open `'cmdr_help'` inbox letter as approved by the
+ * Commander after dispatching fleets via the task force dispatch screen.
+ */
+export function closeCmdrHelpInboxAsApproved(
+  pilot: PilotAccount,
+  inboxItemId: string,
+  day: number
+): PilotAccount {
+  const items = pilot.nationInbox?.items;
+  if (!inboxItemId || !Array.isArray(items) || items.length === 0) {
+    return pilot;
+  }
+  const idx = items.findIndex(
+    (it) =>
+      it.id === inboxItemId &&
+      it.kind === 'cmdr_help' &&
+      it.status === 'open'
+  );
+  if (idx === -1) {
+    return pilot;
+  }
+  const safeDay = Number.isFinite(day) ? Math.max(0, Math.floor(day)) : 0;
+  const nextItems = [...items];
+  nextItems[idx] = {
+    ...items[idx],
+    status: 'approved',
+    resolvedBy: 'commander',
+    resolvedDay: safeDay,
+    resolvedChoice: 'approve',
+  };
+  return {
+    ...pilot,
+    nationInbox: {
+      ...pilot.nationInbox!,
+      items: nextItems,
+    },
+  };
+}
+
 
 

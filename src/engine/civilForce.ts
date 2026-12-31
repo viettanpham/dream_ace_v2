@@ -16,6 +16,7 @@
  */
 
 import { getMapNodeById, getMapNodes } from '../data/maps';
+import { getCachedConfig, setCachedConfig } from './configCache';
 import type {
   AdminConfig,
   BaseFreelancersState,
@@ -83,18 +84,22 @@ export function cloneCivilForceConfig(
   };
 }
 
+const civilForceConfigCache = new WeakMap<object, CivilForceConfig>();
+
 export function sanitizeCivilForceConfig(
   raw?: Partial<CivilForceConfig> | null
 ): CivilForceConfig {
   const def = DEFAULT_CIVIL_FORCE_CONFIG;
   if (!raw || typeof raw !== 'object') return cloneCivilForceConfig(def);
+  const cached = getCachedConfig(civilForceConfigCache, raw);
+  if (cached) return cached;
   const num = (v: unknown, fb: number, min: number, max?: number) => {
     const n = typeof v === 'number' && Number.isFinite(v) ? v : fb;
     const lo = Math.max(min, n);
     return max !== undefined ? Math.min(max, lo) : lo;
   };
   const sfRaw = (raw.securityFactors ?? {}) as Partial<CivilSecurityFactors>;
-  return {
+  return setCachedConfig(civilForceConfigCache, raw, {
     enabled: typeof raw.enabled === 'boolean' ? raw.enabled : def.enabled,
     civilFirst:
       typeof raw.civilFirst === 'boolean' ? raw.civilFirst : def.civilFirst,
@@ -141,7 +146,7 @@ export function sanitizeCivilForceConfig(
     nationBonusPct: Math.round(
       num(raw.nationBonusPct, def.nationBonusPct, 0)
     ),
-  };
+  });
 }
 
 export function sanitizeBaseFreelancersState(

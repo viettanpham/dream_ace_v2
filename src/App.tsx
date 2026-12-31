@@ -9,6 +9,7 @@ import {
 } from './components/CloudSaveDialogs';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaptureBannerWatcher } from './components/CaptureBannerWatcher';
+import { CampaignLoadingOverlay } from './components/CampaignLoadingOverlay';
 import { EventMissionDialog } from './components/EventMissionDialog';
 import { EventToastWatcher } from './components/EventToastWatcher';
 import { WorldClockTicker } from './components/WorldClockTicker';
@@ -206,6 +207,7 @@ export default function App() {
   return (
     <ErrorBoundary variant="global">
       <AppShell />
+      <CampaignLoadingOverlay />
     </ErrorBoundary>
   );
 }

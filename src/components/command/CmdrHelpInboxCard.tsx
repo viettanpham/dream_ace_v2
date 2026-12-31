@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { hasValidCmdrHelpFleet } from '../../engine/fleetSupport';
 import { getTaskForceView, recallTaskForce } from '../../engine/taskForces';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import type {
   CommanderLoanPurpose,
+  FleetRole,
   NationInboxItem,
   NationRiskLevel,
   PilotAccount,
@@ -91,7 +93,10 @@ export function CmdrHelpInboxCard({
       ? payload.sectorId
       : item.sectorId ?? '';
   const fleetId = typeof payload.fleetId === 'string' ? payload.fleetId : '';
-  const fleet = pilot.fleets?.ally?.find((f) => f.id === fleetId);
+  const hasValidFleet = hasValidCmdrHelpFleet(pilot, item);
+  const fleet = hasValidFleet
+    ? pilot.fleets?.ally?.find((f) => f.id === fleetId)
+    : undefined;
   const fleetName =
     fleet?.name ??
     (typeof payload.fleetName === 'string' && payload.fleetName
@@ -199,6 +204,35 @@ export function CmdrHelpInboxCard({
     }
   };
 
+  const handlePickFleetToSend = () => {
+    const mappedRole: FleetRole =
+      purpose === 'pirate'
+        ? 'pirate'
+        : purpose === 'patrol'
+          ? 'patrol'
+          : 'defend';
+    const isBorderFallback =
+      payload.noFreeFleet === true ||
+      payload.autoTaskForceStatus === 'no_free_fleet' ||
+      Boolean(autoTf);
+    const draft: TaskForceDispatchDraft = {
+      mission: isBorderFallback ? 'border' : null,
+      ...(sectorId
+        ? {
+            targetSectorId: sectorId,
+            assignedBases: [sectorId],
+          }
+        : {}),
+      role: mappedRole,
+      sourceInboxItemId: item.id,
+    };
+    if (onEditAutoTeam) {
+      onEditAutoTeam(draft);
+    } else {
+      openTaskForceDispatch(draft);
+    }
+  };
+
   const dec = () => setCount((prev) => clampInt(prev - 1, 1, maxStep));
   const inc = () => setCount((prev) => clampInt(prev + 1, 1, maxStep));
 
@@ -248,7 +282,16 @@ export function CmdrHelpInboxCard({
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
           <span className="text-slate-400">{t('command.inbox.cmdrHelpFleetLabel')}:</span>
-          <span className="font-semibold text-slate-100 break-words">{fleetName}</span>
+          {hasValidFleet ? (
+            <span className="font-semibold text-slate-100 break-words">{fleetName}</span>
+          ) : (
+            <span
+              data-testid={`inbox-cmdr-help-no-fleet-${item.id}`}
+              className="font-semibold text-amber-200 break-words"
+            >
+              {t('command.inbox.cmdrHelpNoFleet')}
+            </span>
+          )}
         </div>
 
         {isEscort ? (
@@ -400,8 +443,8 @@ export function CmdrHelpInboxCard({
         </p>
       )}
 
-      {/* Count Stepper */}
-      {isInteractive && (
+      {/* Count Stepper (only when a valid Commander fleet is attached) */}
+      {isInteractive && hasValidFleet && (
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="text-xs text-slate-300 font-medium">
             {t('command.inbox.cmdrHelpCountLabel')}:
@@ -443,7 +486,16 @@ export function CmdrHelpInboxCard({
       {/* Action Buttons */}
       {isInteractive && (
         <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
-          {isExtra ? (
+          {!hasValidFleet ? (
+            <button
+              type="button"
+              data-testid={`inbox-cmdr-help-pick-fleet-${item.id}`}
+              onClick={handlePickFleetToSend}
+              className="min-h-[44px] px-3 py-1.5 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-xs font-semibold cursor-pointer break-words"
+            >
+              {t('command.inbox.cmdrHelpPickFleetBtn')}
+            </button>
+          ) : isExtra ? (
             <>
               <button
                 type="button"

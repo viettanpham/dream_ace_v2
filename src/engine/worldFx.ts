@@ -6,6 +6,8 @@
  * Same battle/base/intel effects for both factions; no faction can buy them.
  */
 
+import { getCachedConfig, setCachedConfig } from './configCache';
+
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   AdminConfig,
@@ -169,12 +171,16 @@ function sanitizeEffects(
   return out;
 }
 
+const worldFxConfigCache = new WeakMap<object, WorldFxConfig>();
+
 export function sanitizeWorldFxConfig(
   raw?: Partial<WorldFxConfig> | null
 ): WorldFxConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneWorldFxConfig(DEFAULT_WORLD_FX_CONFIG);
   }
+  const cached = getCachedConfig(worldFxConfigCache, raw);
+  if (cached) return cached;
   const enabled =
     typeof raw.enabled === 'boolean' ? raw.enabled : DEFAULT_WORLD_FX_CONFIG.enabled;
   const chancePctPerDay = Math.max(
@@ -226,7 +232,12 @@ export function sanitizeWorldFxConfig(
     }
   }
 
-  return { enabled, chancePctPerDay, maxActive, rows };
+  return setCachedConfig(worldFxConfigCache, raw, {
+    enabled,
+    chancePctPerDay,
+    maxActive,
+    rows,
+  });
 }
 
 export function computeWorldFxAreaIds(
