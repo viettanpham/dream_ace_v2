@@ -126,14 +126,26 @@ describe('TASK PIRATE-1b — Map skull badge, briefing option & PirateAdminBlock
       root.render(createElement(MapView));
     });
 
-    const row = container.querySelector(
+    act(() => {
+      container
+        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const row = dialog.querySelector<HTMLElement>(
       '[data-testid="map-option-row-event"]'
     );
     expect(row).not.toBeNull();
-    expect(row?.textContent).toContain('Truy quét cướp biển (Ta 6 · Địch 6)');
-    expect(
-      row?.querySelector('[data-testid="map-option-deploy-event"]')?.textContent
-    ).toContain('Xuất kích');
+    expect(row?.textContent).toContain('Truy quét cướp biển');
+    expect(row?.textContent).toContain('Ta 6 · Địch 6');
+    act(() => {
+      row!.click();
+    });
+    const deployBtn = dialog.querySelector('[data-testid="map-deploy-btn"]');
+    expect(deployBtn?.textContent).toContain('Xuất kích');
+    expect(deployBtn?.textContent).toContain('Truy quét cướp biển');
   });
 
   it('3) rejects all-zero size weights and keeps valid weights in store', () => {

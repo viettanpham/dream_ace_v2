@@ -375,7 +375,15 @@ describe('TASK MAP-F1b — Frontline Integration (Store, Engine, Loop, MapView)'
       root.render(createElement(MapView));
     });
 
-    const deployBtn = container.querySelector<HTMLButtonElement>(
+    act(() => {
+      container
+        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const deployBtn = dialog.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
     )!;
     expect(deployBtn).not.toBeNull();
@@ -383,7 +391,7 @@ describe('TASK MAP-F1b — Frontline Integration (Store, Engine, Loop, MapView)'
     expect(deployBtn.getAttribute('title')).toBe(
       VI_TRANSLATIONS['map.reason.rearBase']
     );
-    const subtext = container.querySelector(
+    const subtext = dialog.querySelector(
       '[data-testid="map-deploy-blocked-reason"]'
     );
     expect(subtext?.textContent).toBe(VI_TRANSLATIONS['map.reason.rearBase']);
@@ -392,13 +400,13 @@ describe('TASK MAP-F1b — Frontline Integration (Store, Engine, Loop, MapView)'
     act(() => {
       useGameStore.getState().selectSector('debris_belt');
     });
-    const enabledBtn = container.querySelector<HTMLButtonElement>(
+    const enabledBtn = dialog.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
     )!;
     expect(enabledBtn.disabled).toBe(false);
     expect(enabledBtn.getAttribute('title')).toBeNull();
     expect(
-      container.querySelector('[data-testid="map-deploy-blocked-reason"]')
+      dialog.querySelector('[data-testid="map-deploy-blocked-reason"]')
     ).toBeNull();
   });
 

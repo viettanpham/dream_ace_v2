@@ -68,68 +68,98 @@ describe('TASK BRIEF-1 — Battle preview card in the map briefing', () => {
     expect(missionBand).toEqual({ min: 0, max: 5, mid: 3 });
   });
 
-  it('3) clicking a battle option row opens its inline preview card and a second click closes it', () => {
+  it('3) clicking a battle option row selects it and shows its inline preview card only under the selected row', () => {
     useGameStore.getState().selectSector('aegis_relay');
     act(() => {
       root.render(createElement(MapView));
     });
 
-    const patrolRow = container.querySelector<HTMLElement>(
+    const aegisNode = container.querySelector<SVGGElement>(
+      '[data-testid="map-node-aegis_relay"]'
+    )!;
+    act(() => {
+      aegisNode.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const patrolRow = dialog.querySelector<HTMLElement>(
       '[data-testid="map-option-row-patrol"]'
     )!;
-    const defendRow = container.querySelector<HTMLElement>(
+    const defendRow = dialog.querySelector<HTMLElement>(
       '[data-testid="map-option-row-defend"]'
     )!;
-    expect(patrolRow.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('[data-testid="map-option-preview-patrol"]')).toBeNull();
+    // Default selected is defend (pickDefaultBattle)
+    expect(defendRow.getAttribute('aria-checked')).toBe('true');
+    expect(patrolRow.getAttribute('aria-checked')).toBe('false');
+    expect(dialog.querySelector('[data-testid="map-option-preview-defend"]')).not.toBeNull();
+    expect(dialog.querySelector('[data-testid="map-option-preview-patrol"]')).toBeNull();
 
+    // Selecting patrol moves the preview directly under patrol only
     act(() => {
       patrolRow.click();
     });
-    expect(patrolRow.getAttribute('aria-expanded')).toBe('true');
-    const patrolPreview = container.querySelector(
+    expect(patrolRow.getAttribute('aria-checked')).toBe('true');
+    expect(defendRow.getAttribute('aria-checked')).toBe('false');
+    expect(dialog.querySelector('[data-testid="map-option-preview-defend"]')).toBeNull();
+    const patrolPreview = dialog.querySelector(
       '[data-testid="map-option-preview-patrol"]'
     );
     expect(patrolPreview).not.toBeNull();
-    expect(patrolPreview?.textContent).toContain('PHE TA:');
-    expect(patrolPreview?.textContent).toContain('ĐỊCH:');
+    expect(patrolRow.textContent).toContain('Ta ');
+    expect(patrolRow.textContent).toContain('Địch ');
+    expect(patrolPreview?.textContent).toContain('Đội hình:');
+    expect(patrolPreview?.textContent).toContain('Thưởng ước tính:');
 
-    // Clicking another row opens only one at a time
+    // Selecting defend switches back; only one preview exists at a time
     act(() => {
       defendRow.click();
     });
-    expect(patrolRow.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('[data-testid="map-option-preview-patrol"]')).toBeNull();
-    expect(defendRow.getAttribute('aria-expanded')).toBe('true');
-    expect(container.querySelector('[data-testid="map-option-preview-defend"]')).not.toBeNull();
-
-    // Second click closes it
-    act(() => {
-      defendRow.click();
-    });
-    expect(defendRow.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('[data-testid="map-option-preview-defend"]')).toBeNull();
+    expect(patrolRow.getAttribute('aria-checked')).toBe('false');
+    expect(dialog.querySelector('[data-testid="map-option-preview-patrol"]')).toBeNull();
+    expect(defendRow.getAttribute('aria-checked')).toBe('true');
+    expect(dialog.querySelector('[data-testid="map-option-preview-defend"]')).not.toBeNull();
   });
 
-  it('4) clicking the deploy button inside a row launches battle without toggling the preview card', () => {
+  it('4) clicking the single footer deploy button launches the selected assault battle', () => {
     act(() => {
       root.render(createElement(MapView));
     });
 
-    const assaultRow = container.querySelector<HTMLElement>(
+    const borderNode = container.querySelector<SVGGElement>(
+      '[data-testid="map-node-border_outpost"]'
+    )!;
+    act(() => {
+      borderNode.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const assaultRow = dialog.querySelector<HTMLElement>(
       '[data-testid="map-option-row-assault"]'
     )!;
-    const deployBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="map-option-deploy-assault"]'
+    const deployBtn = dialog.querySelector<HTMLButtonElement>(
+      '[data-testid="map-deploy-btn"]'
     )!;
-    expect(assaultRow.getAttribute('aria-expanded')).toBe('false');
+    expect(assaultRow.getAttribute('aria-checked')).toBe('true');
+    expect(dialog.querySelector('[data-testid="map-option-deploy-assault"]')).toBeNull();
+    expect(dialog.querySelector('[data-testid="map-option-preview-assault"]')).not.toBeNull();
 
     act(() => {
       deployBtn.click();
     });
 
+    const musterConfirmBtn = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="muster-confirm-btn"]'
+    );
+    if (musterConfirmBtn) {
+      act(() => {
+        musterConfirmBtn.click();
+      });
+    }
+
     expect(useGameStore.getState().battle?.kind).toBe('assault');
-    expect(assaultRow.getAttribute('aria-expanded')).toBe('false');
-    expect(container.querySelector('[data-testid="map-option-preview-assault"]')).toBeNull();
   });
 });

@@ -150,13 +150,28 @@ describe('P2-6b ITEM 0 — Clearer Commander fleet row on base missions', () => 
       root!.render(createElement(MapView));
     });
 
-    const manualLine = container!.querySelector(
+    act(() => {
+      container!
+        .querySelector<SVGGElement>(`[data-testid="map-node-${thisBase.id}"]`)!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const patrolRow = dialog.querySelector<HTMLElement>(
+      '[data-testid="map-option-row-patrol"]'
+    )!;
+    act(() => {
+      patrolRow.click();
+    });
+
+    const manualLine = dialog.querySelector(
       '[data-testid="map-option-escort-live-manual-patrol"]'
     );
-    const autoLine = container!.querySelector(
+    const autoLine = dialog.querySelector(
       '[data-testid="map-option-escort-live-auto-patrol"]'
     );
-    const reasonLine = container!.querySelector(
+    const reasonLine = dialog.querySelector(
       '[data-testid="map-option-escort-auto-reason-patrol"]'
     );
 

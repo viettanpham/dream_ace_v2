@@ -374,17 +374,29 @@ describe('P2-5 ITEM 0 — Commander GEAR on EVERY base mission', () => {
       root!.render(createElement(MapView));
     });
 
-    const optionRows = container!.querySelectorAll(
-      '[data-testid^="map-option-row-"]'
-    );
-    const escortRows = container!.querySelectorAll(
-      '[data-testid^="map-option-escort-row-"]'
+    act(() => {
+      container!
+        .querySelector<SVGGElement>(`[data-testid="map-node-${sectorId}"]`)!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const optionRows = Array.from(
+      dialog.querySelectorAll<HTMLElement>('[data-testid^="map-option-row-"]')
     );
     expect(optionRows.length).toBeGreaterThanOrEqual(3);
-    expect(escortRows.length).toBe(optionRows.length);
 
-    // Each option has Min, -, input, +, Max, Default and live breakdown text
-    escortRows.forEach((row) => {
+    // Selecting each option shows its Commander GEAR row inside its details with Min, -, input, +, Max, Default and live breakdown text
+    optionRows.forEach((optRow) => {
+      act(() => {
+        optRow.click();
+      });
+      const escortRows = dialog.querySelectorAll(
+        '[data-testid^="map-option-escort-row-"]'
+      );
+      expect(escortRows.length).toBe(1);
+      const row = escortRows[0];
       expect(row.querySelector('[data-testid^="map-option-escort-min-"]')).not.toBeNull();
       expect(row.querySelector('[data-testid^="map-option-escort-dec-"]')).not.toBeNull();
       expect(row.querySelector('[data-testid^="map-option-escort-input-"]')).not.toBeNull();

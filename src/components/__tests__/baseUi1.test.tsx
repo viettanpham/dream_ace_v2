@@ -424,27 +424,43 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
       root.render(createElement(MapView));
     });
 
-    const autoBtn = container.querySelector<HTMLButtonElement>(
+    act(() => {
+      container
+        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    const missionRow = dialog.querySelector<HTMLElement>(
+      '[data-testid="map-option-row-mission"]'
+    )!;
+    act(() => {
+      missionRow.click();
+    });
+
+    const autoBtn = dialog.querySelector<HTMLButtonElement>(
       '[data-testid="map-option-auto-mission"]'
     );
     expect(autoBtn).not.toBeNull();
     expect(autoBtn!.textContent).toContain('Tự điều quân (~10 giờ)');
 
-    const infoBtn = container.querySelector<HTMLButtonElement>(
+    const infoBtn = dialog.querySelector<HTMLButtonElement>(
       '[data-testid="map-option-auto-info-mission"]'
     );
     expect(infoBtn).not.toBeNull();
     act(() => {
       infoBtn!.click();
     });
-    const infoBox = container.querySelector(
+    const infoBox = dialog.querySelector(
       '[data-testid="map-option-auto-info-box-mission"]'
     );
     expect(infoBox).not.toBeNull();
     expect(infoBox!.textContent).toContain('~10 giờ');
     expect(infoBox!.textContent?.toLowerCase()).toContain('chỉ huy');
 
-    const runningRow = container.querySelector(
+    const runningRow = dialog.querySelector(
       '[data-testid="map-running-autorun-ar_test_h"]'
     );
     expect(runningRow).not.toBeNull();
@@ -477,8 +493,23 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     act(() => {
       root.render(createElement(MapView));
     });
+    act(() => {
+      container
+        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    act(() => {
+      dialog
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="map-dialog-toggle-base"]'
+        )!
+        .click();
+    });
     expect(
-      container.querySelector('[data-testid="map-briefing-auto-order-chip"]')
+      dialog.querySelector('[data-testid="map-briefing-auto-order-chip"]')
         ?.textContent
     ).toBe('Lệnh tự động: còn 12 ngày');
 
@@ -501,7 +532,7 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
       root.render(createElement(MapView));
     });
     expect(
-      container.querySelector('[data-testid="map-briefing-auto-order-chip"]')
+      dialog.querySelector('[data-testid="map-briefing-auto-order-chip"]')
         ?.textContent
     ).toBe('Lệnh tự động: không thời hạn');
 
@@ -524,7 +555,7 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
       root.render(createElement(MapView));
     });
     expect(
-      container.querySelector('[data-testid="map-briefing-auto-order-chip"]')
+      dialog.querySelector('[data-testid="map-briefing-auto-order-chip"]')
     ).toBeNull();
   });
 
@@ -559,7 +590,7 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
       mapNode!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    const enterBtns = container.querySelectorAll<HTMLButtonElement>(
+    const enterBtns = document.body.querySelectorAll<HTMLButtonElement>(
       '[data-testid="map-enter-base-btn"]'
     );
     expect(enterBtns.length).toBeGreaterThanOrEqual(1);
@@ -576,7 +607,7 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     expect(bottomSheetAfter).toBeNull();
   });
 
-  it('(7) Allied intro shows "Thuộc địa · Lv2" without "4v"/English desc; non-allied intro uses deploy button N/M', () => {
+  it('(7) Allied intro shows "Thuộc địa · Lv2" without "4v"/English desc; non-allied intro uses battle row N/M', () => {
     const basePack = getActiveMap();
     const customColonyId = 'gen_colony_ui1';
     const baseColony = getMapNodeById('veridian_colony')!;
@@ -620,28 +651,45 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     act(() => {
       root.render(createElement(MapView));
     });
+    act(() => {
+      container
+        .querySelector<SVGGElement>(
+          `[data-testid="map-node-${customColonyId}"]`
+        )!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const dialog = document.body.querySelector<HTMLElement>(
+      '[data-testid="map-detail-panel"]'
+    )!;
+    act(() => {
+      dialog
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="map-dialog-toggle-intel"]'
+        )!
+        .click();
+    });
 
-    const alliedIntro = container.querySelector(
+    const alliedIntro = dialog.querySelector(
       '[data-testid="prebattle-intro"]'
     );
     expect(alliedIntro?.textContent).toContain('Thuộc địa · Lv2');
     expect(alliedIntro?.textContent).not.toContain('4v');
     expect(alliedIntro?.textContent).not.toContain('~Lv');
 
-    const detailsToggle = container.querySelector<HTMLButtonElement>(
+    const detailsToggle = dialog.querySelector<HTMLButtonElement>(
       '[data-testid="prebattle-details-toggle"]'
     );
     act(() => {
       detailsToggle!.click();
     });
-    const detailsContent = container.querySelector(
+    const detailsContent = dialog.querySelector(
       '[data-testid="prebattle-details-content"]'
     );
     expect(detailsContent?.textContent).not.toContain('Generated English');
     expect(detailsContent?.textContent).not.toContain('4v4');
     expect(detailsContent?.textContent).toContain('Thuộc địa dân sự');
 
-    // Now test a non-allied base with forceCommit pool so N and M match deploy button
+    // Now test a non-allied base with forceCommit pool so N and M match selected battle row
     const hostileId = 'iron_citadel';
     useGameStore.setState((st) => ({
       selectedSectorId: hostileId,
@@ -666,10 +714,10 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
       root.render(createElement(MapView));
     });
 
-    const nonAlliedIntro = container.querySelector(
+    const nonAlliedIntro = dialog.querySelector(
       '[data-testid="prebattle-intro"]'
     );
-    const deployBtn = container.querySelector(
+    const deployBtn = dialog.querySelector(
       '[data-testid="map-deploy-btn"]'
     );
     expect(nonAlliedIntro).not.toBeNull();
