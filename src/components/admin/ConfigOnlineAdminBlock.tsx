@@ -21,6 +21,7 @@ import {
 } from '../../engine/configCloud';
 import { CONFIG_SECTION_IDS } from '../../engine/configLoader';
 import { useI18n } from '../../i18n';
+import { isServerMode } from '../../lib/serverMode';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminAuthErrorCode } from '../../lib/firebase';
 import {
@@ -141,10 +142,10 @@ export function ConfigOnlineAdminBlock({
   >(null);
 
   useEffect(() => {
-    if (isAdmin && history.length === 0 && !historyLoading) {
-      void refreshHistory();
-    }
-  }, [isAdmin, history.length, historyLoading, refreshHistory]);
+    // Once per visit. Retrying while the list is empty would ask the server non-stop
+    // as long as nothing has been published yet.
+    if (isAdmin) void refreshHistory();
+  }, [isAdmin, refreshHistory]);
 
   const diffSummary = useMemo(
     () => computeSectionDiffCounts(adminConfig, onlineConfig),
@@ -336,15 +337,17 @@ export function ConfigOnlineAdminBlock({
               />
               <span>{t('admin.configOnline.refreshBtn')}</span>
             </button>
-            <button
-              type="button"
-              data-testid="admin-config-online-signout-btn"
-              onClick={() => void signOutAdmin()}
-              className="h-7 px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-300 inline-flex items-center gap-1 cursor-pointer"
-            >
-              <LogOut className="w-3 h-3 shrink-0" />
-              <span>{t('admin.configOnline.signOutBtn')}</span>
-            </button>
+            {!isServerMode() && (
+              <button
+                type="button"
+                data-testid="admin-config-online-signout-btn"
+                onClick={() => void signOutAdmin()}
+                className="h-7 px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-300 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <LogOut className="w-3 h-3 shrink-0" />
+                <span>{t('admin.configOnline.signOutBtn')}</span>
+              </button>
+            )}
           </div>
         </div>
 

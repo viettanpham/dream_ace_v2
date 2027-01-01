@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { isServerMode } from '../lib/serverMode';
+import type { SessionUser } from '../lib/userAccounts';
 import {
   CONFIG_CLOUD_FETCH_TIMEOUT_MS,
   CONFIG_CLOUD_FORMAT_VERSION,
@@ -103,6 +105,8 @@ export interface CloudConfigStoreState {
     errorCode?: AdminAuthErrorCode;
   }>;
   signOutAdmin: () => Promise<void>;
+  /** Server mode: shows the admin tools for the signed-in account, or hides them (null). */
+  applyServerUser: (user: SessionUser | null) => void;
   syncAuthState: (forceAdminRefresh?: boolean) => Promise<boolean>;
 
   setDeviceMode: (mode: AdminDeviceConfigMode) => void;
@@ -364,7 +368,9 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
       set({ bootstrapped: true });
     }
 
-    // 2) Background fetch gameConfig/live (4s timeout)
+    // 2) Background fetch gameConfig/live (4s timeout).
+    // The server only answers signed-in accounts: the account store asks after sign-in.
+    if (isServerMode()) return;
     await get().refreshOnlineConfig(adapter, timeoutMs);
   },
 
@@ -540,6 +546,22 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
   signOutAdmin: async () => {
     set({ authBusy: true, authErrorCode: null });
     await signOutGoogle();
+    get().applyServerUser(null);
+  },
+
+  applyServerUser: (user) => {
+    if (user?.isAdmin) {
+      const deviceMode = readStoredDeviceMode() ?? 'draft';
+      writeStoredDeviceMode(deviceMode);
+      set({
+        authUser: { uid: user.id, isAnonymous: false, displayName: user.username },
+        isAdmin: true,
+        authErrorCode: null,
+        deviceMode,
+      });
+      void get().refreshHistory();
+      return;
+    }
     writeStoredDeviceMode(null);
     writeStoredDraftBackup(null);
     set({
@@ -790,11 +812,12 @@ registerEffectiveOnlineConfigResolver(() => {
 export function attachOnlineConfigListeners(): () => void {
   ensureGameStorePendingWatcher();
 
-  // Start non-blocking cache + background fetch
+  // Start non-blocking cache + background fetch.
   void useCloudConfigStore.getState().bootstrapOnlineConfig();
 
-  // Keep authUser/isAdmin in sync with Firebase Auth session
-  if (!authUnsub) {
+  // Keep authUser/isAdmin in sync with Firebase Auth session.
+  // With a server the account store reports the user instead (applyServerUser).
+  if (!isServerMode() && !authUnsub) {
     authUnsub = onFirebaseAuthChange((user) => {
       if (!isGoogleSignedInUser(user)) {
         useCloudConfigStore.setState({ authUser: null, isAdmin: false });

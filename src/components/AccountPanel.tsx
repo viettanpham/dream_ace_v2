@@ -73,11 +73,14 @@ export function AccountSignOutButton() {
   );
   const [busy, setBusy] = useState(false);
   const [askForce, setAskForce] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   const run = async (force: boolean) => {
     setBusy(true);
     try {
-      setAskForce((await signOut({ force })) === 'unsaved');
+      const result = await signOut({ force });
+      setAskForce(result === 'unsaved');
+      setOffline(result === 'offline');
     } finally {
       setBusy(false);
     }
@@ -120,20 +123,23 @@ export function AccountSignOutButton() {
   }
 
   return (
-    <button
-      type="button"
-      data-testid="account-signout-btn"
-      disabled={busy || battleActive}
-      onClick={() => void run(false)}
-      className={QUIET_BTN}
-    >
-      {busy ? (
-        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-      ) : (
-        <LogOut className="w-4 h-4 shrink-0" />
-      )}
-      {t('account.signOutBtn')}
-    </button>
+    <>
+      {offline && <Notice>{t('account.signOutOffline')}</Notice>}
+      <button
+        type="button"
+        data-testid="account-signout-btn"
+        disabled={busy || battleActive}
+        onClick={() => void run(false)}
+        className={QUIET_BTN}
+      >
+        {busy ? (
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+        ) : (
+          <LogOut className="w-4 h-4 shrink-0" />
+        )}
+        {t('account.signOutBtn')}
+      </button>
+    </>
   );
 }
 
@@ -141,7 +147,7 @@ function LoginForm() {
   const { t } = useI18n();
   const signIn = useAccountStore((s) => s.signIn);
   const busy = useAccountStore((s) => s.signInBusy);
-  const error = useAccountStore((s) => s.signInError);
+  const error = useAccountStore((s) => s.error);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
@@ -369,21 +375,22 @@ export function AccountTitlePanel() {
   const phase = useAccountStore((s) => s.phase);
   const saveStatus = useAccountStore((s) => s.saveStatus);
   const account = useAccountStore((s) => s.account);
+  const error = useAccountStore((s) => s.error);
   const retry = useAccountStore((s) => s.retry);
 
   if (phase === 'loading') return <Busy label={t('account.checking')} />;
   if (phase === 'signed_out') return <LoginForm />;
-  if (phase === 'locked' || phase === 'no_access') {
+  if (phase === 'locked') {
     return (
-      <Card testId={`account-${phase}`}>
+      <Card testId="account-locked">
         <div className="flex items-start gap-2.5">
           <Lock className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
           <div>
             <h2 className="font-display text-lg font-bold text-slate-100">
-              {t(phase === 'locked' ? 'account.lockedTitle' : 'account.noAccessTitle')}
+              {t('account.lockedTitle')}
             </h2>
             <p className="text-[13px] text-slate-400 mt-0.5">
-              {t(phase === 'locked' ? 'account.lockedDesc' : 'account.noAccessDesc', {
+              {t('account.lockedDesc', {
                 name: account?.username ?? '',
               })}
             </p>
@@ -399,7 +406,9 @@ export function AccountTitlePanel() {
     return (
       <Card testId="account-error">
         <Notice>
-          {t(phase === 'error' ? 'account.checkFailed' : 'account.saveLoadFailed')}
+          {phase === 'error' && error
+            ? t(`account.err.${error}`)
+            : t('account.saveLoadFailed')}
         </Notice>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void retry()} className={PRIMARY_BTN}>

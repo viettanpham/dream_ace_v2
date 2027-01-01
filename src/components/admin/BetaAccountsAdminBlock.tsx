@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Copy, Loader2, Lock, LockOpen, RefreshCw, Shield, ShieldCheck, UserPlus } from 'lucide-react';
-import { createBetaAccounts, type CreatedBetaAccount } from '../../engine/betaAccounts';
+import { Check, Copy, KeyRound, Loader2, Lock, LockOpen, RefreshCw, Shield, ShieldCheck, UserPlus } from 'lucide-react';
+import { createAccounts } from '../../engine/accountBatch';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
-import { openAccountCreator } from '../../lib/firebase';
+import { ApiError } from '../../lib/api';
 import {
   ACCOUNT_BATCH_MAX,
-  ACCOUNT_LIST_LIMIT,
   ACCOUNT_NOTE_MAX,
   ACCOUNT_PASSWORD_MIN,
+  accountApi,
+  type AccountFlags,
+  type AccountPassword,
   type AccountRole,
-  type EditableAccountFields,
   type UserAccountRecord,
 } from '../../lib/userAccounts';
-import { getUserAccountAdapter } from '../../store/useAccountStore';
 import { useCloudConfigStore } from '../../store/useCloudConfigStore';
 import { copyTextToClipboard, formatCloudDateTime } from '../CloudSaveDialogs';
 
@@ -21,6 +21,20 @@ const BTN =
   'min-h-[44px] sm:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer';
 const INPUT =
   'w-full min-h-[44px] sm:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-950 text-sm text-slate-100 focus:outline-none focus:border-amber-400';
+
+const ERROR_CODES = [
+  'invalid_name',
+  'weak_password',
+  'name_taken',
+  'forbidden',
+  'network',
+  'db_not_bound',
+] as const;
+
+function toErrorKey(code: string): TranslationKey {
+  const known = ERROR_CODES.find((c) => c === code);
+  return `admin.accounts.err.${known ?? 'unknown'}`;
+}
 
 /**
  * Admins create accounts and switch the Admin / Mod / Lock flags.
@@ -36,8 +50,6 @@ export function BetaAccountsAdminBlock({
   const { lang, t } = useI18n();
   const authUser = useCloudConfigStore((s) => s.authUser);
   const isAdmin = useCloudConfigStore((s) => s.isAdmin);
-  const authBusy = useCloudConfigStore((s) => s.authBusy);
-  const signInAdmin = useCloudConfigStore((s) => s.signInAdmin);
 
   const [users, setUsers] = useState<UserAccountRecord[]>([]);
   const [role, setRole] = useState<AccountRole>('player');
@@ -47,7 +59,7 @@ export function BetaAccountsAdminBlock({
   const [count, setCount] = useState('10');
   const [note, setNote] = useState('');
   const [progress, setProgress] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreatedBetaAccount[]>([]);
+  const [created, setCreated] = useState<AccountPassword[]>([]);
   const [copied, setCopied] = useState(false);
   const [search, setSearch] = useState('');
   const [busyUid, setBusyUid] = useState<string | null>(null);
@@ -59,10 +71,10 @@ export function BetaAccountsAdminBlock({
     if (!uid) return;
     setLoading(true);
     try {
-      setUsers(await getUserAccountAdapter().listUsers());
+      setUsers(await accountApi.list());
       setErrorKey(null);
-    } catch {
-      setErrorKey('admin.accounts.err.load');
+    } catch (error) {
+      setErrorKey(toErrorKey(error instanceof ApiError ? error.code : ''));
     } finally {
       setLoading(false);
     }
@@ -95,48 +107,47 @@ export function BetaAccountsAdminBlock({
     setErrorKey(null);
     setCopied(false);
     setProgress('0');
-    let creator: Awaited<ReturnType<typeof openAccountCreator>> = null;
+    const res = await createAccounts({
+      name,
+      count: Number(count),
+      role,
+      note,
+      password,
+      onProgress: (done, total) => setProgress(`${done}/${total}`),
+    });
+    // Keep earlier batches: these passwords cannot be shown again
+    setCreated((prev) => [...prev, ...res.created]);
+    if (res.created.length > 0) {
+      setPassword('');
+      onFlash?.(t('admin.accounts.createdFlash', { count: res.created.length }));
+    }
+    await reload();
+    if (res.errorCode) setErrorKey(toErrorKey(res.errorCode));
+    setProgress(null);
+  };
+
+  const handleReset = async (user: UserAccountRecord) => {
+    setBusyUid(user.id);
+    setErrorKey(null);
+    setCopied(false);
     try {
-      creator = await openAccountCreator();
-      if (!creator) {
-        setErrorKey('admin.accounts.err.firebase_not_configured');
-        return;
-      }
-      const res = await createBetaAccounts({
-        name,
-        count: Number(count),
-        note,
-        role,
-        password,
-        existing: users.map((u) => u.username),
-        adapter: getUserAccountAdapter(),
-        createAuthUser: creator.create,
-        onProgress: (done, total) => setProgress(`${done}/${total}`),
-      });
-      // Keep earlier batches: these passwords cannot be shown again
-      setCreated((prev) => [...prev, ...res.created]);
-      if (res.created.length > 0) setPassword('');
-      await reload();
-      if (res.errorCode) setErrorKey(`admin.accounts.err.${res.errorCode}`);
-      if (res.created.length > 0) {
-        onFlash?.(t('admin.accounts.createdFlash', { count: res.created.length }));
-      }
-    } catch {
-      setErrorKey('admin.accounts.err.unknown');
+      const fresh = await accountApi.resetPassword(user.id);
+      setCreated((prev) => [...prev.filter((a) => a.username !== fresh.username), fresh]);
+    } catch (error) {
+      setErrorKey(toErrorKey(error instanceof ApiError ? error.code : ''));
     } finally {
-      setProgress(null);
-      await creator?.dispose();
+      setBusyUid(null);
     }
   };
 
-  const handlePatch = async (user: UserAccountRecord, patch: EditableAccountFields) => {
-    setBusyUid(user.uid);
+  const handlePatch = async (user: UserAccountRecord, patch: AccountFlags) => {
+    setBusyUid(user.id);
     setErrorKey(null);
     try {
-      await getUserAccountAdapter().updateUser(user.uid, patch);
-      setUsers((prev) => prev.map((u) => (u.uid === user.uid ? { ...u, ...patch } : u)));
-    } catch {
-      setErrorKey('admin.accounts.err.write_failed');
+      await accountApi.setFlags(user.id, patch);
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
+    } catch (error) {
+      setErrorKey(toErrorKey(error instanceof ApiError ? error.code : ''));
     } finally {
       setBusyUid(null);
     }
@@ -146,16 +157,6 @@ export function BetaAccountsAdminBlock({
     return (
       <div data-testid="admin-accounts-signin" className="space-y-2 text-xs text-slate-300">
         <p>{t('admin.accounts.needAdmin')}</p>
-        {!authUser && (
-          <button
-            type="button"
-            disabled={authBusy}
-            onClick={() => void signInAdmin()}
-            className={BTN}
-          >
-            {t('admin.configOnline.signInBtn')}
-          </button>
-        )}
       </div>
     );
   }
@@ -266,7 +267,7 @@ export function BetaAccountsAdminBlock({
           className="p-3 rounded border border-emerald-500/45 bg-emerald-500/10 space-y-2"
         >
           <div className="text-xs font-semibold text-emerald-200">
-            {t('admin.accounts.createdTitle', { count: created.length })}
+            {t('admin.accounts.passwordsTitle', { count: created.length })}
           </div>
           <textarea
             readOnly
@@ -304,21 +305,16 @@ export function BetaAccountsAdminBlock({
             {t('admin.configOnline.refreshBtn')}
           </button>
         </div>
-        {users.length >= ACCOUNT_LIST_LIMIT && (
-          <p className="text-xs text-amber-300">
-            {t('admin.accounts.listCapped', { max: ACCOUNT_LIST_LIMIT })}
-          </p>
-        )}
         {shown.length === 0 && !loading && (
           <p className="text-xs text-slate-400">{t('admin.accounts.empty')}</p>
         )}
         <ul className="space-y-1.5">
           {shown.map((u) => {
-            const isSelf = u.uid === uid;
-            const rowBusy = busyUid === u.uid;
+            const isSelf = u.id === uid;
+            const rowBusy = busyUid === u.id;
             return (
               <li
-                key={u.uid}
+                key={u.id}
                 data-testid={`admin-accounts-row-${u.username}`}
                 className="p-2.5 rounded border border-slate-800 bg-slate-900/50 flex flex-wrap items-center justify-between gap-2"
               >
@@ -361,6 +357,16 @@ export function BetaAccountsAdminBlock({
                       >
                         <Shield className="w-4 h-4" />
                         {t(u.isMod ? 'admin.accounts.modOn' : 'admin.accounts.modOff')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid={`admin-accounts-reset-${u.username}`}
+                        disabled={rowBusy || isSelf}
+                        onClick={() => void handleReset(u)}
+                        className={BTN}
+                      >
+                        <KeyRound className="w-4 h-4" />
+                        {t('admin.accounts.resetBtn')}
                       </button>
                     </>
                   )}

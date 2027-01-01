@@ -11,13 +11,13 @@ import {
   useI18n,
 } from '../i18n';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
-import { isAccountGateActive, useAccountStore } from '../store/useAccountStore';
+import { isServerMode } from '../lib/serverMode';
+import { useAccountStore } from '../store/useAccountStore';
 import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type { MechClassId } from '../types/game';
 import { getNextPerfMode, usePerfMode, type PerfMode } from '../utils/perfPrefs';
-import { getAuthErrorTranslationKey } from './admin/ConfigOnlineAdminBlock';
 import { AccountTitlePanel } from './AccountPanel';
 import { BetaAccountsAdminBlock } from './admin/BetaAccountsAdminBlock';
 import { BottomSheet } from './BottomSheet';
@@ -60,16 +60,9 @@ export function TitleScreen() {
   const logoTapsRef = useRef(0);
   const lastLogoTapRef = useRef(0);
 
-  const cloudAuthUser = useCloudConfigStore((s) => s.authUser);
   const cloudIsAdmin = useCloudConfigStore((s) => s.isAdmin);
-  const cloudAuthBusy = useCloudConfigStore((s) => s.authBusy);
-  const cloudAuthErrorCode = useCloudConfigStore((s) => s.authErrorCode);
-  const signInAdmin = useCloudConfigStore((s) => s.signInAdmin);
-  const signOutAdmin = useCloudConfigStore((s) => s.signOutAdmin);
-  const [adminSignInNoticeOpen, setAdminSignInNoticeOpen] = useState(false);
-  const [copiedUid, setCopiedUid] = useState(false);
 
-  const accountGate = isAccountGateActive();
+  const accountGate = isServerMode();
   const accountPhase = useAccountStore((s) => s.phase);
   const accountSaveStatus = useAccountStore((s) => s.saveStatus);
   const isMod = useAccountStore(
@@ -83,9 +76,6 @@ export function TitleScreen() {
       (accountSaveStatus === 'ready' || accountSaveStatus === 'waiting'));
 
   const publicBuild = isPublicBuild();
-  const hasAdminUrlParam =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('admin') === '1';
   const showTopAdminBtn =
     ENABLE_ADMIN_CP && (publicBuild ? cloudIsAdmin : adminUnlocked);
 
@@ -100,31 +90,6 @@ export function TitleScreen() {
     if (logoTapsRef.current >= 7) {
       logoTapsRef.current = 0;
       unlockAdminMode(true);
-    }
-  };
-
-  const handlePublicAdminClick = async () => {
-    if (cloudIsAdmin) {
-      unlockAdminMode(true);
-      return;
-    }
-    setAdminSignInNoticeOpen(true);
-    const res = await signInAdmin();
-    if (res.ok && res.isAdmin) {
-      setAdminSignInNoticeOpen(false);
-      unlockAdminMode(true);
-    }
-  };
-
-  const handleCopyUid = async (uid: string) => {
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(uid);
-      }
-      setCopiedUid(true);
-      setTimeout(() => setCopiedUid(false), 1800);
-    } catch {
-      setCopiedUid(false);
     }
   };
 
@@ -544,96 +509,12 @@ export function TitleScreen() {
         </div>
       </main>
 
-      {/* Public-build ?admin=1 sign-in feedback */}
-      {publicBuild &&
-        hasAdminUrlParam &&
-        adminSignInNoticeOpen &&
-        !cloudIsAdmin &&
-        (cloudAuthUser || cloudAuthErrorCode) && (
-          <div
-            data-testid="title-public-admin-notice"
-            className="relative z-10 mx-auto mb-2 w-full max-w-xl px-4"
-          >
-            <div className="p-3 rounded-lg border border-amber-500/45 bg-slate-950/95 text-xs space-y-2">
-              {cloudAuthUser ? (
-                <>
-                  <div className="font-semibold text-amber-200">
-                    {t('admin.configOnline.notAdminTitle')}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] text-slate-400">
-                      {t('admin.configOnline.uidLabel')}:
-                    </span>
-                    <code className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[11px] font-mono text-slate-100 break-all">
-                      {cloudAuthUser.uid}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyUid(cloudAuthUser.uid)}
-                      className="h-7 px-2 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-200 cursor-pointer"
-                    >
-                      {copiedUid
-                        ? t('admin.configOnline.copiedUid')
-                        : t('admin.configOnline.copyUidBtn')}
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-slate-300">
-                    {t('admin.configOnline.createAdminHint', {
-                      uid: cloudAuthUser.uid,
-                    })}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <button data-tone="stop"
-                      type="button"
-                      onClick={() => void signOutAdmin()}
-                      className="h-7 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-300 cursor-pointer"
-                    ><BtnIcon n="remove" gap />
-                      {t('admin.configOnline.signOutBtn')}
-                    </button>
-                    <button data-tone="quiet"
-                      type="button"
-                      onClick={() => setAdminSignInNoticeOpen(false)}
-                      className="h-7 px-2.5 text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
-                    ><BtnIcon n="cancel" gap />
-                      {t('common.cancel')}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                cloudAuthErrorCode && (
-                  <div className="flex items-center justify-between gap-2 text-rose-200">
-                    <span>{t(getAuthErrorTranslationKey(cloudAuthErrorCode))}</span>
-                    <button
-                      type="button"
-                      onClick={() => setAdminSignInNoticeOpen(false)}
-                      className="text-slate-400 hover:text-slate-100 px-1 cursor-pointer"
-                    >
-                      ×
-                    </button>
-                  </div>
-                )
-              )}
-            </div>
-          </div>
-        )}
-
       {/* Bottom Controls Hint */}
       <footer className="relative z-10 px-4 sm:px-6 pb-5 pb-safe flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
         <span className="hidden sm:inline" data-testid="title-controls-hint">
           {publicBuild ? t('app.controlsHintPublic') : t('app.controlsHint')}
         </span>
         <div className="flex items-center gap-3">
-          {ENABLE_ADMIN_CP && publicBuild && hasAdminUrlParam && (
-            <button
-              type="button"
-              disabled={cloudAuthBusy}
-              data-testid="title-public-admin-link"
-              onClick={() => void handlePublicAdminClick()}
-              className="text-[11px] text-slate-500 hover:text-amber-300 underline underline-offset-2 disabled:opacity-50 cursor-pointer"
-            >
-              {t('title.adminLink')}
-            </button>
-          )}
           {!accountGate && (
             <span className="text-slate-500">{t('app.saveHint')}</span>
           )}

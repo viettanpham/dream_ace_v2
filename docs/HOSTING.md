@@ -59,23 +59,39 @@ Mở [Firebase Console](https://console.firebase.google.com/) và chọn đúng 
 - **Cập nhật cân bằng / sự kiện / cấu hình**: mở trang web với `?admin=1`, đăng nhập Google, chỉnh trong **Admin CP → Hệ thống → Config online** rồi nhấn **Đưa config lên online** — không cần build lại code, mọi người chơi sẽ tự động nhận bản mới.
 - File `public/_headers` đi kèm giúp Cloudflare cache lâu các file tĩnh trong `/assets/*` và luôn kiểm tra mới `/index.html` sau mỗi lần build.
 
+
 ---
 
-## Phần C — Tài khoản beta (CLOUD-2)
+## Phần C — Server và database (bản web công khai)
 
-Bản web công khai bắt đăng nhập. Không có đăng ký: chỉ admin tạo tài khoản.
+Bản web công khai không dùng Firebase. Trình duyệt chỉ gọi `/api/...`; server (`functions/api`, `server/`) chạy trên Cloudflare Pages kiểm phiên đăng nhập và quyền rồi mới đọc ghi database D1. Firebase (Phần A) chỉ còn dùng khi chạy thử trong AI Studio.
 
-1. Firebase Console → **Security → Authentication → Sign-in method → Add new provider → Email/Password** → bật công tắc đầu tiên → **Save**.
-2. Dán lại toàn bộ `firestore.rules` rồi **Publish**.
-3. Lần đầu: vào bằng `?admin=1` và Google (đã có `admins/<uid>` như Phần A), tạo cho mình một tài khoản với **Quyền = Admin**. Từ đó chỉ cần đăng nhập bằng tên và mật khẩu.
-4. Admin CP → **Hệ thống → Tài khoản beta**: nhập tên và số lượng, bấm **Tạo tài khoản**, chép danh sách ngay vì mật khẩu chỉ hiện một lần.
+### Cài đặt một lần
 
-Dữ liệu:
+1. Cloudflare → **D1 SQL database** → **Create Database** → tên `dreamace`.
+2. Mở database → **Console** → dán và chạy (đổi tên và mật khẩu):
 
-- `users/{uid}`: `username`, `isAdmin`, `isMod`, `isLocked`, `note`, `createdAt`, `lastLoginAt`. Ba cờ có thể sửa trong Admin CP hoặc trực tiếp trên Firestore.
-- `users/{uid}/private/save`: Save ID + PIN của save tài khoản, chỉ chính tài khoản đó đọc được.
+```sql
+CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, new_password TEXT, is_admin INTEGER NOT NULL DEFAULT 0, is_mod INTEGER NOT NULL DEFAULT 0, is_locked INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', password_hash TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_login_at TEXT);
+INSERT INTO users (username, new_password, is_admin) VALUES ('ten_cua_ban', 'mat_khau_cua_ban', 1);
+```
 
-Admin làm được mọi việc. Mod chỉ xem danh sách, khóa và mở khóa người chơi thường (nút **Quản lý người chơi** ở trang đầu).
+3. **Workers & Pages** → dự án `dreamace` → **Settings** → **Bindings** → **Add** → **D1 database**: Variable name `DB`, chọn `dreamace`. Làm cho cả Production và Preview.
+4. **Deployments** → bản mới nhất → **Retry deployment** để nhận binding.
 
-Giới hạn: quên mật khẩu thì phải cấp tài khoản mới, vì tên đăng nhập không có email thật. Firebase giới hạn số tài khoản tạo mỗi giờ từ một mạng.
-Đừng tắt **Enable create (sign-up)** trong Authentication → Settings, vì Admin CP cần quyền này để tạo tài khoản. Tài khoản tự tạo bên ngoài Admin CP không vào được game.
+Các bảng còn lại server tự tạo.
+
+### Bảng `users`
+
+| Cột | Ý nghĩa |
+|---|---|
+| `username` | chữ thường, số, gạch dưới |
+| `new_password` | gõ mật khẩu vào đây khi tạo tay hoặc đặt lại; lần đăng nhập kế tiếp server mã hóa rồi xóa ô này |
+| `is_admin`, `is_mod`, `is_locked` | 1 = có, 0 = không; có hiệu lực ngay |
+| `password_hash` | mật khẩu đã mã hóa, không sửa tay |
+
+Bảng khác: `sessions` (phiên đăng nhập), `saves` + `save_chunks` + `save_links` (save), `game_config` (mỗi lần đưa config lên là một dòng), `audit_log` (ai đã tạo, khóa, đổi quyền), `login_attempts` (chặn dò mật khẩu).
+
+### Chạy thử trên máy
+
+`vite build` rồi `npx wrangler pages dev dist --d1 DB`.

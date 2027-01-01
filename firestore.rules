@@ -3,10 +3,10 @@ rules_version = '2';
 // ===============================================================
 // Dream Ace Cloud Save — Firestore Security Rules (SV1b-1)
 // ===============================================================
-// Access to saves/{saveId} relies on a signed-in session + an unguessable
+// TEMPORARY MODEL until real login:
+// Access currently relies on Firebase Anonymous Auth + an unguessable
 // 10-character Crockford Base32 Save ID + a PIN-derived PBKDF2 key verifier.
-// Beta accounts keep their Save ID + PIN in users/{uid}/private/save, which only
-// that account can read while it is not locked.
+// Once real user accounts are added, bind saves/{saveId} to request.auth.uid.
 //
 // Collection: /saves/{saveId}
 //   - get: signed-in users with a valid 10-char Crockford Base32 Save ID
@@ -155,24 +155,10 @@ service cloud.firestore {
     // ===============================================================
     // Online Admin Config (CLOUD-1)
     // ===============================================================
-    function isOwner() {
+    function isAdmin() {
       return isSignedIn()
         && request.auth.token.firebase.sign_in_provider != 'anonymous'
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
-    }
-
-    // Beta account created by an admin and not locked (any other value counts as locked)
-    function isActiveUser() {
-      let path = /databases/$(database)/documents/users/$(request.auth.uid);
-      return isSignedIn()
-        && exists(path)
-        && get(path).data.isLocked == false;
-    }
-
-    function isAdmin() {
-      return isOwner()
-        || (isActiveUser()
-          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true);
     }
 
     function isValidRevId(revId) {
@@ -245,74 +231,6 @@ service cloud.firestore {
     match /admins/{uid} {
       allow get: if isSignedIn() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
-    }
-
-    // ===============================================================
-    // Beta accounts (CLOUD-2)
-    // ===============================================================
-    // Nobody can register: a Firebase sign-in without a users/{uid} document has no access.
-    // Owner  = admins/{uid} exists (created once by hand in the Firebase console).
-    // Admin  = users/{uid}.isAdmin: everything, switched inside the game.
-    // Mod    = users/{uid}.isMod: sees the list, locks and unlocks ordinary players.
-    function isMod() {
-      return isActiveUser()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isMod', false) == true;
-    }
-
-    function isValidNewUser(data) {
-      return data.keys().hasOnly(['username', 'isAdmin', 'isMod', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
-        && data.keys().hasAll(['username', 'isAdmin', 'isMod', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
-        && data.username is string && data.username.matches('^[a-z0-9_]{3,20}$')
-        && data.isAdmin is bool
-        && data.isMod is bool
-        && data.isLocked == false
-        && data.note is string && data.note.size() <= 120
-        && data.createdAt == request.time
-        && data.lastLoginAt == null;
-    }
-
-    match /users/{uid} {
-      allow get: if (isSignedIn() && request.auth.uid == uid) || isAdmin() || isMod();
-      allow list: if isAdmin() || isMod();
-      allow create: if isAdmin() && isValidNewUser(request.resource.data);
-
-      // The account itself: only its last sign-in time
-      allow update: if isSignedIn()
-        && request.auth.uid == uid
-        && resource.data.isLocked == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
-        && request.resource.data.lastLoginAt == request.time;
-
-      // Admins: all flags and the note, but not on their own account (no self lock-out)
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked', 'note', 'isAdmin', 'isMod'])
-        && request.resource.data.isLocked is bool
-        && request.resource.data.isAdmin is bool
-        && request.resource.data.get('isMod', false) is bool
-        && request.resource.data.note is string && request.resource.data.note.size() <= 120
-        && (isOwner() || request.auth.uid != uid);
-
-      // Mods: lock and unlock, only on ordinary players
-      allow update: if isMod()
-        && request.auth.uid != uid
-        && resource.data.isAdmin == false
-        && resource.data.get('isMod', false) == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked'])
-        && request.resource.data.isLocked is bool;
-
-      allow delete: if false;
-
-      match /private/save {
-        allow get: if isSignedIn() && request.auth.uid == uid && (isOwner() || isActiveUser());
-        allow create, update: if isSignedIn()
-          && request.auth.uid == uid
-          && (isOwner() || isActiveUser())
-          && request.resource.data.keys().hasOnly(['saveId', 'pin', 'updatedAt'])
-          && isValidSaveId(request.resource.data.saveId)
-          && request.resource.data.pin is string && request.resource.data.pin.matches('^[0-9]{8}$')
-          && request.resource.data.updatedAt == request.time;
-        allow list, delete: if false;
-      }
     }
 
     match /gameConfig/live {

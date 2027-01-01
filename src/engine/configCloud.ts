@@ -11,7 +11,9 @@ import {
   Timestamp,
 } from 'firebase/firestore';
 import { getFirebaseServices, isFirebaseConfigured } from '../lib/firebase';
+import { isServerMode } from '../lib/serverMode';
 import type { AdminConfig } from '../types/game';
+import { ServerConfigStore } from './serverStores';
 import {
   CONFIG_SECTION_IDS,
   CONFIG_SECTIONS,
@@ -116,7 +118,7 @@ export interface ConfigCloudAdapter {
   publish(input: PublishOnlineConfigInput): Promise<OnlineConfigDocument>;
 }
 
-class ConfigCloudConflictError extends Error {
+export class ConfigCloudConflictError extends Error {
   readonly code = 'config_conflict';
   readonly actualRev: number;
 
@@ -566,20 +568,26 @@ function structuredCloneDoc(docObj: OnlineConfigDocument): OnlineConfigDocument 
   };
 }
 
-let defaultAdapter: ConfigCloudAdapter = new FirestoreConfigCloudAdapter();
+let testAdapter: ConfigCloudAdapter | null = null;
+let defaultAdapter: ConfigCloudAdapter | null = null;
 
 export function getDefaultConfigCloudAdapter(): ConfigCloudAdapter {
+  if (testAdapter) return testAdapter;
+  defaultAdapter ??= isServerMode()
+    ? new ServerConfigStore()
+    : new FirestoreConfigCloudAdapter();
   return defaultAdapter;
 }
 
 export function setDefaultConfigCloudAdapterForTests(
   adapter: ConfigCloudAdapter | null
 ): void {
-  defaultAdapter = adapter ?? new FirestoreConfigCloudAdapter();
+  testAdapter = adapter;
+  defaultAdapter = null;
 }
 
 export async function fetchLiveOnlineConfig(
-  adapter: ConfigCloudAdapter = defaultAdapter,
+  adapter: ConfigCloudAdapter = getDefaultConfigCloudAdapter(),
   timeoutMs = CONFIG_CLOUD_FETCH_TIMEOUT_MS
 ): Promise<FetchLiveConfigResult> {
   if (!adapter.isConfigured()) {
@@ -615,7 +623,7 @@ export async function fetchLiveOnlineConfig(
 }
 
 export async function fetchOnlineConfigHistory(
-  adapter: ConfigCloudAdapter = defaultAdapter,
+  adapter: ConfigCloudAdapter = getDefaultConfigCloudAdapter(),
   maxItems = CONFIG_CLOUD_HISTORY_LIMIT
 ): Promise<FetchHistoryResult> {
   if (!adapter.isConfigured()) {
@@ -639,7 +647,7 @@ export async function publishOnlineConfigFromAdmin(
   cfg: AdminConfig,
   expectedRev: number,
   note: string,
-  adapter: ConfigCloudAdapter = defaultAdapter
+  adapter: ConfigCloudAdapter = getDefaultConfigCloudAdapter()
 ): Promise<PublishOnlineConfigResult> {
   const sections = buildPublishableSections(cfg);
   return publishOnlineConfigSections(sections, expectedRev, note, adapter);
@@ -649,7 +657,7 @@ export async function publishOnlineConfigSections(
   rawSections: OnlineConfigSections,
   expectedRev: number,
   note: string,
-  adapter: ConfigCloudAdapter = defaultAdapter
+  adapter: ConfigCloudAdapter = getDefaultConfigCloudAdapter()
 ): Promise<PublishOnlineConfigResult> {
   if (!adapter.isConfigured()) {
     return { ok: false, errorCode: 'not_configured' };

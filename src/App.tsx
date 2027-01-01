@@ -17,11 +17,8 @@ import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import { RookieBoostUnlockWatcher } from './components/warehouse/RookieBoostDialog';
-import {
-  attachAccountListeners,
-  isAccountGateActive,
-  useAccountStore,
-} from './store/useAccountStore';
+import { isServerMode } from './lib/serverMode';
+import { attachAccountListeners, useAccountStore } from './store/useAccountStore';
 import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
 import { attachOnlineConfigListeners } from './store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
@@ -55,12 +52,12 @@ function AppShell() {
     (s) => s.clearBattleLaunchToast
   );
   const layoutMode = useBattleLayoutMode();
-  const accountGate = isAccountGateActive();
+  const accountGate = isServerMode();
   // Signed out, locked or a save choice in the middle of a session: back to the home page
   const accountBlocked = useAccountStore(
     (s) =>
       accountGate &&
-      (s.phase === 'signed_out' || s.phase === 'locked' || s.phase === 'no_access' ||
+      (s.phase === 'signed_out' || s.phase === 'locked' ||
         s.saveStatus === 'choose' ||
         s.saveStatus === 'foreign')
   );

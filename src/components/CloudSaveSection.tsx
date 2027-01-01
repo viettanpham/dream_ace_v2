@@ -15,7 +15,7 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { isAccountGateActive } from '../store/useAccountStore';
+import { isServerMode } from '../lib/serverMode';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
 import { AccountSaveSection } from './AccountPanel';
@@ -30,7 +30,7 @@ import {
 
 /** Public build: the save belongs to the account. Elsewhere: Save ID + PIN. */
 export function CloudSaveSection() {
-  return isAccountGateActive() ? <AccountSaveSection /> : <SaveIdCloudSection />;
+  return isServerMode() ? <AccountSaveSection /> : <SaveIdCloudSection />;
 }
 
 function SaveIdCloudSection() {

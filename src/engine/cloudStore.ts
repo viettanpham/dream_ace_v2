@@ -12,6 +12,8 @@ import {
   isFirebaseConfigured,
   OperationType,
 } from '../lib/firebase';
+import { isServerMode } from '../lib/serverMode';
+import { ServerCloudStore } from './serverStores';
 
 export const CLOUD_SAVES_COLLECTION = 'saves';
 export const CLOUD_CHUNKS_SUBCOLLECTION = 'chunks';
@@ -463,7 +465,9 @@ let defaultCloudStore: CloudStoreAdapter | null = null;
 
 export function getDefaultCloudStore(): CloudStoreAdapter {
   if (!defaultCloudStore) {
-    defaultCloudStore = new FirestoreCloudStore();
+    defaultCloudStore = isServerMode()
+      ? new ServerCloudStore()
+      : new FirestoreCloudStore();
   }
   return defaultCloudStore;
 }

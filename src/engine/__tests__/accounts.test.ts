@@ -1,21 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setAdminAuthOverridesForTests, type AdminAuthUserSummary } from '../../lib/firebase';
-import {
-  generateAccountPassword,
-  InMemoryUserAccounts,
-  nextUsernames,
-  normalizeUsername,
-  normalizeUserRecord,
-  usernameToEmail,
-} from '../../lib/userAccounts';
-import {
-  ACCOUNT_LOCAL_SAVE_STORAGE_KEY,
-  attachAccountListeners,
-  setAccountGateForTests,
-  setUserAccountAdapterForTests,
-  useAccountStore,
-} from '../../store/useAccountStore';
+/**
+ * Runs the real browser code against the real server code on a real SQLite database
+ * (Cloudflare D1 is SQLite too). Only the network in between is replaced.
+ */
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handleApi, type D1Like, type D1Statement } from '../../../server/app';
+import { canAccessAdminCp, setServerAdmin } from '../../lib/firebase';
+import { setServerModeForTests } from '../../lib/serverMode';
+import { accountApi } from '../../lib/userAccounts';
+import { attachAccountListeners, useAccountStore } from '../../store/useAccountStore';
+import { useCloudConfigStore } from '../../store/useCloudConfigStore';
 import {
   setCloudKeyStorageForTests,
   setCloudStoreAdapterForTests,
@@ -23,291 +18,375 @@ import {
   type StoredCloudKeyRecord,
 } from '../../store/useCloudSaveStore';
 import { useGameStore } from '../../store/useGameStore';
-import { createBetaAccounts } from '../betaAccounts';
-import { InMemoryCloudStore } from '../cloudStore';
+import { createAccounts } from '../accountBatch';
+import { setDefaultConfigCloudAdapterForTests } from '../configCloud';
+import { ServerCloudStore, ServerConfigStore } from '../serverStores';
 
-const user = (uid: string): AdminAuthUserSummary => ({
-  uid,
-  isAnonymous: false,
-  displayName: null,
-});
+// The jsdom environment cannot bundle node: modules
+const { DatabaseSync: Sqlite } = process.getBuiltinModule('node:sqlite');
+
+function d1(db: DatabaseSync): D1Like {
+  const wrap = (sql: string, args: SQLInputValue[] = []): D1Statement & { exec(): { meta: { changes: number } } } => ({
+    bind: (...v) => wrap(sql, v as SQLInputValue[]),
+    first: async <T,>() => (db.prepare(sql).get(...args) as T | undefined) ?? null,
+    all: async <T,>() => ({ results: db.prepare(sql).all(...args) as T[] }),
+    run: async () => wrap(sql, args).exec(),
+    exec: () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
+  });
+  return {
+    prepare: (sql) => wrap(sql),
+    batch: async (list) => {
+      db.exec('BEGIN');
+      try {
+        const out = list.map((s) => (s as ReturnType<typeof wrap>).exec());
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+}
+
+const ORIGIN = 'https://dreamace.test';
+let sqlite: DatabaseSync;
+let env: { DB?: D1Like };
+let cookie = '';
+let online = true;
+let detach: () => void = () => undefined;
+
+async function send(path: string, init: RequestInit = {}, as = cookie): Promise<Response> {
+  const headers = new Headers(init.headers);
+  // jsdom's Headers refuses Cookie, so the request is a plain stand-in
+  const get = (n: string) => (n.toLowerCase() === 'cookie' ? as : headers.get(n));
+  const request = {
+    url: ORIGIN + path,
+    method: init.method ?? 'GET',
+    headers: { get },
+    json: async () => JSON.parse(String(init.body)),
+  } as unknown as Request;
+  return handleApi(request, env);
+}
+
 const account = () => useAccountStore.getState();
 const cloud = () => useCloudSaveStore.getState();
 const game = () => useGameStore.getState();
+const row = (name: string) =>
+  sqlite.prepare('SELECT * FROM users WHERE username = ?').get(name) as Record<string, unknown>;
+const addUser = (name: string, flags = '') =>
+  sqlite.exec(
+    `INSERT INTO users (username, new_password ${flags ? `, ${flags}` : ''}) VALUES ('${name}', 'pass-${name}' ${flags ? ', 1' : ''})`
+  );
 const start = (name: string, credits: number) => {
   game().startCampaign(name, 'striker');
   useGameStore.setState((s) => ({ pilot: { ...s.pilot, credits } }));
 };
-const settle = async () => {
-  for (let i = 0; i < 40; i += 1) {
-    await new Promise((r) => setTimeout(r, 10));
-    if (!['linking', 'waiting'].includes(account().saveStatus)) return;
-  }
-};
+const settle = () =>
+  vi.waitFor(() => expect(['linking', 'waiting', 'idle']).not.toContain(account().saveStatus), 3000);
 
-let users: InMemoryUserAccounts;
-let cloudStore: InMemoryCloudStore;
-let detach: () => void;
-
-/** Same account and cloud, but a device with empty storage. */
-function switchToFreshDevice() {
+function freshDevice() {
   detach();
   localStorage.clear();
+  cookie = '';
   cloud().resetCloudStoreForTests();
+  useCloudConfigStore.getState().resetForTests();
   let record: StoredCloudKeyRecord | null = null;
   setCloudKeyStorageForTests({
     get: async () => record,
-    set: async (r: StoredCloudKeyRecord) => {
-      record = r;
-    },
-    clear: async () => {
-      record = null;
-    },
+    set: async (r: StoredCloudKeyRecord) => void (record = r),
+    clear: async () => void (record = null),
   } as Parameters<typeof setCloudKeyStorageForTests>[0]);
-  setCloudStoreAdapterForTests(cloudStore);
+  setCloudStoreAdapterForTests(new ServerCloudStore());
+  setDefaultConfigCloudAdapterForTests(new ServerConfigStore());
   game().resetCampaign();
-  useAccountStore.setState({ phase: 'loading', account: null, saveStatus: 'idle' });
-  setAccountGateForTests(true);
+  useAccountStore.setState({ phase: 'loading', account: null, saveStatus: 'idle', error: null });
   detach = attachAccountListeners();
 }
 
 beforeEach(async () => {
-  users = new InMemoryUserAccounts();
-  cloudStore = new InMemoryCloudStore();
-  setUserAccountAdapterForTests(users);
-  // Auth changes are driven by the tests, not by the real Firebase client
-  setAdminAuthOverridesForTests({ currentUser: null });
-  detach = () => undefined;
-  switchToFreshDevice();
-  await users.createUser('u1', 'tester01', '');
-  await users.createUser('u2', 'tester02', '');
+  sqlite = new Sqlite(':memory:');
+  env = { DB: d1(sqlite) };
+  online = true;
+  setServerModeForTests(true);
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (!online) throw new TypeError('offline');
+    const res = await send(path, init);
+    const set = res.headers.get('Set-Cookie');
+    if (set) cookie = set.split(';')[0];
+    return res;
+  });
+  freshDevice();
+  await vi.waitFor(() => expect(account().phase).toBe('signed_out'));
+  addUser('boss', 'is_admin');
+  addUser('mod1', 'is_mod');
+  addUser('tester01');
+  addUser('tester02');
 });
 
 afterEach(() => {
   detach();
-  setAccountGateForTests(null);
-  setAdminAuthOverridesForTests(null);
-  setUserAccountAdapterForTests(null);
+  detach = () => undefined;
+  vi.unstubAllGlobals();
+  setServerModeForTests(null);
+  setServerAdmin(null);
   setCloudStoreAdapterForTests(undefined);
   setCloudKeyStorageForTests(undefined);
+  setDefaultConfigCloudAdapterForTests(null);
   localStorage.clear();
 });
 
-describe('usernames and passwords', () => {
-  it('normalizes names and refuses unsupported ones', () => {
-    expect(normalizeUsername('  Tester01 ')).toBe('tester01');
-    expect(normalizeUsername('ab')).toBeNull();
-    expect(normalizeUsername('a@b.com')).toBeNull();
-    expect(usernameToEmail('tester01')).toMatch(/^tester01@/);
-  });
-  it('fills number gaps and generates readable unique passwords', () => {
-    expect(nextUsernames('t', 3, new Set(['t02']))).toEqual(['t01', 't03', 't04']);
-    const list = Array.from({ length: 200 }, generateAccountPassword);
-    expect(new Set(list).size).toBe(200);
-    expect(list.every((p) => /^[a-hjkmnp-z2-9]{10}$/.test(p))).toBe(true);
-  });
-  it('treats a record without an explicit isLocked=false as locked', () => {
-    expect(normalizeUserRecord('x', { username: 'x', isAdmin: 'yes' })).toMatchObject({
-      isLocked: true,
-      isAdmin: false,
-    });
-  });
-});
+const signIn = (name: string, password = `pass-${name}`) => account().signIn(name, password);
 
-describe('createBetaAccounts', () => {
-  const base = { note: '', existing: [] as string[] };
-  it('creates numbered accounts and skips names taken in Firebase Auth', async () => {
-    let n = 0;
-    const res = await createBetaAccounts({
-      ...base,
-      name: 'Alpha',
-      count: 3,
-      adapter: users,
-      createAuthUser: async (email) =>
-        email.startsWith('alpha02@')
-          ? { ok: false, errorCode: 'email_in_use' }
-          : { ok: true, uid: `a${(n += 1)}` },
-    });
-    expect(res.errorCode).toBeNull();
-    expect(res.created.map((c) => c.username)).toEqual(['alpha01', 'alpha03', 'alpha04']);
-    expect(users.users.get('a1')).toMatchObject({ isAdmin: false, isLocked: false });
+describe('sign-in', () => {
+  it('accepts a row typed into the database and replaces the plain password by a hash', async () => {
+    expect(await signIn('Boss', 'pass-boss')).toBe(true);
+    expect(account()).toMatchObject({ phase: 'ready', account: { username: 'boss', isAdmin: true } });
+    expect(row('boss').new_password).toBeNull();
+    expect(row('boss').password_hash).toMatch(/^pbkdf2\$30000\$/);
+    expect(JSON.stringify(row('boss'))).not.toContain('pass-boss');
+    await account().signOut();
+    expect(await signIn('boss')).toBe(true);
   });
-  it('uses the exact name for one account and keeps finished ones on an error', async () => {
-    let n = 0;
-    const createAuthUser = async () =>
-      (n += 1) > 3
-        ? ({ ok: false, errorCode: 'too_many_requests' } as const)
-        : ({ ok: true, uid: `b${n}` } as const);
-    const one = await createBetaAccounts({
-      ...base, name: 'minh', count: 1, adapter: users, createAuthUser,
-    });
-    expect(one.created[0].username).toBe('minh');
-    const many = await createBetaAccounts({
-      ...base, name: 'beta', count: 5, adapter: users, createAuthUser,
-    });
-    expect(many.created).toHaveLength(2);
-    expect(many.errorCode).toBe('too_many_requests');
-  });
-  it('creates an admin with a chosen password and refuses a weak one', async () => {
-    const params = {
-      ...base, name: 'alviss', count: 1, role: 'admin' as const, adapter: users,
-      createAuthUser: async () => ({ ok: true as const, uid: 'boss2' }),
-    };
-    const weak = await createBetaAccounts({ ...params, password: '1234567' });
-    expect(weak).toEqual({ created: [], errorCode: 'weak_password' });
-    const res = await createBetaAccounts({ ...params, password: 'matkhau-cua-anh' });
-    expect(res.created).toEqual([{ username: 'alviss', password: 'matkhau-cua-anh' }]);
-    expect(users.users.get('boss2')).toMatchObject({ isAdmin: true, isMod: false });
-  });
-  it('refuses a bad name', async () => {
-    const res = await createBetaAccounts({
-      ...base, name: 'tên có dấu', count: 2, adapter: users,
-      createAuthUser: async () => ({ ok: true, uid: 'z' }),
-    });
-    expect(res).toEqual({ created: [], errorCode: 'invalid_name' });
-  });
-});
 
-describe('access', () => {
-  it('blocks anonymous, unlisted and locked accounts, lets owners in', async () => {
-    await account().handleAuthUser({ uid: 'anon', isAnonymous: true });
-    expect(account().phase).toBe('signed_out');
-    await account().handleAuthUser(user('stranger'));
-    expect(account().phase).toBe('no_access');
-    await users.updateUser('u1', { isLocked: true });
-    await account().handleAuthUser(user('u1'));
+  it('refuses wrong passwords, unknown names and locked accounts', async () => {
+    expect(await signIn('tester01', 'nope')).toBe(false);
+    expect(account().error).toBe('wrong_credentials');
+    expect(await signIn('nobody')).toBe(false);
+    expect(account().error).toBe('wrong_credentials');
+    sqlite.exec("UPDATE users SET is_locked = 'TRUE' WHERE username = 'tester01'");
+    expect(await signIn('tester01')).toBe(false);
+    expect(account()).toMatchObject({ error: 'locked', phase: 'signed_out' });
+  });
+
+  it('stops password guessing, even with the right password afterwards', async () => {
+    for (let i = 0; i < 8; i += 1) await signIn('tester01', `guess${i}`);
+    expect(await signIn('tester01')).toBe(false);
+    expect(account().error).toBe('too_many_requests');
+    expect(await signIn('tester02')).toBe(true);
+  });
+
+  it('ends the session at once when the flag is set in the database', async () => {
+    await signIn('tester01');
+    sqlite.exec("UPDATE users SET is_locked = 1 WHERE username = 'tester01'");
+    await account().refresh();
     expect(account().phase).toBe('locked');
-    users.owners.add('boss');
-    await account().handleAuthUser(user('boss'));
-    expect(account()).toMatchObject({ phase: 'ready', saveStatus: 'waiting' });
   });
-  it('lets a known account play offline but not an unknown one', async () => {
-    await account().handleAuthUser(user('u1'));
-    users.offline = true;
+
+  it('needs the server to get in, but a short outage does not stop a player', async () => {
+    await signIn('tester01');
+    online = false;
+    await account().refresh();
+    expect(account().phase).toBe('ready');
+    expect(await account().signOut()).toBe('offline');
     useAccountStore.setState({ phase: 'loading', account: null });
-    await account().handleAuthUser(user('u1'));
-    expect(account()).toMatchObject({ phase: 'ready', saveStatus: 'error' });
-    await account().handleAuthUser(user('u2'));
-    expect(account().phase).toBe('error');
+    await account().refresh();
+    expect(account()).toMatchObject({ phase: 'error', error: 'network' });
   });
-  it('kicks a playing account out when it gets locked', async () => {
-    await account().handleAuthUser(user('u1'));
-    await users.updateUser('u1', { isLocked: true });
-    await account().handleAuthUser(user('u1'));
-    expect(account().phase).toBe('locked');
+
+  it('says so when no database is connected', async () => {
+    env.DB = undefined;
+    expect(await signIn('boss')).toBe(false);
+    expect(account().error).toBe('db_not_bound');
+  });
+});
+
+describe('the server refuses what the buttons hide', () => {
+  const as = async (name: string) => {
+    const res = await send('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: name, password: `pass-${name}` }),
+    });
+    const c = res.headers.get('Set-Cookie')!.split(';')[0];
+    return async (method: string, path: string, body?: unknown) =>
+      (
+        await send(
+          `/api/${path}`,
+          {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined,
+          },
+          c
+        )
+      ).status;
+  };
+
+  it('nothing works without a session', async () => {
+    for (const [m, p] of [
+      ['GET', 'me'], ['GET', 'users'], ['POST', 'users'], ['PATCH', 'users/1'],
+      ['GET', 'config'], ['POST', 'config'], ['GET', 'saves/ABCDEFGHJK'], ['GET', 'save-link'],
+    ]) {
+      expect((await send(`/api/${p}`, { method: m }, '')).status, p).toBe(401);
+    }
+  });
+
+  it('a player cannot manage accounts, make itself admin or publish config', async () => {
+    const call = await as('tester01');
+    const me = Number(row('tester01').id);
+    expect(await call('GET', 'users')).toBe(403);
+    expect(await call('POST', 'users', { name: 'evil', role: 'admin' })).toBe(403);
+    expect(await call('PATCH', `users/${me}`, { isAdmin: true })).toBe(403);
+    expect(await call('POST', `users/${row('boss').id}/password`, {})).toBe(403);
+    expect(await call('POST', 'config', { expectedRev: 0, note: '', sections: {} })).toBe(403);
+    expect(await call('GET', 'config/history')).toBe(403);
+    expect(row('tester01').is_admin).toBe(0);
+  });
+
+  it('a mod only locks ordinary players', async () => {
+    const call = await as('mod1');
+    expect(await call('GET', 'users')).toBe(200);
+    expect(await call('PATCH', `users/${row('tester01').id}`, { isLocked: true })).toBe(200);
+    expect(row('tester01').is_locked).toBe(1);
+    expect(await call('PATCH', `users/${row('tester02').id}`, { isMod: true })).toBe(403);
+    expect(await call('PATCH', `users/${row('boss').id}`, { isLocked: true })).toBe(403);
+    expect(await call('PATCH', `users/${row('mod1').id}`, { isAdmin: true })).toBe(403);
+    expect(await call('POST', 'users', { name: 'friend' })).toBe(403);
+  });
+
+  it("another player's save cannot be read or overwritten", async () => {
+    const a = await as('tester01');
+    const b = await as('tester02');
+    const doc = { verifier: 'v', payload: 'secret' };
+    expect(await a('PUT', 'saves/ABCDEFGHJK', { expectedRev: 0, doc, chunks: [] })).toBe(200);
+    expect(await b('GET', 'saves/ABCDEFGHJK')).toBe(404);
+    expect(await b('PUT', 'saves/ABCDEFGHJK', { expectedRev: 0, doc, chunks: [] })).toBe(409);
+    expect(await b('PUT', 'saves/ABCDEFGHJK', { expectedRev: 1, doc, chunks: [] })).toBe(409);
+    expect(await b('POST', 'save-link', { saveId: 'ABCDEFGHJK', pin: '12345678' })).toBe(404);
+  });
+
+  it('a lost race writes nothing, not even chunks', async () => {
+    const a = await as('tester01');
+    const put = (rev: number, data: string) =>
+      a('PUT', 'saves/ABCDEFGHJK', { expectedRev: rev, doc: { verifier: 'v' }, chunks: [{ data }] });
+    expect(await put(0, 'one')).toBe(200);
+    expect(await put(1, 'two')).toBe(200);
+    expect(await put(1, 'late')).toBe(409);
+    expect(sqlite.prepare('SELECT data, rev FROM save_chunks').all()).toEqual([{ data: 'two', rev: 2 }]);
+  });
+
+  it('other websites cannot use the session', async () => {
+    await signIn('boss');
+    const res = await send('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
+      body: JSON.stringify({ name: 'evil', role: 'admin' }),
+    });
+    expect(res.status).toBe(403);
+  });
+});
+
+describe('admin tools', () => {
+  it('only show up for admins', async () => {
+    await signIn('tester01');
+    expect(canAccessAdminCp()).toBe(false);
+    await account().signOut();
+    await signIn('boss');
+    expect(canAccessAdminCp()).toBe(true);
+    expect(useCloudConfigStore.getState().isAdmin).toBe(true);
+    await account().signOut();
+    expect(canAccessAdminCp()).toBe(false);
+  });
+
+  it('create numbered accounts, one with a chosen password, and reset a password', async () => {
+    await signIn('boss');
+    const batch = { role: 'player' as const, note: 'nhóm A', password: '' };
+    const many = await createAccounts({ ...batch, name: 'tester', count: 3 });
+    expect(many.created.map((c) => c.username)).toEqual(['tester03', 'tester04', 'tester05']);
+    const one = await createAccounts({ ...batch, name: 'nam', count: 1, role: 'mod', password: 'matkhau-nam' });
+    expect(one.created).toEqual([{ username: 'nam', password: 'matkhau-nam' }]);
+    expect(row('nam')).toMatchObject({ is_mod: 1, is_admin: 0, note: 'nhóm A' });
+    const again = await createAccounts({ ...batch, name: 'nam', count: 1 });
+    expect(again).toEqual({ created: [], errorCode: 'name_taken' });
+    const weak = await createAccounts({ ...batch, name: 'lan', count: 1, password: '123' });
+    expect(weak.errorCode).toBe('weak_password');
+    const bad = await createAccounts({ ...batch, name: 'tên có dấu', count: 2 });
+    expect(bad.errorCode).toBe('invalid_name');
+
+    const fresh = await accountApi.resetPassword(String(row('nam').id));
+    await account().signOut();
+    expect(await signIn('nam', 'matkhau-nam')).toBe(false);
+    expect(await signIn('nam', fresh.password)).toBe(true);
+    expect(await signIn('tester03', many.created[0].password)).toBe(true);
+    const actions = sqlite.prepare('SELECT action FROM audit_log').all().map((r) => r.action);
+    expect(actions).toContain('reset_password');
+  });
+
+  it('publishes config to the database and players receive it', async () => {
+    await signIn('boss');
+    const store = useCloudConfigStore.getState();
+    useGameStore.setState((s) => ({ adminConfig: { ...s.adminConfig, maxLevel: 77 } }));
+    expect((await store.publishDraft('bản đầu')).ok).toBe(true);
+    expect(sqlite.prepare('SELECT rev, updated_by, note FROM game_config').all()).toEqual([
+      { rev: 1, updated_by: 'boss', note: 'bản đầu' },
+    ]);
+    freshDevice();
+    await signIn('tester01');
+    await vi.waitFor(() => expect(useCloudConfigStore.getState().onlineDoc?.rev).toBe(1));
+    expect(game().adminConfig.maxLevel).toBe(77);
   });
 });
 
 describe('account save', () => {
-  it('creates the save on campaign start and restores it on another device', async () => {
-    await account().handleAuthUser(user('u1'));
+  it('is created on campaign start and restored on another device', async () => {
+    await signIn('tester01');
     expect(account().saveStatus).toBe('waiting');
     start('Kira', 4321);
     await settle();
     expect(account().saveStatus).toBe('ready');
     await cloud().syncNow();
-    expect(users.links.get('u1')?.saveId).toBe(cloud().saveId);
 
-    switchToFreshDevice();
+    freshDevice();
     expect(game().hasSaveData).toBe(false);
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     expect(account().saveStatus).toBe('ready');
     expect(game().pilot).toMatchObject({ name: 'Kira', credits: 4321 });
     expect(game().screen).toBe('TITLE');
   });
 
-  it('loads newer progress silently when this device has nothing unsaved', async () => {
-    await account().handleAuthUser(user('u1'));
-    start('Kira', 100);
-    await settle();
-    await cloud().syncNow();
-    const link = users.links.get('u1')!;
-    // Another device uploads newer progress
-    const before = game().pilot;
-    useGameStore.setState((s) => ({ pilot: { ...s.pilot, credits: 999 } }));
-    const rev = cloud().lastKnownRev;
-    await cloud().syncNow();
-    useGameStore.setState({ pilot: before });
-    const meta = Object.keys(localStorage).find((k) => localStorage.getItem(k)?.includes(link.saveId) && k.includes('cloud'))!;
-    localStorage.setItem(meta, JSON.stringify({ ...JSON.parse(localStorage.getItem(meta)!), lastKnownRev: rev }));
-    await cloud().hydrateCloudSession({ force: true });
-    localStorage.setItem(
-      ACCOUNT_LOCAL_SAVE_STORAGE_KEY,
-      JSON.stringify({ uid: 'u1', username: 'tester01', dirty: false })
-    );
-    await account().linkAccountSave();
-    expect(account().saveStatus).toBe('ready');
-    expect(game().pilot.credits).toBe(999);
-  });
-
   it.each(['account', 'device'] as const)('asks when both differ, keeps the %s save', async (pick) => {
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     start('Cloudy', 111);
     await settle();
     await cloud().syncNow();
-    switchToFreshDevice();
+    freshDevice();
     start('Local', 222);
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     expect(account().saveStatus).toBe('choose');
-    expect(game().pilot.name).toBe('Local');
-    const ok = pick === 'account' ? await account().chooseAccountSave() : await account().chooseDeviceSave();
-    expect(ok).toBe(true);
-    expect(account().saveStatus).toBe('ready');
+    expect(
+      pick === 'account' ? await account().chooseAccountSave() : await account().chooseDeviceSave()
+    ).toBe(true);
     const expected = pick === 'account' ? 'Cloudy' : 'Local';
     expect(game().pilot.name).toBe(expected);
-
-    switchToFreshDevice();
-    await account().handleAuthUser(user('u1'));
+    freshDevice();
+    await signIn('tester01');
     expect(game().pilot.name).toBe(expected);
   });
 
   it('sign-out saves, clears the device, and the next account starts empty', async () => {
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     start('Kira', 10);
     await settle();
     useGameStore.setState((s) => ({ pilot: { ...s.pilot, credits: 777 } }));
     expect(await account().signOut()).toBe('ok');
     expect(game().hasSaveData).toBe(false);
-    expect(cloud().saveId).toBeNull();
-
-    await account().handleAuthUser(user('u2'));
+    await signIn('tester02');
     expect(account().saveStatus).toBe('waiting');
     await account().signOut();
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     expect(game().pilot.credits).toBe(777);
   });
 
-  it('refuses to drop unsaved progress unless forced', async () => {
-    await account().handleAuthUser(user('u1'));
-    start('Kira', 10);
-    await settle();
-    useGameStore.setState((s) => ({ pilot: { ...s.pilot, credits: 5 } }));
-    cloudStore.setConfigured(false);
-    expect(await account().signOut()).toBe('unsaved');
-    expect(game().hasSaveData).toBe(true);
-    expect(account().phase).toBe('ready');
-    expect(await account().signOut({ force: true })).toBe('ok');
-    expect(game().hasSaveData).toBe(false);
-  });
-
   it("never uploads another account's device save", async () => {
-    await account().handleAuthUser(user('u1'));
+    await signIn('tester01');
     start('Kira', 10);
     await settle();
-    await account().handleAuthUser(user('u2'));
+    await signIn('tester02');
     await settle();
     expect(account().saveStatus).toBe('foreign');
-    expect(users.links.has('u2')).toBe(false);
     await account().discardForeignSave();
     expect(account().saveStatus).toBe('waiting');
-    expect(users.links.get('u1')).toBeDefined();
-  });
-
-  it('keeps the admin config of this device on sign-out', async () => {
-    await account().handleAuthUser(user('u1'));
-    const cfg = { ...game().adminConfig, maxLevel: 77 };
-    useGameStore.setState({ adminConfig: cfg });
-    await account().signOut();
-    expect(game().adminConfig.maxLevel).toBe(77);
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM saves').get()).toEqual({ n: 1 });
   });
 });

@@ -1,45 +1,41 @@
 /**
- * CLOUD-2: closed-beta account session for the public web build.
+ * Account session of the public web build.
  *
- * - Watches Firebase Auth and decides whether the signed-in account may play.
- * - Ties ONE cloud save to the account and reuses the existing encrypted cloud save
- *   engine: a random Save ID + PIN is generated and kept in users/{uid}/private/save.
+ * The Dream Ace server decides who is signed in, which flags they have and which save is
+ * theirs; this store only mirrors its answers. The save itself goes through the existing
+ * cloud save engine (revisions, conflicts) with a Save ID + PIN that the server keeps.
  *
- * Dev and AI Studio builds are not gated (`isAccountGateActive()` is false there).
+ * Dev and AI Studio builds have no server and no sign-in (`isServerMode()` is false).
  */
 import { create } from 'zustand';
+import { normalizeSaveId } from '../engine/cloudSave';
+import { ApiError, setSessionEndedHandler } from '../lib/api';
+import { isServerMode } from '../lib/serverMode';
+import { setServerAdmin } from '../lib/firebase';
 import {
-  isFirebaseConfigured,
-  isGoogleSignedInUser,
-  isPublicBuild,
-  onFirebaseAuthChange,
-  signInWithPassword,
-  type AdminAuthUserSummary,
-  type PasswordSignInErrorCode,
-} from '../lib/firebase';
-import {
-  FirestoreUserAccounts,
+  accountApi,
   generateAccountSavePin,
-  normalizeUsername,
-  usernameToEmail,
   type AccountSaveLink,
-  type UserAccountAdapter,
+  type SessionUser,
 } from '../lib/userAccounts';
 import { useCloudConfigStore } from './useCloudConfigStore';
 import { getActiveCloudAdapter, useCloudSaveStore } from './useCloudSaveStore';
 import { isBattleActive, useGameStore } from './useGameStore';
 
-export const ACCOUNT_CACHE_STORAGE_KEY = 'dreamace_account_v1';
 export const ACCOUNT_LOCAL_SAVE_STORAGE_KEY = 'dreamace_account_local_save_v1';
 const ACCESS_RECHECK_MS = 10 * 60 * 1000;
 
-export type AccountPhase =
-  | 'loading'
-  | 'signed_out'
-  | 'ready'
-  | 'locked'
-  | 'no_access'
-  | 'error';
+export type AccountPhase = 'loading' | 'signed_out' | 'ready' | 'locked' | 'error';
+
+const SIGN_IN_ERRORS = [
+  'wrong_credentials',
+  'locked',
+  'too_many_requests',
+  'network',
+  'db_not_bound',
+  'server_error',
+] as const;
+export type SignInError = (typeof SIGN_IN_ERRORS)[number];
 
 /**
  * waiting: no campaign exists yet, the save is created once the player starts one.
@@ -55,13 +51,6 @@ export type AccountSaveStatus =
   | 'ready'
   | 'error';
 
-export interface AccountInfo {
-  uid: string;
-  username: string;
-  isOwner: boolean;
-  isMod: boolean;
-}
-
 interface LocalSaveTag {
   uid: string;
   username: string;
@@ -70,39 +59,24 @@ interface LocalSaveTag {
 
 export interface AccountState {
   phase: AccountPhase;
-  account: AccountInfo | null;
+  account: SessionUser | null;
   saveStatus: AccountSaveStatus;
   signInBusy: boolean;
-  signInError: PasswordSignInErrorCode | 'invalid_username' | null;
+  /** Why the sign-in or the start-up check failed. */
+  error: SignInError | null;
   signIn: (username: string, password: string) => Promise<boolean>;
-  handleAuthUser: (user: AdminAuthUserSummary | null) => Promise<void>;
+  /** Asks the server who is signed in. Does not interrupt an account that is playing. */
+  refresh: () => Promise<void>;
   retry: () => Promise<void>;
   linkAccountSave: () => Promise<void>;
   chooseAccountSave: () => Promise<boolean>;
   chooseDeviceSave: () => Promise<boolean>;
   discardForeignSave: () => Promise<void>;
-  /** `unsaved` means the latest progress could not be uploaded; call again with force. */
-  signOut: (opts?: { force?: boolean }) => Promise<'ok' | 'battle' | 'unsaved'>;
-}
-
-let adapter: UserAccountAdapter = new FirestoreUserAccounts();
-let gateOverride: boolean | null = null;
-
-export function getUserAccountAdapter(): UserAccountAdapter {
-  return adapter;
-}
-
-export function setUserAccountAdapterForTests(next: UserAccountAdapter | null): void {
-  adapter = next ?? new FirestoreUserAccounts();
-}
-
-export function setAccountGateForTests(value: boolean | null): void {
-  gateOverride = value;
-}
-
-/** True when a beta account is required to play (public web build only). */
-export function isAccountGateActive(): boolean {
-  return gateOverride ?? (isPublicBuild() && isFirebaseConfigured());
+  /**
+   * unsaved: the latest progress could not be uploaded; call again with force.
+   * offline: only the server can end the session, and it could not be reached.
+   */
+  signOut: (opts?: { force?: boolean }) => Promise<'ok' | 'battle' | 'unsaved' | 'offline'>;
 }
 
 function readJson<T>(key: string): T | null {
@@ -129,16 +103,17 @@ function tagLocalSave(dirty: boolean): void {
   const { account } = useAccountStore.getState();
   if (!account) return;
   const cur = readLocalTag();
-  if (cur?.uid === account.uid && cur.dirty === dirty) return;
+  if (cur?.uid === account.id && cur.dirty === dirty) return;
   writeJson(ACCOUNT_LOCAL_SAVE_STORAGE_KEY, {
-    uid: account.uid,
+    uid: account.id,
     username: account.username,
     dirty,
   } satisfies LocalSaveTag);
 }
 
-function isPermissionDenied(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === 'permission-denied';
+function toSignInError(error: unknown): SignInError {
+  const code = error instanceof ApiError ? error.code : '';
+  return SIGN_IN_ERRORS.find((known) => known === code) ?? 'server_error';
 }
 
 /** Clears the campaign on this device but keeps the config this device is using. */
@@ -157,7 +132,6 @@ function afterAccountSaveLoaded(): void {
 
 /** Increases on every session change so late async results are ignored. */
 let sessionRun = 0;
-let lastUser: AdminAuthUserSummary | null = null;
 let lastAccessCheckAt = 0;
 let linkInFlight: Promise<void> | null = null;
 
@@ -178,19 +152,19 @@ async function runLink(): Promise<void> {
     if (stale()) return;
 
     const tag = readLocalTag();
-    if (tag && tag.uid !== account.uid) {
+    if (tag && tag.uid !== account.id) {
       if (hasLocal()) return done('foreign');
       await cloud().disconnectCloud();
       writeJson(ACCOUNT_LOCAL_SAVE_STORAGE_KEY, null);
     }
 
-    let link = await adapter.getSaveLink(account.uid);
+    let link = await accountApi.getSaveLink();
     if (stale()) return;
     let deadSaveId: string | undefined;
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (link) {
-        if (cloud().saveId === link.saveId && hasLocal()) {
+        if (normalizeSaveId(cloud().saveId ?? '') === link.saveId && hasLocal()) {
           const remote = await getActiveCloudAdapter().getSave(link.saveId);
           if (stale()) return;
           if (remote && remote.rev === cloud().lastKnownRev) {
@@ -201,7 +175,7 @@ async function runLink(): Promise<void> {
             return done('ready');
           }
         }
-        const clean = tag?.uid === account.uid && !tag.dirty;
+        const clean = tag?.uid === account.id && !tag.dirty;
         const opened = await cloud().openRemoteSave(
           link.saveId,
           link.pin,
@@ -228,9 +202,11 @@ async function runLink(): Promise<void> {
       const pilotAtUpload = useGameStore.getState().pilot;
       const created = await cloud().createCloudSave(pin, true);
       if (stale()) return;
-      if (!created.ok || !created.saveId) return done('error');
-      const mine: AccountSaveLink = { saveId: created.saveId, pin };
-      const inForce = await adapter.claimSaveLink(account.uid, mine, deadSaveId);
+      // The cloud store may report the ID in its display form (XXXXX-XXXXX)
+      const saveId = created.ok ? normalizeSaveId(created.saveId ?? '') : null;
+      if (!saveId) return done('error');
+      const mine: AccountSaveLink = { saveId, pin };
+      const inForce = await accountApi.claimSaveLink(mine, deadSaveId);
       if (stale()) return;
       if (inForce.saveId === mine.saveId) {
         tagLocalSave(useGameStore.getState().pilot !== pilotAtUpload);
@@ -246,88 +222,79 @@ async function runLink(): Promise<void> {
   }
 }
 
+/** Shows or hides everything that depends on who is signed in. */
+function applyUser(user: SessionUser | null): void {
+  setServerAdmin(user?.isAdmin === true);
+  useCloudConfigStore.getState().applyServerUser(user);
+}
+
+async function enter(user: SessionUser): Promise<void> {
+  const { phase, account } = useAccountStore.getState();
+  const wasPlaying = phase === 'ready' && account?.id === user.id;
+  if (!wasPlaying) {
+    sessionRun += 1;
+    useAccountStore.setState({ saveStatus: 'idle' });
+  }
+  lastAccessCheckAt = Date.now();
+  useAccountStore.setState({ phase: 'ready', account: user, error: null });
+  if (!wasPlaying || account.isAdmin !== user.isAdmin) applyUser(user);
+  void useCloudConfigStore.getState().refreshOnlineConfig();
+  if (!wasPlaying) await useAccountStore.getState().linkAccountSave();
+}
+
+function leave(phase: 'signed_out' | 'locked', account: SessionUser | null = null): void {
+  sessionRun += 1;
+  useAccountStore.setState({ phase, account, saveStatus: 'idle', error: null });
+  applyUser(null);
+}
+
 export const useAccountStore = create<AccountState>((set, get) => ({
   phase: 'loading',
   account: null,
   saveStatus: 'idle',
   signInBusy: false,
-  signInError: null,
+  error: null,
 
-  signIn: async (usernameInput, password) => {
-    const username = normalizeUsername(usernameInput);
-    if (!username || password.length === 0) {
-      set({ signInError: username ? 'wrong_credentials' : 'invalid_username' });
+  signIn: async (username, password) => {
+    set({ signInBusy: true, error: null });
+    try {
+      const user = await accountApi.login(username, password);
+      set({ signInBusy: false });
+      await enter(user);
+      return true;
+    } catch (error) {
+      set({ signInBusy: false, error: toSignInError(error) });
       return false;
     }
-    set({ signInBusy: true, signInError: null });
-    const res = await signInWithPassword(usernameToEmail(username), password);
-    set({ signInBusy: false, signInError: res.ok ? null : res.errorCode });
-    return res.ok;
   },
 
-  handleAuthUser: async (user) => {
-    const run = ++sessionRun;
-    lastUser = user;
-    if (!isGoogleSignedInUser(user)) {
-      set({ phase: 'signed_out', account: null, saveStatus: 'idle' });
-      return;
-    }
-    const { uid } = user;
-    // A repeat check of the account that is already playing must not interrupt it
-    const wasReady = get().phase === 'ready' && get().account?.uid === uid;
-    if (!wasReady) set({ phase: 'loading', account: null, saveStatus: 'idle' });
-
-    let account: AccountInfo;
+  refresh: async () => {
+    const run = sessionRun;
     try {
-      const [record, isOwner] = await Promise.all([
-        adapter.getUser(uid),
-        adapter.isOwner(uid),
-      ]);
-      if (run !== sessionRun) return;
-      if (!isOwner && (!record || record.isLocked)) {
-        writeJson(ACCOUNT_CACHE_STORAGE_KEY, null);
-        set({
-          phase: record ? 'locked' : 'no_access',
-          account: {
-            uid,
-            username: record?.username ?? user.displayName ?? uid,
-            isOwner: false,
-            isMod: false,
-          },
-          saveStatus: 'idle',
-        });
-        return;
-      }
-      account = {
-        uid,
-        username: record?.username ?? user.displayName ?? 'Admin',
-        isOwner,
-        isMod: record?.isMod === true,
-      };
-      lastAccessCheckAt = Date.now();
-      writeJson(ACCOUNT_CACHE_STORAGE_KEY, account);
-      if (record && !wasReady) {
-        void adapter.markLogin(uid).catch(() => undefined);
-      }
+      const user = await accountApi.me();
+      if (run === sessionRun) await enter(user);
     } catch (error) {
+      // Someone signed in or out meanwhile: this answer is about the old session
       if (run !== sessionRun) return;
-      // No network: an account that was let in before on this device may keep playing
-      const cached = readJson<AccountInfo>(ACCOUNT_CACHE_STORAGE_KEY);
-      if (wasReady) return;
-      if (isPermissionDenied(error) || cached?.uid !== uid) {
-        set({ phase: 'error' });
-        return;
+      const code = error instanceof ApiError ? error.code : '';
+      if (code === 'signed_out') {
+        leave('signed_out');
+      } else if (code === 'locked') {
+        const username = String((error as ApiError).data.username ?? '');
+        leave('locked', { id: '', username, isAdmin: false, isMod: false });
+      } else if (get().phase !== 'ready') {
+        // A short connection loss must not stop someone who is already playing
+        set({ phase: 'error', error: toSignInError(error) });
       }
-      account = cached;
     }
-
-    set({ phase: 'ready', account });
-    if (!wasReady) await get().linkAccountSave();
   },
 
   retry: async () => {
     if (get().phase === 'ready') await get().linkAccountSave();
-    else await get().handleAuthUser(lastUser);
+    else {
+      set({ phase: 'loading' });
+      await get().refresh();
+    }
   },
 
   linkAccountSave: () => {
@@ -389,25 +356,31 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       }
     }
 
-    sessionRun += 1;
-    set({ phase: 'signed_out', account: null, saveStatus: 'idle', signInError: null });
-    writeJson(ACCOUNT_CACHE_STORAGE_KEY, null);
+    try {
+      await accountApi.logout();
+    } catch {
+      return 'offline';
+    }
     if (ownsLocal) {
       await cloud.disconnectCloud();
       clearLocalCampaign();
     }
-    await useCloudConfigStore.getState().signOutAdmin();
+    leave('signed_out');
     return 'ok';
   },
 }));
 
 /** Starts the account session. Does nothing when no account is required. */
 export function attachAccountListeners(): () => void {
-  if (!isAccountGateActive()) return () => undefined;
+  if (!isServerMode()) return () => undefined;
 
-  const unsubAuth = onFirebaseAuthChange((user) => {
-    void useAccountStore.getState().handleAuthUser(user);
+  sessionRun += 1;
+  setServerAdmin(false);
+  setSessionEndedHandler(() => {
+    const { phase, refresh } = useAccountStore.getState();
+    if (phase === 'ready') void refresh();
   });
+  void useAccountStore.getState().refresh();
 
   const unsubGame = useGameStore.subscribe((next, prev) => {
     const { phase, saveStatus, linkAccountSave } = useAccountStore.getState();
@@ -442,7 +415,7 @@ export function attachAccountListeners(): () => void {
   });
 
   const onVisibility = () => {
-    const { phase, saveStatus, handleAuthUser } = useAccountStore.getState();
+    const { phase, saveStatus, refresh } = useAccountStore.getState();
     if (phase !== 'ready') return;
     if (document.visibilityState === 'hidden') {
       const cloud = useCloudSaveStore.getState();
@@ -455,7 +428,7 @@ export function attachAccountListeners(): () => void {
         void cloud.syncNow({ isAutosave: true });
       }
     } else if (Date.now() - lastAccessCheckAt > ACCESS_RECHECK_MS) {
-      void handleAuthUser(lastUser);
+      void refresh();
     }
   };
 
@@ -469,7 +442,7 @@ export function attachAccountListeners(): () => void {
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('online', onOnline);
   return () => {
-    unsubAuth();
+    setSessionEndedHandler(null);
     unsubGame();
     unsubCloud();
     document.removeEventListener('visibilitychange', onVisibility);
