@@ -38,6 +38,7 @@ export class ServerCloudStore implements CloudStoreAdapter {
         expectedRev: params.expectedLastKnownRev,
         doc: params.doc,
         chunks: params.chunks,
+        stats: params.stats ?? undefined,
       });
       return { ok: true, rev: res.rev, updatedAt: res.updatedAt };
     } catch (error) {

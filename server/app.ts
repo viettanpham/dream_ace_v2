@@ -235,6 +235,18 @@ const readSaveLink = (db: D1Like, user: UserRow) =>
     .bind(user.id)
     .first<{ saveId: string; pin: string }>();
 
+const STAT_NUMBERS = ['level', 'credits', 'warPoints', 'month', 'bases', 'wins'] as const;
+
+/** Values for `player_stats`, or null: readable extras must never stop a save. */
+function readStats(raw: unknown): (string | number)[] | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const s = raw as Record<string, unknown>;
+  const numbers = STAT_NUMBERS.map((key) => s[key]);
+  if (typeof s.pilotName !== 'string' || typeof s.gear !== 'string') return null;
+  if (!numbers.every((n): n is number => Number.isSafeInteger(n))) return null;
+  return [s.pilotName.slice(0, 60), s.gear.slice(0, 30), ...numbers];
+}
+
 async function commitSave(db: D1Like, user: UserRow, saveId: string, request: Request): Promise<Response> {
   const body = await readBody(request);
   const expected = int(body.expectedRev);
@@ -277,6 +289,19 @@ async function commitSave(db: D1Like, user: UserRow, saveId: string, request: Re
         .bind(saveId, idx, rev, data, saveId, commitId)
     ),
   ];
+  const stats = readStats(body.stats);
+  if (stats) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT OR REPLACE INTO player_stats (user_id, username, pilot_name, gear, level,
+             credits, war_points, month, bases, wins, last_saved_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE EXISTS (SELECT 1 FROM saves WHERE save_id = ? AND commit_id = ?)`
+        )
+        .bind(user.id, user.username, ...stats, now, saveId, commitId)
+    );
+  }
   if (expected === 0) {
     // A started but never linked save would stay behind forever
     const orphans = `SELECT save_id FROM saves WHERE user_id = ? AND save_id <> ?

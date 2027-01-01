@@ -10,7 +10,7 @@ import { getMaxLevel } from '../../data/balance';
 import { canAccessAdminCp, setServerAdmin } from '../../lib/firebase';
 import { setServerModeForTests } from '../../lib/serverMode';
 import { attachAccountListeners, useAccountStore } from '../../store/useAccountStore';
-import { resetCampaignKeepConfig, useCloudConfigStore } from '../../store/useCloudConfigStore';
+import { countUnsavedSettings, resetCampaignKeepConfig, useCloudConfigStore } from '../../store/useCloudConfigStore';
 import {
   setCloudKeyStorageForTests,
   setCloudStoreAdapterForTests,
@@ -327,6 +327,67 @@ describe('admin tools', () => {
     expect(game().adminConfig.maxLevel).toBe(55);
     expect((await config().publishDraft('')).doc?.rev).toBe(2);
     expect(config().draftBehind).toBe(false);
+  });
+
+  it('the old config inside an admin save does not replace the server config', async () => {
+    const config = () => useCloudConfigStore.getState();
+    await signIn('boss');
+    start('Kira', 10);
+    await settle();
+    await cloud().syncNow();
+    useGameStore.setState((s) => ({ adminConfig: { ...s.adminConfig, maxLevel: 77 } }));
+    await config().publishDraft('');
+
+    freshDevice();
+    await signIn('boss');
+    await settle();
+    await vi.waitFor(() => expect(config().onlineDoc?.rev).toBe(1));
+    expect(game().pilot.name).toBe('Kira');
+    await vi.waitFor(() => expect(game().adminConfig.maxLevel).toBe(77));
+    expect(countUnsavedSettings(config().onlineConfig)).toBe(0);
+    expect(config().draftBehind).toBe(false);
+  });
+});
+
+describe('player_stats', () => {
+  const stats = () => sqlite.prepare('SELECT * FROM player_stats').all();
+
+  it('shows readable numbers next to the encrypted save', async () => {
+    await signIn('tester01');
+    start('Kira', 4321);
+    await settle();
+    await cloud().syncNow();
+    expect(stats()).toHaveLength(1);
+    expect(stats()[0]).toMatchObject({
+      username: 'tester01',
+      pilot_name: 'Kira',
+      gear: 'striker',
+      level: 1,
+      credits: 4321,
+      month: game().pilot.campaignMonth,
+    });
+
+    useGameStore.setState((s) => ({ pilot: { ...s.pilot, credits: 9000, warPoints: 12 } }));
+    await cloud().syncNow();
+    expect(stats()).toHaveLength(1);
+    expect(stats()[0]).toMatchObject({ credits: 9000, war_points: 12 });
+  });
+
+  it('bad or missing numbers never stop a save, a lost race changes nothing', async () => {
+    await signIn('tester01');
+    const good = { pilotName: 'A', gear: 'siege', level: 5, credits: 1, warPoints: 2, month: 3, bases: 4, wins: 5 };
+    const put = (expectedRev: number, extra: object) =>
+      send('/api/saves/0123456789', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRev, doc: { verifier: 'v' }, chunks: [], ...extra }),
+      });
+    expect((await put(0, {})).status).toBe(200);
+    expect((await put(1, { stats: { ...good, level: 'x' } })).status).toBe(200);
+    expect(stats()).toHaveLength(0);
+    expect((await put(2, { stats: good })).status).toBe(200);
+    expect((await put(0, { stats: { ...good, level: 99 } })).status).toBe(409);
+    expect(stats()).toMatchObject([{ level: 5, gear: 'siege' }]);
   });
 });
 

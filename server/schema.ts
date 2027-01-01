@@ -51,6 +51,20 @@ export const SCHEMA: readonly string[] = [
     data TEXT NOT NULL,
     PRIMARY KEY (save_id, idx)
   )`,
+  // Only for reading in the D1 console. The numbers come from the player's device.
+  `CREATE TABLE IF NOT EXISTS player_stats (
+    user_id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL,
+    pilot_name TEXT NOT NULL,
+    gear TEXT NOT NULL,
+    level INTEGER NOT NULL,
+    credits INTEGER NOT NULL,
+    war_points INTEGER NOT NULL,
+    month INTEGER NOT NULL,
+    bases INTEGER NOT NULL,
+    wins INTEGER NOT NULL,
+    last_saved_at TEXT NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS game_config (
     rev INTEGER PRIMARY KEY,
     updated_at INTEGER NOT NULL,

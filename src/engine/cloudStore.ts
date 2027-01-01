@@ -39,11 +39,25 @@ export interface CloudSaveChunkDoc {
   parentRev: number;
 }
 
+/** Readable numbers next to the encrypted save, for the `player_stats` table. */
+export interface PlayerStats {
+  pilotName: string;
+  gear: string;
+  level: number;
+  credits: number;
+  warPoints: number;
+  month: number;
+  bases: number;
+  wins: number;
+}
+
 export interface CommitCloudSaveParams {
   saveId: string;
   expectedLastKnownRev: number;
   doc: Omit<CloudSaveDoc, 'updatedAt'>;
   chunks: CloudSaveChunkDoc[];
+  /** Only the Dream Ace server stores these. */
+  stats?: PlayerStats | null;
 }
 
 export type CommitCloudSaveResult =

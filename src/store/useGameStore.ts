@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getEffectiveOnlineConfigOverride } from '../engine/configCloud';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
+import { isServerMode } from '../lib/serverMode';
 import {
   adjustCatchUpStepDays,
   CATCH_UP_DEFAULT_STEP_DAYS,
@@ -4105,6 +4106,17 @@ export function isBattleActive(
   const target = state ?? useGameStore.getState();
   return (
     target.screen === 'BATTLE' && Boolean(target.battle && !target.battle.summary)
+  );
+}
+
+/**
+ * The config to use after loading a save. With a server the config only comes from there:
+ * the copy inside a save may be old, and an admin could publish it again by accident.
+ */
+function pickImportedConfig(saved: AdminConfig): AdminConfig {
+  return (
+    getEffectiveOnlineConfigOverride() ??
+    (isServerMode() ? useGameStore.getState().adminConfig : saved)
   );
 }
 
@@ -14337,8 +14349,7 @@ export const useGameStore = create<GameStoreState>()(
           const payloadState =
             (parsed as { state?: unknown }).state ?? parsed;
           const migrated = migrateSaveData(payloadState, version);
-          const onlineOverride = getEffectiveOnlineConfigOverride();
-          const effectiveAdminConfig = onlineOverride ?? migrated.adminConfig;
+          const effectiveAdminConfig = pickImportedConfig(migrated.adminConfig);
           setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
           setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
           set({
@@ -14391,8 +14402,7 @@ export const useGameStore = create<GameStoreState>()(
         }
 
         const migrated = migrateSaveData(rawState, saveVersion);
-        const onlineOverride = getEffectiveOnlineConfigOverride();
-        const effectiveAdminConfig = onlineOverride ?? migrated.adminConfig;
+        const effectiveAdminConfig = pickImportedConfig(migrated.adminConfig);
         setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
         setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
         const rawObj = rawState as Record<string, unknown>;
@@ -14464,8 +14474,7 @@ export const useGameStore = create<GameStoreState>()(
           }
 
           const restored = migrateSaveData(backupPayload, backupVersion);
-          const onlineOverride = getEffectiveOnlineConfigOverride();
-          const effectiveAdminConfig = onlineOverride ?? restored.adminConfig;
+          const effectiveAdminConfig = pickImportedConfig(restored.adminConfig);
           setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
           setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
           const rawObj = backupPayload as Record<string, unknown>;

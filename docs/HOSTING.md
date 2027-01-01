@@ -105,6 +105,17 @@ UPDATE users SET new_password = 'mat_khau_moi' WHERE username = 'nam';
 UPDATE users SET is_admin = 1 WHERE username = 'nam';
 ```
 
+### Xem người chơi: bảng `player_stats`
+
+Mỗi tài khoản một dòng, tự cập nhật mỗi lần save lên server. Cột: `username`, `pilot_name`, `gear` (phi cơ đang dùng), `level`, `credits`, `war_points`, `month`, `bases` (số căn cứ), `wins` (số trận thắng), `last_saved_at` (giờ UTC).
+
+Bảng này chỉ để xem: số do máy người chơi gửi lên, sửa ở đây không đổi gì trong game.
+
+```sql
+-- Người chơi cấp cao nhất trước, giờ Việt Nam
+SELECT username, pilot_name, gear, level, credits, war_points, month, bases, wins, datetime(last_saved_at, '+7 hours') AS luu_lan_cuoi FROM player_stats ORDER BY level DESC;
+```
+
 ### Lưu cấu hình Admin CP
 
 Sửa trong Admin CP xong, bấm **Lưu lên server** ở thanh trên cùng. Chỉ khi đó cả server mới dùng; người chơi nhận khi mở lại game. Bản cũ xem ở **Hệ thống → Config online**.

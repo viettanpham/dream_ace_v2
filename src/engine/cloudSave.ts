@@ -1,3 +1,4 @@
+import type { PilotAccount } from '../types/game';
 import {
   CURRENT_SAVE_VERSION,
   migrateSaveData,
@@ -22,6 +23,7 @@ import {
   type CloudSaveChunkDoc,
   type CloudSaveDoc,
   type CloudStoreAdapter,
+  type PlayerStats,
 } from './cloudStore';
 
 export const CROCKFORD_BASE32_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -1084,6 +1086,24 @@ export async function downloadCloudSave(
   };
 }
 
+/** Null when the snapshot has no readable pilot; the save itself is uploaded anyway. */
+export function readPlayerStats(state: unknown): PlayerStats | null {
+  const pilot = (state as { pilot?: PilotAccount } | null)?.pilot;
+  const gear = pilot?.gears?.[pilot.activeGearId];
+  if (!pilot || !gear) return null;
+  const whole = (n: number | undefined) => Math.round(Number(n) || 0);
+  return {
+    pilotName: String(pilot.name ?? ''),
+    gear: pilot.activeGearId,
+    level: whole(gear.level),
+    credits: whole(pilot.credits),
+    warPoints: whole(pilot.warPoints),
+    month: whole(pilot.campaignMonth),
+    bases: pilot.capturedSectorIds?.length ?? 0,
+    wins: Object.values(pilot.gears).reduce((sum, g) => sum + whole(g?.battlesWon), 0),
+  };
+}
+
 /**
  * Uploads an encrypted save snapshot using pre-derived credentials (non-extractable AES-GCM CryptoKey + verifier + salt),
  * allowing autosave and manual sync without ever storing the raw PIN.
@@ -1278,6 +1298,7 @@ export async function uploadCloudSaveWithKey(
         chunkCount: chunks.length,
       },
       chunks,
+      stats: readPlayerStats(params.state),
     });
 
     if (!commitRes.ok) {
