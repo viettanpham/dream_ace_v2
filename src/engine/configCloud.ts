@@ -18,6 +18,7 @@ import {
   CONFIG_SECTION_IDS,
   CONFIG_SECTIONS,
   buildConfigFiles,
+  createSanitizedDefaultConfig,
   loadAdminConfig,
   type AdminConfigKey,
   type ConfigLoadWarning,
@@ -25,7 +26,7 @@ import {
   type ConfigSectionCheckReport,
   type ConfigSectionId,
 } from './configLoader';
-import { createDefaultAdminConfig } from './migration';
+import { sanitizeAdminConfig } from './migration';
 
 export const CONFIG_CLOUD_FORMAT_VERSION = 1;
 export const CONFIG_CLOUD_MAX_BYTES = 900 * 1024;
@@ -175,9 +176,9 @@ export function isNonPublishableKey(key: string): boolean {
  * Returns a shallow copy of `cfg` where all `NON_PUBLISHABLE_KEYS` are reset to defaults.
  */
 export function stripNonPublishableKeys(
-  cfg: Partial<AdminConfig>
+  cfg: Partial<AdminConfig> | null
 ): AdminConfig {
-  const defaults = createDefaultAdminConfig();
+  const defaults = createSanitizedDefaultConfig();
   const out: AdminConfig = { ...defaults, ...cfg };
   for (const key of NON_PUBLISHABLE_KEYS) {
     (out as unknown as Record<string, unknown>)[key] = defaults[key];
@@ -335,8 +336,10 @@ export function computeSectionDiffCounts(
   localCfg: AdminConfig,
   baselineCfg: AdminConfig | null
 ): SectionDiffSummary {
-  const base = stripNonPublishableKeys(baselineCfg ?? createDefaultAdminConfig());
-  const local = stripNonPublishableKeys(localCfg);
+  const base = stripNonPublishableKeys(
+    baselineCfg ? sanitizeAdminConfig(baselineCfg) : null
+  );
+  const local = stripNonPublishableKeys(sanitizeAdminConfig(localCfg));
 
   const perSection = {} as Record<ConfigSectionId, number>;
   const changedSections: ConfigSectionId[] = [];

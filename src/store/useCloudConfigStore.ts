@@ -25,7 +25,6 @@ import {
 } from '../engine/configLoader';
 import { setRuntimeMaxLevel } from '../data/balance';
 import { setActiveMapPack } from '../data/maps';
-import { createDefaultAdminConfig, sanitizeAdminConfig } from '../engine/migration';
 import {
   clearAdminCheckCache,
   getCurrentAuthUser,
@@ -289,15 +288,11 @@ function isLocalDraftActive(
   return false;
 }
 
-let gameDefaults: AdminConfig | null = null;
-
 /** Settings on this device that the server does not have (or, before the first save, the game). */
 export function countUnsavedSettings(onlineConfig: AdminConfig | null): number {
-  // Loading a game runs the same sanitizer, so values it fills in do not count as changes
-  gameDefaults ??= sanitizeAdminConfig(createDefaultAdminConfig());
   return computeSectionDiffCounts(
     useGameStore.getState().adminConfig,
-    onlineConfig ?? gameDefaults
+    onlineConfig
   ).totalChanges;
 }
 
@@ -306,8 +301,7 @@ function hasExistingLocalDraft(onlineConfig: AdminConfig | null): boolean {
     return true;
   }
   const current = useGameStore.getState().adminConfig;
-  const baseline = onlineConfig ?? createDefaultAdminConfig();
-  const diff = computeSectionDiffCounts(current, baseline);
+  const diff = computeSectionDiffCounts(current, onlineConfig);
   return diff.totalChanges > 0;
 }
 

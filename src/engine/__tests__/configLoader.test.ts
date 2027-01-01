@@ -11,7 +11,7 @@ import {
   loadAdminConfig,
   type ConfigSectionId,
 } from '../configLoader';
-import { createDefaultAdminConfig } from '../migration';
+import { createDefaultAdminConfig, sanitizeAdminConfig } from '../migration';
 
 describe('CONFIG-1a configLoader', () => {
   it('1) every default AdminConfig key belongs to exactly one section and cloud flag is ON', () => {
@@ -82,7 +82,8 @@ describe('CONFIG-1a configLoader', () => {
     const loaded = loadAdminConfig(rawFiles);
     expect(loaded.warnings).toEqual([]);
     expect(loaded.report.every((r) => r.ok)).toBe(true);
-    expect(loaded.config).toEqual(cfg);
+    // Loading also fills in optional fields, exactly like loading a save does
+    expect(loaded.config).toEqual(sanitizeAdminConfig(cfg));
   });
 
   it('4) broken JSON falls back for that section only and names the parse step', () => {

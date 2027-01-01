@@ -395,20 +395,28 @@ function isValidValueForPath(
 }
 
 /**
- * Returns, per section, only values that differ from `createDefaultAdminConfig()`.
+ * Code defaults in the shape a loaded game holds them. The sanitizers fill in optional
+ * fields (events, buildings, policies), so comparing a loaded config with the raw
+ * defaults reports whole tables as changed even when nobody touched them.
+ */
+export function createSanitizedDefaultConfig(): AdminConfig {
+  return sanitizeAdminConfig(createDefaultAdminConfig());
+}
+
+/**
+ * Returns, per section, only values that differ from the code defaults.
  * Plain objects are compared deeply; arrays are compared and emitted as a whole.
  */
 export function diffAdminConfig(cfg: Partial<AdminConfig>): ConfigSectionDiffs {
-  const defaults = createDefaultAdminConfig();
+  const defaults = createSanitizedDefaultConfig();
+  const sanitized = sanitizeAdminConfig(cfg);
   const result = {} as ConfigSectionDiffs;
 
   for (const section of CONFIG_SECTION_IDS) {
     const sectionDiff: Record<string, unknown> = {};
     for (const key of CONFIG_SECTIONS[section]) {
-      const currentVal = cfg[key];
-      if (currentVal === undefined) continue;
-      const defaultVal = defaults[key];
-      const res = diffValue(currentVal, defaultVal);
+      if (cfg[key] === undefined) continue;
+      const res = diffValue(sanitized[key], defaults[key]);
       if (res.changed) {
         sectionDiff[key] = res.diff;
       }
@@ -448,8 +456,8 @@ export function buildConfigFiles(
 export function loadAdminConfig(
   files: ConfigRawFilesInput = {}
 ): LoadAdminConfigResult {
-  const defaults = createDefaultAdminConfig();
-  const mergedOverrides: Partial<AdminConfig> = {};
+  const defaults = createSanitizedDefaultConfig();
+  const mergedConfig: AdminConfig = { ...defaults };
   const report: ConfigSectionCheckReport[] = [];
   const warnings: ConfigLoadWarning[] = [];
 
@@ -559,7 +567,7 @@ export function loadAdminConfig(
 
     warnings.push(...sectionWarnings);
     for (const [key, val] of Object.entries(stagedValues)) {
-      (mergedOverrides as Record<string, unknown>)[key] = val;
+      (mergedConfig as unknown as Record<string, unknown>)[key] = val;
     }
 
     report.push({
@@ -571,7 +579,7 @@ export function loadAdminConfig(
     });
   }
 
-  const config = sanitizeAdminConfig(mergedOverrides, {
+  const config = sanitizeAdminConfig(mergedConfig, {
     applyLegacyMigrations: false,
   });
 
