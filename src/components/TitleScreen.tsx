@@ -11,12 +11,14 @@ import {
   useI18n,
 } from '../i18n';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
+import { isAccountGateActive, useAccountStore } from '../store/useAccountStore';
 import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type { MechClassId } from '../types/game';
 import { getNextPerfMode, usePerfMode, type PerfMode } from '../utils/perfPrefs';
 import { getAuthErrorTranslationKey } from './admin/ConfigOnlineAdminBlock';
+import { AccountTitlePanel } from './AccountPanel';
 import { BottomSheet } from './BottomSheet';
 import { OpenRemoteSaveDialog } from './CloudSaveDialogs';
 import { CloudSaveSection } from './CloudSaveSection';
@@ -65,6 +67,15 @@ export function TitleScreen() {
   const signOutAdmin = useCloudConfigStore((s) => s.signOutAdmin);
   const [adminSignInNoticeOpen, setAdminSignInNoticeOpen] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
+
+  const accountGate = isAccountGateActive();
+  const accountPhase = useAccountStore((s) => s.phase);
+  const accountSaveStatus = useAccountStore((s) => s.saveStatus);
+  /** The campaign buttons wait until the account and its save are known. */
+  const canPlay =
+    !accountGate ||
+    (accountPhase === 'ready' &&
+      (accountSaveStatus === 'ready' || accountSaveStatus === 'waiting'));
 
   const publicBuild = isPublicBuild();
   const hasAdminUrlParam =
@@ -118,7 +129,7 @@ export function TitleScreen() {
     (sum, c) => sum + pilot.gears[c.id].battlesWon,
     0
   );
-  const heroClassId = hasSaveData ? pilot.activeGearId : starterClass;
+  const heroClassId = hasSaveData && canPlay ? pilot.activeGearId : starterClass;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -191,17 +202,19 @@ export function TitleScreen() {
             <span className="hidden sm:inline">{t('admin.btnLabel')}</span>
           </button>
         )}
-        <button
-          type="button"
-          data-testid="title-save-transfer-btn"
-          onClick={() => setSaveSheetOpen(true)}
-          aria-label={t('save.titleManageBtn')}
-          title={t('save.titleManageBtn')}
-          className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-        >
-          <HardDrive className="w-4 h-4 text-sky-400 shrink-0" />
-          <span className="hidden sm:inline">{t('save.titleManageBtn')}</span>
-        </button>
+        {(!accountGate || accountPhase === 'ready') && (
+          <button
+            type="button"
+            data-testid="title-save-transfer-btn"
+            onClick={() => setSaveSheetOpen(true)}
+            aria-label={t('save.titleManageBtn')}
+            title={t('save.titleManageBtn')}
+            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-2 rounded-lg sm:rounded border border-slate-800 bg-[#0E1520]/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <HardDrive className="w-4 h-4 text-sky-400 shrink-0" />
+            <span className="hidden sm:inline">{t('save.titleManageBtn')}</span>
+          </button>
+        )}
         <div className="shrink-0">
           <LanguageToggle />
         </div>
@@ -241,7 +254,7 @@ export function TitleScreen() {
         open={saveSheetOpen}
         onClose={() => setSaveSheetOpen(false)}
         title={t('save.sectionTitle')}
-        subtitle={t('app.saveHint')}
+        subtitle={accountGate ? undefined : t('app.saveHint')}
       >
         <div className="space-y-4">
           <CloudSaveSection />
@@ -273,7 +286,9 @@ export function TitleScreen() {
             </p>
           </div>
 
-          {hasSaveData ? (
+          {!canPlay ? (
+            <AccountTitlePanel />
+          ) : hasSaveData ? (
             <>
               <div className="flex flex-wrap items-center gap-2.5 text-sm text-slate-300 pt-1">
                 <span className="text-slate-400">{t('title.savedPilot')}</span>
@@ -307,21 +322,23 @@ export function TitleScreen() {
                   {t('title.continue')}
                 </button>
 
-                <button data-tone="see"
-                  type="button"
-                  data-testid="title-open-remote-save-btn"
-                  disabled={!cloudConfigured}
-                  onClick={() => setOpenRemoteModalOpen(true)}
-                  title={
-                    cloudConfigured
-                      ? t('cloud.openRemoteBtn')
-                      : t('cloud.notConfigured')
-                  }
-                  className="h-12 px-5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-sky-500/45 disabled:border-slate-800 text-sky-200 disabled:text-slate-500 font-medium text-sm rounded transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <CloudDownload className="w-4 h-4 shrink-0" />
-                  <span>{t('cloud.openRemoteBtn')}</span>
-                </button>
+                {!accountGate && (
+                  <button data-tone="see"
+                    type="button"
+                    data-testid="title-open-remote-save-btn"
+                    disabled={!cloudConfigured}
+                    onClick={() => setOpenRemoteModalOpen(true)}
+                    title={
+                      cloudConfigured
+                        ? t('cloud.openRemoteBtn')
+                        : t('cloud.notConfigured')
+                    }
+                    className="h-12 px-5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-sky-500/45 disabled:border-slate-800 text-sky-200 disabled:text-slate-500 font-medium text-sm rounded transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <CloudDownload className="w-4 h-4 shrink-0" />
+                    <span>{t('cloud.openRemoteBtn')}</span>
+                  </button>
+                )}
 
                 {!confirmReset ? (
                   <button
@@ -436,21 +453,23 @@ export function TitleScreen() {
                   {t('title.start')}
                 </button>
 
-                <button data-tone="see"
-                  type="button"
-                  data-testid="title-open-remote-save-btn"
-                  disabled={!cloudConfigured}
-                  onClick={() => setOpenRemoteModalOpen(true)}
-                  title={
-                    cloudConfigured
-                      ? t('cloud.openRemoteBtn')
-                      : t('cloud.notConfigured')
-                  }
-                  className="w-full sm:w-auto min-h-[48px] px-5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-sky-500/45 disabled:border-slate-800 text-sky-200 disabled:text-slate-500 font-semibold text-sm rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <CloudDownload className="w-4 h-4 shrink-0" />
-                  <span>{t('cloud.openRemoteBtn')}</span>
-                </button>
+                {!accountGate && (
+                  <button data-tone="see"
+                    type="button"
+                    data-testid="title-open-remote-save-btn"
+                    disabled={!cloudConfigured}
+                    onClick={() => setOpenRemoteModalOpen(true)}
+                    title={
+                      cloudConfigured
+                        ? t('cloud.openRemoteBtn')
+                        : t('cloud.notConfigured')
+                    }
+                    className="w-full sm:w-auto min-h-[48px] px-5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed border border-sky-500/45 disabled:border-slate-800 text-sky-200 disabled:text-slate-500 font-semibold text-sm rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                  >
+                    <CloudDownload className="w-4 h-4 shrink-0" />
+                    <span>{t('cloud.openRemoteBtn')}</span>
+                  </button>
+                )}
               </div>
               {!cloudConfigured && (
                 <p
@@ -586,7 +605,9 @@ export function TitleScreen() {
               {t('title.adminLink')}
             </button>
           )}
-          <span className="text-slate-500">{t('app.saveHint')}</span>
+          {!accountGate && (
+            <span className="text-slate-500">{t('app.saveHint')}</span>
+          )}
         </div>
       </footer>
     </div>

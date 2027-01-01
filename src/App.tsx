@@ -17,6 +17,11 @@ import { HangarScreen } from './components/HangarScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import { RookieBoostUnlockWatcher } from './components/warehouse/RookieBoostDialog';
+import {
+  attachAccountListeners,
+  isAccountGateActive,
+  useAccountStore,
+} from './store/useAccountStore';
 import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
 import { attachOnlineConfigListeners } from './store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
@@ -50,6 +55,15 @@ function AppShell() {
     (s) => s.clearBattleLaunchToast
   );
   const layoutMode = useBattleLayoutMode();
+  const accountGate = isAccountGateActive();
+  // Signed out, locked or a save choice in the middle of a session: back to the home page
+  const accountBlocked = useAccountStore(
+    (s) =>
+      accountGate &&
+      (s.phase === 'signed_out' || s.phase === 'locked' || s.phase === 'no_access' ||
+        s.saveStatus === 'choose' ||
+        s.saveStatus === 'foreign')
+  );
   const isPhoneBattle = screen === 'BATTLE' && layoutMode === 'phone-portrait';
 
   // Global error ring buffer + Admin CP activation: Ctrl+Shift+A or ?admin=1 (persisted)
@@ -89,12 +103,17 @@ function AppShell() {
     return attachCloudAutosaveListeners();
   }, []);
 
+  // Beta account session (public web build only)
+  useEffect(() => {
+    return attachAccountListeners();
+  }, []);
+
   // Performance mode + hidden/unfocused animation pause attribute sync on <html>
   useEffect(() => {
     return attachPerfDocumentListeners();
   }, []);
 
-  if (screen === 'TITLE') {
+  if (screen === 'TITLE' || accountBlocked) {
     return (
       <div className="h-[100dvh] w-full overflow-hidden">
         <TitleScreen />
@@ -115,7 +134,7 @@ function AppShell() {
           <BaseScreen />
         </ErrorBoundary>
         <CloudConflictDialog />
-        <UnlockCloudPinDialog />
+        {!accountGate && <UnlockCloudPinDialog />}
       </div>
     );
   }
@@ -176,7 +195,7 @@ function AppShell() {
       </ErrorBoundary>
 
       <CloudConflictDialog />
-      <UnlockCloudPinDialog />
+      {!accountGate && <UnlockCloudPinDialog />}
       <RookieBoostUnlockWatcher />
       {battleLaunchToast && (
         <div

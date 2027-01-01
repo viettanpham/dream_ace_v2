@@ -62,6 +62,7 @@ import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
 import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
+import { BetaAccountsAdminBlock } from './admin/BetaAccountsAdminBlock';
 import { ConfigOnlineAdminBlock } from './admin/ConfigOnlineAdminBlock';
 import { ConfigTransferAdminBlock } from './admin/ConfigTransferAdminBlock';
 import { MysteryBoxAdminBlock } from './admin/MysteryBoxAdminBlock';
@@ -7656,7 +7657,16 @@ export function AdminPanel() {
                     <ConfigOnlineAdminBlock onFlash={flash} />
                   </AdminSection>
 
-                  {/* 7. Config Export / Import */}
+                  {/* 7. Beta accounts */}
+                  <AdminSection
+                    id="betaAccounts"
+                    title={t('admin.accounts.title')}
+                    description={t('admin.accounts.desc')}
+                  >
+                    <BetaAccountsAdminBlock onFlash={flash} />
+                  </AdminSection>
+
+                  {/* 8. Config Export / Import */}
                   <AdminSection
                     id="configTransfer"
                     title={t('admin.configTransfer.title')}

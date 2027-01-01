@@ -128,7 +128,7 @@ export function translateCloudActionError(
 /**
  * Reuses SV1a's unencrypted JSON export helper to download a local backup before overwriting.
  */
-async function triggerSv1aLocalBackupExport(): Promise<string> {
+export async function triggerSv1aLocalBackupExport(): Promise<string> {
   const snapshot = useGameStore.getState().exportSaveStateSnapshot();
   const envelope = await buildExportEnvelope(snapshot);
   const filename = formatSaveExportFilename(new Date());

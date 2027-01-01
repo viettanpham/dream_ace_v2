@@ -58,3 +58,22 @@ Mở [Firebase Console](https://console.firebase.google.com/) và chọn đúng 
 - **Cập nhật code**: mỗi lần bạn `git push` lên nhánh chính trên GitHub, Cloudflare Pages sẽ **tự động build và phát hành lại**.
 - **Cập nhật cân bằng / sự kiện / cấu hình**: mở trang web với `?admin=1`, đăng nhập Google, chỉnh trong **Admin CP → Hệ thống → Config online** rồi nhấn **Đưa config lên online** — không cần build lại code, mọi người chơi sẽ tự động nhận bản mới.
 - File `public/_headers` đi kèm giúp Cloudflare cache lâu các file tĩnh trong `/assets/*` và luôn kiểm tra mới `/index.html` sau mỗi lần build.
+
+---
+
+## Phần C — Tài khoản beta (CLOUD-2)
+
+Bản web công khai bắt đăng nhập. Không có đăng ký: chỉ admin tạo tài khoản.
+
+1. Firebase Console → **Security → Authentication → Sign-in method → Add new provider → Email/Password** → bật công tắc đầu tiên → **Save**.
+2. Dán lại toàn bộ `firestore.rules` rồi **Publish**.
+3. Chủ game: có `admins/<uid>` (tạo tay như Phần A). Vào bằng `?admin=1` và Google.
+4. Admin CP → **Hệ thống → Tài khoản beta**: nhập tên và số lượng, bấm **Tạo tài khoản**, chép danh sách ngay vì mật khẩu chỉ hiện một lần.
+
+Dữ liệu:
+
+- `users/{uid}`: `username`, `isAdmin`, `isLocked`, `note`, `createdAt`, `lastLoginAt`. Hai cờ có thể sửa trong Admin CP hoặc trực tiếp trên Firestore.
+- `users/{uid}/private/save`: Save ID + PIN của save tài khoản, chỉ chính tài khoản đó đọc được.
+
+Giới hạn: quên mật khẩu thì phải cấp tài khoản mới, vì tên đăng nhập không có email thật. Firebase giới hạn số tài khoản tạo mỗi giờ từ một mạng.
+Đừng tắt **Enable create (sign-up)** trong Authentication → Settings, vì Admin CP cần quyền này để tạo tài khoản. Tài khoản tự tạo bên ngoài Admin CP không vào được game.

@@ -45,7 +45,8 @@ export type CloudSyncStatus =
 export type CloudOverwriteSource =
   | 'open_remote'
   | 'download_linked'
-  | 'conflict_use_cloud';
+  | 'conflict_use_cloud'
+  | 'account';
 
 export interface PersistedCloudMeta {
   saveId: string;
@@ -140,8 +141,11 @@ export interface CloudSaveStoreState {
   openRemoteSave: (
     saveIdInput: string,
     pin: string,
-    rememberOnDevice: boolean
+    rememberOnDevice: boolean,
+    source?: 'open_remote' | 'account'
   ) => Promise<CloudActionResult>;
+  /** Keeps the save on this device and writes it over the pending cloud save. */
+  keepLocalOverPending: () => Promise<CloudActionResult>;
   unlockWithPin: (
     pin: string,
     rememberOnDevice: boolean
@@ -637,7 +641,12 @@ export const useCloudSaveStore = create<CloudSaveStoreState>((set, get) => ({
     return { ok: true, saveId: res.saveId, rev: res.rev };
   },
 
-  openRemoteSave: async (saveIdInput, pin, rememberOnDevice) => {
+  openRemoteSave: async (
+    saveIdInput,
+    pin,
+    rememberOnDevice,
+    source = 'open_remote'
+  ) => {
     if (isBattleActive()) {
       return {
         ok: false,
@@ -703,7 +712,7 @@ export const useCloudSaveStore = create<CloudSaveStoreState>((set, get) => ({
     if (useGameStore.getState().hasSaveData) {
       set({
         pendingOverwrite: {
-          source: 'open_remote',
+          source,
           saveId: res.saveId,
           rev: res.rev,
           updatedAt: nextSyncedAt,
@@ -1425,6 +1434,72 @@ export const useCloudSaveStore = create<CloudSaveStoreState>((set, get) => ({
     });
 
     return { ok: true, saveId: pending.saveId, rev: pending.rev };
+  },
+
+  keepLocalOverPending: async () => {
+    const pending = get().pendingOverwrite;
+    if (!pending) {
+      return {
+        ok: false,
+        errorCode: 'NOT_LINKED',
+        message: 'No pending cloud save to replace.',
+      };
+    }
+    const localState = useGameStore.getState().exportSaveStateSnapshot();
+    const res = await uploadCloudSaveWithKey({
+      saveId: pending.saveId,
+      credentials: pending.credentials,
+      state: localState,
+      lastKnownRev: pending.rev,
+      adapter: getActiveCloudAdapter(),
+    });
+    if (!res.ok) {
+      if (res.conflict) {
+        return {
+          ok: false,
+          conflict: true,
+          message: 'The cloud save changed again.',
+        };
+      }
+      return {
+        ok: false,
+        offline: res.error.code === 'STORE_ERROR',
+        errorCode: res.error.code,
+        message: res.error.message,
+      };
+    }
+    const nextSyncedAt = res.updatedAt ?? new Date().toISOString();
+    writeCloudMeta({
+      saveId: pending.saveId,
+      lastKnownRev: res.rev,
+      lastSyncedAt: nextSyncedAt,
+    });
+    await syncKeyPersistence(
+      pending.saveId,
+      pending.credentials,
+      pending.rememberOnDevice
+    );
+    clearAutosaveTimers();
+    set({
+      saveId: pending.saveId,
+      credentials: pending.credentials,
+      lastKnownRev: res.rev,
+      lastSyncedAt: nextSyncedAt,
+      rememberOnDevice: pending.rememberOnDevice,
+      status: 'synced',
+      lastError: null,
+      pendingRetry: false,
+      offlineRetryAttempt: 0,
+      deferredUploadPending: false,
+      pendingSyncAfterUnlock: false,
+      pendingUnlockAction: null,
+      lastAutosaveAt: Date.now(),
+      conflict: null,
+      conflictModalOpen: false,
+      pinUnlockModalOpen: false,
+      pendingOverwrite: null,
+    });
+    return { ok: true, saveId: pending.saveId, rev: res.rev };
   },
 
   cancelPendingOverwrite: () => {

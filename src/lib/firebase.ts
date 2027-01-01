@@ -1,9 +1,13 @@
-import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import { deleteApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInAnonymously,
+  createUserWithEmailAndPassword,
+  inMemoryPersistence,
+  setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   type Auth,
@@ -76,6 +80,7 @@ export interface AdminAuthUserSummary {
   uid: string;
   isAnonymous: boolean;
   displayName?: string | null;
+  email?: string | null;
 }
 
 export interface SignInWithGoogleResult {
@@ -186,6 +191,9 @@ export async function ensureAnonymousAuth(): Promise<User | null> {
   if (!services) {
     return null;
   }
+  // A reload restores the saved session asynchronously. Wait for it, otherwise an
+  // early cloud call would replace a signed-in account with an anonymous one.
+  await services.auth.authStateReady();
   if (services.auth.currentUser) {
     return services.auth.currentUser;
   }
@@ -205,6 +213,7 @@ function summarizeUser(user: User | null | undefined): AdminAuthUserSummary | nu
     uid: user.uid,
     isAnonymous: Boolean(user.isAnonymous),
     displayName: user.displayName ?? null,
+    email: user.email ?? null,
   };
 }
 
@@ -271,7 +280,8 @@ export function getCachedAdminStatus(): { uid: string | null; isAdmin: boolean }
 }
 
 /**
- * Checks whether the currently signed-in Google user has a document at `admins/{uid}`.
+ * Checks whether the signed-in account is an owner (`admins/{uid}` exists) or has the
+ * `isAdmin` flag set on its `users/{uid}` document and is not locked.
  * Result is cached for the session per uid until sign-out or forceRefresh.
  */
 export async function isAdminUser(forceRefresh = false): Promise<boolean> {
@@ -301,8 +311,15 @@ export async function isAdminUser(forceRefresh = false): Promise<boolean> {
   }
 
   try {
-    const snap = await getDoc(doc(services.db, 'admins', user.uid));
-    const isAdmin = snap.exists();
+    const ownerSnap = await getDoc(doc(services.db, 'admins', user.uid));
+    let isAdmin = ownerSnap.exists();
+    if (!isAdmin) {
+      const userSnap = await getDoc(doc(services.db, 'users', user.uid));
+      const data = userSnap.data() as
+        | { isAdmin?: unknown; isLocked?: unknown }
+        | undefined;
+      isAdmin = data?.isAdmin === true && data?.isLocked === false;
+    }
     adminCheckCache = { uid: user.uid, isAdmin };
     return isAdmin;
   } catch (error) {
@@ -372,8 +389,113 @@ export async function signInWithGoogle(): Promise<SignInWithGoogleResult> {
   }
 }
 
+export type PasswordSignInErrorCode =
+  | 'firebase_not_configured'
+  | 'wrong_credentials'
+  | 'too_many_requests'
+  | 'provider_not_enabled'
+  | 'network_error'
+  | 'unknown';
+
+function readAuthErrorCode(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code ?? '')
+    : '';
+}
+
+export function mapPasswordSignInError(error: unknown): PasswordSignInErrorCode {
+  switch (readAuthErrorCode(error)) {
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+    case 'auth/invalid-email':
+    case 'auth/user-disabled':
+      return 'wrong_credentials';
+    case 'auth/too-many-requests':
+      return 'too_many_requests';
+    case 'auth/operation-not-allowed':
+    case 'auth/configuration-not-found':
+      return 'provider_not_enabled';
+    case 'auth/network-request-failed':
+      return 'network_error';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Signs a beta account in with its pseudo email and password. */
+export async function signInWithPassword(
+  email: string,
+  password: string
+): Promise<{ ok: true } | { ok: false; errorCode: PasswordSignInErrorCode }> {
+  const services = getFirebaseServices();
+  if (!services) return { ok: false, errorCode: 'firebase_not_configured' };
+  try {
+    adminCheckCache = null;
+    await signInWithEmailAndPassword(services.auth, email, password);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, errorCode: mapPasswordSignInError(error) };
+  }
+}
+
+export type CreateAuthUserResult =
+  | { ok: true; uid: string }
+  | {
+      ok: false;
+      errorCode:
+        | 'firebase_not_configured'
+        | 'email_in_use'
+        | 'too_many_requests'
+        | 'provider_not_enabled'
+        | 'network_error'
+        | 'unknown';
+    };
+
 /**
- * Signs out the Google account and clears the cached admin check.
+ * Opens a second, in-memory Firebase app so the admin stays signed in while
+ * accounts are created. Call `dispose()` when the batch is finished.
+ */
+export async function openAccountCreator(): Promise<{
+  create: (email: string, password: string) => Promise<CreateAuthUserResult>;
+  dispose: () => Promise<void>;
+} | null> {
+  const services = getFirebaseServices();
+  if (!services) return null;
+  const app = initializeApp(services.config, `account-creator-${Date.now()}`);
+  const auth = getAuth(app);
+  await setPersistence(auth, inMemoryPersistence);
+  return {
+    create: async (email, password) => {
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        return { ok: true, uid: cred.user.uid };
+      } catch (error) {
+        const code = readAuthErrorCode(error);
+        if (code === 'auth/email-already-in-use') {
+          return { ok: false, errorCode: 'email_in_use' };
+        }
+        const mapped = mapPasswordSignInError(error);
+        return {
+          ok: false,
+          errorCode: mapped === 'wrong_credentials' ? 'unknown' : mapped,
+        };
+      }
+    },
+    dispose: async () => {
+      try {
+        await signOut(auth);
+        await deleteApp(app);
+      } catch {
+        // The temporary app is discarded on reload anyway
+      }
+    },
+  };
+}
+
+/**
+ * Signs out the current account and clears the cached admin check.
  */
 export async function signOutGoogle(): Promise<void> {
   adminCheckCache = null;

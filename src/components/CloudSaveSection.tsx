@@ -15,8 +15,10 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { isAccountGateActive } from '../store/useAccountStore';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
+import { AccountSaveSection } from './AccountPanel';
 import {
   CloudOverwriteConfirmDialog,
   copyTextToClipboard,
@@ -26,7 +28,12 @@ import {
   translateCloudActionError,
 } from './CloudSaveDialogs';
 
+/** Public build: the save belongs to the account. Elsewhere: Save ID + PIN. */
 export function CloudSaveSection() {
+  return isAccountGateActive() ? <AccountSaveSection /> : <SaveIdCloudSection />;
+}
+
+function SaveIdCloudSection() {
   const { t } = useI18n();
   const screen = useGameStore((s) => s.screen);
   const battle = useGameStore((s) => s.battle);
