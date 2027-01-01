@@ -33,6 +33,7 @@ import { formatWorldDuration } from '../../utils/worldClockView';
 import { PilotThumbImage } from '../library/PilotThumbImage';
 import { NewsLineWithBaseChips } from './BaseLinkChip';
 import { EnemyLeaderCard } from './CommandIntelTab';
+import { NationalFleetsBlock } from './NationalFleetsBlock';
 import { WorldOpsOverviewBlock } from './WorldOpsOverviewBlock';
 
 export interface CommandOverviewTabProps {
@@ -337,6 +338,8 @@ export function CommandOverviewTab({
           />
         </section>
       )}
+
+      <NationalFleetsBlock />
 
       <WorldOpsOverviewBlock />
 

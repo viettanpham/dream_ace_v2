@@ -25,7 +25,6 @@ export function ReinforceBulkBar({ items }: { items: NationInboxItem[] }) {
     0,
     ...letters.map((i) => getReinforceAvailability(pilot, i.sectorId ?? '', baseLife).total)
   );
-  const asked = letters.reduce((sum, i) => sum + (i.amount ?? 0), 0);
   const limit = Math.floor(Number(limitText));
   const limitOk = limitText.trim() !== '' && Number.isFinite(limit) && limit >= 1;
 
@@ -50,7 +49,7 @@ export function ReinforceBulkBar({ items }: { items: NationInboxItem[] }) {
       {letters.length > 0 && (
         <>
           <div className="text-sm font-bold text-cyan-100">
-            {t('baseReinforce.bulk.title', { count: letters.length, asked: fmt(asked) })}
+            {t('baseReinforce.bulk.title', { count: letters.length })}
           </div>
           <p className="text-xs text-slate-300">
             {available > 0

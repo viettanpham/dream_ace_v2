@@ -881,32 +881,25 @@ export function tickBaseReinforcementsForDay(
             i.kind === 'reinforce_request' &&
             i.sectorId === node.id
         );
-        if (!hasOpenReq) {
-          const capId = getFactionCapitalSectorId(curPilot, 'allied');
-          const capSpare =
-            capId && capId !== node.id
-              ? getCapitalSpareGear(curPilot, capId, lifeCfg)
-              : 0;
-          const fleetAvail = findEligibleDefenseFleets(
-            curPilot,
-            'allied'
-          ).reduce((s, f) => s + Math.max(0, Math.floor(f.pool?.ready ?? 0)), 0);
-          const canSend = capSpare + fleetAvail > 0;
+        // A base only asks for GEAR that exists: nothing to spare means no letter
+        const avail = getReinforceAvailability(curPilot, node.id, lifeCfg);
+        const asked = Math.min(needLeft, avail.total);
+        if (!hasOpenReq && asked > 0) {
           const res = createInboxItem(
             curPilot,
             {
               kind: 'reinforce_request',
               action: 'subsidy_over_cap',
               sectorId: node.id,
-              amount: needLeft,
+              amount: asked,
               risk: 'safe',
-              councilPick: canSend ? 'approve' : 'reject',
+              councilPick: 'approve',
               createdDay: safeDay,
               payload: {
                 toSectorId: node.id,
-                need: needLeft,
-                capitalAvailable: capSpare,
-                fleetAvailable: fleetAvail,
+                need: asked,
+                capitalAvailable: avail.capital,
+                fleetAvailable: avail.fleet,
               },
             },
             nationCfg

@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest';
 import type { PilotAccount } from '../../types/game';
 import { initBaseLife } from '../baseLife';
-import { approveReinforceRequests, getReinforceAvailability } from '../baseReinforce';
+import {
+  approveReinforceRequests,
+  getReinforceAvailability,
+  tickBaseReinforcementsForDay,
+} from '../baseReinforce';
 import { getWorldChangeWarnings } from '../configCloud';
 import { createInitialPilotFleets } from '../fleets';
 import { createDefaultAdminConfig, createFreshCampaignState } from '../migration';
@@ -86,4 +90,15 @@ it('warns only when the map or the world time differs from the server', () => {
   expect(
     getWorldChangeWarnings({ ...cfg, worldTime: { ...cfg.worldTime!, monthSeconds: 7 } }, null)
   ).toEqual(['time']);
+});
+
+it.each([0, 7])('with %i GEAR to spare no base asks for more than that', (ready) => {
+  const { pilot } = setup(ready, []);
+  // Empty every garrison, so all bases are short and no neighbour or capital can help
+  for (const state of Object.values(pilot.baseStates)) {
+    if (state.life) state.life = { ...state.life, garrison: { ...state.life.garrison, ready: 0 } };
+  }
+  const letters = tickBaseReinforcementsForDay(pilot, 11, cfg).pilot.nationInbox!.items;
+  expect(letters.length > 0).toBe(ready > 0);
+  for (const letter of letters) expect(letter.amount).toBeLessThanOrEqual(ready);
 });

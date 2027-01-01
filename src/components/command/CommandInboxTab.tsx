@@ -468,11 +468,15 @@ export function CommandInboxTab({
 
             if (item.kind === 'reinforce_request') {
               const payload = (item.payload ?? {}) as Record<string, unknown>;
-              const need = Math.max(1, Math.floor(Number(payload.need ?? item.amount ?? 1)));
               const avail = getReinforceAvailability(
                 pilot,
                 item.sectorId ?? '',
                 adminConfig?.baseLife
+              );
+              // Letters from older saves may ask for more GEAR than exists
+              const need = Math.min(
+                avail.total,
+                Math.max(1, Math.floor(Number(payload.need ?? item.amount ?? 1)))
               );
               return (
                 <div
@@ -483,7 +487,11 @@ export function CommandInboxTab({
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-cyan-200 min-w-0">
                       {item.sectorId && <BaseLinkChip sectorId={item.sectorId} />}
-                      <span>{t('baseReinforce.inbox.title', { need: need.toLocaleString(locale) })}</span>
+                      <span>{
+                        need > 0
+                          ? t('baseReinforce.inbox.title', { need: need.toLocaleString(locale) })
+                          : t('baseReinforce.inbox.titleNone')
+                      }</span>
                     </div>
                     <span className="text-xs font-mono-nums text-slate-400">
                       {remainingDays > 0
