@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   AlertTriangle,
   ChevronDown,
@@ -330,7 +331,7 @@ export function CommandCmdrEscortSection({
                       >
                         <ChevronDown className="w-4 h-4" aria-hidden="true" />
                       </button>
-                      <button
+                      <button data-tone="buy"
                         type="button"
                         data-testid={`cmdr-buy-btn-${row.id}`}
                         onClick={() => onOpenBuyGear(row.id)}
@@ -339,12 +340,12 @@ export function CommandCmdrEscortSection({
                         <ShoppingCart className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         <span>{t('command.cmdr.buyGearBtn')}</span>
                       </button>
-                      <button
+                      <button data-tone="move"
                         type="button"
                         data-testid={`cmdr-escort-leave-${row.id}`}
                         onClick={() => handleOpenLeaveEscort(row.id)}
                         className="min-h-[44px] md:min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="move" gap />
                         {t('command.cmdr.escort.leaveBtn')}
                       </button>
                     </div>
@@ -374,12 +375,12 @@ export function CommandCmdrEscortSection({
                           </option>
                         ))}
                       </select>
-                      <button
+                      <button data-tone="move"
                         type="button"
                         data-testid={`cmdr-escort-leave-confirm-${row.id}`}
                         onClick={() => handleConfirmLeaveEscort(row.id)}
                         className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="move" gap />
                         {t('command.cmdr.escort.leaveConfirm')}
                       </button>
                     </div>

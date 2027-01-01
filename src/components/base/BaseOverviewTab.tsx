@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import type {
   AdminConfig,
   BaseFaction,
@@ -306,12 +307,12 @@ export function BaseManagerSectionContent({
         <div className="min-w-0 flex-1">
           <BaseManagerCompactLine baseManagers={baseManagers} />
         </div>
-        <button
+        <button data-tone="edit"
           type="button"
           data-testid="base-manager-change-btn"
           onClick={handleChangeManager}
           className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-100 text-xs font-semibold shrink-0 cursor-pointer"
-        >
+        ><BtnIcon n="edit" gap />
           {t('baseScreen.v2.manager.changeBtn')}
         </button>
       </div>

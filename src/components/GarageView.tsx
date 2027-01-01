@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import {
   useCallback,
   useEffect,
@@ -1296,7 +1297,7 @@ export function GarageView() {
 
               <div className="flex items-center gap-2">
                 {pendingTotal > 0 && (
-                  <button
+                  <button data-tone="edit"
                     type="button"
                     onClick={() => {
                       clearHoldTimers();
@@ -1304,11 +1305,11 @@ export function GarageView() {
                       setPending({ ...EMPTY_STAT_BLOCK });
                     }}
                     className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 cursor-pointer"
-                  >
+                  ><BtnIcon n="edit" gap />
                     {t('common.clear')}
                   </button>
                 )}
-                <button
+                <button data-tone="ok"
                   type="button"
                   disabled={pendingTotal <= 0}
                   onClick={handleConfirmAllocation}

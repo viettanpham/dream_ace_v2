@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -141,7 +142,7 @@ export function RelocationOrderDialog({
           <h2 className="text-sm font-bold text-slate-100 truncate">
             {t('relocationDialog.title')}
           </h2>
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="relocation-dialog-close"
             onClick={onClose}
@@ -255,20 +256,20 @@ export function RelocationOrderDialog({
         )}
 
         <div className="flex flex-wrap justify-end gap-2 pt-1">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="relocation-dialog-cancel-btn"
             onClick={onClose}
             className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('relocationDialog.cancel')}
           </button>
-          <button
+          <button data-tone="move"
             type="submit"
             data-testid="relocation-dialog-submit-btn"
             disabled={!fromId || !toId || fromId === toId}
             className="min-h-[44px] px-4 rounded-lg border border-teal-500/60 bg-teal-500/20 hover:bg-teal-500/30 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-100 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-          >
+          ><BtnIcon n="move" gap />
             {t('relocationDialog.submit')}
           </button>
         </div>

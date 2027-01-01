@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useState } from 'react';
 import { hasValidCmdrHelpFleet } from '../../engine/fleetSupport';
 import { getTaskForceView, recallTaskForce } from '../../engine/taskForces';
@@ -411,21 +412,21 @@ export function CmdrHelpInboxCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`inbox-cmdr-help-edit-${item.id}`}
               onClick={handleEditAutoTf}
               className="min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="edit" gap />
               {t('command.cmdr.taskForce.editBtn')}
             </button>
-            <button
+            <button data-tone="move"
               type="button"
               data-testid={`inbox-cmdr-help-recall-${item.id}`}
               disabled={autoTfRecalled}
               onClick={handleRecallAutoTf}
               className="min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-45 disabled:cursor-not-allowed text-amber-100 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="recall" gap />
               {autoTfRecalled
                 ? t('command.cmdr.taskForce.recalled')
                 : t('command.cmdr.taskForce.recallBtn')}
@@ -487,59 +488,59 @@ export function CmdrHelpInboxCard({
       {isInteractive && (
         <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
           {!hasValidFleet ? (
-            <button
+            <button data-tone="move"
               type="button"
               data-testid={`inbox-cmdr-help-pick-fleet-${item.id}`}
               onClick={handlePickFleetToSend}
               className="min-h-[44px] px-3 py-1.5 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-xs font-semibold cursor-pointer break-words"
-            >
+            ><BtnIcon n="move" gap />
               {t('command.inbox.cmdrHelpPickFleetBtn')}
             </button>
           ) : isExtra ? (
             <>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid={`inbox-btn-approve-${item.id}`}
                 onClick={() => onResolve(item.id, 'approve', clampedCount)}
                 className="min-h-[44px] px-3 py-1.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer break-words"
-              >
+              ><BtnIcon n="move" gap />
                 {t('command.inbox.cmdrHelpBtnExtraOnce')}
               </button>
-              <button
+              <button data-tone="grow"
                 type="button"
                 data-testid={`inbox-btn-partial-${item.id}`}
                 onClick={() => onResolve(item.id, 'partial', raiseTarget)}
                 className="min-h-[44px] px-3 py-1.5 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer break-words"
-              >
+              ><BtnIcon n="upgrade" gap />
                 {t('command.inbox.cmdrHelpBtnRaiseMax', { max: raiseTarget })}
               </button>
             </>
           ) : (
             <>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid={`inbox-btn-approve-${item.id}`}
                 onClick={() => onResolve(item.id, 'approve', clampedCount)}
                 className="min-h-[44px] px-3 py-1.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer break-words"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('command.inbox.cmdrHelpBtnApproveOnce')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid={`inbox-btn-partial-${item.id}`}
                 onClick={() => onResolve(item.id, 'partial', clampedCount)}
                 className="min-h-[44px] px-3 py-1.5 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer break-words"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('command.inbox.cmdrHelpBtnAlwaysMax', { max: clampedCount })}
               </button>
             </>
           )}
-          <button
+          <button data-tone="stop"
             type="button"
             data-testid={`inbox-btn-reject-${item.id}`}
             onClick={() => onResolve(item.id, 'reject')}
             className="min-h-[44px] px-3 py-1.5 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer break-words"
-          >
+          ><BtnIcon n="no" gap />
             {t('command.inbox.cmdrHelpReject')}
           </button>
         </div>

@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { Crosshair, Flame, ShieldAlert, Truck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getMapNodeById } from '../data/maps';
@@ -598,23 +599,23 @@ export function EventMissionCard({
       )}
 
       <div className="flex flex-wrap items-center gap-2 pt-0.5 min-w-0">
-        <button
+        <button data-tone="attack"
           type="button"
           data-testid="event-mission-btn-deploy"
           disabled={Boolean(deployDisabledReason)}
           onClick={handleDeploy}
           className="min-h-[44px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-400 disabled:border disabled:border-slate-700 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer"
-        >
+        ><BtnIcon n="attack" gap />
           {t('eventMission.btn.deploy')}
         </button>
 
-        <button
+        <button data-tone="auto"
           type="button"
           data-testid="event-mission-btn-auto"
           disabled={Boolean(autoDisabledReason)}
           onClick={handleAuto}
           className="min-h-[44px] px-3.5 rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-100 font-bold text-xs cursor-pointer"
-        >
+        ><BtnIcon n="auto" gap />
           {t('eventMission.btn.auto')}
         </button>
 

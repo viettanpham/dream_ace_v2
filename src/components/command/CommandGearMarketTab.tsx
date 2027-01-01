@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { getMapNodes } from '../../data/maps';
 import {
@@ -252,22 +253,22 @@ export function CommandGearMarketTab() {
           )}
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="gear-market-adjust-price-btn"
             disabled={readOnly}
             onClick={handleOpenPriceDialog}
             className="min-h-[44px] px-3.5 py-2 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-45 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="move" gap />
             {t('gearMarket.btn.adjustPrice')}
           </button>
-          <button
+          <button data-tone="auto"
             type="button"
             data-testid="gear-market-reset-auto-btn"
             disabled={readOnly}
             onClick={handleResetAutoPrice}
             className="min-h-[44px] px-3.5 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-slate-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="auto" gap />
             {t('gearMarket.btn.resetAuto')}
           </button>
         </div>
@@ -310,7 +311,7 @@ export function CommandGearMarketTab() {
                     })}
                   </span>
                 </div>
-                <button
+                <button data-tone="buy"
                   type="button"
                   data-testid={`gear-market-buy-btn-${row.sectorId}-${row.level}`}
                   disabled={readOnly}
@@ -322,7 +323,7 @@ export function CommandGearMarketTab() {
                     })
                   }
                   className="min-h-[44px] px-4 py-1.5 rounded-lg border border-cyan-500/60 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:opacity-45 text-cyan-100 text-xs font-semibold shrink-0 cursor-pointer"
-                >
+                ><BtnIcon n="buy" gap />
                   {t('gearMarket.btn.buy')}
                 </button>
               </li>
@@ -403,7 +404,7 @@ export function CommandGearMarketTab() {
 
                   {sh.status === 'ambushed' && (
                     <div>
-                      <button
+                      <button data-tone="attack"
                         type="button"
                         data-testid={`gear-shipment-rescue-btn-${sh.id}`}
                         onClick={() =>
@@ -415,7 +416,7 @@ export function CommandGearMarketTab() {
                           })
                         }
                         className="min-h-[44px] px-4 py-2 rounded-lg border border-rose-500/70 bg-rose-600/20 hover:bg-rose-600/30 text-rose-100 text-xs font-bold cursor-pointer"
-                      >
+                      ><BtnIcon n="attack" gap />
                         {t('gearMarket.btn.rescue')}
                       </button>
                     </div>
@@ -542,7 +543,7 @@ export function CommandGearMarketTab() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
+                    <button data-tone="ok"
                       type="button"
                       data-testid={`gear-aid-approve-${item.id}`}
                       disabled={readOnly}
@@ -550,16 +551,16 @@ export function CommandGearMarketTab() {
                         resolveInboxItem(item.id, 'approve', payer, range.value)
                       }
                       className="min-h-[44px] px-4 py-2 rounded-lg border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-45 text-emerald-100 text-xs font-semibold cursor-pointer"
-                    >
+                    ><BtnIcon n="ok" gap />
                       {t('gearMarket.btn.approve')}
                     </button>
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       data-testid={`gear-aid-reject-${item.id}`}
                       disabled={readOnly}
                       onClick={() => resolveInboxItem(item.id, 'reject')}
                       className="min-h-[44px] px-4 py-2 rounded-lg border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-45 text-rose-100 text-xs font-semibold cursor-pointer"
-                    >
+                    ><BtnIcon n="no" gap />
                       {t('gearMarket.btn.reject')}
                     </button>
                   </div>
@@ -623,20 +624,20 @@ export function CommandGearMarketTab() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="gear-price-dialog-cancel"
                 onClick={() => setPriceDialogOpen(false)}
                 className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('gearMarket.btn.cancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="gear-price-dialog-confirm"
                 onClick={handleConfirmPriceChange}
                 className="min-h-[44px] px-4 py-2 rounded-lg border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-bold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('gearMarket.priceDialog.confirm')}
               </button>
             </div>

@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -330,22 +331,22 @@ export function CloudOverwriteConfirmDialog({
           </button>
 
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="cloud-overwrite-cancel-btn"
               disabled={confirming || exporting}
               onClick={cancelPendingOverwrite}
               className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-            >
+            ><BtnIcon n="cancel" gap />
               {t('common.cancel')}
             </button>
-            <button
+            <button data-tone="stop"
               type="button"
               data-testid="cloud-overwrite-confirm-btn"
               disabled={confirming || exporting || battleActive}
               onClick={handleConfirm}
               className="min-h-[44px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-bold text-[13px] cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="remove" gap />
               {confirming ? t('cloud.resolvingBtn') : t('cloud.overwriteConfirmBtn')}
             </button>
           </div>
@@ -634,21 +635,21 @@ export function CreateCloudSaveDialog({
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 disabled={submitting}
                 data-testid="cloud-create-cancel-btn"
                 onClick={onClose}
                 className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('common.cancel')}
               </button>
-              <button
+              <button data-tone="grow"
                 type="submit"
                 disabled={submitting}
                 data-testid="cloud-create-submit-btn"
                 className="min-h-[44px] px-3 rounded-lg bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-bold text-[13px] cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="build" gap />
                 {submitting ? t('cloud.creatingBtn') : t('cloud.createSubmitBtn')}
               </button>
             </div>
@@ -843,21 +844,21 @@ export function OpenRemoteSaveDialog({
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 disabled={submitting}
                 data-testid="cloud-open-cancel-btn"
                 onClick={onClose}
                 className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('common.cancel')}
               </button>
-              <button
+              <button data-tone="see"
                 type="submit"
                 disabled={submitting}
                 data-testid="cloud-open-submit-btn"
                 className="min-h-[44px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-[13px] cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="see" gap />
                 {submitting ? t('cloud.openingBtn') : t('cloud.openSubmitBtn')}
               </button>
             </div>
@@ -1032,21 +1033,21 @@ export function UnlockCloudPinDialog() {
         )}
 
         <div className="grid grid-cols-2 gap-2">
-          <button
+          <button data-tone="quiet"
             type="button"
             disabled={submitting}
             data-testid="cloud-unlock-cancel-btn"
             onClick={closePinUnlockModal}
             className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.cancel')}
           </button>
-          <button
+          <button data-tone="grow"
             type="submit"
             disabled={submitting}
             data-testid="cloud-unlock-submit-btn"
             className="min-h-[44px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold text-[13px] cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="upgrade" gap />
             {submitting ? t('cloud.unlockingBtn') : t('cloud.unlockSubmitBtn')}
           </button>
         </div>

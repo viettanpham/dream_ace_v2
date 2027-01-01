@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { ArrowRight, Check, Sparkles, Wand2, X } from 'lucide-react';
 import { STAT_KEYS } from '../data/classes';
 import { RARITY_META } from '../data/items';
@@ -350,16 +351,16 @@ export function AutoEquipModal({
 
         {/* Footer */}
         <div className="px-4 py-3 border-t border-slate-800 bg-[#0E1522] flex items-center justify-between gap-2 shrink-0 pb-safe">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="autoequip-cancel-btn"
             onClick={onClose}
             className="min-h-[42px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('ae.cancelBtn')}
           </button>
 
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="autoequip-apply-btn"
             disabled={plan.totalChangedSlots === 0}

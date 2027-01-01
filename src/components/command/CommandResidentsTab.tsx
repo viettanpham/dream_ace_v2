@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { getBuildingDisplayName } from '../../data/baseBuildings';
 import { getMapNodes } from '../../data/maps';
@@ -497,7 +498,7 @@ export function CommandResidentsTab() {
                 ? 'border-teal-500/60 bg-teal-500/15 text-teal-200'
                 : 'border-slate-700 bg-slate-900 text-slate-300'
             }`}
-          >
+          ><BtnIcon n="auto" />
             <span>{t('command.residents.ministryAuto')}:</span>
             <span>
               {t(
@@ -508,13 +509,13 @@ export function CommandResidentsTab() {
             </span>
           </button>
 
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="residents-create-order-btn"
             disabled={alliedBases.length < 2}
             onClick={() => setDialogOpen(true)}
             className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-500 text-sky-100 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-          >
+          ><BtnIcon n="move" gap />
             {t('command.residents.createOrderBtn')}
           </button>
         </div>
@@ -802,7 +803,7 @@ export function CommandResidentsTab() {
                     </div>
                   </div>
                   {order.status === 'active' && (
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       data-testid={`residents-order-cancel-${order.id}`}
                       onClick={() => {
@@ -815,7 +816,7 @@ export function CommandResidentsTab() {
                         );
                       }}
                       className="min-h-[44px] px-3 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer shrink-0"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('command.residents.orders.cancelBtn')}
                     </button>
                   )}

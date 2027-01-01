@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { BookOpen, CornerDownLeft, Plus, UserCheck, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -354,13 +355,13 @@ export function ReserveSection({
             onChange={(e) => setHireAmountInput(e.target.value)}
             className="w-28 min-h-[44px] md:min-h-[34px] px-2.5 rounded border border-slate-700 bg-slate-900 text-xs font-mono-nums text-slate-100"
           />
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="reserve-hire-btn"
             disabled={disabledReason !== null}
             onClick={handleHire}
             className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="buy" gap />
             {t('command.fleet.reserve.hireBtn')}
           </button>
           {disabledReason && (
@@ -388,7 +389,7 @@ export function ReserveSection({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <button data-tone="grow"
           type="button"
           data-testid="reserve-create-fleet-btn"
           onClick={onCreateFleet}
@@ -398,13 +399,13 @@ export function ReserveSection({
           <span>{t('command.fleet.reserve.newFleet')}</span>
         </button>
 
-        <button
+        <button data-tone="move"
           type="button"
           data-testid="reserve-reinforce-btn"
           disabled={!hasEligibleFleet || poolView.reserve <= 0}
           onClick={onReinforceFleet}
           className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-slate-100 text-xs font-medium cursor-pointer"
-        >
+        ><BtnIcon n="move" gap />
           {t('command.fleet.reserve.reinforceFleet')}
         </button>
       </div>
@@ -480,7 +481,7 @@ export function AdmiralsSection({
           </select>
         </label>
 
-        <button
+        <button data-tone="buy"
           type="button"
           data-testid="admiral-recruit-btn"
           onClick={handleRecruit}
@@ -548,7 +549,7 @@ export function AdmiralsSection({
               )}
 
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <button
+                <button data-tone="move"
                   type="button"
                   data-testid={`admiral-assign-btn-${item.resolved.id}`}
                   disabled={getNationalFleets(pilot.fleets?.ally).length === 0}
@@ -559,7 +560,7 @@ export function AdmiralsSection({
                   <span>{t('command.fleet.admirals.assignBtn')}</span>
                 </button>
 
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid={`admiral-profile-btn-${item.resolved.id}`}
                   onClick={() => openLibraryEntry('admiral', item.resolved.id)}

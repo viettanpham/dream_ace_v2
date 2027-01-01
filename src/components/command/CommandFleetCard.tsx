@@ -24,6 +24,7 @@ import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
 import type { AdminConfig, Fleet, PilotAccount } from '../../types/game';
 import { BaseLinkChip } from './BaseLinkChip';
+import { FleetEmblem } from './FleetRoster';
 import {
   buildAdmiralEffectsLines,
   commitFleetPilotUpdate,
@@ -189,6 +190,7 @@ export function CommandFleetCard({
     >
       {/* Card Header */}
       <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <FleetEmblem name={fleet.name} owner="national" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
             <h3 className="text-sm sm:text-base font-bold text-slate-100 break-words">
@@ -324,7 +326,7 @@ export function CommandFleetCard({
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/60 min-w-0">
-            <button
+            <button data-tone="move"
               type="button"
               data-testid={`fleet-btn-move-${fleet.id}`}
               disabled={isBusy}
@@ -335,7 +337,7 @@ export function CommandFleetCard({
               <span>{t('command.fleet.btn.move')}</span>
             </button>
 
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`fleet-btn-role-${fleet.id}`}
               onClick={() => onOpenDialog(fleet, 'role')}
@@ -369,7 +371,7 @@ export function CommandFleetCard({
               <span>{t('command.fleet.btn.transferGear')}</span>
             </button>
 
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`fleet-btn-admiral-${fleet.id}`}
               onClick={() => onOpenDialog(fleet, 'admiral')}
@@ -379,7 +381,7 @@ export function CommandFleetCard({
               <span>{t('command.fleet.btn.admiral')}</span>
             </button>
 
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`fleet-btn-flagship-${fleet.id}`}
               disabled={!canChangeFlagship}
@@ -396,7 +398,7 @@ export function CommandFleetCard({
               </span>
             </button>
 
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`fleet-btn-rename-${fleet.id}`}
               onClick={() => onOpenDialog(fleet, 'rename')}
@@ -406,7 +408,7 @@ export function CommandFleetCard({
               <span>{t('command.fleet.btn.rename')}</span>
             </button>
 
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid={`fleet-btn-mission-${fleet.id}`}
               onClick={() => onOpenDialog(fleet, 'mission')}

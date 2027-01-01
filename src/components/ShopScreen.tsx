@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -735,7 +736,7 @@ export function ShopScreen() {
           <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm md:text-xs text-emerald-200">
             <span>{noticeText}</span>
             {noticeAction !== 'none' && (
-              <button
+              <button data-tone="grow"
                 type="button"
                 onClick={() => {
                   if (noticeAction === 'consumables') {
@@ -746,7 +747,7 @@ export function ShopScreen() {
                   }
                 }}
                 className="min-h-[36px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="upgrade" gap />
                 {noticeAction === 'skill'
                   ? t('shop.goToSkillTab')
                   : noticeAction === 'consumables'
@@ -810,7 +811,7 @@ export function ShopScreen() {
             <>
               {/* Phone collapsed filter trigger (< md) */}
               <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid="shop-filter-open-btn"
                   onClick={() => setFilterSheetOpen(true)}
@@ -842,7 +843,7 @@ export function ShopScreen() {
                   className="flex flex-wrap items-center gap-1.5"
                   role="tablist"
                 >
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="shop-slot-tab-all"
                 onClick={() => setSlotFilter('all')}
@@ -1116,13 +1117,13 @@ export function ShopScreen() {
                   </div>
 
                   <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
-                    <button
+                    <button data-tone="buy"
                       type="button"
                       data-testid="shop-wp-premium-buy-btn"
                       disabled={!premiumStockView.canBuy}
                       onClick={() => setPremiumConfirmOpen(true)}
                       className="w-full sm:w-auto min-h-[44px] px-5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer"
-                    >
+                    ><BtnIcon n="buy" gap />
                       {t('rookieBoost.premiumBuyBtn')}
                     </button>
                     {!premiumStockView.canBuy && (
@@ -1460,12 +1461,12 @@ export function ShopScreen() {
                               <span>{offer.wpCost} WP</span>
                             </div>
 
-                            <button
+                            <button data-tone="buy"
                               type="button"
                               disabled={isSoldOut || !canAffordWp}
                               onClick={() => handleBuyWpOffer(offer)}
                               className="h-9 px-3.5 rounded bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                            >
+                            ><BtnIcon n="buy" gap />
                               {isSoldOut
                                 ? t('shop.soldOut')
                                 : canAffordWp
@@ -1596,13 +1597,13 @@ export function ShopScreen() {
                             >
                               {price.toLocaleString()} WP
                             </span>
-                            <button
+                            <button data-tone="buy"
                               type="button"
                               data-testid={`shop-wp-chest-buy-${chestKind}`}
                               disabled={!canAfford}
                               onClick={() => handleBuySkillChest(chestKind)}
                               className="min-h-[36px] md:min-h-0 md:h-8 px-3 rounded bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                            >
+                            ><BtnIcon n="buy" gap />
                               {t('shop.skillChestBuyBtn')}
                             </button>
                           </div>
@@ -1782,7 +1783,7 @@ export function ShopScreen() {
                             <span>{t('shop.cardOwnedBadge')}</span>
                           </button>
                         ) : (
-                          <button
+                          <button data-tone="buy"
                             type="button"
                             disabled={!canAfford}
                             onClick={() =>
@@ -1869,7 +1870,7 @@ export function ShopScreen() {
                       CR
                     </span>
                   </div>
-                  <button
+                  <button data-tone="buy"
                     type="button"
                     data-testid="shop-black-market-buy-btn"
                     disabled={
@@ -1878,7 +1879,7 @@ export function ShopScreen() {
                     }
                     onClick={handleBuyBlackMarket}
                     className="h-10 px-4 rounded bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                  >
+                  ><BtnIcon n="buy" gap />
                     {blackMarketOffer.soldOut
                       ? t('shop.soldOut')
                       : pilot.credits >= blackMarketOffer.creditPrice
@@ -2158,13 +2159,13 @@ export function ShopScreen() {
                             </span>
                           </div>
 
-                          <button
+                          <button data-tone="buy"
                             type="button"
                             data-testid={`shop-buy-btn-${item.instanceId}`}
                             disabled={!canBuy}
                             onClick={() => handleBuy(item)}
                             className="h-10 px-4 rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                          >
+                          ><BtnIcon n="buy" gap />
                             {isSoldOut
                               ? t('shop.soldOut')
                               : isInventoryFull
@@ -2262,14 +2263,14 @@ export function ShopScreen() {
                                     gear: getClassName(lang, equippedByGear),
                                   })}
                                 </span>
-                                <button
+                                <button data-tone="stop"
                                   type="button"
                                   data-testid={`shop-sell-unequip-${inst.instanceId}`}
                                   onClick={() =>
                                     unequipInstanceEverywhere(inst.instanceId)
                                   }
                                   className="ml-0.5 px-1.5 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 font-bold cursor-pointer"
-                                >
+                                ><BtnIcon n="remove" gap />
                                   {t('shop.unequipShortcut')}
                                 </button>
                               </span>
@@ -2281,7 +2282,7 @@ export function ShopScreen() {
                               >
                                 <Lock className="w-3 h-3 shrink-0" />
                                 <span>{t('shop.lockedProtectBadge')}</span>
-                                <button
+                                <button data-tone="grow"
                                   type="button"
                                   data-testid={`shop-sell-unlock-${inst.instanceId}`}
                                   onClick={() => toggleItemLock(inst.instanceId)}
@@ -2308,7 +2309,7 @@ export function ShopScreen() {
                           </div>
                         </div>
 
-                        <button
+                        <button data-tone="sell"
                           type="button"
                           data-testid={`shop-sell-btn-${inst.instanceId}`}
                           disabled={!canSell}
@@ -2321,7 +2322,7 @@ export function ShopScreen() {
                           }
                           onClick={() => handleSell(inst)}
                           className="min-h-[44px] md:min-h-0 md:h-10 px-4 rounded-lg md:rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-100 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
-                        >
+                        ><BtnIcon n="sell" gap />
                           {t('shop.sellBtn')}
                         </button>
                       </div>
@@ -2480,12 +2481,12 @@ export function ShopScreen() {
                     </div>
                   )}
 
-                  <button
+                  <button data-tone="buy"
                     type="button"
                     disabled={!canBuy}
                     onClick={() => handleBuy(item)}
                     className="w-full min-h-[48px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-sm cursor-pointer"
-                  >
+                  ><BtnIcon n="buy" gap />
                     {isSoldOut
                       ? t('shop.soldOut')
                       : isInventoryFull
@@ -2532,13 +2533,13 @@ export function ShopScreen() {
                               gear: getClassName(lang, equippedByGear),
                             })}
                           </span>
-                          <button
+                          <button data-tone="stop"
                             type="button"
                             onClick={() =>
                               unequipInstanceEverywhere(inst.instanceId)
                             }
                             className="min-h-[36px] px-3 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 font-bold cursor-pointer"
-                          >
+                          ><BtnIcon n="remove" gap />
                             {t('shop.unequipShortcut')}
                           </button>
                         </div>
@@ -2549,23 +2550,23 @@ export function ShopScreen() {
                             <Lock className="w-3.5 h-3.5" />
                             {t('shop.lockedProtectBadge')}
                           </span>
-                          <button
+                          <button data-tone="grow"
                             type="button"
                             onClick={() => toggleItemLock(inst.instanceId)}
                             className="min-h-[36px] px-3 rounded bg-amber-500/25 hover:bg-amber-500/40 text-amber-100 font-bold cursor-pointer"
-                          >
+                          ><BtnIcon n="upgrade" gap />
                             {t('shop.unlockShortcut')}
                           </button>
                         </div>
                       )}
                     </div>
                   )}
-                  <button
+                  <button data-tone="stop"
                     type="button"
                     disabled={!canSell}
                     onClick={() => handleSell(inst)}
                     className="w-full min-h-[48px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-sm cursor-pointer"
-                  >
+                  ><BtnIcon n="remove" gap />
                     {equippedByGear !== null
                       ? t('inv.sellDisabledEquipped')
                       : isLocked
@@ -2616,12 +2617,12 @@ export function ShopScreen() {
                       )}
                     </div>
                   )}
-                  <button
+                  <button data-tone="buy"
                     type="button"
                     disabled={isSoldOut || !canAffordWp}
                     onClick={() => handleBuyWpOffer(offer)}
                     className="w-full min-h-[48px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm cursor-pointer"
-                  >
+                  ><BtnIcon n="buy" gap />
                     {isSoldOut
                       ? t('shop.soldOut')
                       : canAffordWp
@@ -2662,25 +2663,25 @@ export function ShopScreen() {
                     </span>
                   </div>
                   {isOwned ? (
-                    <button
+                    <button data-tone="grow"
                       type="button"
                       onClick={() => {
                         setMobileSheet(null);
                         setActiveTab('skill');
                       }}
                       className="w-full min-h-[48px] px-4 rounded-lg border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-bold text-sm cursor-pointer"
-                    >
+                    ><BtnIcon n="upgrade" gap />
                       {t('shop.goToSkillTab')}
                     </button>
                   ) : (
-                    <button
+                    <button data-tone="buy"
                       type="button"
                       disabled={!canAfford}
                       onClick={() =>
                         handleBuyOpeningCard(activeWpCard.id, skill.id)
                       }
                       className="w-full min-h-[48px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm cursor-pointer"
-                    >
+                    ><BtnIcon n="buy" gap />
                       {canAfford
                         ? t('shop.buyCardBtn', {
                             cost: cardPrice,
@@ -2704,20 +2705,20 @@ export function ShopScreen() {
           title={t('rookieBoost.premiumConfirmTitle')}
           footer={
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="shop-wp-premium-confirm-cancel"
                 onClick={() => setPremiumConfirmOpen(false)}
                 className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('rookieBoost.btnCancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="shop-wp-premium-confirm-ok"
                 onClick={handleConfirmBuyPremiumRookie}
                 className="min-h-[44px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('rookieBoost.btnConfirm')}
               </button>
             </div>
@@ -2740,22 +2741,22 @@ export function ShopScreen() {
           title={t('shop.wp.boxBuyConfirmTitle')}
           footer={
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="shop-wp-box-confirm-cancel"
                 onClick={() => setPendingBoxOffer(null)}
                 className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('rookieBoost.btnCancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="shop-wp-box-confirm-ok"
                 onClick={() => {
                   if (pendingBoxOffer) executeBuyWpOffer(pendingBoxOffer);
                 }}
                 className="min-h-[44px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('rookieBoost.btnConfirm')}
               </button>
             </div>
@@ -2781,12 +2782,12 @@ export function ShopScreen() {
           title={t('shop.filterSheetTitle')}
           testId="shop-filter-sheet"
           footer={
-            <button
+            <button data-tone="ok"
               type="button"
               data-testid="shop-filter-done-btn"
               onClick={() => setFilterSheetOpen(false)}
               className="w-full min-h-[44px] rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm cursor-pointer"
-            >
+            ><BtnIcon n="ok" gap />
               {t('shop.filterDone')}
             </button>
           }
@@ -2797,7 +2798,7 @@ export function ShopScreen() {
                 {t('shop.filterSlotGroup')}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid="shop-filter-slot-all"
                   onClick={() => setSlotFilter('all')}

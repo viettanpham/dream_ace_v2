@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Award, ChevronDown, ChevronRight, Coins, ScrollText, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -568,12 +569,12 @@ export function CommandCmdrBattleLog({
             </div>
 
             {hasAnyFilter && (
-              <button
+              <button data-tone="stop"
                 type="button"
                 data-testid="cmdr-battle-log-clear-filters"
                 onClick={clearFilters}
                 className="min-h-[44px] md:min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="remove" gap />
                 {t('command.cmdr.battleLog.clearFilters')}
               </button>
             )}
@@ -599,14 +600,14 @@ export function CommandCmdrBattleLog({
               </div>
               {remaining > 0 && (
                 <div className="flex justify-center pt-1">
-                  <button
+                  <button data-tone="see"
                     type="button"
                     data-testid="cmdr-battle-log-show-more"
                     onClick={() =>
                       setVisibleCount((n) => n + BATTLE_LOG_PAGE_SIZE)
                     }
                     className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap"
-                  >
+                  ><BtnIcon n="see" gap />
                     {t('command.cmdr.battleLog.showMore', {
                       remaining: formatBattleNum(remaining, lang),
                     })}

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Navigation } from 'lucide-react';
 import { Fragment } from 'react';
 import { useI18n } from '../../i18n';
@@ -66,7 +67,7 @@ export function CommandCmdrByBase({
               )}
             </div>
 
-            <button
+            <button data-tone="move"
               type="button"
               data-testid={`cmdr-dispatch-here-${base.sectorId}`}
               onClick={() => onDispatchHere(base.sectorId)}
@@ -126,14 +127,14 @@ export function CommandCmdrByBase({
                           max: maxLabel,
                         })}
                       </span>
-                      <button
+                      <button data-tone="move"
                         type="button"
                         data-testid={`cmdr-base-recall-${base.sectorId}-${f.fleetId}`}
                         onClick={() =>
                           onRecallLoan(f.fleetId, base.sectorId, f.fleetName)
                         }
                         className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
-                      >
+                      ><BtnIcon n="recall" gap />
                         {t('command.cmdr.byBase.recallBtn')}
                       </button>
                     </div>

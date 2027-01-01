@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { getMapNodeById } from '../../data/maps';
 import { getSectorFaction, isContested } from '../../engine/frontline';
@@ -514,12 +515,12 @@ export function BaseLocationMiniMap({
         >
           {t('baseScreen.overview.miniMapHint')}
         </p>
-        <button
+        <button data-tone="see"
           type="button"
           data-testid="base-overview-view-map"
           onClick={onViewOnMap}
           className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-        >
+        ><BtnIcon n="map" gap />
           {t('command.dialog.viewOnMap')}
         </button>
       </div>

@@ -1,7 +1,25 @@
 import type { ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeftRight,
+  Building2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Coins,
+  MapPin,
+  Newspaper,
+  PartyPopper,
+  Shield,
+  Sparkles,
+  Swords,
+  UserRound,
+  Users,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
 
-export const BASE_SECTION_STORAGE_KEY = 'dreamAce.baseScreen.sections.v1';
+export const BASE_SECTION_STORAGE_KEY = 'dreamAce.baseScreen.sections.v2';
 
 export type BaseSectionTone = 0 | 1 | 2 | 3;
 
@@ -48,6 +66,24 @@ export function writeBaseSectionPrefs(prefs: BaseSectionPrefs): void {
   }
 }
 
+/** Icon and colour of each topic, the same as in the jump bar above. */
+const SECTION_ICON: Record<string, { Icon: LucideIcon; cls: string }> = {
+  active_ops: { Icon: Swords, cls: 'text-amber-300 bg-amber-500/15' },
+  manager: { Icon: UserRound, cls: 'text-violet-300 bg-violet-500/15' },
+  history: { Icon: Activity, cls: 'text-cyan-300 bg-cyan-500/15' },
+  buffs: { Icon: Sparkles, cls: 'text-fuchsia-300 bg-fuchsia-500/15' },
+  events: { Icon: PartyPopper, cls: 'text-pink-300 bg-pink-500/15' },
+  fund: { Icon: Coins, cls: 'text-yellow-300 bg-yellow-500/15' },
+  overview_info: { Icon: MapPin, cls: 'text-blue-300 bg-blue-500/15' },
+  residents: { Icon: Users, cls: 'text-teal-300 bg-teal-500/15' },
+  forces: { Icon: Shield, cls: 'text-sky-300 bg-sky-500/15' },
+  civil_force: { Icon: ArrowLeftRight, cls: 'text-lime-300 bg-lime-500/15' },
+  gear_stock: { Icon: Warehouse, cls: 'text-orange-300 bg-orange-500/15' },
+  buildings: { Icon: Building2, cls: 'text-emerald-300 bg-emerald-500/15' },
+  actions: { Icon: ClipboardList, cls: 'text-indigo-300 bg-indigo-500/15' },
+  log: { Icon: Newspaper, cls: 'text-rose-300 bg-rose-500/15' },
+};
+
 export interface BaseSectionProps {
   id: string;
   title: string;
@@ -69,6 +105,7 @@ export function BaseSection({
   testId,
   children,
 }: BaseSectionProps) {
+  const look = SECTION_ICON[id];
   const toneClass = SECTION_TONE_CLASSES[tone] ?? SECTION_TONE_CLASSES[0];
 
   return (
@@ -91,6 +128,13 @@ export function BaseSection({
             <ChevronRight className="w-4 h-4" />
           )}
         </span>
+        {look && (
+          <span
+            className={`w-8 h-8 rounded shrink-0 inline-flex items-center justify-center ${look.cls}`}
+          >
+            <look.Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+          </span>
+        )}
         <span className="text-xs sm:text-sm font-bold uppercase tracking-wide text-slate-100 shrink-0">
           {title}
         </span>

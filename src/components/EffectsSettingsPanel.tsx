@@ -372,7 +372,7 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
             {t('statusUi.sectionTitle')}
           </span>
           <div className="flex items-center gap-1.5">
-            <button
+            <button data-tone="use"
               type="button"
               data-testid="status-reset-defaults-btn"
               onClick={resetStatusDefaults}

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useState } from 'react';
 import { Crosshair, ShieldAlert, X } from 'lucide-react';
 import {
@@ -204,7 +205,7 @@ export function CruiseMissileCard({
 
       {!readOnly && isAllied && (
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <button
+          <button data-tone="attack"
             type="button"
             data-testid="cruise-launch-open-btn"
             disabled={!canOpenDialog}
@@ -213,7 +214,7 @@ export function CruiseMissileCard({
               setDialogOpen(true);
             }}
             className="min-h-[44px] px-4 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-amber-100 text-xs font-bold cursor-pointer disabled:cursor-not-allowed shrink-0"
-          >
+          ><BtnIcon n="attack" gap />
             {t('baseScreen.cruise.launchBtn')}
           </button>
           {blockedReason && (
@@ -302,20 +303,20 @@ export function CruiseMissileCard({
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button
+                  <button data-tone="attack"
                     type="button"
                     data-testid="cruise-confirm-btn"
                     onClick={handleConfirmFire}
                     className="min-h-[44px] flex-1 min-w-[120px] px-3 rounded-lg border border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-bold cursor-pointer"
-                  >
+                  ><BtnIcon n="attack" />
                     {t('baseScreen.cruise.confirmBtn')}
                   </button>
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     data-testid="cruise-back-btn"
                     onClick={() => setSelectedTarget(null)}
                     className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-                  >
+                  ><BtnIcon n="cancel" gap />
                     {t('baseScreen.cruise.cancelBtn')}
                   </button>
                 </div>

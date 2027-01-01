@@ -282,6 +282,7 @@ import {
   ensureCommanderEscortInit,
   hireNationalGear as applyHireNationalGear,
   markFleetsInBattle,
+  releaseFleetsWithoutBattle,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetsConfig,
   settlePostBattleFleetLosses,
@@ -14544,6 +14545,7 @@ export const useGameStore = create<GameStoreState>()(
           return;
         }
         if (state) {
+          if (state.pilot) state.pilot = releaseFleetsWithoutBattle(state.pilot);
           // Validate & sanitize persisted UI slice + per-device speed & loop prefs
           const deviceSpeed = readDeviceBattleSpeed();
           if (deviceSpeed !== null) {

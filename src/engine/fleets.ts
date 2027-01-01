@@ -5850,6 +5850,36 @@ export function markFleetsInBattle(
   };
 }
 
+/**
+ * A battle is not saved, but fleet status is. After a page reload in the middle of
+ * a battle the fleets stayed 'in_battle' for ever: put them back where they were.
+ */
+export function releaseFleetsWithoutBattle(pilot: PilotAccount): PilotAccount {
+  const all = pilot.fleets ? [...pilot.fleets.ally, ...pilot.fleets.enemy] : [];
+  if (!pilot.fleets || !all.some((f) => f.status === 'in_battle')) return pilot;
+  const fix = (faction: FleetFaction, list: Fleet[]): Fleet[] => {
+    const capitalId = getCapitalSectorIdForFaction(pilot, faction);
+    return list.map((f) =>
+      f.status === 'in_battle'
+        ? {
+            ...f,
+            status:
+              f.preBattleStatus ?? (f.locationId === capitalId ? 'capital' : 'at_base'),
+            preBattleStatus: undefined,
+          }
+        : f
+    );
+  };
+  return {
+    ...pilot,
+    fleets: {
+      ...pilot.fleets,
+      ally: fix('ally', pilot.fleets.ally),
+      enemy: fix('enemy', pilot.fleets.enemy),
+    },
+  };
+}
+
 export interface FleetBattleLossSummary {
   pilot: PilotAccount;
   damagedByFleetId: Record<string, number>;

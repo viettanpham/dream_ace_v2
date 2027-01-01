@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   DEFAULT_SKILL_MAX_LEVEL,
@@ -317,15 +318,15 @@ export function FluxTransferPicker({
       </div>
 
       <div className="flex items-center justify-end gap-1.5 pt-0.5 shrink-0">
-        <button
+        <button data-tone="quiet"
           type="button"
           data-testid="flux-picker-cancel"
           onClick={onCancel}
           className="h-6 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-semibold leading-none cursor-pointer"
-        >
+        ><BtnIcon n="cancel" gap />
           {t('battle.fluxPickerCancel')}
         </button>
-        <button
+        <button data-tone="move"
           type="button"
           data-testid="flux-picker-confirm"
           disabled={!preview.hasAllyNeedingSp || !preview.canAfford}
@@ -335,7 +336,7 @@ export function FluxTransferPicker({
             }
           }}
           className="h-6 px-2.5 rounded bg-sky-500 hover:bg-sky-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-[11px] font-bold leading-none cursor-pointer disabled:cursor-not-allowed"
-        >
+        ><BtnIcon n="move" gap />
           {t('battle.fluxPickerConfirm')}
         </button>
       </div>

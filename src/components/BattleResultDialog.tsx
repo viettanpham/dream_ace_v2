@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { Award, BarChart3, Package, ScrollText } from 'lucide-react';
 import { getMaxLevel } from '../data/balance';
 import { STAT_KEYS } from '../data/classes';
@@ -804,7 +805,7 @@ export function BattleResultDialog({
                 <BarChart3 className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>{t('stats.reportBtn')}</span>
               </button>
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="battle-outcome-log-btn"
                 onClick={onOpenLog}
@@ -813,20 +814,20 @@ export function BattleResultDialog({
                 <ScrollText className="w-4 h-4 text-sky-400 shrink-0" />
                 <span>{t('stats.openCombatLog')}</span>
               </button>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid="battle-result-hangar-btn"
                 onClick={onReturnHangar}
                 className="min-h-[44px] px-2.5 sm:px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[12px] sm:text-[13px] inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="recall" />
                 {t('nav.returnHangar')}
               </button>
-              <button
+              <button data-tone="attack"
                 type="button"
                 data-testid="battle-result-next-btn"
                 onClick={onNextSortie}
                 className="min-h-[44px] px-2.5 sm:px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-[12px] sm:text-[13px] inline-flex items-center justify-center transition-colors cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="attack" />
                 {t('summary.nextSortie')}
               </button>
             </div>

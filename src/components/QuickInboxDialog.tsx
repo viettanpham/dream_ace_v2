@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { Mail, X } from 'lucide-react';
 import { create } from 'zustand';
 import { useI18n } from '../i18n';
@@ -105,7 +106,7 @@ export function QuickInboxDialog() {
         </div>
 
         <div className="shrink-0 px-4 py-3 border-t border-slate-800/90 bg-[#090E17] flex items-center justify-end gap-2">
-          <button
+          <button data-tone="see"
             type="button"
             data-testid="quick-inbox-open-full-btn"
             disabled={battleActive}
@@ -114,7 +115,7 @@ export function QuickInboxDialog() {
               openCommandSubTab('inbox');
             }}
             className="min-h-[40px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-xs cursor-pointer disabled:cursor-not-allowed transition-colors"
-          >
+          ><BtnIcon n="see" gap />
             {t('quickInbox.openFullBtn')}
           </button>
         </div>

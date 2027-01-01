@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -115,12 +116,12 @@ export function CloudSaveSection() {
             <KeyRound className="w-3.5 h-3.5 shrink-0" />
             <span>{t('cloud.statusNeedsPin')}</span>
           </span>
-          <button
+          <button data-tone="edit"
             type="button"
             data-testid="cloud-enter-pin-btn"
             onClick={() => openPinUnlockModal(null)}
             className="text-[12px] font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2 cursor-pointer"
-          >
+          ><BtnIcon n="edit" gap />
             {t('cloud.enterPinBtn')}
           </button>
         </span>
@@ -158,12 +159,12 @@ export function CloudSaveSection() {
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
             <span>{t('cloud.statusConflict')}</span>
           </span>
-          <button
+          <button data-tone="see"
             type="button"
             data-testid="cloud-open-conflict-btn"
             onClick={openConflictModal}
             className="text-[12px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 cursor-pointer"
-          >
+          ><BtnIcon n="see" gap />
             {t('cloud.resolveConflictBtn')}
           </button>
         </span>
@@ -204,7 +205,7 @@ export function CloudSaveSection() {
         /* Unlinked State */
         <div className="space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
+            <button data-tone="grow"
               type="button"
               data-testid="cloud-create-btn"
               disabled={!configured || battleActive}
@@ -219,7 +220,7 @@ export function CloudSaveSection() {
               <span>{t('cloud.createBtn')}</span>
             </button>
 
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="cloud-open-remote-btn"
               disabled={!configured || battleActive}
@@ -300,7 +301,7 @@ export function CloudSaveSection() {
 
           {/* Primary Sync Actions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
+            <button data-tone="ok"
               type="button"
               data-testid="cloud-sync-now-btn"
               disabled={!configured || battleActive || status === 'saving'}

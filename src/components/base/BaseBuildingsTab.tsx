@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   AlertTriangle,
   ArrowDown,
@@ -656,7 +657,7 @@ export function BaseBuildingsTab({
                     ? 'border-teal-500/60 bg-teal-500/15 text-teal-200'
                     : 'border-slate-700 bg-slate-900 text-slate-300'
                 }`}
-              >
+              ><BtnIcon n="auto" />
                 <span>{t('baseScreen.buildings.autoBuildLabel')}:</span>
                 <span>
                   {t(
@@ -1064,7 +1065,7 @@ export function BaseBuildingsTab({
                 count: emptySlots.toLocaleString(locale),
               })}
             </span>
-            <button
+            <button data-tone="grow"
               type="button"
               data-testid={`building-empty-add-btn-${usedSlots}`}
               onClick={(e) => {
@@ -1073,7 +1074,7 @@ export function BaseBuildingsTab({
                 setBuildDialogOpen(true);
               }}
               className="min-h-[44px] px-4 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="build" gap />
               {t('baseScreen.buildings.emptyAddBtn')}
             </button>
           </div>
@@ -1094,7 +1095,7 @@ export function BaseBuildingsTab({
               <h2 className="text-sm font-bold text-slate-100 truncate">
                 {t('baseScreen.buildings.dialogTitle')}
               </h2>
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="build-dialog-close-btn"
                 onClick={() => setBuildDialogOpen(false)}
@@ -1181,22 +1182,22 @@ export function BaseBuildingsTab({
                       />
 
                       <div className="flex flex-wrap gap-2 min-w-0">
-                        <button
+                        <button data-tone="grow"
                           type="button"
                           data-testid={`build-dialog-base-btn-${def.id}`}
                           disabled={!baseCheck.ok}
                           onClick={() => handleDialogBuild(def.id, 'base')}
                           className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                        >
+                        ><BtnIcon n="build" gap />
                           {t('baseScreen.buildings.buildBaseBtn')}
                         </button>
-                        <button
+                        <button data-tone="grow"
                           type="button"
                           data-testid={`build-dialog-cmd-btn-${def.id}`}
                           disabled={!cmdCheck.ok}
                           onClick={() => handleDialogBuild(def.id, 'commander')}
                           className="min-h-[44px] px-3 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                        >
+                        ><BtnIcon n="build" gap />
                           {t('baseScreen.buildings.buildCmdBtn')}
                         </button>
                       </div>
@@ -1244,20 +1245,20 @@ export function BaseBuildingsTab({
               })}
             </p>
             <div className="flex flex-wrap justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="buildings-wp-confirm-cancel"
                 onClick={() => setPendingWpConfirm(null)}
                 className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('baseScreen.buildings.wpConfirmCancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="buildings-wp-confirm-yes"
                 onClick={handleConfirmCommanderWp}
                 className="min-h-[44px] px-4 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('baseScreen.buildings.wpConfirmYes')}
               </button>
             </div>

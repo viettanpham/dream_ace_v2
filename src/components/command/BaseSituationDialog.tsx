@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ShieldAlert, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getRosterById } from '../../data/characterRoster';
@@ -352,36 +353,36 @@ export function BaseSituationDialog({
         <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex flex-col gap-2 min-w-0">
           {item.status === 'open' && (
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-              <button
+              <button data-tone="auto"
                 type="button"
                 data-testid="base-situation-btn-council"
                 onClick={() => handleDecision('council')}
                 className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="auto" gap />
                 {t('command.inbox.btnCouncil')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="base-situation-btn-approve"
                 onClick={() => handleDecision('approve')}
                 className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('command.inbox.btnApprove')}
               </button>
-              <button
+              <button data-tone="buy"
                 type="button"
                 data-testid="base-situation-btn-commander"
                 onClick={() => handleDecision('commander')}
                 className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="buy" gap />
                 {t('command.inbox.btnCommander')}
               </button>
-              <button
+              <button data-tone="stop"
                 type="button"
                 data-testid="base-situation-btn-reject"
                 onClick={() => handleDecision('reject')}
                 className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="no" gap />
                 {t('command.inbox.btnReject')}
               </button>
             </div>
@@ -389,14 +390,14 @@ export function BaseSituationDialog({
 
           {!inBattle && (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="base-situation-view-map"
                 disabled={!visible}
                 title={!visible ? t('command.chip.notVisible') : undefined}
                 onClick={handleViewOnMap}
                 className="min-h-[44px] md:min-h-[34px] px-3.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="map" gap />
                 {t('command.dialog.viewOnMap')}
               </button>
             </div>

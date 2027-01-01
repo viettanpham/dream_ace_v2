@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   AlertTriangle,
   ArrowDown,
@@ -58,6 +59,7 @@ import type {
   FleetSelfFightMode,
   PilotAccount,
 } from '../../types/game';
+import { FleetEmblem } from './FleetRoster';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import { BattleLogCardList, BattleLogTable } from './CommandCmdrBattleLog';
 import { formatCmdrError } from './CommandCmdrDialogs';
@@ -541,12 +543,15 @@ export function CommandCmdrFleetDetail({
         </div>
 
         <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <FleetEmblem name={row.name} owner="commander" />
           <h2
             data-testid="cmdr-detail-title"
-            className="text-sm sm:text-base font-bold text-slate-100 break-words"
+            className="text-base sm:text-lg font-bold text-slate-100 break-words"
           >
             {t('command.cmdr.detail.title', { name: row.name })}
           </h2>
+          </div>
 
           {managedLine && (
             <p
@@ -932,7 +937,7 @@ export function CommandCmdrFleetDetail({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-tf-reassign-btn"
               onClick={() => {
@@ -958,10 +963,10 @@ export function CommandCmdrFleetDetail({
                 }
               }}
               className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer"
-            >
+            ><BtnIcon n="move" gap />
               {t('command.cmdr.taskForce.reassignBtn')}
             </button>
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-tf-recall-btn"
               onClick={() => {
@@ -975,7 +980,7 @@ export function CommandCmdrFleetDetail({
                 }
               }}
               className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer"
-            >
+            ><BtnIcon n="recall" gap />
               {t('command.cmdr.taskForce.recallBtn')}
             </button>
           </div>
@@ -1376,12 +1381,12 @@ export function CommandCmdrFleetDetail({
             </span>
           </h3>
           {onOpenBattleLog && (
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="cmdr-detail-battle-log-all-btn"
               onClick={() => onOpenBattleLog(fleet.id)}
               className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-100 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="see" gap />
               {t('command.cmdr.battleLog.viewAll')}
             </button>
           )}
@@ -1433,7 +1438,7 @@ export function CommandCmdrFleetDetail({
 
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {canBuyGear && (
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="cmdr-detail-buy-btn"
               onClick={() => onOpenBuyGear(fleet.id)}
@@ -1445,29 +1450,29 @@ export function CommandCmdrFleetDetail({
           )}
 
           {isWaiting && (
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-join-btn"
               onClick={handleJoin}
               className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-100 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="move" gap />
               {t('command.cmdr.waiting.joinBtn')}
             </button>
           )}
 
           {isEscort && (
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-leave-btn"
               onClick={() => openActionPicker('leave')}
               className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="move" gap />
               {t('command.cmdr.escort.leaveBtn')}
             </button>
           )}
 
           {(isWaiting || isPosted) && (
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-dispatch-btn"
               onClick={() => openActionPicker('dispatch')}
@@ -1479,7 +1484,7 @@ export function CommandCmdrFleetDetail({
           )}
 
           {isMovingGroup && (
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-recall-btn"
               onClick={handleRecall}
@@ -1529,14 +1534,14 @@ export function CommandCmdrFleetDetail({
                 </option>
               ))}
             </select>
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-detail-confirm-action-btn"
               onClick={
                 actionMode === 'leave' ? handleConfirmLeave : handleConfirmDispatch
               }
               className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="move" gap />
               {actionMode === 'leave'
                 ? t('command.cmdr.escort.leaveConfirm')
                 : t('common.confirm')}

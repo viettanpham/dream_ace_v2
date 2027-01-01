@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import {
   useEffect,
   useMemo,
@@ -171,7 +172,9 @@ import { TakeoverStatusLine } from './base/TakeoverStatusLine';
 import {
   formatEnemyForceByIntel,
 } from './ForceCommitPanel';
+import { MapBaseFinder } from './MapBaseFinder';
 import { MusterDialog } from './MusterDialog';
+import { NextStepBar } from './NextStepBar';
 import { NewsLineContent } from './NewsLineContent';
 import {
   getClassName,
@@ -648,6 +651,80 @@ function BaseTypeGlyph({
   }
 }
 
+/**
+ * With many bases on the map, opening on all of them makes every name unreadable.
+ * Open on the front line instead (phone: the first front base and its neighbours).
+ * The expand button still shows the whole map.
+ */
+function pickFocusNodeIds(pilot: PilotAccount, isPhone: boolean): Set<string> | null {
+  const map = getActiveMap();
+  const visible = map.nodes.filter((n) => isVisible(pilot, n.id));
+  if (visible.length <= 12) return null;
+  const front = visible.filter(
+    (n) =>
+      getBaseState(pilot, n.id).faction !== 'allied' &&
+      (pilot.unlockedSectorIds ?? []).includes(n.id) &&
+      isContested(pilot, n.id)
+  );
+  if (front.length === 0) return null;
+  const ids = new Set((isPhone ? front.slice(0, 1) : front).map((n) => n.id));
+  for (const id of [...ids]) {
+    for (const lane of map.lanes) {
+      if (lane.from === id) ids.add(lane.to);
+      else if (lane.to === id) ids.add(lane.from);
+    }
+  }
+  return ids;
+}
+
+function BaseFinderBlock({ onSelect }: { onSelect: (id: string) => void }) {
+  const { lang, t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const openBaseScreen = useGameStore((s) => s.openBaseScreen);
+  const typeText = (n: SectorDefinition) =>
+    t(`map.baseType.${n.baseType}` as TranslationKey);
+  return (
+              <MapBaseFinder
+                items={getMapNodes()
+                  .filter((n) => pilot.unlockedSectorIds.includes(n.id))
+                  .map((n) => {
+                    const st = getBaseState(pilot, n.id);
+                    const contested = isContested(pilot, n.id);
+                    return {
+                      id: n.id,
+                      name: getSectorName(lang, n.id),
+                      typeText: typeText(n).replace(/\s*\(.*\)$/, ''),
+                      level: st.life ? getBaseLevel(st.life) : n.baseLevel,
+                      faction: st.faction,
+                      flags: [
+                        ...(st.underAttack ? (['attack'] as const) : []),
+                        ...(contested && st.faction !== 'allied'
+                          ? (['contested'] as const)
+                          : []),
+                        ...((pilot.pirateIncidents ?? []).some((p) => p.nodeId === n.id)
+                          ? (['pirate'] as const)
+                          : []),
+                      ],
+                      canFight:
+                        Boolean(st.underAttack) || (contested && st.faction !== 'allied'),
+                      glyph: (
+                        <svg viewBox="-12 -12 24 24" className="w-6 h-6" aria-hidden="true">
+                          <BaseTypeGlyph
+                            type={n.baseType}
+                            x={0}
+                            y={0}
+                            color={FACTION_RING_HEX[st.faction]}
+                          />
+                        </svg>
+                      ),
+                    };
+                  })}
+                onSelect={onSelect}
+                onEnter={(id) => openBaseScreen(id)}
+              />
+  );
+}
+
 export function MapView() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
@@ -674,6 +751,8 @@ export function MapView() {
       kind === 'assault' &&
       fcOn &&
       musterCfg.dialogOn &&
+      // A new pilot goes straight to the fight; the army picker starts later.
+      Object.values(pilot.gears).reduce((n, g) => n + (g.battlesFought ?? 0), 0) >= 3 &&
       getMusterView(pilot, sectorId, adminConfig).ok
     ) {
       setPendingMuster({ sectorId, opts });
@@ -721,8 +800,9 @@ export function MapView() {
     .filter((n) => startNeighborIds.has(n.id))
     .map((n) => n.mapPos);
 
+  const initialFocusIds = pickFocusNodeIds(pilot, isPhone);
   const initialVisibleItems: FitBaseItem[] = activeMap.nodes
-    .filter((n) => isVisible(pilot, n.id))
+    .filter((n) => isVisible(pilot, n.id) && (initialFocusIds?.has(n.id) ?? true))
     .map((n) => ({
       x: n.mapPos.x,
       y: n.mapPos.y,
@@ -1209,10 +1289,36 @@ export function MapView() {
     [visibleFitItems]
   );
 
-  const computePreferredInitialView = (size: { width: number; height: number }) => {
-    if (visibleFitItems.length > 0) {
+  const computePreferredInitialView = (
+    size: { width: number; height: number },
+    showAll = false
+  ) => {
+    const focusIds = showAll ? null : pickFocusNodeIds(pilot, isPhone);
+    const fitItems = focusIds
+      ? activeMap.nodes
+          .filter((n) => focusIds.has(n.id) && isVisible(pilot, n.id))
+          .map((n) => ({
+            x: n.mapPos.x,
+            y: n.mapPos.y,
+            label: getSectorName(lang, n.id),
+            radius: n.baseType === 'capital' ? 28 : 24,
+          }))
+      : visibleFitItems;
+    const firstFocus = focusIds && isPhone ? [...focusIds][0] : null;
+    const firstNode = firstFocus
+      ? activeMap.nodes.find((n) => n.id === firstFocus)
+      : undefined;
+    if (firstNode) {
+      return computeInitialPhoneMapView(
+        firstNode.mapPos,
+        size.width,
+        size.height,
+        activeMapBounds
+      );
+    }
+    if (fitItems.length > 0) {
       return computeFitVisibleBasesView(
-        visibleFitItems,
+        fitItems,
         size.width,
         size.height,
         activeMapBounds
@@ -1241,7 +1347,7 @@ export function MapView() {
   const resetMapView = () => {
     userInteractedRef.current = false;
     const size = getCurrentMapBoxSize();
-    const view = computePreferredInitialView(size);
+    const view = computePreferredInitialView(size, true);
     setZoom(view.zoom);
     setPan(view.pan);
   };
@@ -1531,7 +1637,7 @@ export function MapView() {
                 </div>
               </div>
             </div>
-            <button
+            <button data-tone="see"
               type="button"
               disabled={!servicesAvailable}
               onClick={() => {
@@ -1539,7 +1645,7 @@ export function MapView() {
                 setActiveTab('shop');
               }}
               className="min-h-[40px] px-3 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 disabled:opacity-40 disabled:cursor-not-allowed text-amber-200 text-xs font-semibold shrink-0 cursor-pointer"
-            >
+            ><BtnIcon n="see" gap />
               {t('map.npc.quartermasterBtn')}
             </button>
           </div>
@@ -1562,7 +1668,7 @@ export function MapView() {
                 </div>
               </div>
             </div>
-            <button
+            <button data-tone="attack"
               type="button"
               disabled={!servicesAvailable || missionActive}
               onClick={() => {
@@ -1570,7 +1676,7 @@ export function MapView() {
                 acceptMissionAtBase(selectedSector.id);
               }}
               className="min-h-[40px] px-3 rounded bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/50 disabled:opacity-40 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold shrink-0 cursor-pointer"
-            >
+            ><BtnIcon n="attack" gap />
               {t('map.npc.mission_officerBtn')}
             </button>
           </div>
@@ -1594,7 +1700,7 @@ export function MapView() {
                   </div>
                 </div>
               </div>
-              <button
+              <button data-tone="buy"
                 type="button"
                 disabled={!servicesAvailable || !canAffordHire}
                 onClick={() => {
@@ -1602,7 +1708,7 @@ export function MapView() {
                   hireWingmanAtBase(selectedSector.id, hireClass);
                 }}
                 className="min-h-[40px] px-3 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-200 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="buy" gap />
                 {t('map.npc.pilot_for_hireBtn', { cost: hireCost })}
               </button>
             </div>
@@ -1643,7 +1749,7 @@ export function MapView() {
                 </div>
               </div>
             </div>
-            <button
+            <button data-tone="buy"
               type="button"
               disabled={!servicesAvailable || !canAffordEngineer}
               onClick={() => {
@@ -1651,7 +1757,7 @@ export function MapView() {
                 useEngineerAtBase(selectedSector.id);
               }}
               className="min-h-[40px] px-3 rounded bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/50 disabled:opacity-40 disabled:cursor-not-allowed text-purple-200 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="buy" gap />
               {t('map.npc.engineerBtn', { cost: ENGINEER_OVERCHARGE_COST })}
             </button>
           </div>
@@ -1989,7 +2095,7 @@ export function MapView() {
 
         <div className="flex items-center gap-1.5 shrink-0">
           {lifeEnabled && isAllied && isBaseScreenRegistered() && (
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="map-enter-base-btn"
               onClick={() => {
@@ -2000,7 +2106,7 @@ export function MapView() {
                 openBaseScreen(selectedSector.id);
               }}
               className="min-h-[44px] px-3 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-            >
+            ><BtnIcon n="see" gap />
               {t('map.life.enterBaseBtn')}
             </button>
           )}
@@ -2134,7 +2240,7 @@ export function MapView() {
                             pilot.baseStates?.[counterBaseId]?.faction ===
                               'allied' &&
                             isBaseScreenRegistered() && (
-                              <button
+                              <button data-tone="see"
                                 type="button"
                                 data-testid={`map-briefing-worldop-mission-${op.id}`}
                                 onClick={() => {
@@ -2142,7 +2248,7 @@ export function MapView() {
                                   openBaseScreen(counterBaseId);
                                 }}
                                 className="min-h-[44px] md:min-h-[28px] px-2 rounded border border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                              >
+                              ><BtnIcon n="see" gap />
                                 {t('map.briefing.worldOpViewMission')}
                               </button>
                             )}
@@ -2613,13 +2719,13 @@ export function MapView() {
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <div className="space-y-0.5 min-w-0">
-                  <button
+                  <button data-tone="grow"
                     type="button"
                     data-testid="briefing-repair-hp-btn"
                     disabled={Boolean(hpDisabledReason)}
                     onClick={() => handleSiegeRepair('hp')}
                     className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 text-amber-200 font-semibold text-xs leading-tight cursor-pointer disabled:cursor-not-allowed"
-                  >
+                  ><BtnIcon n="repair" gap />
                     {t('map.siege.repairHpBtn', {
                       amount: hpBtnAmt.toLocaleString(),
                       cost: hpCost.toLocaleString(),
@@ -2636,13 +2742,13 @@ export function MapView() {
                 </div>
 
                 <div className="space-y-0.5 min-w-0">
-                  <button
+                  <button data-tone="grow"
                     type="button"
                     data-testid="briefing-repair-shield-btn"
                     disabled={Boolean(shieldDisabledReason)}
                     onClick={() => handleSiegeRepair('shield')}
                     className="w-full min-h-[44px] px-2.5 py-1.5 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 text-cyan-200 font-semibold text-xs leading-tight cursor-pointer disabled:cursor-not-allowed"
-                  >
+                  ><BtnIcon n="repair" gap />
                     {t('map.siege.repairShieldBtn', {
                       amount: shieldBtnAmt.toLocaleString(),
                       cost: shieldCost.toLocaleString(),
@@ -3268,8 +3374,10 @@ export function MapView() {
             >();
             for (const opt of selectedBlockedMapOptions) {
               const name = opt.labelKey
-                ? t(opt.labelKey as TranslationKey)
-                : t(`map.optionLabel.${opt.kind}` as TranslationKey);
+                ? t(opt.labelKey as TranslationKey, { size: selectedSector.squadSize })
+                : t(`map.optionLabel.${opt.kind}` as TranslationKey, {
+                    size: selectedSector.squadSize,
+                  });
               const reason = opt.reasonKey
                 ? t(opt.reasonKey as TranslationKey)
                 : '';
@@ -3296,14 +3404,14 @@ export function MapView() {
                       {t('map.briefingOptionsTitle')}
                     </div>
                     {autoRunnableEntries.length >= 2 && (
-                      <button
+                      <button data-tone="auto"
                         type="button"
                         data-testid="map-auto-deploy-all-btn"
                         onClick={handleAutoDeployAll}
                         className={`${
                           isPhone ? 'min-h-[38px]' : 'min-h-[30px]'
                         } px-2.5 rounded-md border border-sky-400/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-[11px] font-bold whitespace-nowrap cursor-pointer`}
-                      >
+                      ><BtnIcon n="auto" gap />
                         {t('map.autoRun.autoDeployAllBtn', {
                           count: autoRunnableEntries.length,
                         })}
@@ -3784,7 +3892,7 @@ export function MapView() {
                                   {t('map.autoRun.runningTag')}
                                 </span>
                               )}
-                              <button
+                              <button data-tone="attack"
                                 type="button"
                                 data-testid={`map-option-deploy-${opt.kind}`}
                                 onClick={(e) => {
@@ -3841,7 +3949,7 @@ export function MapView() {
                                       }
                                     }}
                                   >
-                                    <button
+                                    <button data-tone="auto"
                                       type="button"
                                       data-testid={`map-option-auto-${opt.kind}`}
                                       disabled={autoNoReadyGear}
@@ -3872,8 +3980,8 @@ export function MapView() {
                                           ? 'flex-1 min-w-0 px-2'
                                           : 'px-3 shrink-0'
                                       } rounded-md border border-slate-600 bg-slate-800 hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap`}
-                                    >
-                                      <span className="truncate">
+                                    >{!isPhone && <BtnIcon n="auto" />}
+                                      <span className={isPhone ? 'whitespace-normal leading-tight' : 'truncate'}>
                                         {t('map.autoRun.autoDeployBtnHours', {
                                           hours: autoTotalHours,
                                         })}
@@ -4271,7 +4379,7 @@ export function MapView() {
                         })}
                   </span>
                   {isAllied && (
-                    <button
+                    <button data-tone="attack"
                       type="button"
                       data-testid={`map-running-autorun-join-${run.id}`}
                       onClick={() => {
@@ -4499,7 +4607,7 @@ export function MapView() {
                     ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                     : 'border-slate-700 bg-slate-900 text-slate-400'
                 }`}
-              >
+              >{!isPhone && <BtnIcon n="map" gap />}
                 {t('map.tradeRoutes.toggle')}
               </button>
               <button
@@ -4512,7 +4620,7 @@ export function MapView() {
                     ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                     : 'border-slate-700 bg-slate-900 text-slate-300'
                 }`}
-              >
+              >{!isPhone && <BtnIcon n="help" gap />}
                 {t('map.legendToggleBtn')}
               </button>
             </div>
@@ -4581,7 +4689,7 @@ export function MapView() {
                   ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                   : 'border-slate-700 bg-slate-900 text-slate-400'
               }`}
-            >
+            ><BtnIcon n="map" gap />
               {t('map.tradeRoutes.toggle')}
             </button>
             <button
@@ -4594,7 +4702,7 @@ export function MapView() {
                   ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
                   : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
               }`}
-            >
+            ><BtnIcon n="help" gap />
               {t('map.legendToggleBtn')}
             </button>
             <span
@@ -4631,7 +4739,7 @@ export function MapView() {
                   selectedDefaultBattleKind
                 );
               }}
-              className="min-h-[34px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+              className="disabled:hidden min-h-[34px] px-3.5 inline-flex items-center justify-center gap-1.5 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 disabled:opacity-45 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <Rocket className="w-3.5 h-3.5" />
               <span>{topDeployCtaLabel}</span>
@@ -4641,6 +4749,8 @@ export function MapView() {
       )}
 
       {/* Merged Single-Line Alerts & Banners (most urgent + "+N" tap to expand) */}
+      <NextStepBar onSelectSector={handleSelectSector} />
+      {!isPhone && <BaseFinderBlock onSelect={handleSelectSector} />}
       {(() => {
         const allRunningAuto = (pilot.autoRuns ?? []).filter(
           (r) =>
@@ -6262,7 +6372,7 @@ export function MapView() {
                     ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                     : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200'
                 }`}
-              >
+              ><BtnIcon n="map" />
                 <span>{t('map.life.tensionToggle')}</span>
               </button>
             )}
@@ -6286,7 +6396,7 @@ export function MapView() {
             <span>{t('map.advanceMonthShort')}</span>
           </button>
 
-          <button
+          <button data-tone="attack"
             type="button"
             data-testid="map-phone-deploy-btn"
             disabled={!selectedCanDeploy}
@@ -6312,7 +6422,7 @@ export function MapView() {
                 : 'bg-slate-800 text-slate-400 border border-slate-700'
             }`}
           >
-            <span className="inline-flex items-center gap-1 text-xs font-bold">
+            <span className="disabled:hidden inline-flex items-center gap-1 text-xs font-bold">
               <Rocket className="w-3.5 h-3.5 shrink-0" />
               <span>{t('map.deployShort')}</span>
             </span>
@@ -6386,6 +6496,7 @@ export function MapView() {
               data-testid="map-base-list"
               className="w-full space-y-3"
             >
+              {isPhone && <BaseFinderBlock onSelect={handleSelectSector} />}
               <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div
                   data-testid="map-base-list-title"
@@ -6397,20 +6508,20 @@ export function MapView() {
                   })}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     data-testid="map-list-expand-all"
                     onClick={() => setAllGroupsCollapsed(false)}
                     className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
-                  >
+                  ><BtnIcon n="fold" gap />
                     {t('map.baseList.expandAll')}
                   </button>
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     data-testid="map-list-collapse-all"
                     onClick={() => setAllGroupsCollapsed(true)}
                     className="min-h-[32px] px-2.5 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-[11px] font-semibold text-slate-200 cursor-pointer"
-                  >
+                  ><BtnIcon n="fold" gap />
                     {t('map.baseList.collapseAll')}
                   </button>
                 </div>
@@ -7075,7 +7186,7 @@ export function MapView() {
             </div>
 
             <div className="flex justify-end pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="map-month-report-close"
                 onClick={() => {
@@ -7083,7 +7194,7 @@ export function MapView() {
                   setMonthReportCount(1);
                 }}
                 className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('map.monthReport.close')}
               </button>
             </div>

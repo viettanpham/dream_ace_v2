@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { getWpExchangeStatus } from '../../engine/battleFund';
 import { getNationWithdrawRemainingLimit } from '../../engine/nationInbox';
@@ -342,12 +343,12 @@ export function CommandFundTab() {
               aria-label={t('command.fund.depositTitle')}
               className="w-full sm:flex-1 min-w-0 min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-950/80 text-slate-100 font-mono-nums text-sm focus:outline-none focus:border-amber-400"
             />
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="command-fund-deposit-btn"
               onClick={handleDeposit}
               className="min-h-[44px] md:min-h-[36px] px-3.5 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
+            ><BtnIcon n="buy" gap />
               {t('command.fund.depositBtn')}
             </button>
           </div>
@@ -476,7 +477,7 @@ export function CommandFundTab() {
               aria-label={t('command.fund.wpExchange.title')}
               className="w-full sm:flex-1 min-w-0 min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-950/80 text-slate-100 font-mono-nums text-sm focus:outline-none focus:border-cyan-400"
             />
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid="command-fund-wp-exchange-btn"
               disabled={wpExchangeExhausted}
@@ -486,7 +487,7 @@ export function CommandFundTab() {
                   ? 'min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-800/70 text-slate-500 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-not-allowed'
                   : 'min-h-[44px] md:min-h-[36px] px-4 rounded border border-cyan-500/60 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0'
               }
-            >
+            ><BtnIcon n="edit" gap />
               {t('command.fund.wpExchange.btn')}
             </button>
           </div>
@@ -736,7 +737,7 @@ export function CommandFundTab() {
                             }))
                           }
                           className="text-xs px-2 py-0.5 rounded border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-slate-100 cursor-pointer"
-                        >
+                        ><BtnIcon n="see" gap />
                           {t('command.fund.salaryDetailsToggle', {
                             count: entry.detail!.length,
                           })}{' '}

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { CalendarClock, ChevronDown, ChevronRight, Flag, Globe, Landmark, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -322,7 +323,7 @@ export function CommandEventsTab() {
                     ? 'Financial Scandal active (-10% national income).'
                     : 'Bê bối tài chính đang diễn ra (-10% thu nhập quốc gia).'}
                 </span>
-                <button
+                <button data-tone="buy"
                   type="button"
                   data-testid="event3-end-scandal-btn"
                   onClick={() => {
@@ -336,7 +337,7 @@ export function CommandEventsTab() {
                     }
                   }}
                   className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-rose-400/50 bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-rose-100 cursor-pointer shrink-0"
-                >
+                ><BtnIcon n="buy" gap />
                   {t('event3.endScandalBtn', { cost: formatCr(scandalCost, lang) })}
                 </button>
               </div>
@@ -458,7 +459,7 @@ export function CommandEventsTab() {
                       </p>
                     )}
 
-                    <button
+                    <button data-tone="see"
                       type="button"
                       data-testid={`event3-launch-nation-${row.id}`}
                       disabled={disabled}
@@ -485,7 +486,7 @@ export function CommandEventsTab() {
                           ? 'border-slate-700 bg-slate-800/60 text-slate-500 cursor-not-allowed'
                           : 'border-cyan-500/60 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-100 cursor-pointer'
                       }`}
-                    >
+                    ><BtnIcon n="see" gap />
                       {t('event3.openNationBtn')}
                     </button>
                   </div>

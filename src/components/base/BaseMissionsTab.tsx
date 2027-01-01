@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Crosshair, Eye, Rocket, Shield, Truck } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -455,7 +456,7 @@ export function BaseMissionsTab({
                 sector.id
               )}
             </p>
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="base-missions-cmdr-open-tab"
               onClick={() => {
@@ -463,7 +464,7 @@ export function BaseMissionsTab({
                 openBaseScreen(null);
               }}
               className="min-h-[44px] px-3 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer shrink-0"
-            >
+            ><BtnIcon n="see" gap />
               {t('baseScreen.missions.cmdrOpenTabBtn')}
             </button>
           </div>
@@ -496,14 +497,14 @@ export function BaseMissionsTab({
                         max: maxLabel,
                       })}
                     </span>
-                    <button
+                    <button data-tone="move"
                       type="button"
                       data-testid={`base-missions-cmdr-recall-${row.fleetId}`}
                       onClick={() =>
                         handleRecallFleetLoan(row.fleetId, row.fleetName)
                       }
                       className="min-h-[44px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
-                    >
+                    ><BtnIcon n="recall" gap />
                       {t('baseScreen.missions.cmdrLoanRecallBtn')}
                     </button>
                   </li>
@@ -542,7 +543,7 @@ export function BaseMissionsTab({
                     enemyStart: run.enemyStart,
                   })}
                 </span>
-                <button
+                <button data-tone="attack"
                   type="button"
                   data-testid={`base-running-autorun-join-${run.id}`}
                   onClick={() => {
@@ -917,7 +918,7 @@ export function BaseMissionsTab({
                     </>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <button
+                      <button data-tone="attack"
                         type="button"
                         data-testid={`base-mission-action-${mission.id}`}
                         onClick={() => handleDeployMission(mission.id)}
@@ -927,12 +928,12 @@ export function BaseMissionsTab({
                         <span>{t('baseScreen.missions.deployBtn')}</span>
                       </button>
                       {autoMissionsCfg.switchOn && (
-                        <button
+                        <button data-tone="auto"
                           type="button"
                           data-testid={`base-mission-auto-${mission.id}`}
                           onClick={() => handleAutoDispatchMission(mission)}
                           className="min-h-[44px] px-3 rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
+                        ><BtnIcon n="auto" />
                           <span>{t('baseScreen.v2.ops.autoDispatchBtn')}</span>
                         </button>
                       )}

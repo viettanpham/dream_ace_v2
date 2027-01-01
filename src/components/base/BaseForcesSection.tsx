@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import {
   formatAdmiralDisplayName,
@@ -422,21 +423,21 @@ export function BaseForcesSection({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid="forces-edit-base-btn"
               onClick={handleOpenEditor}
               className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-100 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="edit" gap />
               {t('baseScreen.v2.forces.editBaseBtn')}
             </button>
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid="forces-reset-default-btn"
               disabled={!hasBaseRowsOverride}
               onClick={handleResetDefault}
               className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="edit" gap />
               {t('baseScreen.v2.forces.resetDefaultBtn')}
             </button>
           </div>
@@ -512,20 +513,20 @@ export function BaseForcesSection({
               })}
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="forces-base-editor-cancel"
                 onClick={() => setEditorOpen(false)}
                 className="min-h-[44px] sm:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('baseScreen.v2.forces.editorCancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="forces-base-editor-save"
                 onClick={handleSaveEditor}
                 className="min-h-[44px] sm:min-h-[36px] px-3.5 rounded border border-teal-400/70 bg-teal-500/20 hover:bg-teal-500/30 text-teal-100 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('baseScreen.v2.forces.editorSave')}
               </button>
             </div>
@@ -643,12 +644,12 @@ export function BaseForcesSection({
                         flagship: flagshipLabel,
                       })}
                     </div>
-                    <button
+                    <button data-tone="edit"
                       type="button"
                       data-testid={`forces-edit-fleet-pct-${fleet.id}`}
                       onClick={() => setEditingFleet(fleet)}
                       className="min-h-[32px] px-2.5 py-0.5 rounded border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-[11px] font-semibold cursor-pointer"
-                    >
+                    ><BtnIcon n="edit" gap />
                       {t('baseScreen.v2.forces.editFleetBtn')}
                     </button>
                   </td>
@@ -814,12 +815,12 @@ export function BaseForcesSection({
                   );
                 })}
               </div>
-              <button
+              <button data-tone="edit"
                 type="button"
                 data-testid={`forces-edit-fleet-pct-mobile-${fleet.id}`}
                 onClick={() => setEditingFleet(fleet)}
                 className="w-full min-h-[44px] px-3 rounded border border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="edit" gap />
                 {t('baseScreen.v2.forces.editFleetBtn')}
               </button>
             </div>

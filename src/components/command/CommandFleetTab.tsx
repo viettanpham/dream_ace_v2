@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
@@ -262,20 +263,20 @@ export function CommandFleetTab() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="fleet-collapse-all"
               onClick={() => setAllSections(false)}
               className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="fold" gap />
               {t('command.fleet.collapseAll')}
             </button>
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="fleet-expand-all"
               onClick={() => setAllSections(true)}
               className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="fold" gap />
               {t('command.fleet.expandAll')}
             </button>
           </div>
@@ -330,12 +331,12 @@ export function CommandFleetTab() {
         open={sectionOpen.regular}
         onToggle={toggleSection}
         headerAction={
-          <button
+          <button data-tone="grow"
             type="button"
             data-testid="fleet-create-btn"
             onClick={() => setCreateOpen(true)}
             className="min-h-[44px] md:min-h-[32px] px-2.5 py-1 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="build" />
             <span>{t('command.fleet.createBtn')}</span>
           </button>
         }

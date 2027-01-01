@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import {
   memo,
   useCallback,
@@ -3646,7 +3647,7 @@ export function BattleRadarView({
                           {rowLabel}
                         </span>
                         {isZoomed && (
-                          <button
+                          <button data-tone="see"
                             type="button"
                             data-testid="radar-zoom-exit"
                             onClick={(e) => {
@@ -3654,7 +3655,7 @@ export function BattleRadarView({
                               setZoomedLane(null);
                             }}
                             className="shrink-0 px-1.5 py-0 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/35 text-[9px] font-bold text-sky-200 leading-[13px] cursor-pointer"
-                          >
+                          ><BtnIcon n="list" gap />
                             {t('radar.zoomAll')}
                           </button>
                         )}
@@ -3731,7 +3732,7 @@ export function BattleRadarView({
                     >
                       <span className="truncate font-semibold">{headerText}</span>
                       {isZoomed && (
-                        <button
+                        <button data-tone="see"
                           type="button"
                           data-testid="radar-zoom-exit"
                           onClick={(e) => {
@@ -3739,7 +3740,7 @@ export function BattleRadarView({
                             setZoomedLane(null);
                           }}
                           className="shrink-0 px-1.5 py-0 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/35 text-[9px] font-bold text-sky-200 leading-[14px] cursor-pointer"
-                        >
+                        ><BtnIcon n="list" gap />
                           {t('radar.zoomAll')}
                         </button>
                       )}

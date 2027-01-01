@@ -227,7 +227,7 @@ export function StoryReader({
             {t('library.story.fontLarger')}
           </button>
 
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="story-reader-close"
             onClick={handleClose}

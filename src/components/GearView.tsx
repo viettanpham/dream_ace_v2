@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownWideNarrow,
@@ -933,12 +934,12 @@ export function GearView() {
             {emptySlot ? t('gear.emptySlotDetailDesc', { slot: slotLabel }) : t('gear.emptyDetailDesc')}
           </p>
           {emptySlot && (
-            <button
+            <button data-tone="use"
               type="button"
               data-testid="detail-pick-btn"
               onClick={() => setSwapPickerSlot(emptySlot)}
               className="min-h-[40px] px-4 rounded-lg border border-emerald-500/60 bg-emerald-500/20 hover:bg-emerald-500/30 text-xs font-bold text-emerald-200 transition-colors cursor-pointer"
-            >
+            ><BtnIcon n="equip" gap />
               {t('gear.pickBtn')}
             </button>
           )}
@@ -1008,7 +1009,7 @@ export function GearView() {
 
             {/* Protection / Favorite / Sell controls */}
             <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
-              <button
+              <button data-tone="grow"
                 type="button"
                 data-testid="detail-lock-btn"
                 onClick={() => toggleItemLock(activeDetailInstance.instanceId)}
@@ -1050,7 +1051,7 @@ export function GearView() {
                 </span>
               </button>
 
-              <button
+              <button data-tone="stop"
                 type="button"
                 data-testid="detail-sell-btn"
                 disabled={!canSellThis}
@@ -1101,7 +1102,7 @@ export function GearView() {
                         gear: getClassName(lang, activeDetailOwnerGear),
                       })}
                     </span>
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       data-testid="detail-unequip-shortcut"
                       onClick={() => {
@@ -1112,18 +1113,18 @@ export function GearView() {
                         }
                       }}
                       className="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 font-bold cursor-pointer"
-                    >
+                    ><BtnIcon n="remove" gap />
                       {t('shop.unequipShortcut')}
                     </button>
                     {activeDetailInstance.slot !== 'module' && (
-                      <button
+                      <button data-tone="use"
                         type="button"
                         data-testid="detail-swap-btn"
                         onClick={() =>
                           setSwapPickerSlot(activeDetailInstance.slot as PaperDollSlot)
                         }
                         className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 font-bold cursor-pointer"
-                      >
+                      ><BtnIcon n="equip" gap />
                         {t('gear.swapBtn')}
                       </button>
                     )}
@@ -1148,7 +1149,7 @@ export function GearView() {
           {selection?.kind === 'inventory' &&
             activeDetailOwnerGear !== activeGear.classId && (
               <>
-                <button
+                <button data-tone="use"
                   type="button"
                   disabled={!activeValidation?.canEquip}
                   onClick={handleConfirmEquip}
@@ -1161,7 +1162,7 @@ export function GearView() {
                     })}
                   </span>
                 </button>
-                <button
+                <button data-tone="quiet"
                   type="button"
                   onClick={() => {
                     soundFx.playClick();
@@ -1169,7 +1170,7 @@ export function GearView() {
                     setMobileDetailOpen(false);
                   }}
                   className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-sm lg:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('common.cancel')}
                 </button>
               </>
@@ -1196,12 +1197,12 @@ export function GearView() {
           {selection?.kind === 'slot' && activeEnchantMeta && (
             <>
               {!activeEnchantMeta.isMax && (
-                <button
+                <button data-tone="grow"
                   type="button"
                   disabled={pilot.credits < activeEnchantMeta.cost}
                   onClick={() => handleEnchant(selection.slot)}
                   className="flex-1 min-h-[44px] px-3.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm lg:text-xs transition-colors cursor-pointer whitespace-nowrap"
-                >
+                ><BtnIcon n="upgrade" />
                   {pilot.credits < activeEnchantMeta.cost
                     ? t('equip.needCredits', {
                         cost: activeEnchantMeta.cost.toLocaleString(),
@@ -1215,33 +1216,33 @@ export function GearView() {
 
               {confirmingUnequipSlot === selection.slot ? (
                 <>
-                  <button
+                  <button data-tone="stop"
                     type="button"
                     onClick={() => handleConfirmUnequip(selection.slot)}
                     className="min-h-[44px] px-4 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-sm lg:text-xs transition-colors cursor-pointer whitespace-nowrap"
-                  >
+                  ><BtnIcon n="remove" gap />
                     {t('gear.confirmUnequip')}
                   </button>
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     onClick={() => {
                       soundFx.playClick();
                       setConfirmingUnequipSlot(null);
                     }}
                     className="min-h-[44px] px-3.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300 text-sm lg:text-xs font-medium cursor-pointer whitespace-nowrap"
-                  >
+                  ><BtnIcon n="cancel" gap />
                     {t('common.cancel')}
                   </button>
                 </>
               ) : (
-                <button
+                <button data-tone="stop"
                   type="button"
                   onClick={() => {
                     soundFx.playClick();
                     setConfirmingUnequipSlot(selection.slot);
                   }}
                   className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-sm lg:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
-                >
+                ><BtnIcon n="remove" gap />
                   {t('gear.previewUnequip')}
                 </button>
               )}
@@ -1310,13 +1311,13 @@ export function GearView() {
                 </span>
               </div>
               {activeValidation.equippedOnOtherGear && (
-                <button
+                <button data-tone="stop"
                   type="button"
                   onClick={() =>
                     unequipInstanceEverywhere(activeDetailInstance.instanceId)
                   }
                   className="shrink-0 min-h-[36px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer"
-                >
+                ><BtnIcon n="remove" gap />
                   {t('gear.unequipFromOther', {
                     gear: getClassName(
                       lang,
@@ -1759,7 +1760,7 @@ export function GearView() {
                 <span>{t('ae.btn')}</span>
               </button>
 
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="auto-equip-all-btn"
                 onClick={() => {
@@ -1767,11 +1768,11 @@ export function GearView() {
                   setAutoEquipPlan(previewAutoEquip('all', activeGear.classId));
                 }}
                 className="min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-900 hover:border-sky-400/60 hover:text-sky-200 text-slate-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="list" />
                 <span>{t('ae.btnAll')}</span>
               </button>
 
-              <button
+              <button data-tone="sell"
                 type="button"
                 data-testid="open-quicksell-btn"
                 onClick={() => setQuickSellOpen(true)}
@@ -1781,11 +1782,11 @@ export function GearView() {
                 <span>{t('qs.btn')}</span>
               </button>
 
-              <button
+              <button data-tone="see"
                 type="button"
                 onClick={() => setActiveTab('shop')}
                 className="min-h-[36px] px-2 text-xs font-medium text-amber-400 hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="see" gap />
                 {t('equip.openShop')}
               </button>
             </div>
@@ -1879,7 +1880,7 @@ export function GearView() {
             role="tablist"
             aria-label={t('gear.gridHeading')}
           >
-            <button
+            <button data-tone="see"
               type="button"
               onClick={() => setInventoryFilterState({ slot: 'all' })}
               className={`min-h-[40px] lg:min-h-[34px] px-2.5 rounded-lg lg:rounded text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
@@ -2075,7 +2076,7 @@ export function GearView() {
                 </div>
 
                 {/* Multi-select Toggle */}
-                <button
+                <button data-tone="ok"
                   type="button"
                   data-testid="inv-multiselect-btn"
                   onClick={() => {
@@ -2088,7 +2089,7 @@ export function GearView() {
                       ? 'border-amber-400 bg-amber-500/20 text-amber-200'
                       : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:text-slate-100'
                   }`}
-                >
+                ><BtnIcon n="ok" gap />
                   {multiSelectMode
                     ? t('inv.multiSelectDone')
                     : t('inv.multiSelect')}
@@ -2096,7 +2097,7 @@ export function GearView() {
 
                 {/* Legend Popover Toggle */}
                 <div className="relative">
-                  <button
+                  <button data-tone="see"
                     type="button"
                     data-testid="inv-legend-btn"
                     onClick={() => setLegendOpen((v) => !v)}
@@ -2396,11 +2397,11 @@ export function GearView() {
                       </label>
                     </div>
 
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       onClick={() => resetInventoryFilterState()}
                       className="h-8 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 cursor-pointer"
-                    >
+                    ><BtnIcon n="remove" gap />
                       {t('inv.filtersReset')}
                     </button>
                   </div>
@@ -2418,7 +2419,7 @@ export function GearView() {
                       <span className="font-bold text-amber-200">
                         {t('inv.selectedCount', { count: selectedIds.size })}
                       </span>
-                      <button
+                      <button data-tone="see"
                         type="button"
                         data-testid="inv-select-all-btn"
                         onClick={() => {
@@ -2430,17 +2431,17 @@ export function GearView() {
                           );
                         }}
                         className="text-sky-300 hover:text-sky-200 font-medium cursor-pointer"
-                      >
+                      ><BtnIcon n="list" gap />
                         {t('inv.selectAllVisible')}
                       </button>
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         onClick={() => {
                           setConfirmBulkRare(false);
                           setSelectedIds(new Set());
                         }}
                         className="text-slate-400 hover:text-slate-200 cursor-pointer"
-                      >
+                      ><BtnIcon n="remove" gap />
                         {t('inv.clearSelection')}
                       </button>
                     </div>
@@ -2457,7 +2458,7 @@ export function GearView() {
                         <Lock className="w-3.5 h-3.5" />
                         <span>{t('inv.bulkLock')}</span>
                       </button>
-                      <button
+                      <button data-tone="grow"
                         type="button"
                         disabled={selectedIds.size === 0}
                         onClick={() =>
@@ -2468,7 +2469,7 @@ export function GearView() {
                         <Unlock className="w-3.5 h-3.5" />
                         <span>{t('inv.bulkUnlock')}</span>
                       </button>
-                      <button
+                      <button data-tone="ok"
                         type="button"
                         data-testid="inv-bulk-sell-btn"
                         disabled={bulkSellableItems.length === 0}
@@ -2604,24 +2605,24 @@ export function GearView() {
                                 {t('inv.supplyInBagLabel')}
                               </span>
                             ) : (
-                              <button
+                              <button data-tone="use"
                                 type="button"
                                 data-testid={`supply-add-bag-${supplyTpl.id}`}
                                 onClick={() => handleAddSupplyToBag(supplyTpl)}
                                 title={t('inv.supplyAddToBagBtn')}
                                 aria-label={t('inv.supplyAddToBagBtn')}
                                 className="h-7 px-2 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-                              >
+                              ><BtnIcon n="equip" gap />
                                 <span aria-hidden="true">{t('inv.supplyAddBagShort')}</span>
                                 <span className="sr-only">{t('inv.supplyAddToBagBtn')}</span>
                               </button>
                             )}
-                            <button
+                            <button data-tone="sell"
                               type="button"
                               data-testid={`supply-sell-one-${supplyTpl.id}`}
                               onClick={() => setPendingSellSupply(supplyTpl)}
                               className="h-7 px-2 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-                            >
+                            ><BtnIcon n="sell" gap />
                               {t('inv.supplySellOneBtn')}
                             </button>
                           </div>
@@ -2650,12 +2651,12 @@ export function GearView() {
                         <span className="font-mono-nums text-xs font-bold text-purple-300 shrink-0">
                           {t('inv.consumableQty', { qty: c.quantity })}
                         </span>
-                        <button
+                        <button data-tone="use"
                           type="button"
                           data-testid={`use-consumable-${c.kind}`}
                           onClick={() => handleUseConsumable(c)}
                           className="h-7 px-2.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap"
-                        >
+                        ><BtnIcon n="equip" gap />
                           {t('inv.consumableUseBtn')}
                         </button>
                       </div>
@@ -2751,20 +2752,20 @@ export function GearView() {
                             ×{c.quantity}
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                            <button
+                            <button data-tone="use"
                               type="button"
                               data-testid={`mystery-box-open1-${rowId || c.id}`}
                               onClick={() => handleOpenBox(1)}
                               className="min-h-[36px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                            >
+                            ><BtnIcon n="equip" gap />
                               {t('gear.box.openOne')}
                             </button>
-                            <button
+                            <button data-tone="quiet"
                               type="button"
                               data-testid={`mystery-box-openall-${rowId || c.id}`}
                               onClick={() => handleOpenBox('all')}
                               className="min-h-[36px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer whitespace-nowrap"
-                            >
+                            ><BtnIcon n="fold" gap />
                               {t('gear.box.openAll')}
                             </button>
                           </div>
@@ -2823,7 +2824,7 @@ export function GearView() {
                         >
                           {t('inv.consumableQty', { qty: c.quantity })}
                         </span>
-                        <button
+                        <button data-tone="see"
                           type="button"
                           data-testid={`use-consumable-${c.kind}`}
                           onClick={() => handleUseConsumable(c)}
@@ -2836,7 +2837,7 @@ export function GearView() {
                               ? 'bg-cyan-600 hover:bg-cyan-500'
                               : 'bg-purple-600 hover:bg-purple-500'
                           }`}
-                        >
+                        ><BtnIcon n="see" gap />
                           {isSkillChest ? (
                             t('inv.consumableOpenItemBtn')
                           ) : (
@@ -3273,15 +3274,15 @@ export function GearView() {
         title={t('mysteryBox.nano.pickBaseTitle')}
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="nano-box-base-cancel"
               onClick={() => setPendingNanoOpen(null)}
               className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="cancel" gap />
               {t('mysteryBox.nano.cancel')}
             </button>
-            <button
+            <button data-tone="use"
               type="button"
               data-testid="nano-box-base-confirm"
               onClick={() => {
@@ -3308,7 +3309,7 @@ export function GearView() {
                 });
               }}
               className="min-h-[44px] px-4 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold cursor-pointer"
-            >
+            ><BtnIcon n="equip" gap />
               {t('mysteryBox.nano.confirmOpen')}
             </button>
           </div>

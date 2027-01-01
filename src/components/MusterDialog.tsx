@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, X } from 'lucide-react';
@@ -433,20 +434,20 @@ export function MusterDialog({
 
         {/* Fixed Footer */}
         <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/80 flex flex-wrap items-center justify-end gap-2 shrink-0">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="muster-cancel-btn"
             onClick={onCancel}
             className="min-h-[44px] sm:min-h-[38px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('muster.cancel')}
           </button>
-          <button
+          <button data-tone="attack"
             type="button"
             data-testid="muster-confirm-btn"
             onClick={handleConfirm}
             className="min-h-[44px] sm:min-h-[38px] px-4 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-          >
+          ><BtnIcon n="attack" gap />
             {t('muster.deployBtn', { ally: currentTotal, enemy: enemyShort })}
           </button>
         </div>

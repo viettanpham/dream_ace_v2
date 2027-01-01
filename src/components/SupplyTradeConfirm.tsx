@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { CreditCard, Ticket } from 'lucide-react';
 import { getCatalogRow } from '../data/iconCatalog';
 import type { CardKind } from '../engine/starterEvent';
@@ -87,15 +88,15 @@ export function SupplyTradeConfirm({
         </p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button
+        <button data-tone="quiet"
           type="button"
           data-testid="supply-confirm-cancel"
           onClick={onCancel}
           className="min-h-[40px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
-        >
+        ><BtnIcon n="cancel" gap />
           {t('shop.supplyConfirmCancel')}
         </button>
-        <button
+        <button data-tone="buy"
           type="button"
           data-testid="supply-confirm-ok"
           disabled={isInsufficient}
@@ -107,7 +108,7 @@ export function SupplyTradeConfirm({
                 ? 'border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100'
                 : 'border-emerald-500/60 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-100'
           }`}
-        >
+        ><BtnIcon n="buy" gap />
           {isBuy
             ? t('shop.supplyConfirmBuyBtn')
             : t('shop.supplyConfirmSellBtn')}

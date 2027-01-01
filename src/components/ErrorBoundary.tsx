@@ -204,7 +204,7 @@ export class ErrorBoundary extends Component<
 
         <div className="flex flex-wrap items-center gap-2">
           {this.props.onClose && (
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="error-boundary-close"
               onClick={this.handleClose}

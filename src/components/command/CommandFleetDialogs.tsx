@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Shuffle, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -231,20 +232,20 @@ export function MoveFleetDialog({
         {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-move-confirm"
             disabled={!route}
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 disabled:cursor-not-allowed text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -303,19 +304,19 @@ export function ChangeRoleDialog({
           ))}
         </select>
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-role-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -443,19 +444,19 @@ export function TransferGearDialog({
         {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-gear-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -529,19 +530,19 @@ export function ChangeAdmiralDialog({
           ))}
         </select>
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-admiral-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -643,19 +644,19 @@ export function ChangeFlagshipDialog({
         </div>
         {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-flagship-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -708,19 +709,19 @@ export function RenameFleetDialog({
         />
         {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-rename-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -792,18 +793,18 @@ export function MissionPctDialog({
           ))}
         </div>
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -980,19 +981,19 @@ export function CreateFleetDialog({
         {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
 
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="fleet-create-confirm"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>
@@ -1054,20 +1055,20 @@ export function AssignAdmiralToFleetDialog({
           </select>
         </label>
         <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.fleet.dialog.cancel')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="admiral-assign-confirm"
             disabled={!fleetId}
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 text-amber-100 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('command.fleet.dialog.confirm')}
           </button>
         </div>

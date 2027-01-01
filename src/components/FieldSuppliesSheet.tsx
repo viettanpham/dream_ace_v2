@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { Settings, Zap } from 'lucide-react';
 import { getCatalogRow } from '../data/iconCatalog';
 import type { BattleSupplyRow } from '../engine/supplies';
@@ -57,7 +58,7 @@ export function FieldSuppliesSheet({
         onClose={onClose}
         title={t('battle.suppliesTitle')}
         footer={
-          <button
+          <button data-tone="see"
             type="button"
             onClick={() => {
               onClose();
@@ -163,12 +164,12 @@ export function FieldSuppliesSheet({
 
                       <div className="shrink-0 flex items-center">
                         {row.ok ? (
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`supply-use-btn-${tplId}`}
                             onClick={() => onUseSupply?.(tplId)}
                             className="min-h-[36px] min-w-[54px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition-colors"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {t('supply.useBtn')}
                           </button>
                         ) : (

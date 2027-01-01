@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { EMPTY_STAT_BLOCK, STAT_KEYS } from '../data/classes';
@@ -354,21 +355,21 @@ export function GearSwapPicker({
       footer={
         <div className="flex items-center justify-end gap-2">
           {isModuleSocketMode && currentSocketModule !== null && (
-            <button
+            <button data-tone="stop"
               type="button"
               data-testid="gear-swap-unequip-btn"
               onClick={handleUnequipModuleSocket}
               className="min-h-[40px] px-4 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-200 transition-colors cursor-pointer"
-            >
+            ><BtnIcon n="remove" gap />
               {t('module.unequipBtn')}
             </button>
           )}
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="gear-swap-close-btn"
             onClick={onClose}
             className="min-h-[40px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition-colors cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.close')}
           </button>
         </div>
@@ -483,7 +484,7 @@ export function GearSwapPicker({
                       </div>
                     </div>
 
-                    <button
+                    <button data-tone="use"
                       type="button"
                       data-testid={`gear-swap-equip-${item.instanceId}`}
                       disabled={disabled}
@@ -493,7 +494,7 @@ export function GearSwapPicker({
                           ? 'border-slate-800 bg-slate-900/70 text-slate-500 cursor-not-allowed'
                           : 'border-emerald-500/60 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 cursor-pointer'
                       }`}
-                    >
+                    ><BtnIcon n="equip" gap />
                       {t('gear.equipActionBtn')}
                     </button>
                   </div>
@@ -580,7 +581,7 @@ export function GearSwapPicker({
                     </div>
                   </div>
 
-                  <button
+                  <button data-tone="use"
                     type="button"
                     data-testid={`gear-swap-equip-${item.instanceId}`}
                     disabled={disabled}
@@ -590,7 +591,7 @@ export function GearSwapPicker({
                         ? 'border-slate-800 bg-slate-900/70 text-slate-500 cursor-not-allowed'
                         : 'border-emerald-500/60 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 cursor-pointer'
                     }`}
-                  >
+                  ><BtnIcon n="equip" gap />
                     {t('gear.equipActionBtn')}
                   </button>
                 </div>

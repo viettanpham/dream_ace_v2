@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { getActiveMap, getMapNodes } from '../../data/maps';
 import { computeMonthlyIncomeSplit } from '../../engine/baseEconomy';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
@@ -223,12 +224,12 @@ export function CommandOverviewTab({
                 worldLeft: formatWorldDuration(merchantDaysLeft, lang),
               })}
             </span>
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="command-overview-merchant-view"
               onClick={() => onOpenIntel?.()}
               className="min-h-[44px] md:min-h-[28px] px-1.5 text-xs sm:text-sm font-semibold text-amber-300 hover:text-amber-100 underline underline-offset-2 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="see" gap />
               → {t('command.overview.merchantViewCta')}
             </button>
           </div>
@@ -345,12 +346,12 @@ export function CommandOverviewTab({
           <h2 className="text-sm font-semibold text-slate-100">
             {t('command.overview.recentNewsTitle')}
           </h2>
-          <button
+          <button data-tone="see"
             type="button"
             data-testid="command-overview-see-all"
             onClick={onOpenLog}
             className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-xs font-medium text-amber-300 transition-colors cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="see" gap />
             {t('command.overview.seeAll')}
           </button>
         </div>

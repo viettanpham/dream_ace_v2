@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -561,14 +562,14 @@ export function QuickSellModal({ open, onClose, onSold }: QuickSellModalProps) {
                 </span>
               </div>
               <div className="flex items-center justify-end gap-2">
-                <button
+                <button data-tone="quiet"
                   type="button"
                   onClick={() => setConfirmStep(false)}
                   className="min-h-[42px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('qs.cancelBtn')}
                 </button>
-                <button
+                <button data-tone="ok"
                   type="button"
                   data-testid="quicksell-confirm-execute"
                   disabled={selectedItems.length === 0 || warehouseSellBlocked}
@@ -582,14 +583,14 @@ export function QuickSellModal({ open, onClose, onSold }: QuickSellModalProps) {
             </div>
           ) : (
             <div className="flex items-center justify-between gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 onClick={onClose}
                 className="min-h-[42px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('qs.cancelBtn')}
               </button>
-              <button
+              <button data-tone="sell"
                 type="button"
                 data-testid="quicksell-open-confirm"
                 disabled={selectedItems.length === 0 || warehouseSellBlocked}

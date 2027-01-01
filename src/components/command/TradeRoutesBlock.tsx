@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { AlertTriangle, CheckCircle2, Route, X } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../../i18n';
@@ -181,15 +182,15 @@ export function TradeRouteDetailDialog({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-800">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[34px] px-3.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.bases.tradeCloseBtn')}
           </button>
           {showFixBtn && (
-            <button
+            <button data-tone="attack"
               type="button"
               data-testid="trade-route-fix-btn"
               onClick={() => {
@@ -201,7 +202,7 @@ export function TradeRouteDetailDialog({
                 }
               }}
               className="min-h-[44px] md:min-h-[34px] px-3.5 rounded-lg border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="attack" gap />
               {t('command.bases.tradeFixBtn')}
             </button>
           )}

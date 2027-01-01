@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
@@ -272,12 +273,12 @@ export function CommandFreelancerBlock({
               </ul>
             )}
             {historyEntries.length > historyLimit && (
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="freelancer-history-more"
                 onClick={() => setHistoryLimit((n) => n + 10)}
                 className="min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded border border-slate-700 bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 cursor-pointer"
-              >
+              ><BtnIcon n="see" gap />
                 {t('civilForce.cmd.showMore')}
               </button>
             )}
@@ -344,22 +345,22 @@ export function CommandFreelancerBlock({
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <button
+                        <button data-tone="grow"
                           type="button"
                           data-testid={`freelancer-raise-${op.id}`}
                           onClick={() =>
                             raiseCivilOpeningWage(op.id, op.wageMonth + 30)
                           }
                           className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded border border-amber-500/60 bg-amber-500/15 text-amber-100 text-xs font-semibold hover:bg-amber-500/25 cursor-pointer"
-                        >
+                        ><BtnIcon n="upgrade" gap />
                           {t('civilForce.cmd.raiseWageBtn')}
                         </button>
-                        <button
+                        <button data-tone="quiet"
                           type="button"
                           data-testid={`freelancer-cancel-${op.id}`}
                           onClick={() => cancelCivilOpening(op.id)}
                           className="min-h-[44px] sm:min-h-[32px] px-2.5 py-1 rounded border border-rose-500/60 bg-rose-500/15 text-rose-100 text-xs font-semibold hover:bg-rose-500/25 cursor-pointer"
-                        >
+                        ><BtnIcon n="cancel" gap />
                           {t('civilForce.cmd.cancelBtn')}
                         </button>
                       </div>
@@ -463,7 +464,7 @@ export function CommandFreelancerBlock({
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300">
                 {t('civilForce.cmd.transfersTitle')}
               </h4>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid="freelancer-transfer-open-btn"
                 onClick={openTransferDialog}
@@ -567,19 +568,19 @@ export function CommandFreelancerBlock({
               })}
             </div>
             <div className="flex justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 onClick={() => setPostDialogOpen(false)}
                 className="min-h-[44px] sm:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('civilForce.cmd.cancelBtn')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="freelancer-post-confirm-btn"
                 onClick={handleConfirmPost}
                 className="min-h-[44px] sm:min-h-[34px] px-3 rounded border border-sky-500 bg-sky-600 font-semibold text-white hover:bg-sky-500 cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('civilForce.cmd.confirmPost')}
               </button>
             </div>
@@ -716,20 +717,20 @@ export function CommandFreelancerBlock({
             )}
 
             <div className="flex justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 onClick={() => setTransferDialogOpen(false)}
                 className="min-h-[44px] sm:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('civilForce.cmd.cancelBtn')}
               </button>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid="freelancer-transfer-confirm-btn"
                 disabled={!transferConsent?.ok}
                 onClick={handleConfirmTransfer}
                 className="min-h-[44px] sm:min-h-[34px] px-3 rounded border border-emerald-500 bg-emerald-600 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
+              ><BtnIcon n="move" gap />
                 {t('civilForce.cmd.confirmTransfer')}
               </button>
             </div>

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   AlertTriangle,
   Anchor,
@@ -382,12 +383,12 @@ export function BuildingCard({
         </div>
 
         {!readOnly && (
-          <button
+          <button data-tone="stop"
             type="button"
             data-testid={`building-cancel-btn-${buildingId}`}
             onClick={() => onCancel(buildingId)}
             className="min-h-[44px] w-full px-3 rounded-lg border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="remove" gap />
             {t('baseScreen.buildings.cancelBtn')}
           </button>
         )}
@@ -521,21 +522,21 @@ export function BuildingCard({
             {isAllied &&
               level > 0 &&
               (isPinned ? (
-                <button
+                <button data-tone="stop"
                   type="button"
                   data-testid={`building-unpin-btn-${buildingId}`}
                   onClick={() => onPin(null)}
                   className="min-h-[44px] px-3 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold cursor-pointer shrink-0"
-                >
+                ><BtnIcon n="remove" gap />
                   {t('baseScreen.buildings.unpinBtn')}
                 </button>
               ) : (
-                <button
+                <button data-tone="edit"
                   type="button"
                   data-testid={`building-pin-btn-${buildingId}`}
                   onClick={() => onPin(buildingId)}
                   className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer shrink-0"
-                >
+                ><BtnIcon n="edit" gap />
                   {t('baseScreen.buildings.pinBtn')}
                 </button>
               ))}

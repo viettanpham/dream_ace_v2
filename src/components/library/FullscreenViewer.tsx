@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   useCallback,
   useEffect,
@@ -1241,7 +1242,7 @@ export function FullscreenViewer({
       </div>
 
       {/* Always-visible top-right Close button */}
-      <button
+      <button data-tone="quiet"
         type="button"
         data-testid="fullscreen-close-btn"
         onClick={onClose}
@@ -1603,14 +1604,14 @@ export function FullscreenViewer({
           </div>
 
           <div className="shrink-0 px-3 py-2 border-b border-slate-800/80 flex flex-wrap gap-1.5">
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="fullscreen-pilots-all-btn"
               onClick={() =>
                 applyPilotSelection(rosterWithImages.map((p) => p.pilotId))
               }
               className="min-h-[44px] flex-1 px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="list" />
               {t('library.viewer.selectAllPilots', {
                 count: rosterWithImages.length,
               })}

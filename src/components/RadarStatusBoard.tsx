@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
@@ -596,7 +597,7 @@ export function RadarStatusBoard({
                   aria-expanded={showAllRows}
                   onClick={() => setShowAllRows((prev) => !prev)}
                   className="w-full px-2.5 py-1 border-t border-slate-800/80 bg-[#0E1624]/80 hover:bg-slate-800/70 text-[11px] font-semibold text-sky-300 text-center cursor-pointer transition-colors"
-                >
+                ><BtnIcon n="fold" gap />
                   {showAllRows
                     ? t('statusBoard.showLess')
                     : t('statusBoard.showAll', { count: totalRows })}
@@ -611,7 +612,7 @@ export function RadarStatusBoard({
               aria-expanded={showAllRows}
               onClick={() => setShowAllRows((prev) => !prev)}
               className="w-full px-2.5 py-1.5 border-t border-slate-800/80 bg-[#0E1624]/80 hover:bg-slate-800/70 text-[11px] font-semibold text-sky-300 text-center cursor-pointer transition-colors"
-            >
+            ><BtnIcon n="fold" gap />
               {showAllRows
                 ? t('statusBoard.showLess')
                 : t('statusBoard.showAll', { count: totalRows })}

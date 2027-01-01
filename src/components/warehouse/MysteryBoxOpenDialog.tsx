@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { parseBuffCardId } from '../../data/buffCards';
 import { ITEM_TEMPLATES } from '../../data/items';
 import type { MysteryBoxRollItemKind } from '../../engine/mysteryBoxes';
@@ -75,12 +76,12 @@ export function MysteryBoxOpenDialog({
       }
       footer={
         <div className="flex justify-end">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="mystery-box-result-close"
             onClick={onClose}
             className="min-h-[44px] sm:min-h-[38px] px-4 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.close')}
           </button>
         </div>

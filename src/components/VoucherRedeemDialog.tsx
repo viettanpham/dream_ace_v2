@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useMemo, useState } from 'react';
 import { Minus, Plus, Ticket } from 'lucide-react';
 import { getAllVouchers } from '../data/vouchers';
@@ -338,15 +339,15 @@ export function VoucherRedeemDialog({
         </div>
 
         <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex items-center justify-end gap-2">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="voucher-redeem-skip"
             onClick={onSkip}
             className="min-h-[40px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('voucher.skipBtn')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="voucher-redeem-confirm"
             disabled={totalSelected <= 0}
@@ -357,7 +358,7 @@ export function VoucherRedeemDialog({
               })
             }
             className="min-h-[40px] px-4 rounded-lg border border-purple-500/60 bg-purple-500/20 hover:bg-purple-500/30 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-purple-100 text-sm font-semibold transition-colors cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('voucher.confirmBtn')}
           </button>
         </div>

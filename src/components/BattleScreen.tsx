@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -666,7 +667,7 @@ export function BattleScreen() {
             ? 'bg-sky-500 text-slate-950'
             : 'text-slate-300 hover:text-slate-100'
         }`}
-      >
+      ><BtnIcon n="fold" gap />
         {t('log.modeExpanded')}
       </button>
     </div>
@@ -3112,7 +3113,7 @@ export function BattleScreen() {
                 <div className="flex items-center gap-1 shrink-0">
                   {renderRadioButton(false)}
                   {topBarHidden && (
-                    <button
+                    <button data-tone="move"
                       type="button"
                       data-testid="battle-toolbar-return-hangar"
                       onClick={() => requestTopHudLeaveBattle()}

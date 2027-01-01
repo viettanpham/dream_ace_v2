@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useState } from 'react';
 import {
   getBaseCampCapacity,
@@ -75,13 +76,13 @@ export function BaseRefugeeBlock({
             ))}
           </select>
         </label>
-        <button
+        <button data-tone="auto"
           type="button"
           data-testid="residents-refugee-auto-btn"
           disabled={refugeeMode === 'auto'}
           onClick={() => setRefugeePolicyAuto(sectorId)}
           className="min-h-[44px] px-3 sm:mt-5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-xs font-semibold text-slate-200 cursor-pointer shrink-0"
-        >
+        ><BtnIcon n="auto" gap />
           {t('baseScreen.residents.refugee.setAutoBtn')}
         </button>
       </div>
@@ -229,7 +230,7 @@ export function BaseSocialFundBlock({
         )}
 
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="residents-social-campaign-open-btn"
             disabled={!campaignView.canStart}
@@ -238,7 +239,7 @@ export function BaseSocialFundBlock({
               setCampaignFeedback(null);
             }}
             className="min-h-[44px] px-3 rounded border border-teal-500/60 bg-teal-500/15 hover:bg-teal-500/25 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-teal-100 cursor-pointer shrink-0"
-          >
+          ><BtnIcon n="buy" gap />
             {t('baseScreen.residents.social.campaignBtn')}
           </button>
           {campaignView.disabledReason === 'cooldown' && (
@@ -296,19 +297,19 @@ export function BaseSocialFundBlock({
                   })}
             </p>
             <div className="flex flex-wrap gap-2">
-              <button
+              <button data-tone="attack"
                 type="button"
                 data-testid="residents-social-campaign-confirm-btn"
                 onClick={handleStartCampaign}
                 className="min-h-[44px] px-4 rounded border border-teal-500/70 bg-teal-500/20 hover:bg-teal-500/30 text-xs font-semibold text-teal-100 cursor-pointer"
-              >
+              ><BtnIcon n="attack" gap />
                 {t('baseScreen.residents.social.campaignConfirm')}
               </button>
-              <button
+              <button data-tone="quiet"
                 type="button"
                 onClick={() => setPickerOpen(false)}
                 className="min-h-[44px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('baseScreen.residents.social.campaignCancel')}
               </button>
             </div>
@@ -338,13 +339,13 @@ export function BaseSocialFundBlock({
             className="w-full min-h-[44px] rounded border border-slate-700 bg-slate-900 px-3 text-xs font-mono-nums text-slate-100"
           />
         </label>
-        <button
+        <button data-tone="buy"
           type="button"
           data-testid="residents-social-transfer-btn"
           disabled={socialView.balance <= 0}
           onClick={handleTransferSocial}
           className="min-h-[44px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-xs font-semibold text-slate-100 cursor-pointer shrink-0"
-        >
+        ><BtnIcon n="buy" gap />
           {t('baseScreen.residents.social.transferBtn')}
         </button>
       </div>
@@ -392,12 +393,12 @@ export function BaseNanoBlock({
           })}
         </p>
       </div>
-      <button
+      <button data-tone="buy"
         type="button"
         data-testid="residents-nano-exchange-btn"
         onClick={onOpenMarket}
         className="min-h-[44px] px-4 rounded border border-teal-500/60 bg-teal-500/20 hover:bg-teal-500/30 text-xs font-semibold text-teal-100 cursor-pointer shrink-0"
-      >
+      ><BtnIcon n="buy" gap />
         {t('baseScreen.residents.nano.exchangeBtn')}
       </button>
     </div>

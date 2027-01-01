@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -634,13 +635,13 @@ export function CardVoucherPanel() {
                           <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
                           <span>{t('rookieBoost.legendaryTag')}</span>
                         </span>
-                        <button
+                        <button data-tone="use"
                           type="button"
                           data-testid={`warehouse-card-use-${ROOKIE_BOOST_CARD_ID}`}
                           disabled={transferLocked}
                           onClick={() => setRookiePickerOpen(true)}
                           className="min-h-[44px] md:min-h-[36px] px-4 rounded-lg md:rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-xs cursor-pointer"
-                        >
+                        ><BtnIcon n="equip" gap />
                           {t('rookieBoost.useBtn')}
                         </button>
                       </div>
@@ -683,22 +684,22 @@ export function CardVoucherPanel() {
                           data-testid={`warehouse-card-actions-${def.id}`}
                           className="flex flex-wrap items-center gap-1.5 max-w-full"
                         >
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`warehouse-card-use1-${def.id}`}
                             onClick={() => handleRequestRedeemCard(def.id, 1, false)}
                             className="min-h-[34px] px-2.5 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-semibold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {def.kind === 'wp'
                               ? t('gear.warCard.useOne')
                               : t('warehouse.cardUseOne')}
                           </button>
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`warehouse-card-useall-${def.id}`}
                             onClick={() => handleRequestRedeemCard(def.id, qty, true)}
                             className="min-h-[34px] px-2.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {def.kind === 'wp'
                               ? t('gear.warCard.useAll')
                               : t('warehouse.cardUseAll')}
@@ -968,12 +969,12 @@ export function CardVoucherPanel() {
                           data-testid={`warehouse-buff-actions-${def.id}`}
                           className="flex flex-wrap items-center gap-1.5 max-w-full"
                         >
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`warehouse-buff-use1-${def.id}`}
                             onClick={() => handleUseBuffCard(def.id)}
                             className="min-h-[34px] px-2.5 rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {t('warehouse.buffUseOne')}
                           </button>
                         </div>
@@ -1106,20 +1107,20 @@ export function CardVoucherPanel() {
                           data-testid={`warehouse-medal-actions-${id}`}
                           className="flex flex-wrap items-center gap-1.5 max-w-full"
                         >
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`warehouse-medal-use1-${id}`}
                             onClick={() => handleRedeemMedal(id, 1)}
                             className="min-h-[34px] px-2.5 rounded border border-violet-500/50 bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 font-semibold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {t('warehouse.medalUseOne')}
                           </button>
-                          <button
+                          <button data-tone="use"
                             type="button"
                             data-testid={`warehouse-medal-useall-${id}`}
                             onClick={() => handleRedeemMedal(id, qty)}
                             className="min-h-[34px] px-2.5 rounded bg-violet-500 hover:bg-violet-400 text-slate-950 font-bold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="equip" gap />
                             {t('warehouse.medalUseAll')}
                           </button>
                         </div>
@@ -1154,22 +1155,22 @@ export function CardVoucherPanel() {
         footer={
           pendingBuffReplace ? (
             <div className="flex items-center justify-end gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="warehouse-buff-cancel-btn"
                 onClick={() => setPendingBuffReplace(null)}
                 className="min-h-[40px] px-3.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('warehouse.buffCancelBtn')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="warehouse-buff-confirm-btn"
                 onClick={() =>
                   handleUseBuffCard(pendingBuffReplace.cardId, true)
                 }
                 className="min-h-[40px] px-3.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
-              >
+              ><BtnIcon n="ok" gap />
                 {t('warehouse.buffConfirmBtn')}
               </button>
             </div>
@@ -1205,15 +1206,15 @@ export function CardVoucherPanel() {
         footer={
           pendingCardWasteConfirm ? (
             <div className="flex items-center justify-end gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="warehouse-card-waste-cancel-btn"
                 onClick={() => setPendingCardWasteConfirm(null)}
                 className="min-h-[40px] px-3.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('warehouse.cardWasteCancelBtn')}
               </button>
-              <button
+              <button data-tone="use"
                 type="button"
                 data-testid="warehouse-card-waste-confirm-btn"
                 onClick={() =>
@@ -1223,7 +1224,7 @@ export function CardVoucherPanel() {
                   )
                 }
                 className="min-h-[40px] px-3.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-              >
+              ><BtnIcon n="equip" gap />
                 {t('warehouse.cardWasteUseBtn')}
               </button>
             </div>

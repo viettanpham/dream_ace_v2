@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -814,28 +815,6 @@ export function TopHud() {
                 <span>{totalActiveEventCount}</span>
               </button>
             )}
-            <button
-              type="button"
-              data-testid="tophud-inbox-btn"
-              onClick={openQuickInbox}
-              aria-label={t('quickInbox.btnAria')}
-              title={t('quickInbox.btnAria')}
-              className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-200 shrink-0 cursor-pointer"
-            >
-              <Mail className="w-4 h-4" />
-              {inboxBadge.waitingCount > 0 && (
-                <span
-                  data-testid="tophud-inbox-badge"
-                  className={`absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full font-mono-nums text-[10px] font-bold inline-flex items-center justify-center ${
-                    inboxBadge.hasUrgent
-                      ? 'bg-rose-600 text-white'
-                      : 'bg-amber-500 text-slate-950'
-                  }`}
-                >
-                  {inboxBadge.waitingCount}
-                </span>
-              )}
-            </button>
             <button
               type="button"
               data-testid="tophud-menu-btn"
@@ -1702,12 +1681,12 @@ export function TopHud() {
             )}
 
             {screen === 'BATTLE' && (
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid="tophud-return-hangar"
                 onClick={() => requestExitBattle('HANGAR')}
                 className="min-h-[40px] md:min-h-0 md:h-9 px-2.5 sm:px-3.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-medium text-[13px] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
+              ><BtnIcon n="recall" gap />
                 {t('nav.returnHangar')}
               </button>
             )}
@@ -1807,20 +1786,20 @@ export function TopHud() {
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="leave-battle-cancel"
                 onClick={() => setLeaveConfirmDest(null)}
                 className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('battle.leaveCancel')}
               </button>
-              <button
+              <button data-tone="stop"
                 type="button"
                 data-testid="leave-battle-confirm"
                 onClick={confirmExitBattle}
                 className="min-h-[44px] px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="surrender" gap />
                 {t('battle.leaveConfirm')}
               </button>
             </div>
@@ -1869,7 +1848,7 @@ export function TopHud() {
 
           {/* Primary Sortie Action when in Base */}
           {screen !== 'BATTLE' && (
-            <button
+            <button data-tone="attack"
               type="button"
               onClick={() => {
                 setSettingsOpen(false);
@@ -1944,7 +1923,7 @@ export function TopHud() {
             </button>
 
             {screen === 'BATTLE' && (
-              <button
+              <button data-tone="move"
                 type="button"
                 onClick={() => {
                   setSettingsOpen(false);

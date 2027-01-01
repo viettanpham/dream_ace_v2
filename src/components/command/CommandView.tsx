@@ -1,4 +1,22 @@
-import { ChevronDown, ChevronUp, Landmark } from 'lucide-react';
+import {
+  Anchor,
+  ArrowLeftRight,
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Eye,
+  Landmark,
+  LayoutDashboard,
+  Mail,
+  Newspaper,
+  Radar,
+  ScrollText,
+  UserRound,
+  Users,
+  Warehouse,
+  type LucideIcon,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
 import { sanitizeFleetsConfig } from '../../engine/fleets';
@@ -156,6 +174,29 @@ export const COMMAND_GROUPS: readonly CommandGroupConfig[] = [
     sections: ['fleet', 'intel'],
   },
 ];
+
+const GROUP_ICON: Record<CommandGroupId, { Icon: LucideIcon; cls: string }> = {
+  overview: { Icon: LayoutDashboard, cls: 'text-sky-300' },
+  inbox: { Icon: Mail, cls: 'text-rose-300' },
+  nation: { Icon: Landmark, cls: 'text-yellow-300' },
+  bases: { Icon: Warehouse, cls: 'text-emerald-300' },
+  military: { Icon: Radar, cls: 'text-violet-300' },
+};
+
+const SECTION_LOOK: Record<CommandTabId, { Icon: LucideIcon; cls: string }> = {
+  overview: { Icon: LayoutDashboard, cls: 'text-sky-300 bg-sky-500/15' },
+  events: { Icon: CalendarDays, cls: 'text-pink-300 bg-pink-500/15' },
+  log: { Icon: Newspaper, cls: 'text-rose-300 bg-rose-500/15' },
+  fund: { Icon: Coins, cls: 'text-yellow-300 bg-yellow-500/15' },
+  gear_market: { Icon: ArrowLeftRight, cls: 'text-orange-300 bg-orange-500/15' },
+  policy: { Icon: ScrollText, cls: 'text-indigo-300 bg-indigo-500/15' },
+  inbox: { Icon: Mail, cls: 'text-rose-300 bg-rose-500/15' },
+  bases: { Icon: Warehouse, cls: 'text-emerald-300 bg-emerald-500/15' },
+  residents: { Icon: Users, cls: 'text-teal-300 bg-teal-500/15' },
+  staff: { Icon: UserRound, cls: 'text-violet-300 bg-violet-500/15' },
+  fleet: { Icon: Anchor, cls: 'text-cyan-300 bg-cyan-500/15' },
+  intel: { Icon: Eye, cls: 'text-violet-300 bg-violet-500/15' },
+};
 
 const TAB_CONFIG_MAP = new Map<CommandTabId, CommandTabConfig>(
   COMMAND_TABS.map((tab) => [tab.id, tab])
@@ -372,6 +413,15 @@ export function CommandView() {
                       : 'bg-slate-900/75 border-slate-800 text-slate-300 hover:bg-slate-800/70 hover:text-slate-100'
                   }`}
                 >
+                  {(() => {
+                    const look = GROUP_ICON[group.id];
+                    return (
+                      <look.Icon
+                        className={`w-4 h-4 shrink-0 ${look.cls}`}
+                        aria-hidden="true"
+                      />
+                    );
+                  })()}
                   <span>{t(group.labelKey)}</span>
                   {group.id === 'inbox' && openInboxCount > 0 && (
                     <span
@@ -431,6 +481,16 @@ export function CommandView() {
                     className="w-full min-h-[44px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left bg-slate-900/60 hover:bg-slate-800/70 transition-colors cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2 min-w-0 text-sm font-semibold text-slate-100">
+                      {(() => {
+                        const look = SECTION_LOOK[section.id];
+                        return (
+                          <span
+                            className={`w-8 h-8 rounded shrink-0 inline-flex items-center justify-center ${look.cls}`}
+                          >
+                            <look.Icon className="w-[18px] h-[18px]" aria-hidden="true" />
+                          </span>
+                        );
+                      })()}
                       <span className="truncate">{t(section.labelKey)}</span>
                       {section.id === 'intel' && merchantPresent && (
                         <span

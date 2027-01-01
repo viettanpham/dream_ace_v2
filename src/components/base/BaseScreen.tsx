@@ -1,3 +1,5 @@
+import { BtnIcon } from '../BtnIcon';
+import { Building2, ClipboardList, Coins, Newspaper, Shield, Swords, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
 import { DEFAULT_BASE_TRAITS } from '../../data/baseTraits';
@@ -128,12 +130,24 @@ function matchesBaseLogFilter(
   }
 }
 
-const DEFAULT_OPEN_SECTION_IDS: ReadonlySet<BaseScreenSectionId> = new Set([
+const DEFAULT_OPEN_SECTION_IDS: ReadonlySet<BaseScreenSectionId> = new Set<BaseScreenSectionId>([
   'active_ops',
-  'events',
-  'forces',
-  'actions',
 ]);
+
+/** Jump bar: one tap opens one topic and closes the others, so the page stays short. */
+const BASE_TOPICS: ReadonlyArray<{
+  id: 'ops' | 'forces' | 'buildings' | 'money' | 'orders' | 'news';
+  Icon: LucideIcon;
+  cls: string;
+  main: BaseScreenSectionId;
+}> = [
+  { id: 'ops', Icon: Swords, cls: 'text-amber-300', main: 'active_ops' },
+  { id: 'forces', Icon: Shield, cls: 'text-sky-300', main: 'forces' },
+  { id: 'buildings', Icon: Building2, cls: 'text-emerald-300', main: 'buildings' },
+  { id: 'money', Icon: Coins, cls: 'text-yellow-300', main: 'fund' },
+  { id: 'orders', Icon: ClipboardList, cls: 'text-indigo-300', main: 'actions' },
+  { id: 'news', Icon: Newspaper, cls: 'text-rose-300', main: 'log' },
+];
 
 const TRAIT_NUMERIC_EFFECT_KEYS: readonly (keyof Omit<
   BaseLifeTraitEffects,
@@ -560,6 +574,19 @@ export function BaseScreen() {
     });
   };
 
+  const handleJump = (main: BaseScreenSectionId) => {
+    const next: BaseSectionPrefs = {};
+    for (const id of visibleSectionIds) next[id] = id === main;
+    writeBaseSectionPrefs(next);
+    setSectionPrefs(next);
+    requestAnimationFrame(() => {
+      const el = document.querySelector(`[data-testid="base-section-toggle-${main}"]`);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'start' });
+      }
+    });
+  };
+
   const handleCollapseAll = () => {
     setSectionPrefs((prev) => {
       const next: BaseSectionPrefs = { ...prev };
@@ -599,7 +626,7 @@ export function BaseScreen() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 min-w-0">
             {/* Name · Type · MK · Level · Faction text */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid="base-screen-back-btn"
                 onClick={() => openBaseScreen(null)}
@@ -787,6 +814,34 @@ export function BaseScreen() {
         </div>
       </header>
 
+      <nav
+        data-testid="base-jump-bar"
+        className="shrink-0 border-b border-slate-800 bg-[#0B101A]"
+      >
+        <div className="max-w-6xl mx-auto px-2 sm:px-6 py-1.5 grid grid-cols-6 gap-1 sm:gap-2">
+          {BASE_TOPICS.filter((x) => visibleSectionIds.includes(x.main)).map((x) => {
+            const on = isSectionOpen(x.main);
+            return (
+              <button
+                key={x.id}
+                type="button"
+                aria-pressed={on}
+                data-testid={`base-jump-${x.id}`}
+                onClick={() => handleJump(x.main)}
+                className={`min-h-[48px] min-w-0 rounded border flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 cursor-pointer ${
+                  on ? 'border-amber-400 bg-amber-500/10' : 'border-slate-800 bg-slate-900/70'
+                }`}
+              >
+                <x.Icon className={`w-4 h-4 shrink-0 ${x.cls}`} aria-hidden="true" />
+                <span className="text-[11px] sm:text-sm font-semibold text-slate-100 whitespace-nowrap">
+                  {t(`baseJump.${x.id}` as TranslationKey)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
       {/* Scrollable long page */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0">
         <div className="max-w-6xl mx-auto w-full min-w-0 px-3 sm:px-6 py-3 sm:py-4 space-y-2.5">
@@ -795,20 +850,20 @@ export function BaseScreen() {
             data-testid="base-screen-toolbar"
             className="flex flex-wrap items-center justify-end gap-2 min-w-0"
           >
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="base-screen-collapse-all"
               onClick={handleCollapseAll}
               className="min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="fold" gap />
               {t('baseScreen.v2.collapseAll')}
             </button>
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="base-screen-expand-all"
               onClick={handleExpandAll}
               className="min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="fold" gap />
               {t('baseScreen.v2.expandAll')}
             </button>
           </div>
@@ -1098,7 +1153,7 @@ export function BaseScreen() {
                   aria-expanded={showAllBuildings}
                   onClick={() => setShowAllBuildings((prev) => !prev)}
                   className="min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-100 text-xs font-semibold cursor-pointer"
-                >
+                ><BtnIcon n="fold" gap />
                   {t(
                     showAllBuildings
                       ? 'baseScreen.v2.buildings.hideAllBtn'

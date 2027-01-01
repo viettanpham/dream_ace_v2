@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   exchangeAtMarket,
@@ -197,12 +198,12 @@ export function MarketExchangeDialog({
               {t('marketExchange.subtitle')}
             </p>
           </div>
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="market-exchange-close-btn"
             onClick={onClose}
             className="min-h-[44px] min-w-[44px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 shrink-0 cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('marketExchange.close')}
           </button>
         </div>
@@ -314,20 +315,20 @@ export function MarketExchangeDialog({
         )}
 
         <div className="flex flex-col sm:flex-row gap-2 pt-1">
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="market-exchange-confirm-btn"
             disabled={!preview?.ok}
             onClick={handleConfirm}
             className="flex-1 min-h-[44px] px-4 rounded border border-teal-500/60 bg-teal-500/20 hover:bg-teal-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-teal-100 cursor-pointer"
-          >
+          ><BtnIcon n="ok" />
             {t('marketExchange.confirm')}
           </button>
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('marketExchange.close')}
           </button>
         </div>

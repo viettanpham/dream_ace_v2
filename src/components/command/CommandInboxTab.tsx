@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
@@ -505,7 +506,7 @@ export function CommandInboxTab({
                   )}
                   {isInteractiveDecisions && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <button
+                      <button data-tone="move"
                         type="button"
                         data-testid={`inbox-reinforce-approve-${item.id}`}
                         onClick={() => {
@@ -518,17 +519,17 @@ export function CommandInboxTab({
                           }
                         }}
                         className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-semibold cursor-pointer"
-                      >
+                      ><BtnIcon n="move" gap />
                         {t('baseReinforce.inbox.approveBtn')}
                       </button>
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         data-testid={`inbox-reinforce-reject-${item.id}`}
                         onClick={() => {
                           resolveInboxItem(item.id, 'reject');
                         }}
                         className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-                      >
+                      ><BtnIcon n="no" gap />
                         {t('baseReinforce.inbox.rejectBtn')}
                       </button>
                     </div>
@@ -650,20 +651,20 @@ export function CommandInboxTab({
 
                   {isInteractiveDecisions && (
                     <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
-                      <button
+                      <button data-tone="ok"
                         type="button"
                         data-testid={`inbox-btn-approve-${item.id}`}
                         onClick={() => handleDecision(item, 'approve')}
                         className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="ok" gap />
                         {t('command.inbox.btnCmdrShareApprove')}
                       </button>
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         data-testid={`inbox-btn-reject-${item.id}`}
                         onClick={() => handleDecision(item, 'reject')}
                         className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="no" gap />
                         {t('command.inbox.btnCmdrShareReject')}
                       </button>
                     </div>
@@ -796,20 +797,20 @@ export function CommandInboxTab({
                   {/* Buttons: ONLY [Chấp thuận] [Từ chối] */}
                   {isInteractiveDecisions && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 min-w-0">
-                      <button
+                      <button data-tone="ok"
                         type="button"
                         data-testid={`inbox-btn-approve-${item.id}`}
                         onClick={() => handleDecision(item, 'approve')}
                         className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="ok" gap />
                         {t('command.inbox.btnPolicyApprove')}
                       </button>
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         data-testid={`inbox-btn-reject-${item.id}`}
                         onClick={() => handleDecision(item, 'reject')}
                         className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="no" gap />
                         {t('command.inbox.btnPolicyReject')}
                       </button>
                     </div>
@@ -979,15 +980,15 @@ export function CommandInboxTab({
                         />
                       )}
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <button
+                        <button data-tone="auto"
                           type="button"
                           data-testid={`inbox-btn-council-${item.id}`}
                           onClick={() => handleDecision(item, 'council')}
                           className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                        >
+                        ><BtnIcon n="auto" gap />
                           {t('command.inbox.btnCouncil')}
                         </button>
-                        <button
+                        <button data-tone="ok"
                           type="button"
                           data-testid={`inbox-btn-approve-${item.id}`}
                           disabled={commanderShort}
@@ -997,15 +998,15 @@ export function CommandInboxTab({
                               ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed'
                               : 'border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 cursor-pointer'
                           }`}
-                        >
+                        ><BtnIcon n="ok" gap />
                           {t('command.inbox.btnApprove')}
                         </button>
-                        <button
+                        <button data-tone="stop"
                           type="button"
                           data-testid={`inbox-btn-reject-${item.id}`}
                           onClick={() => handleDecision(item, 'reject')}
                           className="min-h-[44px] md:min-h-[34px] px-3 py-1 rounded border border-rose-500/60 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                        >
+                        ><BtnIcon n="no" gap />
                           {t('command.inbox.btnReject')}
                         </button>
                         <span

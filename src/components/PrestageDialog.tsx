@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveMap, getMapNodeById } from '../data/maps';
 import { getStatusKey, isDebuffType } from '../data/statusEffects';
@@ -351,27 +352,27 @@ export function PrestageDialog({
   }
 
   const confirmButton = (
-    <button
+    <button data-tone="attack"
       type="button"
       data-testid="prestage-confirm-btn"
       onClick={onConfirm}
       className={`${
         isPhonePortrait ? 'w-full h-[44px] min-h-[44px]' : 'min-h-[40px] px-6'
       } rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer whitespace-nowrap`}
-    >
+    ><BtnIcon n="attack" gap />
       {t('prestage.confirm')}
     </button>
   );
 
   const cancelButton = (
-    <button
+    <button data-tone="quiet"
       type="button"
       data-testid="prestage-cancel-btn"
       onClick={() => onCancel?.()}
       className={`${
         isPhonePortrait ? 'w-full h-[44px] min-h-[44px]' : 'min-h-[40px] px-4'
       } rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap`}
-    >
+    ><BtnIcon n="cancel" gap />
       {t('prestage.cancel')}
     </button>
   );
@@ -1193,7 +1194,7 @@ export function PrestageDialog({
               ? 'border-amber-500/60 bg-amber-500/15 text-amber-200'
               : 'border-slate-700 bg-slate-900 text-slate-400'
           }`}
-        >
+        ><BtnIcon n="equip" />
           <span>{t('prestage.useSpareGearSwitch')}</span>
         </button>
       </div>

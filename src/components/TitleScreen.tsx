@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useRef, useState } from 'react';
 import { CloudDownload, HardDrive, Sliders, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { MECH_CLASS_LIST } from '../data/classes';
@@ -306,7 +307,7 @@ export function TitleScreen() {
                   {t('title.continue')}
                 </button>
 
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid="title-open-remote-save-btn"
                   disabled={!cloudConfigured}
@@ -335,21 +336,21 @@ export function TitleScreen() {
                     <span className="text-xs text-red-300">
                       {t('title.erasePrompt')}
                     </span>
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       onClick={() => {
                         setConfirmReset(false);
                         resetCampaign();
                       }}
                       className="h-8 px-3 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded cursor-pointer whitespace-nowrap"
-                    >
+                    ><BtnIcon n="remove" gap />
                       {t('title.confirmReset')}
                     </button>
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       onClick={() => setConfirmReset(false)}
                       className="h-8 px-2.5 text-xs text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('common.cancel')}
                     </button>
                   </div>
@@ -435,7 +436,7 @@ export function TitleScreen() {
                   {t('title.start')}
                 </button>
 
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid="title-open-remote-save-btn"
                   disabled={!cloudConfigured}
@@ -534,18 +535,18 @@ export function TitleScreen() {
                     })}
                   </p>
                   <div className="flex items-center gap-2">
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       onClick={() => void signOutAdmin()}
                       className="h-7 px-2.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[11px] text-slate-300 cursor-pointer"
-                    >
+                    ><BtnIcon n="remove" gap />
                       {t('admin.configOnline.signOutBtn')}
                     </button>
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       onClick={() => setAdminSignInNoticeOpen(false)}
                       className="h-7 px-2.5 text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('common.cancel')}
                     </button>
                   </div>

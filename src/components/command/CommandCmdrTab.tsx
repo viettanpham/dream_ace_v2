@@ -1,11 +1,10 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   Award,
-  Gauge,
   List,
   Navigation,
   Plus,
   Shield,
-  UserCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { formatAdmiralDisplayName, resolveAdmiralById } from '../../engine/admirals';
@@ -17,6 +16,7 @@ import {
 } from '../../engine/commanderFleets';
 import {
   getCapitalSectorIdForFaction,
+  getFleetView,
   isFleetLeaderInTransit,
   sanitizeCommanderFleetsConfig,
   sanitizeFleetRanksConfig,
@@ -50,7 +50,7 @@ import {
   type DispatchBaseOption,
 } from './CommandCmdrEscortSection';
 import { CommandCmdrByBase } from './CommandCmdrByBase';
-import { CommandCmdrByFleet } from './CommandCmdrByFleet';
+import { FleetRoster, type FleetRosterItem, type RosterPlace } from './FleetRoster';
 import { buildCmdrBaseGroups } from './cmdrPlaces';
 import { CommandCmdrBattleLog } from './CommandCmdrBattleLog';
 import { CommandCmdrFleetDetail } from './CommandCmdrFleetDetail';
@@ -68,6 +68,8 @@ export function CommandCmdrTab() {
     (s) => s.clearPendingTaskForceDraft
   );
 
+  const openCommandSubTab = useGameStore((s) => s.openCommandSubTab);
+  const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [buyGearFleetId, setBuyGearFleetId] = useState<string | null>(null);
   const [buyGearOpen, setBuyGearOpen] = useState(false);
@@ -235,6 +237,83 @@ export function CommandCmdrTab() {
       activePirateNodeIds,
     ]
   );
+
+  const rosterItems = useMemo<FleetRosterItem[]>(() => {
+    const admName = (id: string | null | undefined) => {
+      const res = id ? resolveAdmiralById(pilot, id, adminConfig?.admirals) : null;
+      return res ? formatAdmiralDisplayName(res, lang).split(' · ')[0] : t('command.fleet.noAdmiral');
+    };
+    const baseName = (id: string | null | undefined) =>
+      id ? safeGetSectorDisplayName(lang, id) : '';
+    const mine = view.rows.map((row) => {
+      const place: RosterPlace =
+        row.status === 'in_battle'
+          ? 'battle'
+          : row.group === 'blocked' || row.blockedBy
+          ? 'blocked'
+          : row.group === 'escort'
+          ? 'escort'
+          : row.group === 'moving' || row.group === 'joining'
+          ? 'moving'
+          : row.group === 'waiting'
+          ? 'capital'
+          : 'base';
+      const placeText =
+        place === 'moving'
+          ? t('fleetRoster.movingTo', {
+              base: baseName(row.targetId) || t('fleetRoster.place.escort'),
+              days: row.daysLeft ?? 0,
+            })
+          : baseName(row.blockedBy || (place === 'escort' ? commanderPos : row.locationId));
+      return {
+        id: row.id,
+        name: row.name,
+        owner: 'commander' as const,
+        role: row.role,
+        status: row.status,
+        place,
+        placeText,
+        admiral: admName(row.admiral),
+        ready: row.ready,
+        total: row.total,
+        max: row.maxGear,
+      };
+    });
+    const mineIds = new Set(mine.map((m) => m.id));
+    const national = getFleetView(pilot, 'ally', adminConfig, lang)
+      .filter((v) => !mineIds.has(v.id))
+      .map((v) => {
+        const f = fleetById.get(v.id);
+        const place: RosterPlace =
+          v.status === 'in_battle'
+            ? 'battle'
+            : v.status === 'moving' || v.status === 'joining'
+            ? 'moving'
+            : v.status === 'capital'
+            ? 'capital'
+            : 'base';
+        return {
+          id: v.id,
+          name: f?.name ?? v.id,
+          owner: 'national' as const,
+          role: f?.role ?? ('reserve' as const),
+          status: v.status,
+          place,
+          placeText:
+            place === 'moving'
+              ? t('fleetRoster.movingTo', {
+                  base: baseName(f?.targetId),
+                  days: Math.max(0, (f?.etaDay ?? worldDay) - worldDay),
+                })
+              : baseName(f?.locationId),
+          admiral: admName(v.admiral),
+          ready: v.ready,
+          total: v.total,
+          max: Math.max(v.total, 100),
+        };
+      });
+    return [...mine, ...national];
+  }, [view.rows, pilot, adminConfig, lang, t, fleetById, worldDay, commanderPos]);
 
   if (!fleetsCfg.switchOn || !cmdrCfg.switchOn) {
     return (
@@ -428,24 +507,6 @@ export function CommandCmdrTab() {
                   </h2>
                 </div>
 
-                <p
-                  data-testid="cmdr-counts-line"
-                  className="text-xs sm:text-sm font-mono-nums text-slate-200 break-words"
-                >
-                  {t('command.cmdr.countsLine', {
-                    total: view.total,
-                    max: view.maxFleets,
-                    escort: view.escortCount,
-                    waiting: view.waitingCount,
-                    moving: view.movingCount,
-                    posted: view.postedCount,
-                  })}
-                  {view.joiningCount > 0
-                    ? ` ${t('command.cmdr.joiningCountNote', {
-                        count: view.joiningCount,
-                      })}`
-                    : ''}
-                </p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
                   <span
@@ -458,19 +519,11 @@ export function CommandCmdrTab() {
                       free: view.pool.free,
                     })}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-200 font-mono-nums">
-                    <Gauge className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t('command.cmdr.speedLine', { mult: view.speedMult })}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-slate-300">
-                    <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t('command.cmdr.manualOnlyLine')}</span>
-                  </span>
                 </div>
               </div>
 
               <div className="flex flex-col items-end gap-1 shrink-0">
-                <button
+                <button data-tone="grow"
                   type="button"
                   data-testid="cmdr-create-btn"
                   disabled={atMaxFleets}
@@ -495,6 +548,177 @@ export function CommandCmdrTab() {
             </div>
           </section>
 
+          {/* Single Unified Fleet List: [Theo hạm đội | Theo căn cứ] */}
+          <section
+            data-testid="cmdr-fleet-list"
+            className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-3 min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
+                <List className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                <span>{t('command.cmdr.fleetList.title', { count: view.rows.length })}</span>
+              </h3>
+
+              <div
+                role="tablist"
+                aria-label={t('command.cmdr.fleetList.title', {
+                  count: view.rows.length,
+                })}
+                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950/80 p-0.5 shrink-0"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={listViewMode === 'byFleet'}
+                  data-testid="cmdr-view-toggle-fleet"
+                  onClick={() => {
+                    setRecallFeedback(null);
+                    setListViewMode('byFleet');
+                  }}
+                  className={`min-h-[44px] md:min-h-[32px] px-3 rounded text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                    listViewMode === 'byFleet'
+                      ? 'bg-amber-500/20 border border-amber-400/70 text-amber-100'
+                      : 'border border-transparent text-slate-300 hover:text-slate-100'
+                  }`}
+                >
+                  {t('command.cmdr.view.byFleet')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={listViewMode === 'byBase'}
+                  data-testid="cmdr-view-toggle-base"
+                  onClick={() => {
+                    setRecallFeedback(null);
+                    setListViewMode('byBase');
+                  }}
+                  className={`min-h-[44px] md:min-h-[32px] px-3 rounded text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                    listViewMode === 'byBase'
+                      ? 'bg-amber-500/20 border border-amber-400/70 text-amber-100'
+                      : 'border border-transparent text-slate-300 hover:text-slate-100'
+                  }`}
+                >
+                  {t('command.cmdr.view.byBase')}
+                </button>
+              </div>
+            </div>
+
+            {recallFeedback && (
+              <p
+                data-testid="cmdr-recall-feedback"
+                className="text-xs text-emerald-200 break-words"
+              >
+                {recallFeedback}
+              </p>
+            )}
+
+            {listViewMode === 'byFleet' ? (
+              <>
+                <FleetRoster
+                  items={rosterItems}
+                  onOpen={(item) =>
+                    item.owner === 'commander'
+                      ? setSelectedFleetId(item.id)
+                      : openCommandSubTab('fleet', item.id)
+                  }
+                  onBuyGear={(item) => openBuyGear(item.id)}
+                />
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
+                  <button
+                    type="button"
+                    data-testid="cmdr-multi-dispatch-btn"
+                    aria-pressed={dispatchOpen}
+                    onClick={() => {
+                      setRecallFeedback(null);
+                      setDispatchOpen((v) => {
+                        const next = !v;
+                        if (next) setDispatchOpenSeq((s) => s + 1);
+                        return next;
+                      });
+                    }}
+                    className={`min-h-[44px] md:min-h-[36px] px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      dispatchOpen
+                        ? 'border-amber-400 bg-amber-500/20 text-amber-100'
+                        : 'border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100'
+                    }`}
+                  >
+                    <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      {dispatchOpen
+                        ? t('command.cmdr.dispatch.closeBtn')
+                        : t('command.cmdr.dispatch.openBtn')}
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <CommandCmdrByBase
+                groups={baseGroups}
+                onOpenFleetDetail={setSelectedFleetId}
+                onRecallLoan={(fleetId, sectorId, fleetName) => {
+                  const res = recallCmdrLoan(fleetId, sectorId);
+                  setRecallFeedback(
+                    res.ok
+                      ? t('command.cmdr.byBase.recallDone', { fleet: fleetName })
+                      : t('command.cmdr.byBase.recallFail')
+                  );
+                }}
+                onDispatchHere={(sectorId) => {
+                  setRecallFeedback(null);
+                  setDispatchTargetId(sectorId);
+                  setDispatchOpenSeq((s) => s + 1);
+                  setListViewMode('byFleet');
+                  setDispatchOpen(true);
+                }}
+              />
+            )}
+
+            {dispatchOpen && (
+              <CommandCmdrDispatch
+                key={`${dispatchOpenSeq}-${effectiveDispatchTarget}`}
+                pilot={pilot}
+                adminConfig={adminConfig}
+                worldDay={worldDay}
+                sortedDispatchBases={sortedDispatchBases}
+                initialTargetId={effectiveDispatchTarget}
+                initialDraft={dispatchDraft}
+                onClose={() => {
+                  setDispatchOpen(false);
+                  setDispatchDraft(null);
+                }}
+                onDispatched={(name) => {
+                  setDispatchOpen(false);
+                  setDispatchDraft(null);
+                  setRecallFeedback(t('cmdr.tf.ui.dispatchedMsg', { name }));
+                }}
+              />
+            )}
+          </section>
+
+          {/* ITEM 4: Active Task Forces (hidden when none) */}
+          <CommandCmdrActiveTaskForces
+            pilot={pilot}
+            adminConfig={adminConfig}
+            worldDay={worldDay}
+            onFeedback={setRecallFeedback}
+          />
+
+          <section className="rounded-lg border border-slate-800 bg-slate-900/60 min-w-0">
+            <button
+              type="button"
+              data-testid="cmdr-panel-funding"
+              aria-expanded={Boolean(openPanels.funding)}
+              onClick={() => setOpenPanels((p) => ({ ...p, funding: !p.funding }))}
+              className="w-full min-h-[48px] px-3 flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-100 cursor-pointer"
+            ><BtnIcon n="cancel" />
+              <span className="min-w-0 truncate">{t('fleetRoster.fundingTitle', { cost: upkeep.perMonthCost.toLocaleString('vi-VN') })}</span>
+              <span className="text-xs text-slate-400 shrink-0">
+                {openPanels.funding ? t('fleetRoster.close') : t('fleetRoster.open')}
+              </span>
+            </button>
+            {openPanels.funding && (
+              <div className="p-2 pt-0">
           {/* Funding Box + Council Proposal */}
           <CommandCmdrFundingBox
             pilot={pilot}
@@ -509,14 +733,26 @@ export function CommandCmdrTab() {
             onSetNationSharePct={setCmdrNationSharePct}
           />
 
-          {/* ITEM 4: Active Task Forces (hidden when none) */}
-          <CommandCmdrActiveTaskForces
-            pilot={pilot}
-            adminConfig={adminConfig}
-            worldDay={worldDay}
-            onFeedback={setRecallFeedback}
-          />
 
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-lg border border-slate-800 bg-slate-900/60 min-w-0">
+            <button
+              type="button"
+              data-testid="cmdr-panel-secretaries"
+              aria-expanded={Boolean(openPanels.secretaries)}
+              onClick={() => setOpenPanels((p) => ({ ...p, secretaries: !p.secretaries }))}
+              className="w-full min-h-[48px] px-3 flex items-center justify-between gap-2 text-left text-sm font-bold text-slate-100 cursor-pointer"
+            ><BtnIcon n="cancel" />
+              <span className="min-w-0 truncate">{t('sec.title')}</span>
+              <span className="text-xs text-slate-400 shrink-0">
+                {openPanels.secretaries ? t('fleetRoster.close') : t('fleetRoster.open')}
+              </span>
+            </button>
+            {openPanels.secretaries && (
+              <div className="p-2 pt-0">
           {/* SEC-ALL B3: Secretaries ("Thư ký") overview block */}
           {(() => {
             const secOverview = getSecretariesOverview(pilot, adminConfig);
@@ -606,14 +842,14 @@ export function CommandCmdrTab() {
                             </div>
                           </div>
 
-                          <button
+                          <button data-tone="see"
                             type="button"
                             data-testid={`cmdr-sec-view-${secRow.assignment.admiralId}`}
                             onClick={() =>
                               setViewingSecretaryId(secRow.assignment.admiralId)
                             }
                             className="min-h-[44px] px-3 rounded border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-100 cursor-pointer shrink-0"
-                          >
+                          ><BtnIcon n="see" gap />
                             {t('sec.block.viewBtn')}
                           </button>
                         </li>
@@ -625,151 +861,8 @@ export function CommandCmdrTab() {
             );
           })()}
 
-          {/* Single Unified Fleet List: [Theo hạm đội | Theo căn cứ] */}
-          <section
-            data-testid="cmdr-fleet-list"
-            className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-3 min-w-0"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-              <h3 className="text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-1.5 min-w-0">
-                <List className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
-                <span>{t('command.cmdr.fleetList.title', { count: view.rows.length })}</span>
-              </h3>
 
-              <div
-                role="tablist"
-                aria-label={t('command.cmdr.fleetList.title', {
-                  count: view.rows.length,
-                })}
-                className="inline-flex items-center gap-1 rounded border border-slate-700 bg-slate-950/80 p-0.5 shrink-0"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={listViewMode === 'byFleet'}
-                  data-testid="cmdr-view-toggle-fleet"
-                  onClick={() => {
-                    setRecallFeedback(null);
-                    setListViewMode('byFleet');
-                  }}
-                  className={`min-h-[44px] md:min-h-[32px] px-3 rounded text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                    listViewMode === 'byFleet'
-                      ? 'bg-amber-500/20 border border-amber-400/70 text-amber-100'
-                      : 'border border-transparent text-slate-300 hover:text-slate-100'
-                  }`}
-                >
-                  {t('command.cmdr.view.byFleet')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={listViewMode === 'byBase'}
-                  data-testid="cmdr-view-toggle-base"
-                  onClick={() => {
-                    setRecallFeedback(null);
-                    setListViewMode('byBase');
-                  }}
-                  className={`min-h-[44px] md:min-h-[32px] px-3 rounded text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
-                    listViewMode === 'byBase'
-                      ? 'bg-amber-500/20 border border-amber-400/70 text-amber-100'
-                      : 'border border-transparent text-slate-300 hover:text-slate-100'
-                  }`}
-                >
-                  {t('command.cmdr.view.byBase')}
-                </button>
               </div>
-            </div>
-
-            {recallFeedback && (
-              <p
-                data-testid="cmdr-recall-feedback"
-                className="text-xs text-emerald-200 break-words"
-              >
-                {recallFeedback}
-              </p>
-            )}
-
-            {listViewMode === 'byFleet' ? (
-              <>
-                <CommandCmdrByFleet
-                  rows={view.rows}
-                  allocByFleetId={allocByFleetId}
-                  selfFightByFleetId={selfFightByFleetId}
-                  capitalId={capitalId}
-                  commanderPos={commanderPos}
-                  onOpenFleetDetail={setSelectedFleetId}
-                  renderStatusText={renderStatusText}
-                />
-
-                <div className="flex flex-wrap items-center gap-2 pt-1 min-w-0">
-                  <button
-                    type="button"
-                    data-testid="cmdr-multi-dispatch-btn"
-                    aria-pressed={dispatchOpen}
-                    onClick={() => {
-                      setRecallFeedback(null);
-                      setDispatchOpen((v) => {
-                        const next = !v;
-                        if (next) setDispatchOpenSeq((s) => s + 1);
-                        return next;
-                      });
-                    }}
-                    className={`min-h-[44px] md:min-h-[36px] px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                      dispatchOpen
-                        ? 'border-amber-400 bg-amber-500/20 text-amber-100'
-                        : 'border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100'
-                    }`}
-                  >
-                    <Navigation className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      {dispatchOpen
-                        ? t('command.cmdr.dispatch.closeBtn')
-                        : t('command.cmdr.dispatch.openBtn')}
-                    </span>
-                  </button>
-                </div>
-              </>
-            ) : (
-              <CommandCmdrByBase
-                groups={baseGroups}
-                onOpenFleetDetail={setSelectedFleetId}
-                onRecallLoan={(fleetId, sectorId, fleetName) => {
-                  const res = recallCmdrLoan(fleetId, sectorId);
-                  setRecallFeedback(
-                    res.ok
-                      ? t('command.cmdr.byBase.recallDone', { fleet: fleetName })
-                      : t('command.cmdr.byBase.recallFail')
-                  );
-                }}
-                onDispatchHere={(sectorId) => {
-                  setRecallFeedback(null);
-                  setDispatchTargetId(sectorId);
-                  setDispatchOpenSeq((s) => s + 1);
-                  setListViewMode('byFleet');
-                  setDispatchOpen(true);
-                }}
-              />
-            )}
-
-            {dispatchOpen && (
-              <CommandCmdrDispatch
-                key={`${dispatchOpenSeq}-${effectiveDispatchTarget}`}
-                pilot={pilot}
-                adminConfig={adminConfig}
-                worldDay={worldDay}
-                sortedDispatchBases={sortedDispatchBases}
-                initialTargetId={effectiveDispatchTarget}
-                initialDraft={dispatchDraft}
-                onClose={() => {
-                  setDispatchOpen(false);
-                  setDispatchDraft(null);
-                }}
-                onDispatched={(name) => {
-                  setDispatchOpen(false);
-                  setDispatchDraft(null);
-                  setRecallFeedback(t('cmdr.tf.ui.dispatchedMsg', { name }));
-                }}
-              />
             )}
           </section>
 

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { AlertTriangle, Building2, ShieldCheck, Skull, Swords } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { getRosterById } from '../../data/characterRoster';
@@ -588,22 +589,22 @@ export function BaseInfoDialog({ sectorId, onClose }: BaseInfoDialogProps) {
         <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex flex-col items-end gap-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-end gap-2 w-full min-w-0">
             {!inBattle && (
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid="base-info-view-map"
                 disabled={!visible}
                 onClick={handleViewOnMap}
                 className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:opacity-45 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-              >
+              ><BtnIcon n="map" gap />
                 {t('command.dialog.viewOnMap')}
               </button>
             )}
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="base-info-close"
               onClick={onClose}
               className="min-h-[44px] md:min-h-[34px] px-4 py-1.5 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
-            >
+            ><BtnIcon n="cancel" gap />
               {t('command.dialog.close')}
             </button>
           </div>

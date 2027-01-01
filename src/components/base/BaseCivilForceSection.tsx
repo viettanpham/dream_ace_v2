@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useState } from 'react';
 import { getMapNodeById } from '../../data/maps';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
@@ -278,12 +279,12 @@ export function BaseCivilForceSection({ sectorId }: BaseCivilForceSectionProps) 
               }
               className="w-16 min-h-[44px] sm:min-h-[32px] rounded border border-slate-700 bg-slate-900 px-2 text-slate-100 font-mono-nums"
             />
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="base-civil-post-btn"
               onClick={() => postCivilOpening(sectorId, postCount, effectiveWage)}
               className="min-h-[44px] sm:min-h-[32px] px-3 rounded border border-sky-500/60 bg-sky-500/20 text-sky-100 font-semibold hover:bg-sky-500/30 cursor-pointer"
-            >
+            ><BtnIcon n="buy" gap />
               {t('civilForce.base.postBtn')}
             </button>
           </div>
@@ -299,12 +300,12 @@ export function BaseCivilForceSection({ sectorId }: BaseCivilForceSectionProps) 
                   {t('civilForce.cmd.needCol', { n: op.needCount })} ·{' '}
                   {op.wageMonth.toLocaleString(locale)} Cr/th
                 </span>
-                <button
+                <button data-tone="quiet"
                   type="button"
                   data-testid={`base-civil-cancel-${op.id}`}
                   onClick={() => cancelCivilOpening(op.id)}
                   className="min-h-[44px] sm:min-h-[32px] px-2.5 rounded border border-rose-500/60 bg-rose-500/15 text-rose-100 font-semibold hover:bg-rose-500/25 cursor-pointer"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('civilForce.cmd.cancelBtn')}
                 </button>
               </li>

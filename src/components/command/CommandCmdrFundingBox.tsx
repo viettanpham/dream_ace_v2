@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { AlertTriangle, CheckCircle2, Mail, Wallet } from 'lucide-react';
 import {
   payCommanderDebt,
@@ -189,12 +190,12 @@ export function CommandCmdrFundingBox({
               debt: debt.toLocaleString(locale),
             })}
           </span>
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="cmdr-pay-debt-btn"
             onClick={handlePayDebt}
             className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-amber-500/60 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="buy" gap />
             {t('command.cmdr.funding.payDebtBtn')}
           </button>
         </div>

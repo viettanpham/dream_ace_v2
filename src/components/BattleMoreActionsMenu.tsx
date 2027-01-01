@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import {
   BarChart3,
   Flag,
@@ -181,15 +182,15 @@ export function BattleMoreActionsMenu({ menu }: BattleMoreActionsMenuProps) {
                   <span>{t('battle.retreatConfirmTitle')}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     data-testid="battle-retreat-cancel"
                     onClick={() => onSetRetreatConfirmOpen(false)}
                     className="min-h-[40px] px-3 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[13px] font-semibold cursor-pointer"
-                  >
+                  ><BtnIcon n="cancel" gap />
                     {t('battle.retreatCancelBtn')}
                   </button>
-                  <button
+                  <button data-tone="stop"
                     type="button"
                     data-testid="battle-retreat-confirm"
                     onClick={() => {
@@ -197,7 +198,7 @@ export function BattleMoreActionsMenu({ menu }: BattleMoreActionsMenuProps) {
                       onRetreatBattle();
                     }}
                     className="min-h-[40px] px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[13px] font-bold cursor-pointer"
-                  >
+                  ><BtnIcon n="surrender" gap />
                     {t('battle.retreatConfirmBtn')}
                   </button>
                 </div>

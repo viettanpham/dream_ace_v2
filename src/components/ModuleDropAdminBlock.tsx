@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import {
@@ -147,13 +148,13 @@ export function ModuleDropAdminBlock() {
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid="admin-module-drop-apply"
             disabled={!isAllValid || !isDirty}
             onClick={handleApply}
             className="h-8 px-3 rounded border border-amber-500/50 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-amber-200 text-[11px] font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('admin.moduleDropApply')}
           </button>
           <button

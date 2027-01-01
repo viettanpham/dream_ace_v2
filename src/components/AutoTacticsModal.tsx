@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -487,7 +488,7 @@ export function AutoTacticsModal() {
                   ? 'bg-sky-500 text-slate-950'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
-            >
+            ><BtnIcon n="upgrade" gap />
               {t('auto.tabAdvanced')}
             </button>
           </div>
@@ -507,7 +508,7 @@ export function AutoTacticsModal() {
                   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <span>{t('auto.simple.customBanner')}</span>
                 </div>
-                <button
+                <button data-tone="edit"
                   type="button"
                   onClick={resetTacticsToSimple}
                   className="min-h-[40px] px-3 rounded border border-amber-400/70 bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"

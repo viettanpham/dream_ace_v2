@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { AlertTriangle, Shuffle, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -227,7 +228,7 @@ export function CreateCmdrFleetDialog({
               }}
               className="flex-1 min-w-0 min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-950 text-slate-100"
             />
-            <button
+            <button data-tone="edit"
               type="button"
               data-testid="cmdr-create-suggest-btn"
               onClick={() => setName(pickSuggestedCmdrName(pilot, fleetsCfg))}
@@ -309,19 +310,19 @@ export function CreateCmdrFleetDialog({
         )}
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.cancel')}
           </button>
-          <button
+          <button data-tone="grow"
             type="button"
             data-testid="cmdr-create-confirm-btn"
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 text-xs font-semibold text-amber-100 cursor-pointer"
-          >
+          ><BtnIcon n="build" gap />
             {t('command.cmdr.dialog.createConfirm')}
           </button>
         </div>
@@ -459,16 +460,11 @@ export function BuyCmdrGearDialog({
                 className="w-full min-h-[44px] md:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-950 text-slate-100"
               >
                 {allCmdrFleets.map((f) => {
-                  const busy =
-                    f.status === 'moving' ||
-                    f.status === 'in_battle' ||
-                    f.status === 'joining';
                   const tot = fleetTotalGear(f);
                   const cap = getFleetGearCap(f, fleetsCfg);
                   return (
                     <option key={f.id} value={f.id}>
                       {f.name} ({tot}/{cap} GEAR)
-                      {busy ? ` — ${f.status}` : ''}
                     </option>
                   );
                 })}
@@ -577,20 +573,20 @@ export function BuyCmdrGearDialog({
         )}
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.cancel')}
           </button>
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="cmdr-buy-confirm-btn"
             disabled={!selectedFleet}
             onClick={handleConfirm}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-amber-100 cursor-pointer"
-          >
+          ><BtnIcon n="buy" gap />
             {t('command.cmdr.dialog.buyConfirm', { amount: safeAmount })}
           </button>
         </div>

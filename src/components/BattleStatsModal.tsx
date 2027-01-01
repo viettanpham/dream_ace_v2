@@ -722,7 +722,7 @@ export function BattleStatsModal({
                 </div>
               </div>
               {onOpenLog && (
-                <button
+                <button data-tone="see"
                   type="button"
                   data-testid="report-open-log-btn"
                   onClick={() => {

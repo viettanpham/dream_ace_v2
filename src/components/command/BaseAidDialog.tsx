@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { HandCoins, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { sanitizeNationConfig } from '../../engine/nationConfig';
@@ -250,15 +251,15 @@ export function BaseAidDialog({
         </div>
 
         <div className="px-4 py-3 sm:px-5 border-t border-slate-800/80 bg-[#0B111C] flex flex-wrap items-center justify-end gap-2">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="base-aid-cancel"
             onClick={onClose}
             className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('command.aidDialog.cancelBtn')}
           </button>
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="base-aid-submit"
             disabled={overCap}
@@ -268,7 +269,7 @@ export function BaseAidDialog({
                 ? 'min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-800/70 text-slate-500 text-xs sm:text-sm font-semibold whitespace-nowrap cursor-not-allowed'
                 : 'min-h-[44px] md:min-h-[36px] px-4 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap'
             }
-          >
+          ><BtnIcon n="move" gap />
             {t('command.aidDialog.submitBtn')}
           </button>
         </div>

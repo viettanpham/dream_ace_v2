@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Fragment, useState } from 'react';
 import {
   AlertTriangle,
@@ -471,7 +472,6 @@ export function CommandBasesTab() {
 
   return (
     <div className="min-w-0 flex flex-col gap-3">
-      <TradeRoutesCommandBlock />
       <CommandFreelancerBlock onOpenBaseInfo={setOpenInfoSectorId} />
       {/* ITEM 1: Top box "Chính quyền tự quyết" (allied bases only) */}
       <section
@@ -748,12 +748,12 @@ export function CommandBasesTab() {
                         </td>
                         {economyEnabled && (
                           <td className="py-2 px-3 align-middle text-right whitespace-nowrap">
-                            <button
+                            <button data-tone="move"
                               type="button"
                               data-testid={`command-base-aid-btn-${row.sectorId}`}
                               onClick={() => setAidSectorId(row.sectorId)}
                               className={aidButtonClass(row.danger, false)}
-                            >
+                            ><BtnIcon n="move" gap />
                               {t('command.bases.aidBtn')}
                             </button>
                           </td>
@@ -1046,12 +1046,12 @@ export function CommandBasesTab() {
 
                       {economyEnabled && (
                         <div className="pt-1 border-t border-slate-800/70">
-                          <button
+                          <button data-tone="move"
                             type="button"
                             data-testid={`command-base-aid-card-btn-${row.sectorId}`}
                             onClick={() => setAidSectorId(row.sectorId)}
                             className={aidButtonClass(row.danger, true)}
-                          >
+                          ><BtnIcon n="move" gap />
                             {t('command.bases.aidBtn')}
                           </button>
                         </div>
@@ -1079,6 +1079,7 @@ export function CommandBasesTab() {
           onSuccess={(msg) => setAidConfirmMsg(msg)}
         />
       )}
+      <TradeRoutesCommandBlock />
     </div>
   );
 }

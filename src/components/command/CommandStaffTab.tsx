@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ChevronDown, ChevronRight, Lock, Unlock, X } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
@@ -579,7 +580,7 @@ export function CommandStaffTab() {
         )}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/70 min-w-0">
           {group === 'candidate' && (
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid={`staff-hire-btn-${char.id}`}
               disabled={Boolean(hirePrecheck && !hirePrecheck.ok)}
@@ -592,14 +593,14 @@ export function CommandStaffTab() {
                   ? 'border-slate-700 bg-slate-800/50 text-slate-500 cursor-not-allowed'
                   : 'border-amber-400/80 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 cursor-pointer'
               }`}
-            >
+            ><BtnIcon n="buy" gap />
               {t('command.staff.btnHire', { cost: hireCostStr })}
             </button>
           )}
 
           {group === 'reserve' && (
             <>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid={`staff-assign-btn-${char.id}`}
                 disabled={!nationCfg.switches.managers}
@@ -612,10 +613,10 @@ export function CommandStaffTab() {
                     ? 'border-slate-700 bg-slate-800/50 text-slate-500 cursor-not-allowed'
                     : 'border-indigo-400/80 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 cursor-pointer'
                 }`}
-              >
+              ><BtnIcon n="move" gap />
                 {t('command.staff.btnAssign')}
               </button>
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid={`staff-lock-btn-${char.id}`}
                 onClick={() => {
@@ -637,7 +638,7 @@ export function CommandStaffTab() {
                 )}
               </button>
               {showHr && (
-                <button
+                <button data-tone="stop"
                   type="button"
                   data-testid={`staff-dismiss-btn-${char.id}`}
                   onClick={() => {
@@ -645,7 +646,7 @@ export function CommandStaffTab() {
                     setCardReason(char.id, res.ok ? undefined : res.reason);
                   }}
                   className="min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-200 cursor-pointer"
-                >
+                ><BtnIcon n="remove" gap />
                   {t('command.staff.btnDismiss')}
                 </button>
               )}
@@ -654,7 +655,7 @@ export function CommandStaffTab() {
 
           {group === 'active' && (
             <>
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid={`staff-transfer-btn-${char.id}`}
                 disabled={!nationCfg.switches.managers || isTransferring}
@@ -667,11 +668,11 @@ export function CommandStaffTab() {
                     ? 'border-slate-700 bg-slate-800/50 text-slate-500 cursor-not-allowed'
                     : 'border-indigo-400/80 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 cursor-pointer'
                 }`}
-              >
+              ><BtnIcon n="move" gap />
                 {t('command.staff.btnTransfer')}
               </button>
 
-              <button
+              <button data-tone="move"
                 type="button"
                 data-testid={`staff-recall-btn-${char.id}`}
                 onClick={() => {
@@ -679,11 +680,11 @@ export function CommandStaffTab() {
                   setCardReason(char.id, res.ok ? undefined : res.reason);
                 }}
                 className="min-h-[44px] md:min-h-[34px] px-2.5 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="recall" gap />
                 {t('command.staff.btnRecall')}
               </button>
 
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid={`staff-lock-btn-${char.id}`}
                 onClick={() => {
@@ -768,12 +769,12 @@ export function CommandStaffTab() {
             })}
           </h2>
           {staffGrouping.hopGroups.length > 0 && (
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="staff-toggle-all"
               onClick={handleToggleAll}
               className="min-h-[44px] md:min-h-[32px] px-3 py-1 rounded border border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer shrink-0"
-            >
+            ><BtnIcon n="fold" gap />
               {allCollapsed
                 ? t('command.staff.expandAll')
                 : t('command.staff.collapseAll')}
@@ -1017,12 +1018,12 @@ export function CommandStaffTab() {
               </div>
               {candidateItems.length > 6 && (
                 <div>
-                  <button
+                  <button data-tone="quiet"
                     type="button"
                     data-testid="staff-candidates-show-more"
                     onClick={() => setShowAllCandidates((v) => !v)}
                     className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-xs font-medium text-amber-300 cursor-pointer"
-                  >
+                  ><BtnIcon n="fold" gap />
                     {showAllCandidates
                       ? t('command.staff.showLess')
                       : t('command.staff.showMore', {

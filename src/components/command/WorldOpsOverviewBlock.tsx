@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ChevronDown, ChevronRight, ShieldAlert, Swords } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -87,20 +88,20 @@ export function CouncilOpProposalCard({
       </div>
       {item.status === 'open' && !readOnly && (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <button
+          <button data-tone="stop"
             type="button"
             data-testid={`council-op-veto-${item.id}`}
             onClick={() => onDecide(item.id, 'reject')}
             className="min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg border border-rose-500/60 bg-rose-950/40 hover:bg-rose-900/50 text-rose-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="no" gap />
             {t('worldOp.council.veto')}
           </button>
-          <button
+          <button data-tone="ok"
             type="button"
             data-testid={`council-op-approve-${item.id}`}
             onClick={() => onDecide(item.id, 'approve')}
             className="min-h-[44px] md:min-h-[36px] px-3.5 rounded-lg border border-emerald-500/60 bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-200 text-xs font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="ok" gap />
             {t('worldOp.council.approve')}
           </button>
         </div>
@@ -350,7 +351,7 @@ export function WorldOpsOverviewBlock() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
+                        <button data-tone="attack"
                           type="button"
                           data-testid={`overview-event-join-${ev.id}`}
                           onClick={() =>
@@ -361,11 +362,11 @@ export function WorldOpsOverviewBlock() {
                             })
                           }
                           className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                        >
+                        ><BtnIcon n="attack" gap />
                           {t('worldOp.overview.joinBtn')}
                         </button>
                         {!readOnly && (
-                          <button
+                          <button data-tone="move"
                             type="button"
                             data-testid={`overview-event-dispatch-${ev.id}`}
                             onClick={() =>
@@ -376,7 +377,7 @@ export function WorldOpsOverviewBlock() {
                               )
                             }
                             className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md border border-sky-500/60 bg-sky-950/50 hover:bg-sky-900/50 text-sky-100 font-semibold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="move" gap />
                             {t('worldOp.overview.dispatchFleetBtn')}
                           </button>
                         )}
@@ -438,7 +439,7 @@ export function WorldOpsOverviewBlock() {
                                     · {statusLabel}
                                   </span>
                                 </div>
-                                <button
+                                <button data-tone="move"
                                   type="button"
                                   data-testid={`overview-fleet-send-${fleet.id}`}
                                   disabled={!canSend}
@@ -446,7 +447,7 @@ export function WorldOpsOverviewBlock() {
                                     handleSendVssFleet(fleet.id, destSectorId)
                                   }
                                   className="min-h-[44px] sm:min-h-[32px] px-3 rounded border border-emerald-500/60 bg-emerald-950/50 hover:bg-emerald-900/50 disabled:opacity-45 disabled:cursor-not-allowed text-emerald-100 font-semibold text-xs cursor-pointer shrink-0"
-                                >
+                                ><BtnIcon n="move" gap />
                                   {t('worldOp.overview.fleetSendBtn')}
                                 </button>
                               </div>
@@ -490,7 +491,7 @@ export function WorldOpsOverviewBlock() {
                         <BaseLinkChip sectorId={curSectorId} />
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <button
+                        <button data-tone="attack"
                           type="button"
                           data-testid={`overview-convoy-join-${convoy.id}`}
                           onClick={() =>
@@ -501,11 +502,11 @@ export function WorldOpsOverviewBlock() {
                             })
                           }
                           className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-                        >
+                        ><BtnIcon n="attack" gap />
                           {t('worldOp.overview.joinBtn')}
                         </button>
                         {!readOnly && (
-                          <button
+                          <button data-tone="move"
                             type="button"
                             data-testid={`overview-convoy-dispatch-${convoy.id}`}
                             onClick={() =>
@@ -516,7 +517,7 @@ export function WorldOpsOverviewBlock() {
                               )
                             }
                             className="min-h-[44px] sm:min-h-[34px] px-3 rounded-md border border-sky-500/60 bg-sky-950/50 hover:bg-sky-900/50 text-sky-100 font-semibold text-xs cursor-pointer"
-                          >
+                          ><BtnIcon n="move" gap />
                             {t('worldOp.overview.dispatchFleetBtn')}
                           </button>
                         )}
@@ -577,14 +578,14 @@ export function WorldOpsOverviewBlock() {
                                     · {statusLabel}
                                   </span>
                                 </div>
-                                <button
+                                <button data-tone="move"
                                   type="button"
                                   disabled={!canSend}
                                   onClick={() =>
                                     handleSendVssFleet(fleet.id, destSectorId)
                                   }
                                   className="min-h-[44px] sm:min-h-[32px] px-3 rounded border border-emerald-500/60 bg-emerald-950/50 hover:bg-emerald-900/50 disabled:opacity-45 disabled:cursor-not-allowed text-emerald-100 font-semibold text-xs cursor-pointer shrink-0"
-                                >
+                                ><BtnIcon n="move" gap />
                                   {t('worldOp.overview.fleetSendBtn')}
                                 </button>
                               </div>
@@ -790,7 +791,7 @@ export function WorldOpsOverviewBlock() {
                           ))}
                         </select>
                       )}
-                      <button
+                      <button data-tone="attack"
                         type="button"
                         data-testid={`allied-op-launch-${row.id}`}
                         disabled={isDisabled}
@@ -806,7 +807,7 @@ export function WorldOpsOverviewBlock() {
                           }
                         }}
                         className="min-h-[44px] md:min-h-[34px] px-3.5 rounded-lg border border-sky-500/60 bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-50 disabled:cursor-not-allowed text-sky-100 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                      >
+                      ><BtnIcon n="attack" gap />
                         {t('worldOp.allied.launchBtn')}
                       </button>
                       {disabledReason && (

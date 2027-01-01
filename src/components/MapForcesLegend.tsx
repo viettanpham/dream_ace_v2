@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import type { ReactNode } from 'react';
 import { Skull, X } from 'lucide-react';
 import type { RegularForceKind } from '../types/game';
@@ -381,11 +382,11 @@ export function MapForcesLegend({ open, onClose }: MapForcesLegendProps) {
         </div>
 
         <div className="pt-1 flex justify-end">
-          <button
+          <button data-tone="quiet"
             type="button"
             onClick={onClose}
             className="min-h-[40px] px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('map.forces.legendClose')}
           </button>
         </div>

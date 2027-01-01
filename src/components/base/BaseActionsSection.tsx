@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getMapNodes } from '../../data/maps';
@@ -461,36 +462,36 @@ export function BaseActionsSection({
           {t('baseScreen.v2.actions.baseHeading')}
         </h3>
         <div className="flex flex-wrap gap-2 min-w-0">
-          <button
+          <button data-tone="attack"
             type="button"
             data-testid="base-action-support-mission"
             onClick={handleSupportMissionClick}
             className={`${btnCls} border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 text-teal-100`}
-          >
+          ><BtnIcon n="attack" gap />
             {t('baseScreen.v2.actions.supportMission')}
           </button>
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="base-action-hire-garrison"
             onClick={handleHireGarrisonClick}
             className={`${btnCls} border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-100`}
-          >
+          ><BtnIcon n="buy" gap />
             {t('baseScreen.v2.actions.hireGarrison')}
           </button>
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="base-action-move-gear"
             onClick={openMoveGearModal}
             className={`${btnCls} border-sky-500/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100`}
-          >
+          ><BtnIcon n="move" gap />
             {t('baseScreen.v2.actions.moveGear')}
           </button>
-          <button
+          <button data-tone="grow"
             type="button"
             data-testid="base-action-repair"
             onClick={() => setActiveModal('repair')}
             className={`${btnCls} border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-100`}
-          >
+          ><BtnIcon n="repair" gap />
             {t('baseScreen.v2.actions.repair')}
           </button>
         </div>
@@ -505,40 +506,40 @@ export function BaseActionsSection({
           {t('baseScreen.v2.actions.nationHeading')}
         </h3>
         <div className="flex flex-wrap gap-2 min-w-0">
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="base-action-call-fleet"
             onClick={openCallFleetModal}
             className={`${btnCls} border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100`}
-          >
+          ><BtnIcon n="move" gap />
             {t('baseScreen.v2.actions.callFleet')}
           </button>
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="base-action-reserve-fleet"
             onClick={openReserveFleetModal}
             className={`${btnCls} border-indigo-500/40 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-100`}
-          >
+          ><BtnIcon n="move" gap />
             {t('baseScreen.v2.actions.reserveFleet')}
           </button>
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="base-action-mercenary"
             disabled
             aria-disabled="true"
             className={`${btnCls} border-slate-700 bg-slate-900/70 text-slate-400 opacity-60 cursor-not-allowed`}
-          >
+          ><BtnIcon n="buy" gap />
             <span>{t('baseScreen.v2.actions.mercenary')}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950 text-slate-400">
               {t('baseScreen.v2.actions.comingSoon')}
             </span>
           </button>
-          <button
+          <button data-tone="move"
             type="button"
             data-testid="base-action-emergency-aid"
             onClick={() => setActiveModal('aid')}
             className={`${btnCls} border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100`}
-          >
+          ><BtnIcon n="move" gap />
             {t('baseScreen.v2.actions.emergencyAid')}
           </button>
         </div>
@@ -642,19 +643,19 @@ export function BaseActionsSection({
               )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                <button
+                <button data-tone="quiet"
                   type="button"
                   onClick={() => setActiveModal(null)}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('command.fleet.dialog.cancel')}
                 </button>
-                <button
+                <button data-tone="move"
                   type="button"
                   data-testid="move-gear-submit-btn"
                   onClick={handleConfirmMoveGear}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 text-xs font-semibold cursor-pointer"
-                >
+                ><BtnIcon n="move" gap />
                   {t('baseScreen.v2.actions.moveGearSubmit')}
                 </button>
               </div>
@@ -732,19 +733,19 @@ export function BaseActionsSection({
               )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                <button
+                <button data-tone="quiet"
                   type="button"
                   onClick={() => setActiveModal(null)}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('command.fleet.dialog.cancel')}
                 </button>
-                <button
+                <button data-tone="move"
                   type="button"
                   data-testid="call-fleet-submit-btn"
                   onClick={handleConfirmCallFleet}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-sky-400/70 bg-sky-500/20 hover:bg-sky-500/30 text-sky-100 text-xs font-semibold cursor-pointer"
-                >
+                ><BtnIcon n="move" gap />
                   {t('baseScreen.v2.actions.callFleetSubmit')}
                 </button>
               </div>
@@ -852,19 +853,19 @@ export function BaseActionsSection({
               )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-800">
-                <button
+                <button data-tone="quiet"
                   type="button"
                   onClick={() => setActiveModal(null)}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-medium cursor-pointer"
-                >
+                ><BtnIcon n="cancel" gap />
                   {t('command.fleet.dialog.cancel')}
                 </button>
-                <button
+                <button data-tone="move"
                   type="button"
                   data-testid="reserve-fleet-submit-btn"
                   onClick={handleConfirmReserveFleet}
                   className="min-h-[44px] md:min-h-[36px] px-4 rounded border border-indigo-400/70 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-100 text-xs font-semibold cursor-pointer"
-                >
+                ><BtnIcon n="move" gap />
                   {t('baseScreen.v2.actions.reserveSubmit')}
                 </button>
               </div>
@@ -887,7 +888,7 @@ export function BaseActionsSection({
 
             <div className="flex flex-wrap gap-2">
               {needsHpRepair && (
-                <button
+                <button data-tone="grow"
                   type="button"
                   data-testid="base-repair-hp-btn"
                   onClick={() => {
@@ -904,12 +905,12 @@ export function BaseActionsSection({
                     );
                   }}
                   className={`${btnCls} border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100`}
-                >
+                ><BtnIcon n="repair" gap />
                   {t('baseScreen.v2.actions.repairHpBtn')}
                 </button>
               )}
               {needsShieldRepair && (
-                <button
+                <button data-tone="grow"
                   type="button"
                   data-testid="base-repair-shield-btn"
                   onClick={() => {
@@ -926,12 +927,12 @@ export function BaseActionsSection({
                     );
                   }}
                   className={`${btnCls} border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-100`}
-                >
+                ><BtnIcon n="repair" gap />
                   {t('baseScreen.v2.actions.repairShieldBtn')}
                 </button>
               )}
               {needsBaseRepair && (
-                <button
+                <button data-tone="grow"
                   type="button"
                   data-testid="base-repair-status-btn"
                   onClick={() => {
@@ -948,7 +949,7 @@ export function BaseActionsSection({
                     );
                   }}
                   className={`${btnCls} border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100`}
-                >
+                ><BtnIcon n="repair" gap />
                   {t('baseScreen.v2.actions.repairBaseBtn')}
                 </button>
               )}

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -183,41 +184,41 @@ export function RookieBoostDialog({
                 <span>{t('rookieBoost.btnAllocateStats')}</span>
               </button>
             )}
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="rookie-boost-result-close-btn"
               onClick={handleClose}
               className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="cancel" gap />
               {t('rookieBoost.btnClose')}
             </button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
+            <button data-tone="quiet"
               type="button"
               data-testid="rookie-boost-cancel-btn"
               onClick={handleCancel}
               className="min-h-[44px] px-3.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-            >
+            ><BtnIcon n="cancel" gap />
               {t('rookieBoost.btnCancel')}
             </button>
             {showLaterButton && (
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="rookie-boost-later-btn"
                 onClick={handleLater}
                 className="min-h-[44px] px-3.5 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 text-xs font-semibold cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('rookieBoost.btnLater')}
               </button>
             )}
-            <button
+            <button data-tone="ok"
               type="button"
               data-testid="rookie-boost-confirm-btn"
               onClick={handleConfirm}
               className="min-h-[44px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer"
-            >
+            ><BtnIcon n="ok" gap />
               {t('rookieBoost.btnConfirm')}
             </button>
           </div>

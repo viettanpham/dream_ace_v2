@@ -204,7 +204,7 @@ export function RosterOverviewTab({
             {t('library.admiral.currentFleetHeading')}
           </h3>
           {assignedFleet ? (
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="admiral-profile-fleet-link"
               onClick={() => {

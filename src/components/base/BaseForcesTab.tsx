@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useEffect, useState } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
 import {
@@ -563,7 +564,7 @@ export function BaseForcesTab({
                 ? 'border-teal-500/60 bg-teal-500/15 text-teal-200'
                 : 'border-slate-700 bg-slate-900 text-slate-300'
             }`}
-          >
+          ><BtnIcon n="auto" />
             <span>{t('baseScreen.forces.autoRefillLabel')}:</span>
             <span className="font-semibold">
               {t(
@@ -604,24 +605,24 @@ export function BaseForcesTab({
 
         <div className="pt-2 border-t border-slate-800/80 space-y-2 min-w-0">
           <div className="flex flex-wrap gap-2 min-w-0">
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="forces-recruit-base-btn"
               disabled={recruitBaseDisabled}
               onClick={() => handleRecruit('base')}
               className="min-h-[44px] px-3 py-1.5 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-            >
+            ><BtnIcon n="buy" gap />
               {t('baseScreen.forces.recruitBaseBtn', {
                 cost: recruitCost.toLocaleString(locale),
               })}
             </button>
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="forces-recruit-cmd-btn"
               disabled={recruitCmdDisabled}
               onClick={() => handleRecruit('commander')}
               className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-            >
+            ><BtnIcon n="buy" gap />
               {t('baseScreen.forces.buyCommanderBtn', {
                 cost: recruitCost.toLocaleString(locale),
               })}
@@ -690,24 +691,24 @@ export function BaseForcesTab({
 
             <div className="pt-2 border-t border-slate-800/80 space-y-2 min-w-0">
               <div className="flex flex-wrap gap-2 min-w-0">
-                <button
+                <button data-tone="buy"
                   type="button"
                   data-testid="forces-support-base-btn"
                   disabled={supportBaseDisabled}
                   onClick={() => handleHireSupport('base')}
                   className="min-h-[44px] px-3 py-1.5 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                >
+                ><BtnIcon n="buy" gap />
                   {t('baseScreen.forces.hireBaseBtn', {
                     cost: supportCost.toLocaleString(locale),
                   })}
                 </button>
-                <button
+                <button data-tone="buy"
                   type="button"
                   data-testid="forces-support-cmd-btn"
                   disabled={supportCmdDisabled}
                   onClick={() => handleHireSupport('commander')}
                   className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-                >
+                ><BtnIcon n="buy" gap />
                   {t('baseScreen.forces.buyCommanderBtn', {
                     cost: supportCost.toLocaleString(locale),
                   })}
@@ -765,24 +766,24 @@ export function BaseForcesTab({
 
           <div className="pt-1 space-y-2 min-w-0">
             <div className="flex flex-wrap gap-2 min-w-0">
-              <button
+              <button data-tone="buy"
                 type="button"
                 data-testid="forces-supply-base-btn"
                 disabled={supplyBaseDisabled}
                 onClick={() => handleBuySupply('base')}
                 className="min-h-[44px] px-3 py-1.5 rounded-lg border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-teal-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-              >
+              ><BtnIcon n="buy" gap />
                 {t('baseScreen.forces.buySupplyBaseBtn', {
                   cost: supplyCost.toLocaleString(locale),
                 })}
               </button>
-              <button
+              <button data-tone="buy"
                 type="button"
                 data-testid="forces-supply-cmd-btn"
                 disabled={supplyCmdDisabled}
                 onClick={() => handleBuySupply('commander')}
                 className="min-h-[44px] px-3 py-1.5 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:border-slate-800 disabled:bg-slate-900/70 disabled:text-slate-500 text-sky-200 text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
-              >
+              ><BtnIcon n="buy" gap />
                 {t('baseScreen.forces.buyCommanderBtn', {
                   cost: supplyCost.toLocaleString(locale),
                 })}
@@ -848,13 +849,13 @@ export function BaseForcesTab({
                       : 'baseScreen.forces.doctrine.sourceShared'
                   )}
                 </span>
-                <button
+                <button data-tone="use"
                   type="button"
                   data-testid="forces-doctrine-use-shared-btn"
                   disabled={!hasManagerAutoOverride}
                   onClick={() => setBaseManagerAuto(sector.id, null)}
                   className="min-h-[32px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer"
-                >
+                ><BtnIcon n="equip" gap />
                   {t('baseScreen.forces.doctrine.useSharedBtn')}
                 </button>
               </div>
@@ -975,13 +976,13 @@ export function BaseForcesTab({
                     )}
                   </span>
                 </div>
-                <button
+                <button data-tone="use"
                   type="button"
                   data-testid="forces-doctrine-use-shared-order-btn"
                   disabled={!hasFillOrderOverride}
                   onClick={() => setBaseFillOrder(sector.id, null)}
                   className="min-h-[32px] px-2.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 text-xs font-medium cursor-pointer shrink-0"
-                >
+                ><BtnIcon n="equip" gap />
                   {t('baseScreen.forces.doctrine.useSharedOrderBtn')}
                 </button>
               </div>

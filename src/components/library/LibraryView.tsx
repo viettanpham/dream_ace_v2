@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
@@ -753,14 +754,14 @@ export function LibraryView() {
               ? 'border-amber-400/60 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
               : 'border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-200'
           }`}
-        >
+        ><BtnIcon n="see" />
           <span className="material-symbols-outlined text-[16px] leading-none" aria-hidden="true">
             {wideView ? 'collapse_content' : 'expand_content'}
           </span>
           <span>{wideView ? t('library.shrinkView') : t('library.wideView')}</span>
         </button>
 
-        <button
+        <button data-tone="see"
           type="button"
           data-testid="library-toggle-left"
           onClick={() => setLeftCollapsed((v) => !v)}
@@ -774,7 +775,7 @@ export function LibraryView() {
           <span>{leftCollapsed ? t('library.expandList') : t('library.collapseList')}</span>
         </button>
 
-        <button
+        <button data-tone="see"
           type="button"
           data-testid="library-toggle-right"
           onClick={() => setRightCollapsed((v) => !v)}
@@ -800,7 +801,7 @@ export function LibraryView() {
           : 'flex flex-wrap gap-1'
       }
     >
-      <button
+      <button data-tone="see"
         type="button"
         data-testid={`${prefix}-domain-chip-all`}
         onClick={() => setDomainFilter('all')}
@@ -822,7 +823,7 @@ export function LibraryView() {
               : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
             : 'bg-slate-900/80 text-slate-300 border-slate-800 hover:border-slate-700'
         }`}
-      >
+      ><BtnIcon n="list" />
         <span>{t('library.filterAll')}</span>
         <span className="font-mono-nums opacity-80">{domainCounts.all}</span>
       </button>
@@ -891,7 +892,7 @@ export function LibraryView() {
                 : 'flex flex-wrap gap-1'
             }
           >
-            <button
+            <button data-tone="see"
               type="button"
               data-testid={`${prefix}-role-chip-all_filter`}
               onClick={() => setRoleFilter('all_filter')}
@@ -902,7 +903,7 @@ export function LibraryView() {
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/60'
                   : 'bg-slate-900/80 text-slate-300 border border-slate-800 hover:border-slate-700'
               }`}
-            >
+            ><BtnIcon n="list" />
               <span>{t('library.filterAll')}</span>
               <span className="font-mono-nums opacity-80">{roleCounts.all_filter}</span>
             </button>
@@ -1747,7 +1748,7 @@ export function LibraryView() {
             data-testid="library-mobile-sticky-tabs"
             className="sticky top-0 z-20 bg-[#090D15]/95 backdrop-blur-sm border-b border-slate-800/90 px-3 py-1.5 flex items-center gap-1"
           >
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="library-mobile-tab-overview"
               onClick={() => setRightTab('overview')}
@@ -1767,10 +1768,10 @@ export function LibraryView() {
                     : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
-            >
+            ><BtnIcon n="see" />
               {t('library.roster.tabProfile')}
             </button>
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="library-mobile-tab-gallery"
               onClick={() => setRightTab('gallery')}
@@ -1790,7 +1791,7 @@ export function LibraryView() {
                     : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
-            >
+            ><BtnIcon n="see" />
               {t('library.tab.gallery', { count: galleryCount })}
             </button>
           </div>
@@ -2018,7 +2019,7 @@ export function LibraryView() {
           >
             {t('library.tab.overview')}
           </button>
-          <button
+          <button data-tone="see"
             type="button"
             data-testid="library-mobile-tab-story"
             onClick={() => setRightTab('story')}
@@ -2027,10 +2028,10 @@ export function LibraryView() {
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
-          >
+          ><BtnIcon n="see" />
             {t('library.tab.story', { count: storyCount })}
           </button>
-          <button
+          <button data-tone="see"
             type="button"
             data-testid="library-mobile-tab-gallery"
             onClick={() => setRightTab('gallery')}
@@ -2039,7 +2040,7 @@ export function LibraryView() {
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
-          >
+          ><BtnIcon n="see" />
             {t('library.tab.gallery', { count: galleryCount })}
           </button>
         </div>
@@ -2120,7 +2121,7 @@ export function LibraryView() {
             </div>
 
             <div className="flex items-center gap-1 pt-2 border-t border-slate-800/70">
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid={isMobile ? 'library-mobile-tab-overview' : 'library-tab-overview'}
                 onClick={() => setRightTab('overview')}
@@ -2140,10 +2141,10 @@ export function LibraryView() {
                       : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
-              >
+              ><BtnIcon n="see" gap />
                 {t('library.roster.tabProfile')}
               </button>
-              <button
+              <button data-tone="see"
                 type="button"
                 data-testid={isMobile ? 'library-mobile-tab-gallery' : 'library-tab-gallery'}
                 onClick={() => setRightTab('gallery')}
@@ -2163,7 +2164,7 @@ export function LibraryView() {
                       : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                     : 'text-slate-400 hover:text-slate-200 border border-transparent'
                 }`}
-              >
+              ><BtnIcon n="see" gap />
                 {t('library.tab.gallery', { count: galleryCount })}
               </button>
             </div>
@@ -2270,7 +2271,7 @@ export function LibraryView() {
             >
               {t('library.tab.overview')}
             </button>
-            <button
+            <button data-tone="see"
               type="button"
               data-testid={isMobile ? 'library-mobile-tab-story' : 'library-tab-story'}
               onClick={() => setRightTab('story')}
@@ -2279,10 +2280,10 @@ export function LibraryView() {
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
-            >
+            ><BtnIcon n="see" gap />
               {t('library.tab.story', { count: storyCount })}
             </button>
-            <button
+            <button data-tone="see"
               type="button"
               data-testid={isMobile ? 'library-mobile-tab-gallery' : 'library-tab-gallery'}
               onClick={() => setRightTab('gallery')}
@@ -2291,7 +2292,7 @@ export function LibraryView() {
                   ? 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
                   : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
-            >
+            ><BtnIcon n="see" gap />
               {t('library.tab.gallery', { count: galleryCount })}
             </button>
           </div>

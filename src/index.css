@@ -4,6 +4,10 @@
   --font-display: "Barlow Condensed", system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Secondary text was too dark to read on the navy panels. */
+  --color-slate-400: #b3c0d3;
+  --color-slate-500: #93a3b9;
+  --text-xs: 0.8125rem;
 }
 
 :root {
@@ -1707,3 +1711,52 @@ html[data-perf="low"] .anim-loading-ship-exit {
 }
 
 
+
+/* ---------------------------------------------------------------------------
+   Button meaning: one colour = one kind of action in the whole game.
+   attack orange (solid) | auto violet | move sky | buy gold | sell yellow
+   grow green | use teal | ok green (solid) | stop red | edit indigo | see blue
+   quiet = close / cancel, stays neutral on purpose.
+--------------------------------------------------------------------------- */
+button[data-tone] { --tone: 148 163 184; }
+button[data-tone='auto'] { --tone: 167 139 250; }
+button[data-tone='move'] { --tone: 56 189 248; }
+button[data-tone='buy'] { --tone: 251 191 36; }
+button[data-tone='sell'] { --tone: 250 204 21; }
+button[data-tone='grow'] { --tone: 52 211 153; }
+button[data-tone='use'] { --tone: 45 212 191; }
+button[data-tone='stop'] { --tone: 251 113 133; }
+button[data-tone='edit'] { --tone: 129 140 248; }
+button[data-tone='see'] { --tone: 96 165 250; }
+
+button[data-tone]:where(:not([data-tone='quiet'])) {
+  border: 1px solid rgb(var(--tone) / 0.75);
+  background-color: rgb(var(--tone) / 0.2);
+  color: #f8fafc;
+  font-weight: 700;
+}
+button[data-tone]:where(:not([data-tone='quiet'])) > svg { color: rgb(var(--tone)); }
+button[data-tone]:where(:not([data-tone='quiet'])):not(:disabled):hover {
+  background-color: rgb(var(--tone) / 0.34);
+}
+button[data-tone='attack'] {
+  border-color: #fb923c;
+  background-color: #f97316;
+  color: #1a0b02;
+}
+button[data-tone='attack']:not(:disabled):hover { background-color: #fb8b3c; }
+button[data-tone='attack'] > svg { color: #1a0b02; }
+button[data-tone='ok'] {
+  border-color: #34d399;
+  background-color: #10b981;
+  color: #03150e;
+}
+button[data-tone='ok']:not(:disabled):hover { background-color: #34d399; }
+button[data-tone='ok'] > svg { color: #03150e; }
+button[data-tone]:disabled {
+  border-color: #334155;
+  background-color: #131c2c;
+  color: #93a3b9;
+  opacity: 1;
+}
+button[data-tone]:disabled > svg { color: #64748b; }

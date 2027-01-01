@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
   ArrowUpCircle,
@@ -515,7 +516,7 @@ export function SkillView() {
                   </span>
                 </button>
                 {hasAnyCardInWpShop ? (
-                  <button
+                  <button data-tone="buy"
                     type="button"
                     onClick={openWarPointShop}
                     className="min-h-[44px] md:min-h-0 md:h-8 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 text-xs font-semibold transition-colors cursor-pointer"
@@ -942,7 +943,7 @@ export function SkillView() {
                             cardShopStockWp,
                             adminConfig
                           ) ? (
-                            <button
+                            <button data-tone="buy"
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -959,7 +960,7 @@ export function SkillView() {
                             </span>
                           )
                         ) : (
-                          <button
+                          <button data-tone="grow"
                             type="button"
                             disabled={!validation.ok}
                             onClick={(e) => {
@@ -1009,7 +1010,7 @@ export function SkillView() {
                             <span>{t('skill.passiveEquippedBtn')}</span>
                           </button>
                         ) : (
-                          <button
+                          <button data-tone="use"
                             type="button"
                             disabled={!equipPassiveVal.ok}
                             onClick={(e) => {
@@ -1482,7 +1483,7 @@ export function SkillView() {
                       cardShopStockWp,
                       adminConfig
                     ) ? (
-                      <button
+                      <button data-tone="buy"
                         type="button"
                         onClick={openWarPointShop}
                         className="h-8 px-3 inline-flex items-center gap-1 rounded border border-purple-500/50 bg-purple-500/15 hover:bg-purple-500/25 text-purple-200 font-semibold text-xs transition-colors cursor-pointer"
@@ -1496,7 +1497,7 @@ export function SkillView() {
                       </span>
                     )
                   ) : (
-                    <button
+                    <button data-tone="grow"
                       type="button"
                       disabled={!learnVal.ok}
                       onClick={() => handleLearnOrUpgrade(skill)}
@@ -1540,7 +1541,7 @@ export function SkillView() {
                         <span>{t('skill.equippedBtn')}</span>
                       </button>
                     ) : (
-                      <button
+                      <button data-tone="use"
                         type="button"
                         disabled={!equipVal.ok}
                         onClick={() => handleEquip(skill)}
@@ -1729,14 +1730,14 @@ export function SkillView() {
                       cardShopStockWp,
                       adminConfig
                     ) ? (
-                      <button
+                      <button data-tone="buy"
                         type="button"
                         onClick={() => {
                           setMobileSkillId(null);
                           openWarPointShop();
                         }}
                         className="w-full min-h-[48px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm cursor-pointer"
-                      >
+                      ><BtnIcon n="buy" gap />
                         {t('skill.getCardInWpShop')}
                       </button>
                     ) : (
@@ -1745,7 +1746,7 @@ export function SkillView() {
                       </div>
                     )
                   ) : (
-                    <button
+                    <button data-tone="grow"
                       type="button"
                       disabled={!learnVal.ok}
                       onClick={() => handleLearnOrUpgrade(skill)}
@@ -1754,7 +1755,7 @@ export function SkillView() {
                           ? 'bg-purple-500 hover:bg-purple-400 text-white'
                           : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
                       }`}
-                    >
+                    ><BtnIcon n="upgrade" gap />
                       {tier === 'wp'
                         ? isLearned
                           ? t('skill.upgradeWpBtn', {
@@ -1776,20 +1777,20 @@ export function SkillView() {
                   {skill.category !== 'passive' &&
                     isLearned &&
                     (isEquipped ? (
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         onClick={() => handleUnequip(skill.id)}
                         className="w-full min-h-[48px] px-4 rounded-lg border border-red-500/50 bg-red-500/15 text-red-200 font-semibold text-sm cursor-pointer"
-                      >
+                      ><BtnIcon n="remove" gap />
                         {t('skill.unequipBtn')}
                       </button>
                     ) : (
-                      <button
+                      <button data-tone="use"
                         type="button"
                         disabled={!equipVal.ok}
                         onClick={() => handleEquip(skill)}
                         className="w-full min-h-[48px] px-4 rounded-lg border border-sky-500/50 bg-sky-500/15 disabled:bg-slate-900 disabled:text-slate-500 text-sky-200 font-semibold text-sm cursor-pointer"
-                      >
+                      ><BtnIcon n="equip" gap />
                         {equipVal.reason === 'bar_full'
                           ? t('skill.barFull', {
                               used: activeGear.equippedSkillBar.length,
@@ -1805,20 +1806,20 @@ export function SkillView() {
                   {skill.category === 'passive' &&
                     isLearned &&
                     (isPassiveEquipped ? (
-                      <button
+                      <button data-tone="stop"
                         type="button"
                         onClick={() => handleUnequipPassive(skill.id)}
                         className="w-full min-h-[48px] px-4 rounded-lg border border-red-500/50 bg-red-500/15 text-red-200 font-semibold text-sm cursor-pointer"
-                      >
+                      ><BtnIcon n="remove" gap />
                         {t('skill.passiveUnequipBtn')}
                       </button>
                     ) : (
-                      <button
+                      <button data-tone="use"
                         type="button"
                         disabled={!passiveEquipVal.ok}
                         onClick={() => handleEquipPassive(skill)}
                         className="w-full min-h-[48px] px-4 rounded-lg border border-emerald-500/50 bg-emerald-500/15 disabled:bg-slate-900 disabled:text-slate-500 text-emerald-200 font-semibold text-sm cursor-pointer"
-                      >
+                      ><BtnIcon n="equip" gap />
                         {passiveEquipVal.reason === 'passive_slots_full'
                           ? t('skill.passiveSlotsFull', {
                               used: equippedPassives.length,
@@ -1904,7 +1905,7 @@ export function SkillView() {
                 return (
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     {isSameClassOrGeneral && currentLv === 0 ? (
-                      <button
+                      <button data-tone="grow"
                         type="button"
                         data-testid="skill-card-dialog-learn-btn"
                         disabled={!learnVal.ok}
@@ -1937,12 +1938,12 @@ export function SkillView() {
                       </span>
                     ) : null}
 
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       data-testid="skill-card-dialog-close-btn"
                       onClick={() => setCardDialogSkillId(null)}
                       className="h-9 px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-semibold text-xs cursor-pointer transition-colors"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('common.close')}
                     </button>
                   </div>

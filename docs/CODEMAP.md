@@ -2922,3 +2922,13 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/utils/reduceFlashPref.ts — `getDefaultReduceFlash()` now defaults to `true`.
 - src/index.css — added `.vfx-lane-fade` and `[data-reduce-flash="true"]` calm VFX overrides.
 - src/components/__tests__/uiBack1.test.tsx — 10 tests for restored nav, phone labels, MapView mission rows/auto-deploy-all, Shop/Skill `RowActionButton`, `QuickInboxDialog`, and calm VFX.
+
+## UI-FINAL
+- src/components/BtnIcon.tsx — leading icon of every text button; one meaning = one icon. Button colour comes from `data-tone` (rules at the end of src/index.css): attack, auto, move, buy, sell, grow, use, ok, stop, edit, see, quiet.
+- src/components/command/FleetRoster.tsx — searchable fleet list (commander + national) and `FleetEmblem`.
+- src/components/MapBaseFinder.tsx — base search, filters and row buttons on the map screen; wired by `BaseFinderBlock` in MapView.tsx.
+- src/components/NextStepBar.tsx — one line "what to do next" on the map screen.
+- src/components/MapView.tsx — `pickFocusNodeIds()` opens a big map on the front line; army picker is skipped for the first 3 battles.
+- src/components/base/BaseScreen.tsx — jump bar with 6 topics; BaseSection.tsx — topic icons.
+- src/engine/fleets.ts — `releaseFleetsWithoutBattle()` frees fleets left 'in_battle' after a page reload (called in onRehydrateStorage).
+- src/engine/commanderFleets.ts — `hireCommanderGear()` no longer refuses a busy fleet.

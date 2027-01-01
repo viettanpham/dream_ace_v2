@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ArrowDown, ArrowUp, Award, BookOpen, RefreshCw, Repeat, UserMinus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -619,7 +620,7 @@ export function CommandCmdrOfficerDialog({
               )}
 
               <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                <button
+                <button data-tone="edit"
                   type="button"
                   data-testid="sec-officer-appoint-btn"
                   disabled={!secCfg.switchOn || !canBeSecretary}
@@ -637,7 +638,7 @@ export function CommandCmdrOfficerDialog({
 
                 {currentSec && (
                   <>
-                    <button
+                    <button data-tone="edit"
                       type="button"
                       data-testid="sec-officer-posting-btn"
                       disabled={!secCfg.switchOn}
@@ -646,16 +647,16 @@ export function CommandCmdrOfficerDialog({
                         setSecMode(secMode === 'posting' ? 'none' : 'posting');
                       }}
                       className="min-h-[44px] flex-1 px-3 rounded border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-amber-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
+                    ><BtnIcon n="edit" />
                       <span>{t('sec.changePostingBtn')}</span>
                     </button>
 
-                    <button
+                    <button data-tone="stop"
                       type="button"
                       data-testid="sec-officer-dismiss-btn"
                       onClick={handleDismissSecretary}
                       className="min-h-[44px] flex-1 px-3 rounded border border-rose-500/50 bg-rose-500/15 hover:bg-rose-500/25 text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
+                    ><BtnIcon n="remove" />
                       <span>{t('sec.dismissBtn')}</span>
                     </button>
                   </>
@@ -736,7 +737,7 @@ export function CommandCmdrOfficerDialog({
                   {SECRETARY_POSTINGS.map((posting) => {
                     const isCurrent = currentSec.posting === posting;
                     return (
-                      <button
+                      <button data-tone="move"
                         key={posting}
                         type="button"
                         data-testid={`sec-pick-posting-${posting}`}
@@ -746,7 +747,7 @@ export function CommandCmdrOfficerDialog({
                             ? 'border-amber-400/70 bg-amber-500/20 text-amber-50'
                             : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-100'
                         }`}
-                      >
+                      ><BtnIcon n="move" />
                         <span className="text-xs font-semibold">
                           {t(`sec.posting.${posting}` as 'sec.posting.with_fleet')}
                         </span>
@@ -793,7 +794,7 @@ export function CommandCmdrOfficerDialog({
               )}
 
               <div className="flex flex-col sm:flex-row flex-wrap gap-2">
-                <button
+                <button data-tone="use"
                   type="button"
                   data-testid="cmdr-officer-replace-btn"
                   disabled={inTransit}
@@ -950,12 +951,12 @@ export function CommandCmdrOfficerDialog({
                       : t('command.cmdr.officerAct.emptySeatNote')}
                   </p>
 
-                  <button
+                  <button data-tone="ok"
                     type="button"
                     data-testid="cmdr-officer-move-confirm"
                     onClick={handleConfirmMove}
                     className="w-full min-h-[44px] rounded border border-amber-400/60 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-semibold cursor-pointer"
-                  >
+                  ><BtnIcon n="ok" gap />
                     {t('common.confirm')}
                   </button>
                 </div>
@@ -972,12 +973,12 @@ export function CommandCmdrOfficerDialog({
                       fleet: fleet.name,
                     })}
                   </p>
-                  <button
+                  <button data-tone="ok"
                     type="button"
                     data-testid="cmdr-officer-remove-confirm"
                     onClick={handleConfirmRemove}
                     className="w-full min-h-[44px] rounded border border-rose-400/60 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 font-semibold cursor-pointer"
-                  >
+                  ><BtnIcon n="ok" gap />
                     {t('common.confirm')}
                   </button>
                 </div>
@@ -1039,7 +1040,7 @@ export function CommandCmdrOfficerDialog({
         {/* Always-reachable footer */}
         <div className="shrink-0 border-t border-slate-800 bg-slate-900 px-4 py-3 flex flex-wrap items-center justify-end gap-2">
           {isLegendary && (
-            <button
+            <button data-tone="see"
               type="button"
               data-testid="cmdr-officer-gallery-btn"
               onClick={handleOpenGallery}
@@ -1050,12 +1051,12 @@ export function CommandCmdrOfficerDialog({
             </button>
           )}
 
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="cmdr-officer-close-btn"
             onClick={onClose}
             className="min-h-[44px] px-4 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 cursor-pointer whitespace-nowrap"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('common.close')}
           </button>
         </div>

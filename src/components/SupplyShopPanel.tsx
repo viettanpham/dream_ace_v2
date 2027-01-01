@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { CreditCard, RefreshCw, Ticket } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -755,7 +756,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                 +
               </button>
             </div>
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid={`${testIdPrefix}-buy-${listing.slotId}`}
               disabled={Boolean(disabledReason)}
@@ -774,7 +775,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                 })
               }
               className={`min-h-[38px] md:min-h-[32px] px-3 py-1 rounded border disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-mono-nums font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${btnToneClass}`}
-            >
+            ><BtnIcon n="buy" />
               <span>{t('shop.crateBuyBtn')}</span>
               <span className="text-[10px] font-normal opacity-85">
                 {totalPrice.toLocaleString()} {currency}
@@ -1504,7 +1505,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                     const disabled = isLocked || owned < qty;
                     const totalEarned = unitSellPrice * qty;
                     return (
-                      <button
+                      <button data-tone="sell"
                         key={qty}
                         type="button"
                         data-testid={`supply-sell-${tpl.id}-${qty}`}
@@ -1519,7 +1520,7 @@ export function SupplyShopPanel({ onNotice }: SupplyShopPanelProps) {
                           })
                         }
                         className="min-h-[38px] md:min-h-[32px] px-2.5 py-1 rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:border-slate-700 disabled:bg-slate-900 disabled:text-slate-500 disabled:cursor-not-allowed text-emerald-200 text-xs font-semibold transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight"
-                      >
+                      ><BtnIcon n="sell" />
                         <span>{t('shop.supplySellBtn', { qty })}</span>
                         <span className="text-[10px] font-mono-nums font-normal opacity-85">
                           +{totalEarned.toLocaleString()} CR

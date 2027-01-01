@@ -563,14 +563,6 @@ export function hireCommanderGear(
   if (!isCommanderFleet(target)) {
     return { ok: false, reason: 'wrong_kind', pilot: synced };
   }
-  if (
-    target.status === 'moving' ||
-    target.status === 'in_battle' ||
-    target.status === 'joining'
-  ) {
-    return { ok: false, reason: 'busy', pilot: synced };
-  }
-
   const fleetCap = getFleetGearCap(target, fleetsCfg);
   if (fleetTotalGear(target) + amount > fleetCap) {
     return { ok: false, reason: 'over_max', pilot: synced };

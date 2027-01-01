@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { Sparkles, Wallet, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { DEFAULT_BASE_BUILDINGS } from '../../data/baseBuildings';
@@ -234,7 +235,7 @@ export function BaseEventsSection({ sectorId, isAllied }: BaseEventsSectionProps
               aria-label={t('event3.eventFundTitle')}
               className="min-h-[44px] sm:min-h-[36px] flex-1 min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-100"
             />
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="base-event-fund-deposit-btn"
               onClick={() => {
@@ -249,10 +250,10 @@ export function BaseEventsSection({ sectorId, isAllied }: BaseEventsSectionProps
                 );
               }}
               className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-500/15 hover:bg-cyan-500/25 text-xs font-semibold text-cyan-100 cursor-pointer shrink-0"
-            >
+            ><BtnIcon n="buy" gap />
               {t('event3.eventFundDeposit')}
             </button>
-            <button
+            <button data-tone="buy"
               type="button"
               data-testid="base-event-fund-transfer-btn"
               onClick={() => {
@@ -267,7 +268,7 @@ export function BaseEventsSection({ sectorId, isAllied }: BaseEventsSectionProps
                 );
               }}
               className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 cursor-pointer shrink-0"
-            >
+            ><BtnIcon n="buy" gap />
               {t('event3.eventFundTransfer')}
             </button>
           </div>
@@ -469,15 +470,15 @@ export function BaseEventsSection({ sectorId, isAllied }: BaseEventsSectionProps
             )}
 
             <div className="flex flex-wrap justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="base-organize-cancel-btn"
                 onClick={() => setDialogRowId(null)}
                 className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('event3.dialog.cancel')}
               </button>
-              <button
+              <button data-tone="ok"
                 type="button"
                 data-testid="base-organize-confirm-btn"
                 disabled={!dialogQuote.ok}
@@ -502,7 +503,7 @@ export function BaseEventsSection({ sectorId, isAllied }: BaseEventsSectionProps
                     ? 'border-amber-400 bg-amber-500/25 hover:bg-amber-500/35 text-amber-100 cursor-pointer'
                     : 'border-slate-700 bg-slate-800/60 text-slate-500 cursor-not-allowed'
                 }`}
-              >
+              ><BtnIcon n="ok" gap />
                 {t('event3.dialog.confirm')}
               </button>
             </div>

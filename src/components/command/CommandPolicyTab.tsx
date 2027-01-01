@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { getRosterById } from '../../data/characterRoster';
 import { formatEffectRow, isEffectActive } from '../../engine/baseEffects';
@@ -460,12 +461,12 @@ export function CommandPolicyTab() {
 
               {isManual && (
                 <div className="pt-2 border-t border-slate-800/70">
-                  <button
+                  <button data-tone="auto"
                     type="button"
                     data-testid={`policy-return-auto-${group}-${idx}`}
                     onClick={() => handleReturnAuto(idx, group)}
                     className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
-                  >
+                  ><BtnIcon n="auto" gap />
                     {t('command.policy.returnAuto')}
                   </button>
                 </div>
@@ -608,12 +609,12 @@ export function CommandPolicyTab() {
                         {conflictLabel}
                       </button>
                     ) : (
-                      <button
+                      <button data-tone="ok"
                         type="button"
                         data-testid={`policy-apply-btn-${def.id}`}
                         onClick={() => handleApplyClick(def)}
                         className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
-                      >
+                      ><BtnIcon n="ok" gap />
                         {t('command.policy.applyBtn')}
                       </button>
                     )}
@@ -680,24 +681,24 @@ export function CommandPolicyTab() {
               )}
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
+                <button data-tone="stop"
                   type="button"
                   data-testid="policy-council-veto-btn"
                   onClick={() =>
                     handleCouncilDecision(proposalView.item.id, 'reject')
                   }
                   className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-600 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
-                >
+                ><BtnIcon n="no" gap />
                   {t('command.policy.vetoBtn')}
                 </button>
-                <button
+                <button data-tone="ok"
                   type="button"
                   data-testid="policy-council-support-btn"
                   onClick={() =>
                     handleCouncilDecision(proposalView.item.id, 'approve')
                   }
                   className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-500 bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 transition-colors cursor-pointer"
-                >
+                ><BtnIcon n="ok" gap />
                   {t('command.policy.supportBtn')}
                 </button>
               </div>
@@ -789,20 +790,20 @@ export function CommandPolicyTab() {
             </p>
 
             <div className="flex items-center justify-end gap-2 pt-1">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="policy-replace-cancel"
                 onClick={() => setReplaceTarget(null)}
                 className="min-h-[44px] md:min-h-[34px] px-3 py-1.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('command.policy.replaceCancelBtn')}
               </button>
-              <button
+              <button data-tone="use"
                 type="button"
                 data-testid="policy-replace-confirm"
                 onClick={handleConfirmReplace}
                 className="min-h-[44px] md:min-h-[34px] px-3.5 py-1.5 rounded border border-slate-500 bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-slate-100 cursor-pointer"
-              >
+              ><BtnIcon n="equip" gap />
                 {t('command.policy.replaceConfirmBtn')}
               </button>
             </div>

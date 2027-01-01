@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -247,7 +248,7 @@ export function CommandCmdrActiveTaskForces({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
+                  <button data-tone="edit"
                     type="button"
                     data-testid={`cmdr-tf-rename-open-${tf.id}`}
                     onClick={() => {
@@ -261,7 +262,7 @@ export function CommandCmdrActiveTaskForces({
                     <Pencil className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{t('cmdr.tf.ui.renameBtn')}</span>
                   </button>
-                  <button
+                  <button data-tone="move"
                     type="button"
                     data-testid={`cmdr-tf-recall-btn-${tf.id}`}
                     onClick={() => {
@@ -269,7 +270,7 @@ export function CommandCmdrActiveTaskForces({
                       setConfirmRecallId(tf.id);
                     }}
                     className="min-h-[44px] md:min-h-[32px] px-3 rounded border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/25 text-xs font-semibold text-amber-100 cursor-pointer"
-                  >
+                  ><BtnIcon n="recall" gap />
                     {t('cmdr.tf.ui.recallBtn')}
                   </button>
                 </div>
@@ -392,22 +393,22 @@ export function CommandCmdrActiveTaskForces({
                       }}
                       className="flex-1 min-w-[140px] min-h-[44px] md:min-h-[34px] px-2.5 rounded border border-slate-600 bg-slate-900 text-xs text-slate-100"
                     />
-                    <button
+                    <button data-tone="ok"
                       type="button"
                       data-testid={`cmdr-tf-rename-save-${tf.id}`}
                       onClick={() => handleSaveRename(tf.id)}
                       className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-emerald-500/70 bg-emerald-500/20 text-xs font-semibold text-emerald-100 cursor-pointer"
-                    >
+                    ><BtnIcon n="ok" gap />
                       {t('cmdr.tf.ui.saveNameBtn')}
                     </button>
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       onClick={() => {
                         setRenamingId(null);
                         setRenameError(null);
                       }}
                       className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 text-xs font-medium text-slate-300 cursor-pointer"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('cmdr.tf.ui.cancelBtn')}
                     </button>
                   </div>
@@ -426,20 +427,20 @@ export function CommandCmdrActiveTaskForces({
                     {t('cmdr.tf.ui.recallConfirm', { name: tf.name })}
                   </span>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
+                    <button data-tone="move"
                       type="button"
                       data-testid={`cmdr-tf-recall-confirm-btn-${tf.id}`}
                       onClick={() => handleConfirmRecall(tf)}
                       className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-rose-500/70 bg-rose-500/20 hover:bg-rose-500/30 text-xs font-semibold text-rose-100 cursor-pointer"
-                    >
+                    ><BtnIcon n="recall" gap />
                       {t('cmdr.tf.ui.recallConfirmBtn')}
                     </button>
-                    <button
+                    <button data-tone="quiet"
                       type="button"
                       data-testid={`cmdr-tf-recall-cancel-btn-${tf.id}`}
                       onClick={() => setConfirmRecallId(null)}
                       className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-slate-700 bg-slate-900 text-xs font-medium text-slate-300 cursor-pointer"
-                    >
+                    ><BtnIcon n="cancel" gap />
                       {t('cmdr.tf.ui.cancelBtn')}
                     </button>
                   </div>
@@ -1280,7 +1281,7 @@ export function CommandCmdrDispatch({
                                 ? 'border-amber-400 bg-amber-500/20 text-amber-100'
                                 : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
                             }`}
-                          >
+                          ><BtnIcon n="move" gap />
                             {t('cmdr.tf.ui.whenAfter')}
                           </button>
                           <button
@@ -1293,7 +1294,7 @@ export function CommandCmdrDispatch({
                                 ? 'border-rose-400 bg-rose-500/20 text-rose-100'
                                 : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
                             }`}
-                          >
+                          ><BtnIcon n="remove" gap />
                             {t('cmdr.tf.ui.whenNow')}
                           </button>
                         </div>
@@ -1327,11 +1328,11 @@ export function CommandCmdrDispatch({
               {t('cmdr.tf.ui.totalGear', { total: totalSelectedGear })}
             </span>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 onClick={onClose}
                 className="min-h-[44px] md:min-h-[36px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('cmdr.tf.ui.closeBtn')}
               </button>
               <button
@@ -1651,7 +1652,7 @@ export function CommandCmdrDispatch({
               <span>{t('cmdr.tf.ui.backBtn')}</span>
             </button>
 
-            <button
+            <button data-tone="move"
               type="button"
               data-testid="cmdr-tf-submit-btn"
               onClick={handleSubmit}

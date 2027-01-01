@@ -293,7 +293,7 @@ export function SidebarNav() {
           className="shrink-0 pt-2.5 border-t border-slate-800/80 flex flex-col gap-2"
         >
           {libraryItem && renderDesktopItem(libraryItem)}
-          <button
+          <button data-tone="attack"
             type="button"
             onClick={() => startBattle()}
             className="h-11 w-full px-3.5 inline-flex items-center justify-center gap-2 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap"

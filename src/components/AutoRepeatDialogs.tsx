@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { BarChart3, Package, Repeat, X } from 'lucide-react';
 import { RARITY_META } from '../data/items';
 import {
@@ -244,21 +245,21 @@ export function AutoRepeatBatchSummaryModal({
             <span>{t('stats.reportBtn')}</span>
           </button>
           <div className="flex items-center gap-2">
-            <button
+            <button data-tone="move"
               type="button"
               onClick={onReturnHangar}
               className="flex-1 min-h-[44px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[13px] transition-colors cursor-pointer"
-            >
+            ><BtnIcon n="recall" />
               {t('nav.returnHangar')}
             </button>
-            <button
+            <button data-tone="attack"
               type="button"
               onClick={() => {
                 onClearSummary();
                 onStartAutoRepeat(autoRepeatLimit, sectorId);
               }}
               className="flex-1 min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-[13px] transition-colors cursor-pointer"
-            >
+            ><BtnIcon n="attack" />
               {t('auto.repeatStart')}
             </button>
           </div>

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
 import {
@@ -627,7 +628,7 @@ export function CommandIntelTab() {
                                 {shortageParts.join(' · ')}
                               </span>
                             )}
-                            <button
+                            <button data-tone="buy"
                               type="button"
                               data-testid={`intel-merchant-buy-${item.id}`}
                               disabled={isShort}
@@ -639,7 +640,7 @@ export function CommandIntelTab() {
                                   ? 'border-slate-700 bg-slate-900 text-slate-500 cursor-not-allowed'
                                   : 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 cursor-pointer'
                               }`}
-                            >
+                            ><BtnIcon n="buy" gap />
                               {t('command.intel.merchant.buyBtn')}
                             </button>
                           </>
@@ -718,7 +719,7 @@ export function CommandIntelTab() {
 
                   {summonStatus && (
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <button
+                      <button data-tone="buy"
                         type="button"
                         data-testid="intel-merchant-summon-btn"
                         disabled={!summonStatus.ready}
@@ -731,7 +732,7 @@ export function CommandIntelTab() {
                             ? 'border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 cursor-pointer'
                             : 'border-slate-700 bg-slate-900 text-slate-400 cursor-not-allowed'
                         }`}
-                      >
+                      ><BtnIcon n="buy" gap />
                         {summonStatus.ready
                           ? t('command.intel.merchant.summonBtn')
                           : t('command.intel.merchant.summonCooldown', {

@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
@@ -446,7 +447,7 @@ export function SaveTransferSection() {
           <span className="text-[12px] text-emerald-200 leading-snug">
             {t('save.undoAvailableNote')}
           </span>
-          <button
+          <button data-tone="edit"
             type="button"
             data-testid="save-undo-import-btn"
             disabled={isBattleActive}
@@ -551,7 +552,7 @@ export function SaveTransferSection() {
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="save-import-pin-cancel"
                 onClick={() => {
@@ -560,7 +561,7 @@ export function SaveTransferSection() {
                   setImportPinError(null);
                 }}
                 className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('common.cancel')}
               </button>
               <button
@@ -664,20 +665,20 @@ export function SaveTransferSection() {
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-tone="quiet"
                 type="button"
                 data-testid="save-import-cancel-btn"
                 onClick={() => setPendingConfirm(null)}
                 className="min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="cancel" gap />
                 {t('common.cancel')}
               </button>
-              <button
+              <button data-tone="stop"
                 type="button"
                 data-testid="save-import-confirm-btn"
                 onClick={handleConfirmReplace}
                 className="min-h-[44px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-[13px] cursor-pointer"
-              >
+              ><BtnIcon n="remove" gap />
                 {t('save.confirmReplaceBtn')}
               </button>
             </div>

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChannelReleaseEntry, PilotGalleryImage } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
@@ -83,7 +84,7 @@ export function PilotGalleryTab({
             : 'flex flex-wrap items-center gap-1.5'
         }
       >
-        <button
+        <button data-tone="see"
           type="button"
           data-testid={`${testPrefix}-chip-all`}
           onClick={() => setCategoryFilter('all')}
@@ -105,7 +106,7 @@ export function PilotGalleryTab({
                 : 'bg-amber-500/20 text-amber-200 border-amber-400/60'
               : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
           }`}
-        >
+        ><BtnIcon n="list" gap />
           <span>{t('library.filterAll')}</span>{' '}
           <span className="font-mono-nums opacity-80">{images.length}</span>
         </button>

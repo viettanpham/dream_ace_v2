@@ -1,3 +1,4 @@
+import { BtnIcon } from './BtnIcon';
 import { useMemo, useState } from 'react';
 import {
   Archive,
@@ -445,22 +446,22 @@ export function WarehouseView() {
           {t('warehouse.selectedCount', { count: selectedIds.length })}
         </span>
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <button
+          <button data-tone="see"
             type="button"
             data-testid={`warehouse-select-all-btn-${container}`}
             disabled={!hasEligible}
             onClick={() => handleSelectAllFiltered(filteredItems)}
             className="h-8 px-2.5 rounded border border-slate-700 bg-slate-900 hover:border-amber-400/60 disabled:opacity-45 text-[11px] font-medium text-slate-200 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-          >
+          ><BtnIcon n="list" gap />
             {t('warehouse.selectAllFilteredBtn')}
           </button>
-          <button
+          <button data-tone="stop"
             type="button"
             data-testid={`warehouse-clear-select-btn-${container}`}
             disabled={selectedIds.length === 0}
             onClick={handleClearSelection}
             className="h-8 px-2.5 rounded border border-slate-700 bg-slate-900 hover:border-slate-500 disabled:opacity-45 text-[11px] font-medium text-slate-300 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-          >
+          ><BtnIcon n="remove" gap />
             {t('warehouse.clearSelectBtn')}
           </button>
           <button
@@ -791,7 +792,7 @@ export function WarehouseView() {
                 </div>
               )}
               <div className="grid grid-cols-3 gap-1.5">
-                <button
+                <button data-tone="use"
                   type="button"
                   data-testid="warehouse-sheet-equip-btn"
                   aria-disabled={!selectedCanEquip ? 'true' : undefined}
@@ -835,7 +836,7 @@ export function WarehouseView() {
                   ) : null}
                 </button>
 
-                <button
+                <button data-tone="sell"
                   type="button"
                   data-testid="warehouse-sheet-sell-btn"
                   aria-disabled={
@@ -887,7 +888,7 @@ export function WarehouseView() {
                   </span>
                 </button>
 
-                <button
+                <button data-tone="grow"
                   type="button"
                   data-testid="warehouse-sheet-lock-btn"
                   onClick={() => {

@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getMapNodeById, getMapNodes } from '../../data/maps';
@@ -609,21 +610,21 @@ export function GearBuyDialog({
         </div>
 
         <footer className="px-4 py-3 border-t border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-end gap-2 min-w-0">
-          <button
+          <button data-tone="quiet"
             type="button"
             data-testid="gear-buy-cancel-btn"
             onClick={onClose}
             className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold cursor-pointer"
-          >
+          ><BtnIcon n="cancel" gap />
             {t('gearMarket.btn.cancel')}
           </button>
-          <button
+          <button data-tone="buy"
             type="button"
             data-testid="gear-buy-confirm-btn"
             disabled={!canConfirm}
             onClick={handleConfirm}
             className="min-h-[44px] px-4 py-2 rounded-lg border border-amber-400/70 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 disabled:cursor-not-allowed text-amber-100 text-xs sm:text-sm font-bold cursor-pointer"
-          >
+          ><BtnIcon n="buy" gap />
             {t('gearMarket.btn.confirmBuy')}
           </button>
         </footer>

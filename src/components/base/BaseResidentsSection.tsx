@@ -1,3 +1,4 @@
+import { BtnIcon } from '../BtnIcon';
 import { type ReactNode, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { getBaseJobsView } from '../../engine/baseJobs';
@@ -367,13 +368,13 @@ export function BaseResidentsSection({
             onChange={(e) => setBaseWelfare(sector.id, Number(e.target.value))}
             className="flex-1 min-w-0 min-h-[44px] accent-teal-400 cursor-pointer"
           />
-          <button
+          <button data-tone="auto"
             type="button"
             data-testid="residents-welfare-auto-btn"
             disabled={!welfareManual}
             onClick={() => setBaseWelfareAuto(sector.id)}
             className="min-h-[44px] px-3 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 disabled:opacity-45 text-xs font-semibold text-slate-200 cursor-pointer shrink-0"
-          >
+          ><BtnIcon n="auto" gap />
             {t('baseScreen.residents.welfare.setAutoBtn')}
           </button>
         </div>
