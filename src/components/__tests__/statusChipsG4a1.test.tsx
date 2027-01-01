@@ -759,6 +759,11 @@ describe('Task G4a-1 Part 2 — Icon catalog, status chips, settings, Bảng ico
         displayTab.click();
       });
     }
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
     expect(
       container!.querySelector('[data-testid="admin-status-defaults-section"]')
     ).not.toBeNull();

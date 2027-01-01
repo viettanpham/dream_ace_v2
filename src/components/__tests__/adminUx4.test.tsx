@@ -44,6 +44,11 @@ describe('TASK ADMIN-UX-4 — Split battle-size into proper tabs/sections', () =
         .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
         .click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
 
     const battleSizeToggle = container!.querySelector<HTMLButtonElement>(
       '[data-testid="admin-section-toggle-battle-size"]'
@@ -126,6 +131,13 @@ describe('TASK ADMIN-UX-4 — Split battle-size into proper tabs/sections', () =
       )!;
       expect(toggle).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      // The section is only built once it is opened
+      for (const fid of fieldTestIds) {
+        expect(container!.querySelector(`[data-testid="${fid}"]`)).toBeNull();
+      }
+      act(() => {
+        toggle.click();
+      });
 
       const secBody = container!.querySelector<HTMLElement>(
         `[data-testid="admin-section-body-${section}"]`

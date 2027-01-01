@@ -10140,6 +10140,7 @@ export const EN_TRANSLATIONS = {
   'admin.serverSave.clean': 'The settings on this device match the server.',
   'admin.serverSave.defaults': 'Players are using the default settings of the game.',
   'admin.serverSave.behind': 'The server has a newer version ({rev}) than this device. Saving now replaces it.',
+  'admin.tabLoading': 'Loading {tab}...',
   'admin.serverSave.saveBtn': 'Save to server',
   'admin.serverSave.revertBtn': 'Reload from server',
   'admin.serverSave.saved': 'Saved to the server (version {rev}). Players get it when they reopen the game.',

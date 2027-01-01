@@ -83,6 +83,11 @@ describe('TASK ADMIN-DESC-3a — Admin tab Chiến đấu (part 1) hints & live 
         .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
         .click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
 
     expect(
       container!.querySelectorAll('[data-testid^="admin-hint-battle-size-"]')
@@ -143,6 +148,11 @@ describe('TASK ADMIN-DESC-3a — Admin tab Chiến đấu (part 1) hints & live 
     act(() => {
       container!
         .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
+        .click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
         .click();
     });
 

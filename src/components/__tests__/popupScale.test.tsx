@@ -182,6 +182,11 @@ describe('POPUP-SCALE card popup start/end scale', () => {
     act(() => {
       displayTab.click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
 
     const startInput = container!.querySelector(
       '[data-testid="admin-card-popup-start-scale"]'

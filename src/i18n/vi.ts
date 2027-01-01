@@ -10136,6 +10136,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'admin.serverSave.clean': 'Cấu hình trên máy này giống trên server.',
   'admin.serverSave.defaults': 'Người chơi đang dùng cấu hình mặc định của game.',
   'admin.serverSave.behind': 'Server đang có bản {rev} mới hơn máy này. Lưu bây giờ sẽ thay bản đó.',
+  'admin.tabLoading': 'Đang tải mục {tab}...',
   'admin.serverSave.saveBtn': 'Lưu lên server',
   'admin.serverSave.revertBtn': 'Lấy lại bản trên server',
   'admin.serverSave.saved': 'Đã lưu lên server (bản {rev}). Người chơi nhận khi mở lại game.',

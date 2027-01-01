@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useDeferredValue, useEffect, useState, type CSSProperties } from 'react';
 import {
   AlertTriangle,
   Check,
   Copy,
   Download,
+  Loader2,
   RefreshCw,
   RotateCcw,
   Shield,
@@ -682,6 +683,9 @@ export function AdminPanel() {
   const resetCampaign = useGameStore((s) => s.resetCampaign);
 
   const [tab, setTab] = useState<AdminTab>('pilot');
+  // Some tabs hold thousands of fields: paint the frame and a loading line first,
+  // then build the tab without blocking clicks.
+  const shownTab = useDeferredValue(open ? tab : null, null);
   const [targetGearId, setTargetGearId] = useState<MechClassId>(
     pilot.activeGearId
   );
@@ -889,7 +893,7 @@ export function AdminPanel() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/85 flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={t('admin.title')}
@@ -946,8 +950,18 @@ export function AdminPanel() {
 
         {/* Tab Body */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 pb-safe">
+          {shownTab !== tab && (
+            <div
+              role="status"
+              data-testid="admin-tab-loading"
+              className="h-full min-h-[160px] flex items-center justify-center gap-2 text-sm text-slate-300"
+            >
+              <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
+              {t('admin.tabLoading', { tab: tabLabels[tab] })}
+            </div>
+          )}
           {/* 1. PILOT & GEAR TAB */}
-          {tab === 'pilot' && (
+          {shownTab === 'pilot' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -1373,7 +1387,7 @@ export function AdminPanel() {
           )}
 
           {/* 2. ITEMS TAB */}
-          {tab === 'items' && (
+          {shownTab === 'items' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -1750,7 +1764,7 @@ export function AdminPanel() {
           )}
 
           {/* 2B. STARTER SET TAB */}
-          {tab === 'starter' && (
+          {shownTab === 'starter' && tab === shownTab && (
               <div className="space-y-3 min-w-0" data-testid="admin-starter-panel">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -2147,7 +2161,7 @@ export function AdminPanel() {
           )}
 
           {/* 3. SHOP TAB */}
-          {tab === 'shop' && (
+          {shownTab === 'shop' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -2845,7 +2859,7 @@ export function AdminPanel() {
           )}
 
           {/* 4. SKILLS TAB */}
-          {tab === 'skills' && (
+          {shownTab === 'skills' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -3358,7 +3372,7 @@ export function AdminPanel() {
           )}
 
           {/* 5. BATTLE TAB */}
-          {tab === 'battle' && (
+          {shownTab === 'battle' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -4692,7 +4706,7 @@ export function AdminPanel() {
           )}
 
           {/* 5B. DISPLAY & EFFECTS TAB */}
-          {tab === 'display' && (
+          {shownTab === 'display' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -5966,7 +5980,7 @@ export function AdminPanel() {
           )}
 
           {/* 6. CAMPAIGN TAB */}
-          {tab === 'campaign' && (
+          {shownTab === 'campaign' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -6285,7 +6299,7 @@ export function AdminPanel() {
           )}
 
           {/* 6b. BASE LIFE TAB */}
-          {tab === 'baselife' && (
+          {shownTab === 'baselife' && tab === shownTab && (
             <div className="space-y-3 min-w-0">
               <AdminSectionsToolbar
                 collapseLabel={t('admin.collapseAll')}
@@ -6511,7 +6525,7 @@ export function AdminPanel() {
           )}
 
           {/* 6c. NATION TAB */}
-          {tab === 'nation' && (
+          {shownTab === 'nation' && tab === shownTab && (
             <div className="space-y-3 min-w-0">
               <AdminSectionsToolbar
                 collapseLabel={t('admin.collapseAll')}
@@ -6772,7 +6786,7 @@ export function AdminPanel() {
           )}
 
           {/* 6b. EVENTS TAB */}
-          {tab === 'events' && (
+          {shownTab === 'events' && tab === shownTab && (
             <div className="space-y-3 min-w-0" data-testid="admin-tab-panel-events">
               <AdminSectionsToolbar
                 collapseLabel={t('admin.collapseAll')}
@@ -6874,7 +6888,7 @@ export function AdminPanel() {
           )}
 
           {/* 7. FORMATION TAB */}
-          {tab === 'formation' && (
+          {shownTab === 'formation' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}
@@ -7322,7 +7336,7 @@ export function AdminPanel() {
           )}
 
           {/* 8. SYSTEM TAB */}
-          {tab === 'system' && (
+          {shownTab === 'system' && tab === shownTab && (
               <div className="space-y-3 min-w-0">
                 <AdminSectionsToolbar
                   collapseLabel={t('admin.collapseAll')}

@@ -164,6 +164,11 @@ describe('TASK BATCH-4 — Admin "Tình báo theo cấp" & hostile base intel li
         .querySelector<HTMLButtonElement>('[data-testid="admin-tab-battle"]')!
         .click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
     const threeStepToggle = container!.querySelector<HTMLButtonElement>(
       '[data-testid="admin-section-toggle-three-step-turn"]'
     );

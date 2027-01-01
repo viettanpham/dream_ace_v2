@@ -167,6 +167,9 @@ export function AdminSection({
     const stored = readStoredOpenState(id);
     return stored !== null ? stored : defaultOpen;
   });
+  // Built on first open, then kept so half-typed values survive closing the section
+  const [everOpened, setEverOpened] = useState(open);
+  if (open && !everOpened) setEverOpened(true);
   const [highlighted, setHighlighted] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const seenVersionRef = useRef<number>(ctx?.version ?? 0);
@@ -293,7 +296,7 @@ export function AdminSection({
             : 'hidden'
         }
       >
-        {children}
+        {everOpened && children}
       </div>
     </section>
   );

@@ -303,6 +303,11 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
     act(() => {
       shopTabBtn.click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
 
     const sec = container!.querySelector('[data-testid="admin-supply-shop-section"]');
     expect(sec).not.toBeNull();

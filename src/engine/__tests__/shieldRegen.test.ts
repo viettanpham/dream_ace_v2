@@ -588,6 +588,11 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     act(() => {
       battleTabBtn!.click();
     });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
+    });
     const srSection = container.querySelector(
       '[data-testid="admin-shield-regen-section"]'
     );
@@ -922,6 +927,11 @@ describe('SH1 — Shield regeneration engine & UI integration', () => {
     const battleTabBtn = container.querySelector('[data-testid="admin-tab-battle"]') as HTMLElement | null;
     act(() => {
       battleTabBtn!.click();
+    });
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admin-expand-all"]')!
+        .click();
     });
     const exampleText = container.querySelector('[data-testid="admin-shield-regen-example"]')?.textContent ?? '';
     expect(exampleText).toContain('không bao giờ');
