@@ -4,6 +4,10 @@ import { getEffectiveOnlineConfigOverride } from '../engine/configCloud';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { isServerMode } from '../lib/serverMode';
 import {
+  approveReinforceRequests,
+  type ApproveReinforceRequestsResult,
+} from '../engine/baseReinforce';
+import {
   adjustCatchUpStepDays,
   CATCH_UP_DEFAULT_STEP_DAYS,
   CATCH_UP_EXIT_MS,
@@ -1221,6 +1225,10 @@ interface GameStoreState {
     payer?: ManagerActionPayer,
     editedAmount?: number
   ) => NationInboxActionResult;
+  /** Approves all open reinforcement letters, at most `limit` GEAR in total (null = all). */
+  approveReinforceRequests: (
+    limit: number | null
+  ) => Omit<ApproveReinforceRequestsResult, 'pilot'>;
   setCmdrNationSharePct: (pct: number) => void;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
@@ -6307,6 +6315,20 @@ export const useGameStore = create<GameStoreState>()(
           return { ok: true, item: res.item };
         }
         return { ok: false, reason: res.reason };
+      },
+
+      approveReinforceRequests: (limit) => {
+        const state = get();
+        const { pilot, ...summary } = approveReinforceRequests(
+          state.pilot,
+          limit,
+          state.adminConfig
+        );
+        if (summary.approved > 0) {
+          soundFx.playConfirm();
+          set({ pilot: refreshBaseEffects(pilot, state.adminConfig), hasSaveData: true });
+        }
+        return summary;
       },
 
       setCmdrNationSharePct: (pct) => {

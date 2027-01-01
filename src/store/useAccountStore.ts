@@ -76,6 +76,8 @@ export interface AccountState {
    * unsaved: the latest progress could not be uploaded; call again with force.
    * offline: only the server can end the session, and it could not be reached.
    */
+  /** New game: also deletes the campaign on the server. False when nothing was deleted. */
+  resetCampaign: () => Promise<boolean>;
   signOut: (opts?: { force?: boolean }) => Promise<'ok' | 'battle' | 'unsaved' | 'offline'>;
 }
 
@@ -337,6 +339,22 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     await useCloudSaveStore.getState().disconnectCloud();
     clearLocalCampaign();
     await get().linkAccountSave();
+  },
+
+  resetCampaign: async () => {
+    if (isBattleActive()) return false;
+    // Only a save that is open here may be deleted, never one the player has not seen
+    if (get().saveStatus === 'ready') {
+      try {
+        await accountApi.deleteCampaign();
+      } catch {
+        return false;
+      }
+      await useCloudSaveStore.getState().disconnectCloud();
+    }
+    clearLocalCampaign();
+    await get().linkAccountSave();
+    return true;
   },
 
   signOut: async (opts) => {

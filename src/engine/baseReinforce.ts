@@ -35,6 +35,7 @@ import { getSectorFaction, neighbours } from './frontline';
 import { sanitizeNationConfig } from './nationConfig';
 import {
   createInboxItem,
+  resolveInboxItem,
   registerInboxKindHandler,
   type InboxKindApplyContext,
   type InboxKindApplyResult,
@@ -566,13 +567,15 @@ export function sendCapitalOrFleetReinforcement(
 
 /**
  * B3 inbox handler for `'reinforce_request'`.
- * Chỉ huy may approve/refuse anytime; council auto-applies `councilPick` on timeout.
+ * Chỉ huy may approve/refuse anytime; on timeout the council sends whatever can be spared.
  */
 export function applyReinforceRequestInboxHandler(
   ctx: InboxKindApplyContext
 ): InboxKindApplyResult {
-  const { pilot, item, choice, day, baseLifeCfg } = ctx;
-  if (choice === 'reject') {
+  const { pilot, item, choice, day, baseLifeCfg, resolvedBy } = ctx;
+  // On timeout the council looks at the forces available now, not at the day of the letter
+  const onTimeout = resolvedBy === 'council';
+  if (choice === 'reject' && !onTimeout) {
     return { ok: true, status: 'rejected', pilot };
   }
   const payload = (item.payload ?? {}) as Record<string, unknown>;
@@ -583,7 +586,8 @@ export function applyReinforceRequestInboxHandler(
   if (!toSectorId) {
     return { ok: false, status: 'rejected', pilot };
   }
-  const need = Math.max(1, Math.floor(Number(payload.need) || 1));
+  const asked = Math.max(1, Math.floor(Number(payload.need) || 1));
+  const need = Math.min(asked, Math.max(1, Math.floor(ctx.editedAmount ?? asked)));
   const res = sendCapitalOrFleetReinforcement(
     pilot,
     toSectorId,
@@ -592,11 +596,84 @@ export function applyReinforceRequestInboxHandler(
     day,
     { baseLife: baseLifeCfg }
   );
+  if (res.sentTotal <= 0) {
+    return onTimeout
+      ? { ok: true, status: 'rejected', choice: 'reject', pilot }
+      : { ok: false, reason: 'no_ready_gear' };
+  }
   return {
     ok: true,
     status: 'approved',
+    choice: 'approve',
     pilot: res.pilot,
   };
+}
+
+/** GEAR the capital and the defence fleets can send to `sectorId` right now. */
+export function getReinforceAvailability(
+  pilot: PilotAccount,
+  sectorId: string,
+  rawBaseLife?: Partial<BaseLifeConfig> | null
+): { capital: number; fleet: number; total: number } {
+  const capitalId = getFactionCapitalSectorId(pilot, 'allied');
+  const capital =
+    capitalId && capitalId !== sectorId
+      ? getCapitalSpareGear(pilot, capitalId, sanitizeBaseLifeConfig(rawBaseLife))
+      : 0;
+  const fleet = findEligibleDefenseFleets(pilot, 'allied').reduce(
+    (sum, f) => sum + Math.max(0, Math.floor(f.pool?.ready ?? 0)),
+    0
+  );
+  return { capital, fleet, total: capital + fleet };
+}
+
+export interface ApproveReinforceRequestsResult {
+  pilot: PilotAccount;
+  sentGear: number;
+  approved: number;
+  /** Letters left open: no GEAR left, or the limit was reached. */
+  skipped: number;
+}
+
+/**
+ * Approves every open reinforcement letter, at most `limit` GEAR in total (null = no limit).
+ * Small requests go first, so one huge request cannot take everything.
+ */
+export function approveReinforceRequests(
+  pilot: PilotAccount,
+  limit: number | null,
+  adminConfig?: Partial<AdminConfig> | null
+): ApproveReinforceRequestsResult {
+  const open = (pilot.nationInbox?.items ?? [])
+    .filter((i) => i.status === 'open' && i.kind === 'reinforce_request')
+    .sort((a, b) => (a.amount ?? 0) - (b.amount ?? 0) || a.deadlineDay - b.deadlineDay);
+  let current = pilot;
+  let left = limit === null ? Infinity : Math.max(0, Math.floor(limit));
+  let sentGear = 0;
+  let approved = 0;
+  for (const item of open) {
+    if (left < 1) break;
+    const before = new Set((current.baseReinforcements ?? []).map((l) => l.id));
+    const res = resolveInboxItem(
+      current,
+      item.id,
+      'approve',
+      undefined,
+      adminConfig?.nation,
+      adminConfig?.baseLife,
+      'commander',
+      Number.isFinite(left) ? left : undefined
+    );
+    if (!res.ok || !res.pilot) continue;
+    const sent = (res.pilot.baseReinforcements ?? [])
+      .filter((l) => !before.has(l.id))
+      .reduce((sum, l) => sum + l.count, 0);
+    current = res.pilot;
+    left -= sent;
+    sentGear += sent;
+    approved += 1;
+  }
+  return { pilot: current, sentGear, approved, skipped: open.length - approved };
 }
 
 registerInboxKindHandler('reinforce_request', applyReinforceRequestInboxHandler);

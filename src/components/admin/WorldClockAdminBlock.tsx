@@ -212,6 +212,14 @@ export function WorldClockAdminBlock({ onFlash }: WorldClockAdminBlockProps) {
         </div>
       </div>
 
+      <div
+        role="note"
+        data-testid="admin-world-clock-warning"
+        className="p-2.5 rounded border border-amber-500/50 bg-amber-500/10 text-xs text-amber-200"
+      >
+        {t('admin.worldClock.liveWarning')}
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
         <label className="p-2.5 rounded border border-slate-800 bg-slate-900/60 flex items-start justify-between gap-3 cursor-pointer min-w-0 sm:col-span-2">
           <div className="min-w-0">

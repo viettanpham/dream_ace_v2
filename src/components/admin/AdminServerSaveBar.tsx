@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, CloudDownload, CloudUpload, Loader2 } from 'lucide-react';
+import { getWorldChangeWarnings } from '../../engine/configCloud';
 import { useI18n } from '../../i18n';
 import { isServerMode } from '../../lib/serverMode';
 import { countUnsavedSettings, useCloudConfigStore } from '../../store/useCloudConfigStore';
@@ -36,7 +37,18 @@ function SaveBar({ onFlash }: { onFlash: (msg: string) => void }) {
     [adminConfig, onlineConfig]
   );
 
+  const worldWarnings = useMemo(
+    () => getWorldChangeWarnings(adminConfig, onlineConfig),
+    [adminConfig, onlineConfig]
+  );
+  const [confirming, setConfirming] = useState(false);
+
   const save = async () => {
+    if (worldWarnings.length > 0 && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
     const res = await publishDraft('');
     setFailed(!res.ok);
     if (res.ok && res.doc) onFlash(t('admin.serverSave.saved', { rev: res.doc.rev }));
@@ -44,6 +56,7 @@ function SaveBar({ onFlash }: { onFlash: (msg: string) => void }) {
 
   const revert = () => {
     if (pullOnlineToDraft({ confirmed: true }).ok) {
+      setConfirming(false);
       setFailed(false);
       onFlash(t('admin.serverSave.reverted', { rev }));
     }
@@ -73,6 +86,13 @@ function SaveBar({ onFlash }: { onFlash: (msg: string) => void }) {
         </div>
         {changes > 0 && draftBehind && (
           <div className="text-amber-300">{t('admin.serverSave.behind', { rev })}</div>
+        )}
+        {changes > 0 && confirming && (
+          <div role="alert" data-testid="admin-server-save-warning" className="space-y-0.5 text-rose-200">
+            {worldWarnings.map((w) => (
+              <div key={w}>{t(`admin.serverSave.warn.${w}`)}</div>
+            ))}
+          </div>
         )}
         {failed && errorCode && (
           <div role="alert" className="text-rose-300">
@@ -106,7 +126,7 @@ function SaveBar({ onFlash }: { onFlash: (msg: string) => void }) {
             ) : (
               <CloudUpload className="w-4 h-4" />
             )}
-            {t('admin.serverSave.saveBtn')}
+            {t(confirming ? 'admin.serverSave.confirmBtn' : 'admin.serverSave.saveBtn')}
           </button>
         </div>
       )}

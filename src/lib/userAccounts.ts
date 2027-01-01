@@ -25,6 +25,7 @@ export const accountApi = {
   /** Returns the link in force: another device may have linked a save first. */
   claimSaveLink: (link: AccountSaveLink, replaceSaveId?: string) =>
     api<AccountSaveLink>('POST', 'save-link', { ...link, replaceSaveId }),
+  deleteCampaign: () => api<unknown>('DELETE', 'campaign'),
 };
 
 /** PIN of the account's own save; kept on the server, the player never sees it. */

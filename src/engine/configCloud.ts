@@ -365,6 +365,19 @@ export function computeSectionDiffCounts(
   };
 }
 
+/** Changes that alter a world people already play in once they reach the server. */
+export function getWorldChangeWarnings(
+  localCfg: AdminConfig,
+  onlineCfg: AdminConfig | null
+): Array<'map' | 'time'> {
+  const base = onlineCfg ? sanitizeAdminConfig(onlineCfg) : createSanitizedDefaultConfig();
+  const local = sanitizeAdminConfig(localCfg);
+  const warnings: Array<'map' | 'time'> = [];
+  if (countLeafDiffs(local.mapPack, base.mapPack) > 0) warnings.push('map');
+  if (countLeafDiffs(local.worldTime, base.worldTime) > 0) warnings.push('time');
+  return warnings;
+}
+
 function classifyConfigCloudError(error: unknown): {
   errorCode: ConfigCloudErrorCode;
   actualRev?: number;

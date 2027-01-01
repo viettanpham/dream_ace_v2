@@ -14,6 +14,8 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import { isServerMode } from '../lib/serverMode';
+import { useAccountStore } from '../store/useAccountStore';
 import { ADMIN_TAB_META, getAdminTabColor } from './admin/adminSectionMeta';
 import { SupplyEconomyAdminBlock } from './admin/SupplyEconomyAdminBlock';
 import { SupplyRewardsAdminBlock } from './admin/SupplyRewardsAdminBlock';
@@ -7550,16 +7552,30 @@ export function AdminPanel() {
                             setConfirmReset(true);
                             return;
                           }
-                          resetCampaign();
                           setConfirmReset(false);
-                          setAdminPanelOpen(false);
+                          if (!isServerMode()) {
+                            resetCampaign();
+                            setAdminPanelOpen(false);
+                            return;
+                          }
+                          void useAccountStore
+                            .getState()
+                            .resetCampaign()
+                            .then((ok) => {
+                              if (ok) setAdminPanelOpen(false);
+                              else flash(t('title.eraseServerFailed'));
+                            });
                         }}
                         className="h-9 px-4 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <AlertTriangle className="w-3.5 h-3.5" />
                         <span>
                           {confirmReset
-                            ? t('admin.systemResetConfirm')
+                            ? t(
+                                isServerMode()
+                                  ? 'admin.systemResetConfirmServer'
+                                  : 'admin.systemResetConfirm'
+                              )
                             : t('admin.systemResetSave')}
                         </span>
                       </button>

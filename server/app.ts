@@ -325,6 +325,20 @@ async function commitSave(db: D1Like, user: UserRow, saveId: string, request: Re
   });
 }
 
+/** Starting over: removes everything stored about this player's campaign. */
+async function deleteCampaign(db: D1Like, user: UserRow): Promise<Response> {
+  await db.batch([
+    db
+      .prepare('DELETE FROM save_chunks WHERE save_id IN (SELECT save_id FROM saves WHERE user_id = ?)')
+      .bind(user.id),
+    ...['saves', 'save_links', 'player_stats'].map((table) =>
+      db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).bind(user.id)
+    ),
+    audit(db, user, 'reset_campaign', user.username),
+  ]);
+  return json({ ok: true });
+}
+
 // --- Config --------------------------------------------------------------------------
 
 interface ConfigRow {
@@ -407,6 +421,7 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === 'save-link' && method === 'GET') return json(await readSaveLink(db, user));
   if (path === 'save-link' && method === 'POST') return claimSaveLink(db, user, request);
+  if (path === 'campaign' && method === 'DELETE') return deleteCampaign(db, user);
   const save = path.match(/^saves\/([0-9A-Z]{10})(\/chunks)?$/);
   if (save) {
     const [, saveId, wantsChunks] = save;

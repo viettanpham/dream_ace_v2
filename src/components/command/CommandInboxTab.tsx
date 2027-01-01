@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { WalletPayBox } from '../common/WalletPayBox';
 import { getRosterById } from '../../data/characterRoster';
+import { getReinforceAvailability } from '../../engine/baseReinforce';
 import { formatEffectRow } from '../../engine/baseEffects';
 import { getSecurityBand } from '../../engine/baseLife';
 import { sanitizeBaseLifeConfig } from '../../engine/baseLifeConfig';
@@ -38,6 +39,7 @@ import {
 } from './BaseSituationDialog';
 import { CmdrHelpInboxCard } from './CmdrHelpInboxCard';
 import { EventInboxCard } from './EventInboxCard';
+import { ReinforceBulkBar } from './ReinforceBulkBar';
 import { CouncilOpProposalCard } from './WorldOpsOverviewBlock';
 import { useCommandReadOnly } from './CommandReadOnlyContext';
 import { getEventsCatalog } from '../../engine/event3';
@@ -375,6 +377,8 @@ export function CommandInboxTab({
         </div>
       )}
 
+      {isInteractiveDecisions && <ReinforceBulkBar items={openItems} />}
+
       {/* Open items */}
       {showOpenSection &&
         (openItems.length === 0 ? (
@@ -465,12 +469,11 @@ export function CommandInboxTab({
             if (item.kind === 'reinforce_request') {
               const payload = (item.payload ?? {}) as Record<string, unknown>;
               const need = Math.max(1, Math.floor(Number(payload.need ?? item.amount ?? 1)));
-              const capAvail = Math.max(0, Math.floor(Number(payload.capitalAvailable ?? 0)));
-              const fleetAvail = Math.max(0, Math.floor(Number(payload.fleetAvailable ?? 0)));
-              const autoNote =
-                item.councilPick === 'approve'
-                  ? t('baseReinforce.inbox.autoApprove')
-                  : t('baseReinforce.inbox.autoReject');
+              const avail = getReinforceAvailability(
+                pilot,
+                item.sectorId ?? '',
+                adminConfig?.baseLife
+              );
               return (
                 <div
                   key={item.id}
@@ -480,7 +483,7 @@ export function CommandInboxTab({
                   <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold text-cyan-200 min-w-0">
                       {item.sectorId && <BaseLinkChip sectorId={item.sectorId} />}
-                      <span>{t('baseReinforce.inbox.title', { need })}</span>
+                      <span>{t('baseReinforce.inbox.title', { need: need.toLocaleString(locale) })}</span>
                     </div>
                     <span className="text-xs font-mono-nums text-slate-400">
                       {remainingDays > 0
@@ -492,12 +495,12 @@ export function CommandInboxTab({
                   </div>
                   <p className="text-xs text-slate-300 break-words">
                     {t('baseReinforce.inbox.availLine', {
-                      cap: capAvail,
-                      fleet: fleetAvail,
+                      cap: avail.capital.toLocaleString(locale),
+                      fleet: avail.fleet.toLocaleString(locale),
                     })}
                   </p>
                   <p className="text-[11px] text-slate-400 break-words">
-                    {autoNote}
+                    {t('baseReinforce.inbox.autoRule')}
                   </p>
                   {cardReason && (
                     <p className="text-xs text-rose-300 break-words">
@@ -514,11 +517,14 @@ export function CommandInboxTab({
                           if (!res.ok && res.reason) {
                             setReasonsById((prev) => ({
                               ...prev,
-                              [item.id]: res.reason!,
+                              [item.id]: t(
+                                `command.inbox.reason.${res.reason}` as TranslationKey
+                              ),
                             }));
                           }
                         }}
-                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-semibold cursor-pointer"
+                        disabled={avail.total < 1}
+                        className="min-h-[44px] sm:min-h-[34px] px-3 py-1 rounded border border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-100 text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       ><BtnIcon n="move" gap />
                         {t('baseReinforce.inbox.approveBtn')}
                       </button>

@@ -413,6 +413,8 @@ export interface InboxKindApplyResult {
   reason?: NationInboxActionReason;
   pilot?: PilotAccount;
   status?: NationInboxStatus;
+  /** Set when the handler decided differently from the requested choice. */
+  choice?: NationInboxChoice;
 }
 
 export type InboxKindHandler = (
@@ -543,7 +545,7 @@ export function resolveInboxItem(
   const nationCfg = sanitizeNationConfig(rawNationCfg);
   const baseLifeCfg = sanitizeBaseLifeConfig(rawBaseLifeCfg);
   const day = Math.max(0, Math.floor(pilot.worldClock?.worldDay ?? item.createdDay));
-  const effectiveChoice: NationInboxChoice =
+  let effectiveChoice: NationInboxChoice =
     choice === 'approve' && payer === 'commander' ? 'commander_wallet' : choice;
 
   const handler = getInboxKindHandler(item.kind);
@@ -571,6 +573,9 @@ export function resolveInboxItem(
     }
     if (res.status) {
       nextStatus = res.status;
+    }
+    if (res.choice) {
+      effectiveChoice = res.choice;
     }
   }
 

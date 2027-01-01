@@ -13,7 +13,7 @@ import {
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { isServerMode } from '../lib/serverMode';
 import { useAccountStore } from '../store/useAccountStore';
-import { resetCampaignKeepConfig, useCloudConfigStore } from '../store/useCloudConfigStore';
+import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type { MechClassId } from '../types/game';
@@ -47,6 +47,7 @@ export function TitleScreen() {
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
 
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetState, setResetState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const [saveSheetOpen, setSaveSheetOpen] = useState(false);
   const [openRemoteModalOpen, setOpenRemoteModalOpen] = useState(false);
   const [perfMode, setPerfMode] = usePerfMode();
@@ -316,15 +317,25 @@ export function TitleScreen() {
                 ) : (
                   <div className="flex items-center gap-2 bg-slate-900 border border-red-500/40 rounded px-3 py-1.5">
                     <span className="text-xs text-red-300">
-                      {t('title.erasePrompt')}
+                      {t(
+                        !accountGate
+                          ? 'title.erasePrompt'
+                          : resetState === 'failed'
+                            ? 'title.eraseServerFailed'
+                            : 'title.eraseServerPrompt'
+                      )}
                     </span>
                     <button data-tone="stop"
                       type="button"
-                      onClick={() => {
+                      disabled={resetState === 'busy'}
+                      onClick={async () => {
+                        if (accountGate) {
+                          setResetState('busy');
+                          const ok = await useAccountStore.getState().resetCampaign();
+                          setResetState(ok ? 'idle' : 'failed');
+                          if (!ok) return;
+                        } else resetCampaign();
                         setConfirmReset(false);
-                        // The server decides the settings, a new game must keep them
-                        if (accountGate) resetCampaignKeepConfig();
-                        else resetCampaign();
                       }}
                       className="h-8 px-3 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded cursor-pointer whitespace-nowrap"
                     ><BtnIcon n="remove" gap />
@@ -332,7 +343,10 @@ export function TitleScreen() {
                     </button>
                     <button data-tone="quiet"
                       type="button"
-                      onClick={() => setConfirmReset(false)}
+                      onClick={() => {
+                        setConfirmReset(false);
+                        setResetState('idle');
+                      }}
                       className="h-8 px-2.5 text-xs text-slate-400 hover:text-slate-200 cursor-pointer whitespace-nowrap"
                     ><BtnIcon n="cancel" gap />
                       {t('common.cancel')}

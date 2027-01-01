@@ -14,6 +14,7 @@ import {
   CONFIG_CLOUD_MAX_NOTE_LENGTH,
   buildPublishableSections,
   computeSectionDiffCounts,
+  getWorldChangeWarnings,
   formatBytesKb,
   measureOnlineConfigPayloadBytes,
   type ConfigCloudErrorCode,
@@ -149,6 +150,11 @@ export function ConfigOnlineAdminBlock({
 
   const diffSummary = useMemo(
     () => computeSectionDiffCounts(adminConfig, onlineConfig),
+    [adminConfig, onlineConfig]
+  );
+
+  const worldWarnings = useMemo(
+    () => getWorldChangeWarnings(adminConfig, onlineConfig),
     [adminConfig, onlineConfig]
   );
 
@@ -496,6 +502,11 @@ export function ConfigOnlineAdminBlock({
                     })
                   : t('admin.configOnline.publishConfirmNoChanges')}
               </div>
+              {worldWarnings.map((w) => (
+                <div key={w} role="alert" className="text-[11px] text-rose-200">
+                  {t(`admin.serverSave.warn.${w}`)}
+                </div>
+              ))}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"

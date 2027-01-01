@@ -391,6 +391,44 @@ describe('player_stats', () => {
   });
 });
 
+describe('new game', () => {
+  const count = (table: string) =>
+    (sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+
+  it('deletes the campaign on the server, only the own one', async () => {
+    await signIn('tester02');
+    start('Other', 5);
+    await settle();
+    await account().signOut();
+    await signIn('tester01');
+    start('Kira', 10);
+    await settle();
+    await cloud().syncNow();
+    expect(count('player_stats')).toBe(2);
+
+    expect(await account().resetCampaign()).toBe(true);
+    expect([count('saves'), count('save_links'), count('player_stats')]).toEqual([1, 1, 1]);
+    expect(account().saveStatus).toBe('waiting');
+    expect(game().hasSaveData).toBe(false);
+
+    start('Fresh', 20);
+    await settle();
+    freshDevice();
+    await signIn('tester01');
+    expect(game().pilot.name).toBe('Fresh');
+  });
+
+  it('erases nothing while the server cannot be reached', async () => {
+    await signIn('tester01');
+    start('Kira', 10);
+    await settle();
+    online = false;
+    expect(await account().resetCampaign()).toBe(false);
+    expect(game().pilot.name).toBe('Kira');
+    expect(count('saves')).toBe(1);
+  });
+});
+
 describe('account save', () => {
   it('is created on campaign start and restored on another device', async () => {
     await signIn('tester01');
