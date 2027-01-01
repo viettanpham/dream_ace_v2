@@ -18,7 +18,7 @@ import {
   type AccountSaveLink,
   type SessionUser,
 } from '../lib/userAccounts';
-import { useCloudConfigStore } from './useCloudConfigStore';
+import { resetCampaignKeepConfig, useCloudConfigStore } from './useCloudConfigStore';
 import { getActiveCloudAdapter, useCloudSaveStore } from './useCloudSaveStore';
 import { isBattleActive, useGameStore } from './useGameStore';
 
@@ -118,9 +118,7 @@ function toSignInError(error: unknown): SignInError {
 
 /** Clears the campaign on this device but keeps the config this device is using. */
 function clearLocalCampaign(): void {
-  const { adminConfig } = useGameStore.getState();
-  useGameStore.getState().resetCampaign();
-  useGameStore.setState({ adminConfig });
+  resetCampaignKeepConfig();
   writeJson(ACCOUNT_LOCAL_SAVE_STORAGE_KEY, null);
 }
 
@@ -238,7 +236,8 @@ async function enter(user: SessionUser): Promise<void> {
   lastAccessCheckAt = Date.now();
   useAccountStore.setState({ phase: 'ready', account: user, error: null });
   if (!wasPlaying || account.isAdmin !== user.isAdmin) applyUser(user);
-  void useCloudConfigStore.getState().refreshOnlineConfig();
+  const config = useCloudConfigStore.getState();
+  void (wasPlaying ? config.refreshOnlineConfig() : config.syncServerConfig());
   if (!wasPlaying) await useAccountStore.getState().linkAccountSave();
 }
 

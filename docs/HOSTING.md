@@ -105,6 +105,10 @@ UPDATE users SET new_password = 'mat_khau_moi' WHERE username = 'nam';
 UPDATE users SET is_admin = 1 WHERE username = 'nam';
 ```
 
+### Lưu cấu hình Admin CP
+
+Sửa trong Admin CP xong, bấm **Lưu lên server** ở thanh trên cùng. Chỉ khi đó cả server mới dùng; người chơi nhận khi mở lại game. Bản cũ xem ở **Hệ thống → Config online**.
+
 Bảng khác: `sessions` (phiên đăng nhập), `saves` + `save_chunks` + `save_links` (save), `game_config` (mỗi lần đưa config lên là một dòng), `audit_log` (ai đã đưa config lên), `login_attempts` (chặn dò mật khẩu).
 
 ### Chạy thử trên máy

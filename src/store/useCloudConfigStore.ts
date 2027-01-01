@@ -25,7 +25,7 @@ import {
 } from '../engine/configLoader';
 import { setRuntimeMaxLevel } from '../data/balance';
 import { setActiveMapPack } from '../data/maps';
-import { createDefaultAdminConfig } from '../engine/migration';
+import { createDefaultAdminConfig, sanitizeAdminConfig } from '../engine/migration';
 import {
   clearAdminCheckCache,
   getCurrentAuthUser,
@@ -76,6 +76,8 @@ export interface CloudConfigStoreState {
   onlineReport: ConfigSectionCheckReport[];
   onlineWarnings: ConfigLoadWarning[];
   pendingApplyDoc: OnlineConfigDocument | null;
+  /** Server mode: unsaved settings here are based on an older server revision. */
+  draftBehind: boolean;
 
   deviceMode: AdminDeviceConfigMode;
   history: OnlineConfigDocument[];
@@ -105,6 +107,11 @@ export interface CloudConfigStoreState {
     errorCode?: AdminAuthErrorCode;
   }>;
   signOutAdmin: () => Promise<void>;
+  /**
+   * Server mode, after sign-in: loads the newest server config. An admin device without
+   * unsaved settings takes it over, otherwise an old copy could be saved over it later.
+   */
+  syncServerConfig: () => Promise<void>;
   /** Server mode: shows the admin tools for the signed-in account, or hides them (null). */
   applyServerUser: (user: SessionUser | null) => void;
   syncAuthState: (forceAdminRefresh?: boolean) => Promise<boolean>;
@@ -282,6 +289,18 @@ function isLocalDraftActive(
   return false;
 }
 
+let gameDefaults: AdminConfig | null = null;
+
+/** Settings on this device that the server does not have (or, before the first save, the game). */
+export function countUnsavedSettings(onlineConfig: AdminConfig | null): number {
+  // Loading a game runs the same sanitizer, so values it fills in do not count as changes
+  gameDefaults ??= sanitizeAdminConfig(createDefaultAdminConfig());
+  return computeSectionDiffCounts(
+    useGameStore.getState().adminConfig,
+    onlineConfig ?? gameDefaults
+  ).totalChanges;
+}
+
 function hasExistingLocalDraft(onlineConfig: AdminConfig | null): boolean {
   if (readStoredDeviceMode() === 'draft' || readStoredDraftBackup() !== null) {
     return true;
@@ -296,6 +315,13 @@ function applyAdminConfigToGameStore(cfg: AdminConfig): void {
   setRuntimeMaxLevel(cfg.maxLevel);
   setActiveMapPack(cfg.mapPack ?? null);
   useGameStore.setState({ adminConfig: cfg });
+}
+
+/** Starts over without falling back to the game's built-in settings. */
+export function resetCampaignKeepConfig(): void {
+  const { adminConfig, resetCampaign } = useGameStore.getState();
+  resetCampaign();
+  applyAdminConfigToGameStore(adminConfig);
 }
 
 let gameStoreUnsub: (() => void) | null = null;
@@ -326,6 +352,7 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
   onlineReport: [],
   onlineWarnings: [],
   pendingApplyDoc: null,
+  draftBehind: false,
 
   deviceMode: readStoredDeviceMode() ?? 'online',
   history: [],
@@ -549,6 +576,16 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
     get().applyServerUser(null);
   },
 
+  syncServerConfig: async () => {
+    const before = get();
+    const unsaved = countUnsavedSettings(before.onlineConfig) > 0;
+    await get().refreshOnlineConfig();
+    const after = get();
+    if (!after.isAdmin || after.onlineDoc?.rev === before.onlineDoc?.rev) return;
+    if (unsaved) set({ draftBehind: true });
+    else if (after.onlineConfig) get().pullOnlineToDraft({ confirmed: true });
+  },
+
   applyServerUser: (user) => {
     if (user?.isAdmin) {
       const deviceMode = readStoredDeviceMode() ?? 'draft';
@@ -641,7 +678,7 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
     }
     writeStoredDraftBackup(null);
     writeStoredDeviceMode('draft');
-    set({ deviceMode: 'draft', pendingApplyDoc: null });
+    set({ deviceMode: 'draft', pendingApplyDoc: null, draftBehind: false });
     applyAdminConfigToGameStore(onlineCfg);
     return { ok: true };
   },
@@ -690,6 +727,7 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
       onlineReport: parsed.report,
       onlineWarnings: parsed.warnings,
       history: nextHistory,
+      draftBehind: false,
       publishing: false,
       lastErrorCode: null,
       lastErrorMeta: null,
@@ -749,6 +787,7 @@ export const useCloudConfigStore = create<CloudConfigStoreState>((set, get) => (
       onlineReport: parsed.report,
       onlineWarnings: parsed.warnings,
       history: nextHistory,
+      draftBehind: false,
       publishing: false,
       lastErrorCode: null,
       lastErrorMeta: null,

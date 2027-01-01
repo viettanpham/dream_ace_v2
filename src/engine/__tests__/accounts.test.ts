@@ -6,10 +6,11 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleApi, type D1Like, type D1Statement } from '../../../server/app';
+import { getMaxLevel } from '../../data/balance';
 import { canAccessAdminCp, setServerAdmin } from '../../lib/firebase';
 import { setServerModeForTests } from '../../lib/serverMode';
 import { attachAccountListeners, useAccountStore } from '../../store/useAccountStore';
-import { useCloudConfigStore } from '../../store/useCloudConfigStore';
+import { resetCampaignKeepConfig, useCloudConfigStore } from '../../store/useCloudConfigStore';
 import {
   setCloudKeyStorageForTests,
   setCloudStoreAdapterForTests,
@@ -18,6 +19,7 @@ import {
 } from '../../store/useCloudSaveStore';
 import { useGameStore } from '../../store/useGameStore';
 import { setDefaultConfigCloudAdapterForTests } from '../configCloud';
+import { createDefaultAdminConfig, sanitizeAdminConfig } from '../migration';
 import { ServerCloudStore, ServerConfigStore } from '../serverStores';
 
 // The jsdom environment cannot bundle node: modules
@@ -98,6 +100,7 @@ function freshDevice() {
   setCloudStoreAdapterForTests(new ServerCloudStore());
   setDefaultConfigCloudAdapterForTests(new ServerConfigStore());
   game().resetCampaign();
+  useGameStore.setState({ adminConfig: sanitizeAdminConfig(createDefaultAdminConfig()) });
   useAccountStore.setState({ phase: 'loading', account: null, saveStatus: 'idle', error: null });
   detach = attachAccountListeners();
 }
@@ -298,6 +301,32 @@ describe('admin tools', () => {
     await signIn('tester01');
     await vi.waitFor(() => expect(useCloudConfigStore.getState().onlineDoc?.rev).toBe(1));
     expect(game().adminConfig.maxLevel).toBe(77);
+    // Neither a new game nor signing out falls back to the built-in settings
+    resetCampaignKeepConfig();
+    expect(game().adminConfig.maxLevel).toBe(77);
+    await account().signOut({ force: true });
+    expect([game().adminConfig.maxLevel, getMaxLevel()]).toEqual([77, 77]);
+  });
+
+  it('a second admin device starts from the server config, unsaved settings are kept', async () => {
+    const config = () => useCloudConfigStore.getState();
+    const setMax = (maxLevel: number) =>
+      useGameStore.setState((s) => ({ adminConfig: { ...s.adminConfig, maxLevel } }));
+    await signIn('boss');
+    setMax(77);
+    await config().publishDraft('');
+    freshDevice();
+    await signIn('boss');
+    await vi.waitFor(() => expect(game().adminConfig.maxLevel).toBe(77));
+    expect(config().draftBehind).toBe(false);
+
+    freshDevice();
+    setMax(55);
+    await signIn('boss');
+    await vi.waitFor(() => expect(config().draftBehind).toBe(true));
+    expect(game().adminConfig.maxLevel).toBe(55);
+    expect((await config().publishDraft('')).doc?.rev).toBe(2);
+    expect(config().draftBehind).toBe(false);
   });
 });
 

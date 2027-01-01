@@ -13,7 +13,7 @@ import {
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { isServerMode } from '../lib/serverMode';
 import { useAccountStore } from '../store/useAccountStore';
-import { useCloudConfigStore } from '../store/useCloudConfigStore';
+import { resetCampaignKeepConfig, useCloudConfigStore } from '../store/useCloudConfigStore';
 import { useCloudSaveStore } from '../store/useCloudSaveStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type { MechClassId } from '../types/game';
@@ -322,7 +322,9 @@ export function TitleScreen() {
                       type="button"
                       onClick={() => {
                         setConfirmReset(false);
-                        resetCampaign();
+                        // The server decides the settings, a new game must keep them
+                        if (accountGate) resetCampaignKeepConfig();
+                        else resetCampaign();
                       }}
                       className="h-8 px-3 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded cursor-pointer whitespace-nowrap"
                     ><BtnIcon n="remove" gap />

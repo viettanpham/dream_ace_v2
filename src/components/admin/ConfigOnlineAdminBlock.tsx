@@ -57,7 +57,7 @@ export function getAuthErrorTranslationKey(
   }
 }
 
-function formatCloudError(
+export function formatCloudError(
   t: (key: TranslationKey, params?: Record<string, string | number>) => string,
   code: ConfigCloudErrorCode,
   meta: CloudConfigErrorMeta | null,

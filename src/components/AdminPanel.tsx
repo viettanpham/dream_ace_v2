@@ -62,6 +62,7 @@ import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
 import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
+import { AdminServerSaveBar } from './admin/AdminServerSaveBar';
 import { ConfigOnlineAdminBlock } from './admin/ConfigOnlineAdminBlock';
 import { ConfigTransferAdminBlock } from './admin/ConfigTransferAdminBlock';
 import { MysteryBoxAdminBlock } from './admin/MysteryBoxAdminBlock';
@@ -923,6 +924,8 @@ export function AdminPanel() {
 
         {/* Wrapped Icon Tab Bar (NO horizontal scrollbar) */}
         <AdminTabBar tabs={tabs} activeTab={tab} onSelectTab={setTab} />
+
+        <AdminServerSaveBar onFlash={flash} />
 
         {/* Feedback Toast Bar */}
         {feedback && (
