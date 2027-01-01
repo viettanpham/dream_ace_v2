@@ -151,5 +151,110 @@ service cloud.firestore {
         allow delete: if false;
       }
     }
+
+    // ===============================================================
+    // Online Admin Config (CLOUD-1)
+    // ===============================================================
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidRevId(revId) {
+      return revId is string && revId.matches('^[1-9][0-9]{0,8}$');
+    }
+
+    function isValidConfigSections(sections) {
+      return sections is map
+        && sections.keys().hasAll([
+          'battle',
+          'rewards',
+          'world',
+          'economy',
+          'fleets',
+          'events',
+          'ui'
+        ])
+        && sections.keys().hasOnly([
+          'battle',
+          'rewards',
+          'world',
+          'economy',
+          'fleets',
+          'events',
+          'ui'
+        ])
+        && sections.battle is string && sections.battle.size() <= 921600
+        && sections.rewards is string && sections.rewards.size() <= 921600
+        && sections.world is string && sections.world.size() <= 921600
+        && sections.economy is string && sections.economy.size() <= 921600
+        && sections.fleets is string && sections.fleets.size() <= 921600
+        && sections.events is string && sections.events.size() <= 921600
+        && sections.ui is string && sections.ui.size() <= 921600
+        && (
+          sections.battle.size()
+          + sections.rewards.size()
+          + sections.world.size()
+          + sections.economy.size()
+          + sections.fleets.size()
+          + sections.events.size()
+          + sections.ui.size()
+        ) <= 921600;
+    }
+
+    function hasExactGameConfigFields(data) {
+      return data.keys().hasAll([
+        'formatVersion',
+        'rev',
+        'updatedAt',
+        'note',
+        'sections'
+      ]) && data.keys().hasOnly([
+        'formatVersion',
+        'rev',
+        'updatedAt',
+        'note',
+        'sections'
+      ]);
+    }
+
+    function isValidGameConfigDoc(data) {
+      return hasExactGameConfigFields(data)
+        && data.formatVersion is int && data.formatVersion == 1
+        && data.rev is int && data.rev >= 1
+        && data.updatedAt is timestamp && data.updatedAt == request.time
+        && data.note is string && data.note.size() <= 200
+        && isValidConfigSections(data.sections);
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /gameConfig/live {
+      allow get: if true;
+      allow list, delete: if false;
+
+      allow create: if isAdmin()
+        && isValidGameConfigDoc(request.resource.data)
+        && request.resource.data.rev == 1;
+
+      allow update: if isAdmin()
+        && isValidGameConfigDoc(request.resource.data)
+        && request.resource.data.rev == resource.data.rev + 1;
+    }
+
+    match /gameConfigHistory/{rev} {
+      allow get, list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidRevId(rev)
+        && isValidGameConfigDoc(request.resource.data)
+        && string(request.resource.data.rev) == rev;
+
+      allow update, delete: if false;
+    }
   }
 }

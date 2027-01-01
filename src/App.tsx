@@ -18,7 +18,9 @@ import { TitleScreen } from './components/TitleScreen';
 import { TopHud } from './components/TopHud';
 import { RookieBoostUnlockWatcher } from './components/warehouse/RookieBoostDialog';
 import { attachCloudAutosaveListeners } from './store/useCloudSaveStore';
+import { attachOnlineConfigListeners } from './store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from './store/useGameStore';
+import { canAccessAdminCp, isPublicBuild } from './lib/firebase';
 import { useI18n } from './i18n';
 import { useBattleLayoutMode } from './utils/battleDisplay';
 import { getBannerBackground } from './utils/bannerStyle';
@@ -54,7 +56,7 @@ function AppShell() {
   useEffect(() => {
     installGlobalErrorCapture();
 
-    if (ENABLE_ADMIN_CP) {
+    if (ENABLE_ADMIN_CP && !isPublicBuild()) {
       const params = new URLSearchParams(window.location.search);
       if (params.get('admin') === '1') {
         unlockAdminMode(true);
@@ -64,6 +66,7 @@ function AppShell() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         ENABLE_ADMIN_CP &&
+        canAccessAdminCp() &&
         e.ctrlKey &&
         e.shiftKey &&
         e.key.toLowerCase() === 'a'
@@ -75,6 +78,11 @@ function AppShell() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [unlockAdminMode, toggleAdminPanel]);
+
+  // Online config bootstrap (localStorage cache + 4s background fetch + deferred apply + Google auth sync)
+  useEffect(() => {
+    return attachOnlineConfigListeners();
+  }, []);
 
   // Cloud save autosave (after every battle + when repeat loop ends, max 1/30s, auto-retry on online)
   useEffect(() => {

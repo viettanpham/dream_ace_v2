@@ -788,6 +788,14 @@ describe('FX-fix: Effects debug counter toggle in "..." menu', () => {
       moreBtn.click();
     });
 
+    const advGroupBtn = document.body.querySelector(
+      '[data-testid="settings-group-toggle-advanced"]'
+    ) as HTMLButtonElement;
+    expect(advGroupBtn).not.toBeNull();
+    act(() => {
+      advGroupBtn.click();
+    });
+
     const debugToggle = document.body.querySelector(
       '[data-testid="battle-toggle-effects-debug"]'
     ) as HTMLButtonElement;

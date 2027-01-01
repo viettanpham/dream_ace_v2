@@ -1067,12 +1067,20 @@ describe('G3c-4: Status effects labels in Card & Radar views + Effects menu togg
       moreBtn.click();
     });
 
+    const displayToggle = document.body.querySelector(
+      '[data-testid="settings-group-toggle-battleDisplay"]'
+    ) as HTMLButtonElement;
+    expect(displayToggle).not.toBeNull();
+    act(() => {
+      displayToggle.click();
+    });
+
     const toggleStatusBtn = document.body.querySelector(
       '[data-testid="battle-toggle-status-labels"]'
     ) as HTMLButtonElement;
     expect(toggleStatusBtn).not.toBeNull();
     expect(toggleStatusBtn.textContent).toContain('Hiện tên hiệu ứng');
-    expect(toggleStatusBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(toggleStatusBtn.getAttribute('aria-checked')).toBe('true');
 
     act(() => {
       toggleStatusBtn.click();
@@ -1083,7 +1091,7 @@ describe('G3c-4: Status effects labels in Card & Radar views + Effects menu togg
         .showStatusLabels
     ).toBe(false);
     expect(readShowStatusLabels()).toBe(false);
-    expect(toggleStatusBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(toggleStatusBtn.getAttribute('aria-checked')).toBe('false');
     expect(
       container!.querySelector('[data-testid="card-status-label-player_1-0"]')
     ).toBeNull();

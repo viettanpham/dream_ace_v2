@@ -90,7 +90,7 @@ describe('TASK SHOP-V2b — Supply Shop UI: CREDIT + WP, Refresh, [MAX], Sell', 
     });
 
     expect(counter()).toContain('2/3');
-    expect(btn().textContent).toContain('1,000 CR');
+    expect(btn().textContent).toContain('1.000 CR');
 
     act(() => {
       useGameStore.setState({ supplyShopRefresh: { used: 3 } });

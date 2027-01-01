@@ -193,7 +193,7 @@ describe('BattleResultDialog (R1)', () => {
       (el) => el.getAttribute('title') === expectedName
     );
     expect(titledEl).toBeDefined();
-    expect(titledEl?.className).toContain('truncate');
+    expect(titledEl?.className).toContain('line-clamp-2');
     expect(titledEl?.parentElement?.className).toContain('min-w-0');
   });
 

@@ -3308,7 +3308,31 @@ export function createInitialBattleState(
   });
   const rawUnits = [...allyUnits, ...enemyUnits].map((u) => {
     const afterAdmiral = applyBattleAdmiralEffectsToUnit(u, battleAdmiralPlan);
-    return applySecretaryStatBonusToUnit(afterAdmiral);
+    const afterSec = applySecretaryStatBonusToUnit(afterAdmiral);
+    if (
+      afterSec.isGuardian &&
+      guardianPresence.stored &&
+      guardianPresence.stored.hp > 0
+    ) {
+      return {
+        ...afterSec,
+        hp: Math.max(
+          1,
+          Math.min(
+            afterSec.derived.maxHp,
+            Math.round(guardianPresence.stored.hp)
+          )
+        ),
+        shield: Math.max(
+          0,
+          Math.min(
+            afterSec.derived.maxShield,
+            Math.round(guardianPresence.stored.shield)
+          )
+        ),
+      };
+    }
+    return afterSec;
   });
   const prestageCfg = sanitizePrestageConfig(adminConfig?.prestage);
   const prestageResult = prestageCfg.enabled

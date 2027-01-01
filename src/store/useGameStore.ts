@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { getEffectiveOnlineConfigOverride } from '../engine/configCloud';
+import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import {
   adjustCatchUpStepDays,
   CATCH_UP_DEFAULT_STEP_DAYS,
@@ -832,6 +834,7 @@ export const ENABLE_ADMIN_CP: boolean =
 export const ADMIN_UNLOCK_STORAGE_KEY = 'dream_ace_admin_enabled';
 
 function readPersistedAdminUnlock(): boolean {
+  if (isPublicBuild()) return false;
   try {
     if (typeof window === 'undefined' || !window.localStorage) return false;
     return window.localStorage.getItem(ADMIN_UNLOCK_STORAGE_KEY) === '1';
@@ -4088,6 +4091,12 @@ function applyQueuedMonthTicks(
 
 let activeCatchUpRunId = 0;
 let activeCatchUpRunning = false;
+
+export function isWorldCatchUpRunning(): boolean {
+  return (
+    activeCatchUpRunning || Boolean(useGameStore.getState().worldCatchUp?.active)
+  );
+}
 
 export function isBattleActive(
   state?: Pick<GameStoreState, 'screen' | 'battle'>
@@ -12489,8 +12498,10 @@ export const useGameStore = create<GameStoreState>()(
 
       // ---- ADMIN CP ACTIONS ----
       unlockAdminMode: (openPanel = false) => {
-        if (!ENABLE_ADMIN_CP) return;
-        writePersistedAdminUnlock(true);
+        if (!ENABLE_ADMIN_CP || !canAccessAdminCp()) return;
+        if (!isPublicBuild()) {
+          writePersistedAdminUnlock(true);
+        }
         set((state) => ({
           adminUnlocked: true,
           adminPanelOpen: openPanel ? true : state.adminPanelOpen,
@@ -12498,13 +12509,15 @@ export const useGameStore = create<GameStoreState>()(
       },
 
       setAdminPanelOpen: (adminPanelOpen) => {
-        if (adminPanelOpen && !ENABLE_ADMIN_CP) return;
+        if (adminPanelOpen && (!ENABLE_ADMIN_CP || !canAccessAdminCp())) return;
         set({ adminPanelOpen });
       },
 
       toggleAdminPanel: () => {
-        if (!ENABLE_ADMIN_CP) return;
-        writePersistedAdminUnlock(true);
+        if (!ENABLE_ADMIN_CP || !canAccessAdminCp()) return;
+        if (!isPublicBuild()) {
+          writePersistedAdminUnlock(true);
+        }
         set((state) => ({
           adminUnlocked: true,
           adminPanelOpen: !state.adminPanelOpen,
@@ -14323,9 +14336,13 @@ export const useGameStore = create<GameStoreState>()(
           const payloadState =
             (parsed as { state?: unknown }).state ?? parsed;
           const migrated = migrateSaveData(payloadState, version);
-          setRuntimeMaxLevel(migrated.adminConfig.maxLevel);
+          const onlineOverride = getEffectiveOnlineConfigOverride();
+          const effectiveAdminConfig = onlineOverride ?? migrated.adminConfig;
+          setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
+          setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
           set({
             ...migrated,
+            adminConfig: effectiveAdminConfig,
             battle: null,
             screen: migrated.hasSaveData ? 'HANGAR' : 'TITLE',
           });
@@ -14373,7 +14390,10 @@ export const useGameStore = create<GameStoreState>()(
         }
 
         const migrated = migrateSaveData(rawState, saveVersion);
-        setRuntimeMaxLevel(migrated.adminConfig.maxLevel);
+        const onlineOverride = getEffectiveOnlineConfigOverride();
+        const effectiveAdminConfig = onlineOverride ?? migrated.adminConfig;
+        setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
+        setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
         const rawObj = rawState as Record<string, unknown>;
         const importedAutoRepeatStopOnDefeat =
           typeof rawObj.autoRepeatStopOnDefeat === 'boolean'
@@ -14391,6 +14411,7 @@ export const useGameStore = create<GameStoreState>()(
         soundFx.setMuted(migrated.muted);
         set({
           ...migrated,
+          adminConfig: effectiveAdminConfig,
           autoRepeatStopOnDefeat: importedAutoRepeatStopOnDefeat,
           battle: null,
           screen: migrated.hasSaveData ? 'HANGAR' : 'TITLE',
@@ -14442,7 +14463,10 @@ export const useGameStore = create<GameStoreState>()(
           }
 
           const restored = migrateSaveData(backupPayload, backupVersion);
-          setRuntimeMaxLevel(restored.adminConfig.maxLevel);
+          const onlineOverride = getEffectiveOnlineConfigOverride();
+          const effectiveAdminConfig = onlineOverride ?? restored.adminConfig;
+          setRuntimeMaxLevel(effectiveAdminConfig.maxLevel);
+          setActiveMapPack(effectiveAdminConfig.mapPack ?? null);
           const rawObj = backupPayload as Record<string, unknown>;
           const restoredAutoRepeatStopOnDefeat =
             typeof rawObj.autoRepeatStopOnDefeat === 'boolean'
@@ -14453,6 +14477,7 @@ export const useGameStore = create<GameStoreState>()(
           soundFx.setMuted(restored.muted);
           set({
             ...restored,
+            adminConfig: effectiveAdminConfig,
             autoRepeatStopOnDefeat: restoredAutoRepeatStopOnDefeat,
             battle: null,
             screen: restored.hasSaveData ? 'HANGAR' : 'TITLE',
@@ -14777,6 +14802,11 @@ export const useGameStore = create<GameStoreState>()(
             if (!hadSwitchesOnV1 && state.pilot && typeof state.pilot === 'object') {
               state.pilot = applyDefaultAutoSuppliesOnToPilot(state.pilot);
             }
+          }
+          const onlineOverride = getEffectiveOnlineConfigOverride();
+          if (onlineOverride) {
+            state.adminConfig = onlineOverride;
+            setActiveMapPack(onlineOverride.mapPack ?? null);
           }
           setRuntimeMaxLevel(state.adminConfig.maxLevel);
           if (

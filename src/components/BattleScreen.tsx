@@ -2869,27 +2869,31 @@ export function BattleScreen() {
               )}
               <div
                 data-testid="battle-manual-dock"
-                className="grid grid-cols-4 gap-2"
+                className="grid grid-cols-4 gap-1.5"
               >
                 <button
                   type="button"
                   data-testid="battle-action-attack"
                   disabled={!canPlayerManualAct}
                   onClick={() => performPlayerAction('attack')}
-                  className="min-h-[44px] px-2 rounded-lg border border-emerald-500/70 bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  className="h-[48px] min-h-[48px] px-1 rounded-lg border border-emerald-500/70 bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 text-slate-950 font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <Crosshair className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{t('battle.actionAttack')}</span>
+                  <span className="text-[11px] leading-tight">
+                    {t('battle.actionAttackShort')}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   data-testid="battle-action-skill"
                   onClick={() => setSkillsSheetOpen(true)}
-                  className="min-h-[44px] px-2 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 font-bold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="h-[48px] min-h-[48px] px-1 rounded-lg border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 text-sky-100 font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="w-4 h-4 text-sky-300 shrink-0" />
-                  <span className="truncate">{t('battle.actionSkills')}</span>
+                  <span className="text-[11px] leading-tight">
+                    {t('battle.actionSkills')}
+                  </span>
                 </button>
 
                 <button
@@ -2897,24 +2901,28 @@ export function BattleScreen() {
                   data-testid="battle-action-defend"
                   disabled={!canPlayerManualAct}
                   onClick={() => performPlayerAction('defend')}
-                  className="min-h-[44px] px-2 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 text-slate-100 font-bold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                  className="h-[48px] min-h-[48px] px-1 rounded-lg border border-slate-700 bg-slate-800/90 hover:bg-slate-700 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 text-slate-100 font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <Shield className="w-4 h-4 text-sky-400 shrink-0" />
-                  <span className="truncate">{t('battle.actionDefend')}</span>
+                  <span className="text-[11px] leading-tight">
+                    {t('battle.actionDefendShort')}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   data-testid="battle-action-item"
                   onClick={() => setSuppliesSheetOpen(true)}
-                  className="min-h-[44px] px-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="relative h-[48px] min-h-[48px] px-1 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
                   <Backpack className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span className="truncate">{t('battle.actionItem')}</span>
+                  <span className="text-[11px] leading-tight">
+                    {t('battle.actionItem')}
+                  </span>
                   {usableSupplyCount > 0 && (
                     <span
                       data-testid="battle-action-item-badge"
-                      className="min-w-[18px] h-[18px] px-1 rounded bg-amber-400 text-slate-950 font-mono-nums text-[11px] font-bold leading-none inline-flex items-center justify-center shrink-0"
+                      className="absolute top-0.5 right-1 min-w-[16px] h-[16px] px-1 rounded bg-amber-400 text-slate-950 font-mono-nums text-[10px] font-bold leading-none inline-flex items-center justify-center shrink-0"
                     >
                       {usableSupplyCount}
                     </span>

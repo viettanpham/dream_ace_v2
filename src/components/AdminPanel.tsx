@@ -62,6 +62,7 @@ import { FleetHireAdminBlock } from './admin/FleetHireAdminBlock';
 import { CommanderFleetsAdminBlock } from './admin/CommanderFleetsAdminBlock';
 import { StunAdminBlock } from './admin/StunAdminBlock';
 import { ContentSourceAdminBlock } from './admin/ContentSourceAdminBlock';
+import { ConfigOnlineAdminBlock } from './admin/ConfigOnlineAdminBlock';
 import { ConfigTransferAdminBlock } from './admin/ConfigTransferAdminBlock';
 import { MysteryBoxAdminBlock } from './admin/MysteryBoxAdminBlock';
 import { MusterAdminBlock } from './admin/MusterAdminBlock';
@@ -176,6 +177,8 @@ import {
   getSlotLabel,
   useI18n,
 } from '../i18n';
+import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
+import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import { getSupplyStackCap } from '../engine/supplies';
 import {
@@ -743,7 +746,11 @@ export function AdminPanel() {
     });
   }, [open]);
 
-  if (!open || !ENABLE_ADMIN_CP) return null;
+  const cloudIsAdmin = useCloudConfigStore((s) => s.isAdmin);
+  const canViewAdminCp =
+    ENABLE_ADMIN_CP && (!isPublicBuild() || cloudIsAdmin || canAccessAdminCp());
+
+  if (!open || !canViewAdminCp) return null;
 
   const targetGear = pilot.gears[targetGearId] ?? pilot.gears[pilot.activeGearId];
   const flash = (msg: string) => {
@@ -7640,7 +7647,16 @@ export function AdminPanel() {
                     <ContentSourceAdminBlock onFlash={flash} />
                   </AdminSection>
 
-                  {/* 6. Config Export / Import */}
+                  {/* 6. Config Online */}
+                  <AdminSection
+                    id="configOnline"
+                    title={t('admin.configOnline.title')}
+                    description={t('admin.configOnline.desc')}
+                  >
+                    <ConfigOnlineAdminBlock onFlash={flash} />
+                  </AdminSection>
+
+                  {/* 7. Config Export / Import */}
                   <AdminSection
                     id="configTransfer"
                     title={t('admin.configTransfer.title')}

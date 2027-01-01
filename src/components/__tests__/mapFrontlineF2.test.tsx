@@ -381,8 +381,8 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
     ).toBe('Căn cứ hậu phương — không có giao tranh trực tiếp');
     const desktopDeployBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
-    )!;
-    expect(desktopDeployBtn.disabled).toBe(true);
+    );
+    expect(desktopDeployBtn).toBeNull();
     expect(
       document.body.querySelector('[data-testid="map-deploy-blocked-reason"]')?.textContent
     ).toBe(VI_TRANSLATIONS['map.reason.rearBase']);

@@ -14,8 +14,8 @@ import {
 import { createDefaultAdminConfig } from '../migration';
 
 describe('CONFIG-1a configLoader', () => {
-  it('1) every default AdminConfig key belongs to exactly one section and cloud flag is OFF', () => {
-    expect(CONFIG_CLOUD_ENABLED).toBe(false);
+  it('1) every default AdminConfig key belongs to exactly one section and cloud flag is ON', () => {
+    expect(CONFIG_CLOUD_ENABLED).toBe(true);
 
     const defaults = createDefaultAdminConfig();
     const counts = new Map<string, number>();

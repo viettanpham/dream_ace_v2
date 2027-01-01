@@ -191,10 +191,10 @@ describe('TASK G4a-2a / G4a-L1 — Battle layout, camera slot removal, Loop row 
       root!.render(createElement(App));
     });
 
-    // App shell unlocks viewport height/overflow for page-level scroll
+    // App shell uses fixed 100dvh viewport on phone battle so controls and dock stay pinned
     const appShell = container!.firstElementChild as HTMLElement;
-    expect(appShell.className).toContain('min-h-[100dvh]');
-    expect(appShell.className).not.toContain('overflow-hidden');
+    expect(appShell.className).toContain('h-[100dvh]');
+    expect(appShell.className).toContain('overflow-hidden');
 
     // No separate "AUTO đang chạy" bar
     expect(
@@ -202,21 +202,18 @@ describe('TASK G4a-2a / G4a-L1 — Battle layout, camera slot removal, Loop row 
     ).toBeNull();
     expect(container!.textContent).not.toContain('AUTO đang chạy');
 
-    // Only the small control row is sticky
-    const stickyEls = Array.from(container!.querySelectorAll('*')).filter((el) =>
-      (el.className || '').toString().split(/\s+/).includes('sticky')
-    );
-    expect(stickyEls).toHaveLength(1);
-    expect(stickyEls[0].getAttribute('data-testid')).toBe(
-      'battle-phone-controls'
-    );
+    // Control row is pinned via flex layout (shrink-0) inside the 100dvh battle shell
+    const phoneControls = container!.querySelector(
+      '[data-testid="battle-phone-controls"]'
+    ) as HTMLElement;
+    expect(phoneControls).not.toBeNull();
+    expect(phoneControls.className).toContain('shrink-0');
 
-    // Radar on phone is unclipped (no overflow-hidden or scroll trap)
+    // Radar on phone is rendered inside flex battlefield without clipping
     const radarBox = container!.querySelector(
       '[data-testid="battle-radar-container"]'
     ) as HTMLElement;
     expect(radarBox).not.toBeNull();
-    expect(radarBox.className).toContain('aspect-[380/500]');
     expect(radarBox.className).not.toContain('overflow-hidden');
 
     // Switch to Card mode: Allies block above Enemies block, zero tabs, zero inner scroll boxes

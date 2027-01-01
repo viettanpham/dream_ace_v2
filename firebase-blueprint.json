@@ -94,6 +94,53 @@
         "data",
         "parentRev"
       ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Allowlist marker document created manually in Firebase Console; existence grants admin write access to gameConfig.",
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional timestamp or note set by the project owner in Firebase Console."
+        }
+      }
+    },
+    "OnlineGameConfig": {
+      "title": "OnlineGameConfig",
+      "description": "Published Admin CP config split into 7 JSON diff strings, readable by all players and writable only by admins.",
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "type": "integer",
+          "description": "Cloud config schema version (1)."
+        },
+        "rev": {
+          "type": "integer",
+          "description": "Monotonically increasing revision starting at 1."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned Firestore timestamp (serverTimestamp())."
+        },
+        "note": {
+          "type": "string",
+          "description": "Short release note entered by the admin."
+        },
+        "sections": {
+          "type": "object",
+          "description": "Map of the 7 config sections (battle, rewards, world, economy, fleets, events, ui), each containing JSON diff text."
+        }
+      },
+      "required": [
+        "formatVersion",
+        "rev",
+        "updatedAt",
+        "note",
+        "sections"
+      ]
     }
   },
   "firestore": {
@@ -104,6 +151,18 @@
     "/saves/{saveId}/chunks/{chunkId}": {
       "schema": "CloudSaveChunk",
       "description": "Ciphertext chunks for oversized (> 900 KB) cloud saves. Written only in the same commit as the parent save document."
+    },
+    "/admins/{uid}": {
+      "schema": "AdminUser",
+      "description": "Admin allowlist documents keyed by Firebase Auth UID. Users may only get their own doc; client list and writes forbidden."
+    },
+    "/gameConfig/live": {
+      "schema": "OnlineGameConfig",
+      "description": "Live online Admin CP config. Publicly readable (get) without sign-in; create/update only by verified admins with rev == old rev + 1."
+    },
+    "/gameConfigHistory/{rev}": {
+      "schema": "OnlineGameConfig",
+      "description": "Immutable snapshot history of published online configs keyed by revision number. Read and create only by verified admins."
     }
   }
 }

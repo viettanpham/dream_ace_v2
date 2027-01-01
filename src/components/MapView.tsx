@@ -3571,9 +3571,11 @@ export function MapView() {
                 data-testid="map-briefing-options"
                 className="rounded-lg border border-slate-800 bg-[#080C15] p-3 space-y-2 min-w-0"
               >
-                <div className="text-xs font-semibold text-slate-200">
-                  {t('map.briefingOptionsTitle')}
-                </div>
+                {startablePreparedOptions.length > 0 && (
+                  <div className="text-xs font-semibold text-slate-200">
+                    {t('map.briefingOptionsTitle')}
+                  </div>
+                )}
                 {baseReadinessText && (
                   <p
                     data-testid="map-base-readiness"
@@ -4108,50 +4110,80 @@ export function MapView() {
                 )}
 
                 {(blockedPreparedOptions.length > 0 ||
-                  selectedBlockedMapOptions.length > 0) && (
-                  <div
-                    data-testid="map-briefing-blocked-options"
-                    className="pt-2 border-t border-slate-800/80 space-y-1.5"
-                  >
-                    <div className="text-[11px] font-semibold text-slate-400">
-                      {t('map.blockedOptionsTitle')}
-                    </div>
-                    {blockedPreparedOptions.map((item) => (
+                  selectedBlockedMapOptions.length > 0) &&
+                  (() => {
+                    const mergedBlocked: Array<{
+                      key: string;
+                      kind: string;
+                      name: string;
+                      reason: string;
+                      count: number;
+                    }> = [];
+                    const idxBySig = new Map<string, number>();
+                    const pushBlocked = (
+                      key: string,
+                      kind: string,
+                      name: string,
+                      reason: string
+                    ) => {
+                      const sig = `${name}\0${reason}`;
+                      const existingIdx = idxBySig.get(sig);
+                      if (existingIdx !== undefined) {
+                        mergedBlocked[existingIdx].count += 1;
+                      } else {
+                        idxBySig.set(sig, mergedBlocked.length);
+                        mergedBlocked.push({ key, kind, name, reason, count: 1 });
+                      }
+                    };
+                    for (const item of blockedPreparedOptions) {
+                      pushBlocked(
+                        `blocked-${item.optionKey}`,
+                        item.opt.kind,
+                        item.battleName,
+                        item.opt.reasonKey
+                          ? t(item.opt.reasonKey)
+                          : blockedReasonText ?? t('map.reason.notFrontline')
+                      );
+                    }
+                    for (const opt of selectedBlockedMapOptions) {
+                      pushBlocked(
+                        `unavail-${opt.kind}-${opt.sourceId ?? 'default'}`,
+                        opt.kind,
+                        opt.labelKey
+                          ? t(opt.labelKey as TranslationKey)
+                          : t(`map.optionKind.${opt.kind}` as TranslationKey),
+                        opt.reasonKey
+                          ? t(opt.reasonKey)
+                          : t('map.reason.notFrontline')
+                      );
+                    }
+                    return (
                       <div
-                        key={`blocked-${item.optionKey}`}
-                        data-testid={`map-option-blocked-${item.opt.kind}`}
-                        className="rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-400 flex items-center justify-between gap-2"
+                        data-testid="map-briefing-blocked-options"
+                        className="pt-2 border-t border-slate-800/80 space-y-1.5"
                       >
-                        <span className="font-medium text-slate-300 truncate">
-                          {item.battleName}
-                        </span>
-                        <span className="text-[11px] text-amber-300/85 text-right">
-                          {item.opt.reasonKey
-                            ? t(item.opt.reasonKey)
-                            : blockedReasonText ?? t('map.reason.notFrontline')}
-                        </span>
+                        <div className="text-[11px] font-semibold text-slate-400">
+                          {t('map.blockedOptionsTitle')}
+                        </div>
+                        {mergedBlocked.map((row) => (
+                          <div
+                            key={row.key}
+                            data-testid={`map-option-blocked-${row.kind}`}
+                            className="rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-400 flex items-center justify-between gap-2"
+                          >
+                            <span className="font-medium text-slate-300 truncate">
+                              {row.count > 1
+                                ? `${row.name} x${row.count}`
+                                : row.name}
+                            </span>
+                            <span className="text-[11px] text-amber-300/85 text-right">
+                              {row.reason}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                    {selectedBlockedMapOptions.map((opt) => (
-                      <div
-                        key={`unavail-${opt.kind}-${opt.sourceId ?? 'default'}`}
-                        data-testid={`map-option-blocked-${opt.kind}`}
-                        className="rounded border border-slate-800/80 bg-slate-950/60 px-2.5 py-2 text-xs text-slate-400 flex items-center justify-between gap-2"
-                      >
-                        <span className="font-medium text-slate-300 truncate">
-                          {opt.labelKey
-                            ? t(opt.labelKey as TranslationKey)
-                            : t(`map.optionKind.${opt.kind}` as TranslationKey)}
-                        </span>
-                        <span className="text-[11px] text-amber-300/85 text-right">
-                          {opt.reasonKey
-                            ? t(opt.reasonKey)
-                            : t('map.reason.notFrontline')}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                    );
+                  })()}
               </div>
 
         {showRunningAutoRuns && (

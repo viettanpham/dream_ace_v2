@@ -485,7 +485,7 @@ describe('TASK G4a-2b — Right sidebar heights, [Dòng | Mở rộng] log modes
       '[data-testid="battle-desktop-docked-log"]'
     ) as HTMLElement;
     expect(desktopLog.className).toContain('flex-1');
-    expect(desktopLog.className).toContain('min-h-[220px]');
+    expect(desktopLog.className).toContain('min-h-0');
     expect(desktopLog.className).toContain('overflow-hidden');
 
     const scrollBox = desktopLog.querySelector(
@@ -524,29 +524,21 @@ describe('TASK G4a-2b — Right sidebar heights, [Dòng | Mở rộng] log modes
       container!.querySelector('[data-testid="battle-player-status-bar"]')
     ).not.toBeNull();
 
-    // Phone combat log in Mở rộng flows inside page scroll with zero nested scroll container
+    // Phone combat log defaults to Dòng in UI-REVIEW-1; switch to Mở rộng to verify bounded max-h-[30dvh] & expand-all
     const phoneLog = container!.querySelector(
       '[data-testid="battle-phone-docked-log"]'
     ) as HTMLElement;
     expect(phoneLog).not.toBeNull();
     expect(phoneLog.className).not.toContain('h-[144px]');
-    expect(phoneLog.className).not.toContain('overflow-hidden');
-
-    const scrollClassTokens = [
-      'overflow-y-auto',
-      'overflow-y-scroll',
-      'overflow-x-auto',
-      'overflow-x-scroll',
-      'overflow-auto',
-      'overflow-scroll',
-      'overscroll-contain',
-    ];
-    for (const el of [phoneLog, ...Array.from(phoneLog.querySelectorAll('*'))]) {
-      const cls = (el.getAttribute('class') || '').split(/\s+/);
-      for (const bad of scrollClassTokens) {
-        expect(cls).not.toContain(bad);
-      }
-    }
+    act(() => {
+      (
+        phoneLog.querySelector(
+          '[data-testid="combat-log-mode-expanded"]'
+        ) as HTMLButtonElement
+      ).click();
+    });
+    expect(phoneLog.className).toContain('max-h-[30dvh]');
+    expect(phoneLog.querySelector('.overflow-x-auto')).toBeNull();
     expect(
       phoneLog.querySelector('[data-testid="combat-log-expand-all"]')
     ).not.toBeNull();

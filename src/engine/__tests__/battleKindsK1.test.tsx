@@ -99,6 +99,7 @@ describe('TASK MAP-K1 — Battle Kinds, Rule Table, Consequences, Sources & Loop
       'event',
       'mission',
       'patrol',
+      'raid',
     ]);
 
     expect(BATTLE_KIND_RULES.assault).toMatchObject({
@@ -363,7 +364,8 @@ describe('TASK MAP-K1 — Battle Kinds, Rule Table, Consequences, Sources & Loop
     expect(mBattle).not.toBeNull();
     expect(mBattle.kind).toBe('mission');
     expect(mBattle.sourceId).toBe('msn_1');
-    expect(mBattle.squadSize).toBe(6);
+    expect(mBattle.sizeOverride).toBe(6);
+    expect(mBattle.enemySize).toBe(6);
     expect(mBattle.rewardMult).toBe(2);
 
     useGameStore.getState().forceWinBattle();

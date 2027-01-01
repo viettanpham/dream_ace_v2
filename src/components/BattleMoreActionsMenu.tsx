@@ -7,6 +7,8 @@ import {
   ZapOff,
 } from 'lucide-react';
 import type { TranslationKey } from '../i18n/en';
+import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
+import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP } from '../store/useGameStore';
 import type { BattleSpeed } from '../types/game';
 import { ALLOWED_BATTLE_SPEEDS } from '../utils/battleDisplay';
@@ -212,7 +214,10 @@ export function BattleMoreActionsMenu({ menu }: BattleMoreActionsMenuProps) {
               </button>
             ))}
 
-          {ENABLE_ADMIN_CP && (
+          {ENABLE_ADMIN_CP &&
+            (!isPublicBuild() ||
+              useCloudConfigStore.getState().isAdmin ||
+              canAccessAdminCp()) && (
             <div className="pt-2 border-t border-slate-800/70">
               <button
                 type="button"

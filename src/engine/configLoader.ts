@@ -2,7 +2,7 @@ import type { TranslationKey } from '../i18n/en';
 import type { AdminConfig } from '../types/game';
 import { createDefaultAdminConfig, sanitizeAdminConfig } from './migration';
 
-export const CONFIG_CLOUD_ENABLED = false;
+export const CONFIG_CLOUD_ENABLED = true;
 export const CONFIG_FILE_VERSION = 1;
 
 export type ConfigSectionId =
@@ -95,6 +95,11 @@ export const CONFIG_SECTIONS: Record<ConfigSectionId, readonly AdminConfigKey[]>
     'nationBuffs',
     'capitalDefense',
     'capitalGuardian',
+    'baseCombatSkills',
+    'cruiseMissile',
+    'baseReinforce',
+    'civilForce',
+    'worldFx',
     'storyteller',
     'switchesOnV1',
     'policiesV2Applied',
@@ -137,15 +142,21 @@ export const CONFIG_SECTIONS: Record<ConfigSectionId, readonly AdminConfigKey[]>
     'autoMissions',
     'travel',
     'admirals',
+    'secretaries',
+    'supplyConvoys',
   ],
   events: [
     'events',
     'eventCaps',
     'eventTimezone',
+    'eventScales',
+    'eventSystem',
+    'events3V1',
     'eventsMonthV1',
     'merchantEventsV1',
     'galacticFederationEventV1',
     'wpWeekMonthsV1',
+    'fleetEvents',
     'raids',
     'raidRewards',
   ],

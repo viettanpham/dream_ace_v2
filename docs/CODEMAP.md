@@ -2893,3 +2893,18 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - src/i18n/en.ts — `UI-REVIEW-1` English strings matching `vi.ts`.
 - src/components/__tests__/uiReview1.test.tsx — 14 UI-REVIEW-1 regression tests covering phone battle, loading, row actions, skill, shop, warehouse, map sortie, and cards.
 
+## CLOUD-1 Online Config & Public Build
+- src/lib/firebase.ts — Google admin auth (`signInWithGoogle()`, `signOutGoogle()`, session-cached `isAdminUser()` via `admins/{uid}`, `mapFirebaseAuthErrorCode()`), plus `isPublicBuild()` / `canAccessAdminCp()`.
+- src/engine/configCloud.ts — cloud config adapter (`ConfigCloudAdapter`, `FirestoreConfigCloudAdapter`, `InMemoryConfigCloudAdapter`), `NON_PUBLISHABLE_KEYS`, 900 KB limit, atomic rev+1 transaction publish (`publishOnlineConfigFromAdmin()`, `publishOnlineConfigSections()`), `parseOnlineConfigSections()`, `computeSectionDiffCounts()`, and runtime override resolver.
+- src/engine/configLoader.ts — enabled `CONFIG_CLOUD_ENABLED = true`.
+- src/store/useCloudConfigStore.ts — separate `localStorage` online config cache, non-blocking 4s background fetch (`bootstrapOnlineConfig()`), deferred battle/catch-up flush, admin draft vs online mode, publish/pull/rollback, and `attachOnlineConfigListeners()`.
+- src/store/useGameStore.ts — `isWorldCatchUpRunning()`, online config override on save import/undo/rehydrate for normal players, and `canAccessAdminCp()` guards for public builds.
+- src/components/admin/ConfigOnlineAdminBlock.tsx — Admin CP `"Config online"` block (Google sign-in, non-admin UID copy + `admins/<uid>` hint, status/mode toggle, per-section diff counts, confirm publish/pull, 20-version rollback history).
+- src/components/admin/adminSectionMeta.ts — registered `configOnline` metadata above `configTransfer`.
+- src/components/AdminPanel.tsx — mounted `ConfigOnlineAdminBlock` above `ConfigTransferAdminBlock` and gated panel render in public builds.
+- src/components/TitleScreen.tsx — public-build shortcut hint hide, `?admin=1` `"Admin"` Google sign-in link, and gated Admin button/7-tap.
+- src/components/TopHud.tsx + src/components/BattleMoreActionsMenu.tsx + src/App.tsx — public-build Admin CP button/shortcut gating and `attachOnlineConfigListeners()` startup hook.
+- src/components/BattleScreen.tsx + src/components/MapView.tsx + src/engine/combatInit.ts — ITEM 0 fixes: 48px icon+label phone battle dock, hidden empty map options heading & merged duplicate blocked rows, Capital Guardian persisted shield admiral re-scaling fix.
+- firestore.rules + firebase-blueprint.json — added `admins/{uid}`, `gameConfig/live`, and `gameConfigHistory/{rev}` rules/schema while keeping `/saves/{saveId}` rules unchanged.
+- docs/HOSTING.md + public/_headers + .env.example — Vietnamese Firebase + Cloudflare Pages setup guide, cache headers, and `VITE_PUBLIC_BUILD` flag.
+- src/engine/__tests__/configCloud1.test.ts — 12 CLOUD-1 tests covering publish, conflict, `NON_PUBLISHABLE_KEYS`, merge, per-section fallback, offline/missing, save-load override, draft protection, battle deferral, rollback, public build gating, and 900 KB limit.

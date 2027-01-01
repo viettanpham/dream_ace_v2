@@ -706,6 +706,14 @@ describe('G3a Component Tests: Manual-only aim line, HTML-only VFX overlay, redu
       moreBtn.click();
     });
 
+    const effectsGroupBtn = document.body.querySelector(
+      '[data-testid="settings-group-toggle-effects"]'
+    ) as HTMLButtonElement;
+    expect(effectsGroupBtn).not.toBeNull();
+    act(() => {
+      effectsGroupBtn.click();
+    });
+
     const offBtn = document.body.querySelector(
       '[data-testid="battle-effects-off"]'
     ) as HTMLButtonElement;

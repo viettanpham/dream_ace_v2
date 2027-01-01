@@ -38,6 +38,8 @@ import {
 import { getEffectiveStarterSupportWorldLevel } from '../engine/worldLevel';
 import { getExpForNextLevel } from '../engine/stats';
 import { formatNumber, getClassName, useI18n } from '../i18n';
+import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
+import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type {
   EventLayer,
@@ -744,7 +746,9 @@ export function TopHud() {
   const expText = `${formatNumber(lang, activeGear.exp)} / ${formatNumber(lang, expNeeded)} EXP`;
   const nextMonthText = formatNextMonth(clockView, lang);
   const cheatsActive = isAnyCheatActive(adminConfig);
-  const showAdminBtn = ENABLE_ADMIN_CP;
+  const cloudIsAdmin = useCloudConfigStore((s) => s.isAdmin);
+  const showAdminBtn =
+    ENABLE_ADMIN_CP && (!isPublicBuild() || cloudIsAdmin || canAccessAdminCp());
   const effectiveDefaultMode =
     battleViewMode ?? (layoutMode === 'phone-portrait' ? 'radar' : 'card');
 
@@ -2029,7 +2033,7 @@ export function TopHud() {
               <span className="font-display tracking-wider">{t('app.title')}</span>
             </button>
 
-            {ENABLE_ADMIN_CP && (
+            {showAdminBtn && (
               <div className="pt-2 border-t border-slate-800/70">
                 <button
                   type="button"

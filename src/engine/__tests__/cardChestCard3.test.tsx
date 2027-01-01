@@ -343,7 +343,7 @@ describe('CARD-3 — Skill card chests (active / passive)', () => {
     expect(
       container.querySelector('[data-testid="shop-wp-chest-price-active"]')
         ?.textContent
-    ).toContain(`${expectedPrice.toLocaleString()} WP`);
+    ).toContain(`${expectedPrice.toLocaleString('vi-VN')} WP`);
 
     const buyActiveBtn = container.querySelector(
       '[data-testid="shop-wp-chest-buy-active"]'

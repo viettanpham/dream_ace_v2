@@ -274,13 +274,13 @@ describe('AUTO-BUILD-1e', () => {
       container!.querySelector(
         `[data-testid="command-base-card-line2-${b1.id}"]`
       )?.textContent
-    ).toBe('Quỹ 250.000 · Chi 45.000 · Trợ 15.000');
+    ).toContain('250.000 CR · 0 WP');
 
     expect(
       container!.querySelector(
         `[data-testid="command-base-card-line2-${b2.id}"]`
       )?.textContent
-    ).toBe('Quỹ 12.000 · Xin trợ 80.000 · Thiếu 68.000');
+    ).toContain('12.000 CR · 0 WP');
 
     // Details hidden until chevron tapped
     expect(

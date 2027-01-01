@@ -425,6 +425,17 @@ describe('Task FX-fix2: Firefox reduced-motion resilience, dreamAce.fx.v2 storag
       settingsBtn.click();
     });
 
+    // Expand collapsed Settings groups introduced in UI-REVIEW-1
+    for (const group of ['battleDisplay', 'effects', 'advanced']) {
+      const toggle = document.body.querySelector(
+        `[data-testid="settings-group-toggle-${group}"]`
+      ) as HTMLButtonElement;
+      expect(toggle).not.toBeNull();
+      act(() => {
+        toggle.click();
+      });
+    }
+
     // Effects settings controls are mounted inside the TopHud Settings sheet
     expect(
       document.body.querySelector('[data-testid="battle-effects-full"]')
@@ -452,6 +463,14 @@ describe('Task FX-fix2: Firefox reduced-motion resilience, dreamAce.fx.v2 storag
   it('renders sample damage, projectile, hit flash, heal, and buff popup when clicking "Test hiệu ứng"', () => {
     act(() => {
       root!.render(createElement(EffectsSettingsPanel));
+    });
+
+    const advToggle = container!.querySelector(
+      '[data-testid="settings-group-toggle-advanced"]'
+    ) as HTMLButtonElement;
+    expect(advToggle).not.toBeNull();
+    act(() => {
+      advToggle.click();
     });
 
     expect(
@@ -490,6 +509,13 @@ describe('Task FX-fix2: Firefox reduced-motion resilience, dreamAce.fx.v2 storag
     ).toContain('+ATK');
 
     // Switching Reduced Motion to ON still keeps sample damage/heal/buff/hit and renders reduced projectile marker
+    const effectsToggle = container!.querySelector(
+      '[data-testid="settings-group-toggle-effects"]'
+    ) as HTMLButtonElement;
+    expect(effectsToggle).not.toBeNull();
+    act(() => {
+      effectsToggle.click();
+    });
     const rmOnBtn = container!.querySelector(
       '[data-testid="effects-reduced-motion-on"]'
     ) as HTMLButtonElement;

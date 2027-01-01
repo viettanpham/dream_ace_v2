@@ -12,6 +12,7 @@ import {
   Castle,
   CircleDot,
   Clock,
+  Cloud,
   Coins,
   Compass,
   Cpu,
@@ -1418,6 +1419,13 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     tab: 'system',
     titleKey: 'admin.systemSection.contentSource.title',
     descKey: 'admin.systemSection.contentSource.desc',
+  },
+  configOnline: {
+    icon: Cloud,
+    group: 'system',
+    tab: 'system',
+    titleKey: 'admin.configOnline.title',
+    descKey: 'admin.configOnline.desc',
   },
   configTransfer: {
     icon: Archive,

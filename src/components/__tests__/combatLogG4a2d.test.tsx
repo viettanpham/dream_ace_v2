@@ -594,7 +594,7 @@ describe('TASK G4a-2d — Combat log newest-first order, jump pill & compact 2-r
     ) as HTMLElement;
     expect(phoneLog.querySelector('[data-testid="combat-log-header-row-1"]')?.className).toContain('flex-nowrap');
     expect(phoneLog.querySelector('[data-testid="combat-log-filters"]')?.className).toContain('flex-nowrap');
-    expect(phoneLog.querySelector('.overflow-y-auto')).toBeNull();
+    expect(phoneLog.className).toContain('max-h-[30dvh]');
     expect(phoneLog.querySelector('.overflow-x-auto')).toBeNull();
 
     // vi/en key parity

@@ -318,11 +318,11 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     expect(
       container.querySelector('[data-testid="auto-order-state-patrol"]')
         ?.textContent
-    ).toBe('Đang bật');
+    ).toBe('ON');
     expect(
       container.querySelector('[data-testid="auto-order-state-pirate"]')
         ?.textContent
-    ).toBe('Đang tắt');
+    ).toBe('OFF');
     expect(
       container.querySelector('[data-testid="auto-order-running-patrol"]')
         ?.textContent
@@ -689,8 +689,8 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     expect(detailsContent?.textContent).not.toContain('4v4');
     expect(detailsContent?.textContent).toContain('Thuộc địa dân sự');
 
-    // Now test a non-allied base with forceCommit pool so N and M match selected battle row
-    const hostileId = 'iron_citadel';
+    // Now test a frontline non-allied base with forceCommit pool so N and M match selected battle row
+    const hostileId = 'border_outpost';
     useGameStore.setState((st) => ({
       selectedSectorId: hostileId,
       pilot: {
@@ -720,18 +720,22 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     const deployBtn = dialog.querySelector(
       '[data-testid="map-deploy-btn"]'
     );
+    const optionRow = dialog.querySelector(
+      '[data-testid="map-option-row-assault"]'
+    );
     expect(nonAlliedIntro).not.toBeNull();
     expect(deployBtn).not.toBeNull();
+    expect(optionRow).not.toBeNull();
 
-    // Extract "Ta N · Địch M" from deploy button and verify intro uses same N and M
-    const deployMatch = deployBtn!.textContent?.match(
+    // Extract "Ta N · Địch M" from selected battle row and verify intro uses same N and M
+    const rowMatch = optionRow!.textContent?.match(
       /Ta\s+(\d+)\s*·\s*Địch\s+([~?\d]+)/
     );
     const opts = getBattleOptions(useGameStore.getState().pilot, hostileId);
     expect(opts.length).toBeGreaterThan(0);
-    expect(deployMatch).not.toBeNull();
+    expect(rowMatch).not.toBeNull();
     expect(nonAlliedIntro!.textContent).toContain(
-      `Ta ${deployMatch![1]} · Địch ${deployMatch![2]} · ~Lv.`
+      `Ta ${rowMatch![1]} · Địch ${rowMatch![2]} · ~Lv.`
     );
   });
 });

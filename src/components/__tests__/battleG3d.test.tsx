@@ -371,11 +371,11 @@ describe('Task G3d — i18n audit, detailed status chips, readable combat log, p
       );
     });
     expect(
-      container!.querySelector('[data-testid="detail-status-slow"]')
+      document.body.querySelector('[data-testid="detail-status-slow"]')
         ?.textContent
     ).toContain('Làm chậm: -30% Tốc (2 lượt)');
     expect(
-      container!.querySelector('[data-testid="detail-status-regen_hp"]')
+      document.body.querySelector('[data-testid="detail-status-regen_hp"]')
         ?.textContent
     ).toContain('Hồi Phục HP: +93/lượt (2 lượt)');
 
@@ -690,7 +690,7 @@ describe('Task G3d — i18n audit, detailed status chips, readable combat log, p
     ) as HTMLElement;
     expect(selectedPanel.className).not.toContain('h-[244px]');
 
-    // Phone docked log flows inside page scroll (no fixed h-[144px] or overflow-y-auto)
+    // Phone docked log never reserves fixed h-[144px] (uses max-h-[30dvh] inner scroll in expanded mode)
     act(() => {
       setViewport(390, 844);
     });
@@ -698,6 +698,6 @@ describe('Task G3d — i18n audit, detailed status chips, readable combat log, p
       '[data-testid="battle-phone-docked-log"]'
     ) as HTMLElement;
     expect(phoneDockedLog.className).not.toContain('h-[144px]');
-    expect(phoneDockedLog.querySelector('.overflow-y-auto')).toBeNull();
+    expect(phoneDockedLog.className).toContain('max-h-[30dvh]');
   });
 });

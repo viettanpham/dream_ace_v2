@@ -2855,7 +2855,10 @@ export function sanitizeAdminConfig(
     eventTimezone: sanitizeEventTimezone(rawAdmin.eventTimezone),
     eventScales: sanitizeEventScales(rawAdmin.eventScales),
     eventSystem: sanitizeEventSystemConfig(rawAdmin.eventSystem),
-    events3V1: rawAdmin.events3V1 === true,
+    events3V1:
+      !applyLegacyMigrations && rawAdmin.events3V1 === undefined
+        ? defAdmin.events3V1
+        : rawAdmin.events3V1 === true,
     reinforcements: sanitizeReinforcementsConfig(rawAdmin.reinforcements),
     stun: sanitizeStunConfig(rawAdmin.stun),
     worldTime: sanitizeWorldTimeConfig(rawAdmin.worldTime),
