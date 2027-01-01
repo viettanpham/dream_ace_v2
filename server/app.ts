@@ -2,7 +2,7 @@
  * Dream Ace server. The browser never touches the database: every request is checked
  * here against the session and the flags stored in `users`.
  */
-import { hashPassword, randomPassword, randomToken, safeEqual, sha256, verifyPassword } from './auth';
+import { hashPassword, randomToken, safeEqual, sha256, verifyPassword } from './auth';
 import { SCHEMA } from './schema';
 
 export interface D1Statement {
@@ -43,10 +43,7 @@ const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_TEXT = 1_900_000;
 const MAX_CHUNKS = 16;
 const HISTORY_LIMIT = 20;
-const USER_LIST_LIMIT = 1000;
-const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 100;
-const USERNAME = /^[a-z0-9_]{3,20}$/;
 const SAVE_ID = /^[0-9A-Z]{10}$/;
 
 class HttpError extends Error {
@@ -67,22 +64,11 @@ const rawJson = (text: string) => new Response(text, { headers: HEADERS });
 
 /** Flags are 0/1, but someone editing the table by hand may type true / TRUE. */
 const isOn = (v: unknown) => v === 1 || v === true || /^(1|true)$/i.test(String(v ?? ''));
-/** SQLite writes "2027-01-01 13:00:00" in UTC. */
-const toIso = (v: string | null) => (v && !v.includes('T') ? `${v.replace(' ', 'T')}Z` : v);
-
 const publicUser = (u: UserRow) => ({
   id: String(u.id),
   username: u.username,
   isAdmin: isOn(u.is_admin),
   isMod: isOn(u.is_mod),
-});
-
-const listedUser = (u: UserRow) => ({
-  ...publicUser(u),
-  isLocked: isOn(u.is_locked),
-  note: u.note ?? '',
-  createdAt: toIso(u.created_at),
-  lastLoginAt: toIso(u.last_login_at),
 });
 
 const readyDatabases = new WeakSet<object>();
@@ -116,12 +102,6 @@ const int = (v: unknown): number => {
   }
   return v;
 };
-const password = (v: unknown): string => {
-  const p = str(v, PASSWORD_MAX).trim();
-  if (p.length < PASSWORD_MIN) throw new HttpError(400, 'weak_password');
-  return p;
-};
-
 // --- Session -------------------------------------------------------------------------
 
 /** `__Host-` cookies need https; plain http only happens on a developer machine. */
@@ -213,87 +193,6 @@ async function login(db: D1Like, request: Request, url: URL): Promise<Response> 
     db.prepare('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?').bind(user.id),
   ]);
   return json(publicUser(user), { 'Set-Cookie': sessionCookie(url, token, SESSION_MS / 1000) });
-}
-
-// --- Accounts ------------------------------------------------------------------------
-
-async function createUser(db: D1Like, actor: UserRow, request: Request): Promise<Response> {
-  const body = await readBody(request);
-  const base = str(body.name, 100).trim().toLowerCase();
-  const numbered = body.numbered === true;
-  const role = body.role ?? 'player';
-  if (role !== 'player' && role !== 'mod' && role !== 'admin') throw new HttpError(400, 'bad_request');
-  if (!USERNAME.test(base) || (numbered && base.length > 16)) throw new HttpError(400, 'invalid_name');
-  const note = str(body.note ?? '', 120).trim();
-  const plain = body.password ? password(body.password) : randomPassword();
-
-  let username = base;
-  if (numbered) {
-    const { results } = await db
-      .prepare(`SELECT username FROM users WHERE username LIKE ? ESCAPE '!'`)
-      .bind(`${base.replace(/_/g, '!_')}%`)
-      .all<{ username: string }>();
-    const taken = new Set(results.map((r) => r.username.toLowerCase()));
-    let n = 1;
-    do username = `${base}${String(n++).padStart(2, '0')}`;
-    while (taken.has(username));
-  }
-
-  const inserted = await db
-    .prepare(
-      `INSERT INTO users (username, password_hash, is_admin, is_mod, note)
-       VALUES (?, ?, ?, ?, ?) ON CONFLICT (username) DO NOTHING`
-    )
-    .bind(username, await hashPassword(plain), Number(role === 'admin'), Number(role === 'mod'), note)
-    .run();
-  if (!inserted.meta.changes) throw new HttpError(409, 'name_taken');
-  await audit(db, actor, `create:${role}`, username).run();
-  return json({ username, password: plain });
-}
-
-async function findTarget(db: D1Like, actor: UserRow, id: string): Promise<UserRow> {
-  const target = await db.prepare('SELECT * FROM users WHERE id = ?').bind(Number(id)).first<UserRow>();
-  if (!target) throw new HttpError(404, 'not_found');
-  // Mods only handle ordinary players
-  if (!isOn(actor.is_admin) && (isOn(target.is_admin) || isOn(target.is_mod))) {
-    throw new HttpError(403, 'forbidden');
-  }
-  return target;
-}
-
-async function updateUser(db: D1Like, actor: UserRow, id: string, request: Request): Promise<Response> {
-  const body = await readBody(request);
-  const target = await findTarget(db, actor, id);
-  // Nobody can lock themselves out or drop their own rights by accident
-  if (target.id === actor.id) throw new HttpError(403, 'forbidden');
-  const columns = { isLocked: 'is_locked', isAdmin: 'is_admin', isMod: 'is_mod' } as const;
-  const statements: D1Statement[] = [];
-  for (const [field, column] of Object.entries(columns)) {
-    const value = body[field];
-    if (value === undefined) continue;
-    if (typeof value !== 'boolean') throw new HttpError(400, 'bad_request');
-    if (column !== 'is_locked' && !isOn(actor.is_admin)) throw new HttpError(403, 'forbidden');
-    statements.push(
-      db.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`).bind(Number(value), target.id),
-      audit(db, actor, `${column}=${Number(value)}`, target.username)
-    );
-  }
-  if (statements.length === 0) throw new HttpError(400, 'bad_request');
-  await db.batch(statements);
-  return json({ ok: true });
-}
-
-async function resetPassword(db: D1Like, actor: UserRow, id: string): Promise<Response> {
-  const target = await findTarget(db, actor, id);
-  const plain = randomPassword();
-  await db.batch([
-    db
-      .prepare('UPDATE users SET password_hash = ?, new_password = NULL WHERE id = ?')
-      .bind(await hashPassword(plain), target.id),
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
-    audit(db, actor, 'reset_password', target.username),
-  ]);
-  return json({ username: target.username, password: plain });
 }
 
 // --- Saves ---------------------------------------------------------------------------
@@ -478,9 +377,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   const needAdmin = () => {
     if (!admin) throw new HttpError(403, 'forbidden');
   };
-  const needMod = () => {
-    if (!admin && !isOn(user.is_mod)) throw new HttpError(403, 'forbidden');
-  };
 
   if (path === 'me' && method === 'GET') return json(publicUser(user));
 
@@ -520,29 +416,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     return rawJson(`[${(await listConfig(db, HISTORY_LIMIT)).map(configText).join(',')}]`);
   }
 
-  if (path === 'users' && method === 'GET') {
-    needMod();
-    const { results } = await db
-      .prepare('SELECT * FROM users ORDER BY username LIMIT ?')
-      .bind(USER_LIST_LIMIT)
-      .all<UserRow>();
-    return json(results.map(listedUser));
-  }
-  if (path === 'users' && method === 'POST') {
-    needAdmin();
-    return createUser(db, user, request);
-  }
-  const target = path.match(/^users\/(\d+)(\/password)?$/);
-  if (target) {
-    if (method === 'PATCH' && !target[2]) {
-      needMod();
-      return updateUser(db, user, target[1], request);
-    }
-    if (method === 'POST' && target[2]) {
-      needAdmin();
-      return resetPassword(db, user, target[1]);
-    }
-  }
+  // On purpose there is no way to create or change accounts here: that is only possible
+  // in the database itself (table `users`).
   throw new HttpError(404, 'not_found');
 }
 

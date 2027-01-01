@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleApi, type D1Like, type D1Statement } from '../../../server/app';
 import { canAccessAdminCp, setServerAdmin } from '../../lib/firebase';
 import { setServerModeForTests } from '../../lib/serverMode';
-import { accountApi } from '../../lib/userAccounts';
 import { attachAccountListeners, useAccountStore } from '../../store/useAccountStore';
 import { useCloudConfigStore } from '../../store/useCloudConfigStore';
 import {
@@ -18,7 +17,6 @@ import {
   type StoredCloudKeyRecord,
 } from '../../store/useCloudSaveStore';
 import { useGameStore } from '../../store/useGameStore';
-import { createAccounts } from '../accountBatch';
 import { setDefaultConfigCloudAdapterForTests } from '../configCloud';
 import { ServerCloudStore, ServerConfigStore } from '../serverStores';
 
@@ -215,34 +213,33 @@ describe('the server refuses what the buttons hide', () => {
 
   it('nothing works without a session', async () => {
     for (const [m, p] of [
-      ['GET', 'me'], ['GET', 'users'], ['POST', 'users'], ['PATCH', 'users/1'],
-      ['GET', 'config'], ['POST', 'config'], ['GET', 'saves/ABCDEFGHJK'], ['GET', 'save-link'],
+      ['GET', 'me'], ['GET', 'config'], ['POST', 'config'], ['GET', 'saves/ABCDEFGHJK'], ['GET', 'save-link'],
     ]) {
       expect((await send(`/api/${p}`, { method: m }, '')).status, p).toBe(401);
     }
   });
 
-  it('a player cannot manage accounts, make itself admin or publish config', async () => {
-    const call = await as('tester01');
-    const me = Number(row('tester01').id);
-    expect(await call('GET', 'users')).toBe(403);
-    expect(await call('POST', 'users', { name: 'evil', role: 'admin' })).toBe(403);
-    expect(await call('PATCH', `users/${me}`, { isAdmin: true })).toBe(403);
-    expect(await call('POST', `users/${row('boss').id}/password`, {})).toBe(403);
-    expect(await call('POST', 'config', { expectedRev: 0, note: '', sections: {} })).toBe(403);
-    expect(await call('GET', 'config/history')).toBe(403);
-    expect(row('tester01').is_admin).toBe(0);
+  it('nobody can create or change accounts through the server, not even an admin', async () => {
+    const before = sqlite.prepare('SELECT id, is_admin, is_mod, is_locked FROM users').all();
+    for (const name of ['tester01', 'mod1', 'boss']) {
+      const call = await as(name);
+      const id = Number(row('tester01').id);
+      for (const path of ['users', `users/${id}`, `users/${id}/password`, 'me']) {
+        for (const method of ['POST', 'PATCH', 'PUT', 'DELETE']) {
+          expect(await call(method, path, { name: 'evil', role: 'admin', isAdmin: true }), path).toBe(404);
+        }
+      }
+      expect(await call('GET', 'users')).toBe(404);
+    }
+    expect(sqlite.prepare('SELECT id, is_admin, is_mod, is_locked FROM users').all()).toEqual(before);
   });
 
-  it('a mod only locks ordinary players', async () => {
-    const call = await as('mod1');
-    expect(await call('GET', 'users')).toBe(200);
-    expect(await call('PATCH', `users/${row('tester01').id}`, { isLocked: true })).toBe(200);
-    expect(row('tester01').is_locked).toBe(1);
-    expect(await call('PATCH', `users/${row('tester02').id}`, { isMod: true })).toBe(403);
-    expect(await call('PATCH', `users/${row('boss').id}`, { isLocked: true })).toBe(403);
-    expect(await call('PATCH', `users/${row('mod1').id}`, { isAdmin: true })).toBe(403);
-    expect(await call('POST', 'users', { name: 'friend' })).toBe(403);
+  it('only admins publish config', async () => {
+    for (const name of ['tester01', 'mod1']) {
+      const call = await as(name);
+      expect(await call('POST', 'config', { expectedRev: 0, note: '', sections: {} })).toBe(403);
+      expect(await call('GET', 'config/history')).toBe(403);
+    }
   });
 
   it("another player's save cannot be read or overwritten", async () => {
@@ -268,10 +265,10 @@ describe('the server refuses what the buttons hide', () => {
 
   it('other websites cannot use the session', async () => {
     await signIn('boss');
-    const res = await send('/api/users', {
+    const res = await send('/api/config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
-      body: JSON.stringify({ name: 'evil', role: 'admin' }),
+      body: JSON.stringify({ expectedRev: 0, note: '', sections: {} }),
     });
     expect(res.status).toBe(403);
   });
@@ -287,30 +284,6 @@ describe('admin tools', () => {
     expect(useCloudConfigStore.getState().isAdmin).toBe(true);
     await account().signOut();
     expect(canAccessAdminCp()).toBe(false);
-  });
-
-  it('create numbered accounts, one with a chosen password, and reset a password', async () => {
-    await signIn('boss');
-    const batch = { role: 'player' as const, note: 'nhóm A', password: '' };
-    const many = await createAccounts({ ...batch, name: 'tester', count: 3 });
-    expect(many.created.map((c) => c.username)).toEqual(['tester03', 'tester04', 'tester05']);
-    const one = await createAccounts({ ...batch, name: 'nam', count: 1, role: 'mod', password: 'matkhau-nam' });
-    expect(one.created).toEqual([{ username: 'nam', password: 'matkhau-nam' }]);
-    expect(row('nam')).toMatchObject({ is_mod: 1, is_admin: 0, note: 'nhóm A' });
-    const again = await createAccounts({ ...batch, name: 'nam', count: 1 });
-    expect(again).toEqual({ created: [], errorCode: 'name_taken' });
-    const weak = await createAccounts({ ...batch, name: 'lan', count: 1, password: '123' });
-    expect(weak.errorCode).toBe('weak_password');
-    const bad = await createAccounts({ ...batch, name: 'tên có dấu', count: 2 });
-    expect(bad.errorCode).toBe('invalid_name');
-
-    const fresh = await accountApi.resetPassword(String(row('nam').id));
-    await account().signOut();
-    expect(await signIn('nam', 'matkhau-nam')).toBe(false);
-    expect(await signIn('nam', fresh.password)).toBe(true);
-    expect(await signIn('tester03', many.created[0].password)).toBe(true);
-    const actions = sqlite.prepare('SELECT action FROM audit_log').all().map((r) => r.action);
-    expect(actions).toContain('reset_password');
   });
 
   it('publishes config to the database and players receive it', async () => {

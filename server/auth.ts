@@ -5,8 +5,6 @@
  * every hash, so it can be raised later without breaking existing passwords.
  */
 const ROUNDS = 30_000;
-/** No 0/O, 1/l/i: these get misread when a password is typed from a message. */
-const PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 const toHex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -59,16 +57,3 @@ export async function sha256(text: string): Promise<string> {
 }
 
 export const randomToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
-
-export function randomPassword(length = 10): string {
-  const n = PASSWORD_ALPHABET.length;
-  const limit = Math.floor(256 / n) * n;
-  let out = '';
-  while (out.length < length) {
-    for (const b of crypto.getRandomValues(new Uint8Array(length * 2))) {
-      // Skip the uneven tail so every character is equally likely
-      if (b < limit && out.length < length) out += PASSWORD_ALPHABET[b % n];
-    }
-  }
-  return out;
-}

@@ -1427,13 +1427,6 @@ export const ADMIN_SECTION_META: Record<string, AdminSectionMetaEntry> = {
     titleKey: 'admin.configOnline.title',
     descKey: 'admin.configOnline.desc',
   },
-  betaAccounts: {
-    icon: Users,
-    group: 'system',
-    tab: 'system',
-    titleKey: 'admin.accounts.title',
-    descKey: 'admin.accounts.desc',
-  },
   configTransfer: {
     icon: Archive,
     group: 'system',

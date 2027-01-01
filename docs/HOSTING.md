@@ -90,7 +90,22 @@ Các bảng còn lại server tự tạo.
 | `is_admin`, `is_mod`, `is_locked` | 1 = có, 0 = không; có hiệu lực ngay |
 | `password_hash` | mật khẩu đã mã hóa, không sửa tay |
 
-Bảng khác: `sessions` (phiên đăng nhập), `saves` + `save_chunks` + `save_links` (save), `game_config` (mỗi lần đưa config lên là một dòng), `audit_log` (ai đã tạo, khóa, đổi quyền), `login_attempts` (chặn dò mật khẩu).
+Tài khoản **chỉ tạo và sửa được trong database** (Console hoặc bảng `users`). Game và server không có đường nào để tạo tài khoản hay đổi cờ. `is_mod` hiện chỉ được lưu, chưa gắn quyền nào.
+
+```sql
+-- Tạo 1 người
+INSERT INTO users (username, new_password) VALUES ('nam', 'mat_khau');
+-- Tạo 20 người tester01..tester20, mật khẩu tự sinh
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20) INSERT OR IGNORE INTO users (username, new_password) SELECT 'tester' || substr('0' || i, -2), lower(hex(randomblob(5))) FROM n;
+-- Lấy danh sách để gửi (mật khẩu biến mất sau lần đăng nhập đầu)
+SELECT username, new_password FROM users WHERE new_password IS NOT NULL;
+-- Khóa, đặt lại mật khẩu, cấp admin
+UPDATE users SET is_locked = 1 WHERE username = 'nam';
+UPDATE users SET new_password = 'mat_khau_moi' WHERE username = 'nam';
+UPDATE users SET is_admin = 1 WHERE username = 'nam';
+```
+
+Bảng khác: `sessions` (phiên đăng nhập), `saves` + `save_chunks` + `save_links` (save), `game_config` (mỗi lần đưa config lên là một dòng), `audit_log` (ai đã đưa config lên), `login_attempts` (chặn dò mật khẩu).
 
 ### Chạy thử trên máy
 

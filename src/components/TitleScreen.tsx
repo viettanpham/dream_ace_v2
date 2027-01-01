@@ -1,6 +1,6 @@
 import { BtnIcon } from './BtnIcon';
 import { useEffect, useRef, useState } from 'react';
-import { CloudDownload, HardDrive, Shield, Sliders, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { CloudDownload, HardDrive, Sliders, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { MECH_CLASS_LIST } from '../data/classes';
 import {
   formatNumber,
@@ -19,7 +19,6 @@ import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
 import type { MechClassId } from '../types/game';
 import { getNextPerfMode, usePerfMode, type PerfMode } from '../utils/perfPrefs';
 import { AccountTitlePanel } from './AccountPanel';
-import { BetaAccountsAdminBlock } from './admin/BetaAccountsAdminBlock';
 import { BottomSheet } from './BottomSheet';
 import { OpenRemoteSaveDialog } from './CloudSaveDialogs';
 import { CloudSaveSection } from './CloudSaveSection';
@@ -65,10 +64,6 @@ export function TitleScreen() {
   const accountGate = isServerMode();
   const accountPhase = useAccountStore((s) => s.phase);
   const accountSaveStatus = useAccountStore((s) => s.saveStatus);
-  const isMod = useAccountStore(
-    (s) => accountGate && s.phase === 'ready' && s.account?.isMod === true
-  );
-  const [modSheetOpen, setModSheetOpen] = useState(false);
   /** The campaign buttons wait until the account and its save are known. */
   const canPlay =
     !accountGate ||
@@ -172,19 +167,6 @@ export function TitleScreen() {
             <span className="hidden sm:inline">{t('admin.btnLabel')}</span>
           </button>
         )}
-        {isMod && !cloudIsAdmin && (
-          <button
-            type="button"
-            data-testid="title-mod-btn"
-            onClick={() => setModSheetOpen(true)}
-            aria-label={t('admin.accounts.modBtn')}
-            title={t('admin.accounts.modBtn')}
-            className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-lg sm:rounded border border-sky-500/60 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-bold text-sky-200 cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <Shield className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">{t('admin.accounts.modBtn')}</span>
-          </button>
-        )}
         {(!accountGate || accountPhase === 'ready') && (
           <button
             type="button"
@@ -232,17 +214,6 @@ export function TitleScreen() {
           </span>
         </button>
       </div>
-
-      {isMod && (
-        <BottomSheet
-          open={modSheetOpen}
-          onClose={() => setModSheetOpen(false)}
-          title={t('admin.accounts.modBtn')}
-          subtitle={t('admin.accounts.modDesc')}
-        >
-          <BetaAccountsAdminBlock modView />
-        </BottomSheet>
-      )}
 
       <BottomSheet
         open={saveSheetOpen}
