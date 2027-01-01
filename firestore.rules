@@ -251,13 +251,20 @@ service cloud.firestore {
     // Beta accounts (CLOUD-2)
     // ===============================================================
     // Nobody can register: a Firebase sign-in without a users/{uid} document has no access.
-    // Owner  = admins/{uid} exists (created by hand in the Firebase console).
-    // Admin  = users/{uid}.isAdmin. Only an owner can switch it.
+    // Owner  = admins/{uid} exists (created once by hand in the Firebase console).
+    // Admin  = users/{uid}.isAdmin: everything, switched inside the game.
+    // Mod    = users/{uid}.isMod: sees the list, locks and unlocks ordinary players.
+    function isMod() {
+      return isActiveUser()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isMod', false) == true;
+    }
+
     function isValidNewUser(data) {
-      return data.keys().hasOnly(['username', 'isAdmin', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
-        && data.keys().hasAll(['username', 'isAdmin', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
+      return data.keys().hasOnly(['username', 'isAdmin', 'isMod', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasAll(['username', 'isAdmin', 'isMod', 'isLocked', 'note', 'createdAt', 'lastLoginAt'])
         && data.username is string && data.username.matches('^[a-z0-9_]{3,20}$')
-        && data.isAdmin == false
+        && data.isAdmin is bool
+        && data.isMod is bool
         && data.isLocked == false
         && data.note is string && data.note.size() <= 120
         && data.createdAt == request.time
@@ -265,8 +272,8 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      allow get: if (isSignedIn() && request.auth.uid == uid) || isAdmin();
-      allow list: if isAdmin();
+      allow get: if (isSignedIn() && request.auth.uid == uid) || isAdmin() || isMod();
+      allow list: if isAdmin() || isMod();
       allow create: if isAdmin() && isValidNewUser(request.resource.data);
 
       // The account itself: only its last sign-in time
@@ -276,13 +283,22 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])
         && request.resource.data.lastLoginAt == request.time;
 
-      // Admins: lock and note. The Admin flag only by an owner.
+      // Admins: all flags and the note, but not on their own account (no self lock-out)
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked', 'note', 'isAdmin'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked', 'note', 'isAdmin', 'isMod'])
         && request.resource.data.isLocked is bool
         && request.resource.data.isAdmin is bool
+        && request.resource.data.get('isMod', false) is bool
         && request.resource.data.note is string && request.resource.data.note.size() <= 120
-        && (isOwner() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin']));
+        && (isOwner() || request.auth.uid != uid);
+
+      // Mods: lock and unlock, only on ordinary players
+      allow update: if isMod()
+        && request.auth.uid != uid
+        && resource.data.isAdmin == false
+        && resource.data.get('isMod', false) == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isLocked'])
+        && request.resource.data.isLocked is bool;
 
       allow delete: if false;
 

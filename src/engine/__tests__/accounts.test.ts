@@ -148,6 +148,17 @@ describe('createBetaAccounts', () => {
     expect(many.created).toHaveLength(2);
     expect(many.errorCode).toBe('too_many_requests');
   });
+  it('creates an admin with a chosen password and refuses a weak one', async () => {
+    const params = {
+      ...base, name: 'alviss', count: 1, role: 'admin' as const, adapter: users,
+      createAuthUser: async () => ({ ok: true as const, uid: 'boss2' }),
+    };
+    const weak = await createBetaAccounts({ ...params, password: '1234567' });
+    expect(weak).toEqual({ created: [], errorCode: 'weak_password' });
+    const res = await createBetaAccounts({ ...params, password: 'matkhau-cua-anh' });
+    expect(res.created).toEqual([{ username: 'alviss', password: 'matkhau-cua-anh' }]);
+    expect(users.users.get('boss2')).toMatchObject({ isAdmin: true, isMod: false });
+  });
   it('refuses a bad name', async () => {
     const res = await createBetaAccounts({
       ...base, name: 'tên có dấu', count: 2, adapter: users,

@@ -67,13 +67,15 @@ Bản web công khai bắt đăng nhập. Không có đăng ký: chỉ admin t�
 
 1. Firebase Console → **Security → Authentication → Sign-in method → Add new provider → Email/Password** → bật công tắc đầu tiên → **Save**.
 2. Dán lại toàn bộ `firestore.rules` rồi **Publish**.
-3. Chủ game: có `admins/<uid>` (tạo tay như Phần A). Vào bằng `?admin=1` và Google.
+3. Lần đầu: vào bằng `?admin=1` và Google (đã có `admins/<uid>` như Phần A), tạo cho mình một tài khoản với **Quyền = Admin**. Từ đó chỉ cần đăng nhập bằng tên và mật khẩu.
 4. Admin CP → **Hệ thống → Tài khoản beta**: nhập tên và số lượng, bấm **Tạo tài khoản**, chép danh sách ngay vì mật khẩu chỉ hiện một lần.
 
 Dữ liệu:
 
-- `users/{uid}`: `username`, `isAdmin`, `isLocked`, `note`, `createdAt`, `lastLoginAt`. Hai cờ có thể sửa trong Admin CP hoặc trực tiếp trên Firestore.
+- `users/{uid}`: `username`, `isAdmin`, `isMod`, `isLocked`, `note`, `createdAt`, `lastLoginAt`. Ba cờ có thể sửa trong Admin CP hoặc trực tiếp trên Firestore.
 - `users/{uid}/private/save`: Save ID + PIN của save tài khoản, chỉ chính tài khoản đó đọc được.
+
+Admin làm được mọi việc. Mod chỉ xem danh sách, khóa và mở khóa người chơi thường (nút **Quản lý người chơi** ở trang đầu).
 
 Giới hạn: quên mật khẩu thì phải cấp tài khoản mới, vì tên đăng nhập không có email thật. Firebase giới hạn số tài khoản tạo mỗi giờ từ một mạng.
 Đừng tắt **Enable create (sign-up)** trong Authentication → Settings, vì Admin CP cần quyền này để tạo tài khoản. Tài khoản tự tạo bên ngoài Admin CP không vào được game.

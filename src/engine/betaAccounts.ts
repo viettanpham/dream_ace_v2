@@ -2,10 +2,12 @@ import type { CreateAuthUserResult } from '../lib/firebase';
 import {
   ACCOUNT_BATCH_MAX,
   ACCOUNT_NOTE_MAX,
+  ACCOUNT_PASSWORD_MIN,
   generateAccountPassword,
   nextUsernames,
   normalizeUsername,
   usernameToEmail,
+  type AccountRole,
   type UserAccountAdapter,
 } from '../lib/userAccounts';
 
@@ -17,7 +19,7 @@ export interface CreatedBetaAccount {
 export interface CreateBetaAccountsResult {
   created: CreatedBetaAccount[];
   /** Why the batch stopped early; the accounts in `created` are still valid. */
-  errorCode: 'invalid_name' | 'write_failed' | Exclude<
+  errorCode: 'invalid_name' | 'weak_password' | 'write_failed' | Exclude<
     Extract<CreateAuthUserResult, { ok: false }>['errorCode'],
     'email_in_use'
   > | null;
@@ -34,6 +36,9 @@ export async function createBetaAccounts(params: {
   name: string;
   count: number;
   note: string;
+  role?: AccountRole;
+  /** Chosen password, for a single account only; empty = generate one. */
+  password?: string;
   existing: readonly string[];
   adapter: UserAccountAdapter;
   createAuthUser: (email: string, password: string) => Promise<CreateAuthUserResult>;
@@ -46,6 +51,10 @@ export async function createBetaAccounts(params: {
     return { created: [], errorCode: 'invalid_name' };
   }
   const note = params.note.trim().slice(0, ACCOUNT_NOTE_MAX);
+  const chosen = count === 1 ? (params.password ?? '').trim() : '';
+  if (chosen && chosen.length < ACCOUNT_PASSWORD_MIN) {
+    return { created: [], errorCode: 'weak_password' };
+  }
   const taken = new Set(params.existing);
   const created: CreatedBetaAccount[] = [];
   let skips = 0;
@@ -57,7 +66,7 @@ export async function createBetaAccounts(params: {
       return { created, errorCode: 'invalid_name' };
     }
     taken.add(username);
-    const password = generateAccountPassword();
+    const password = chosen || generateAccountPassword();
     const auth = await params.createAuthUser(usernameToEmail(username), password);
     if (!auth.ok) {
       if (auth.errorCode === 'email_in_use') {
@@ -68,7 +77,7 @@ export async function createBetaAccounts(params: {
       return { created, errorCode: auth.errorCode };
     }
     try {
-      await params.adapter.createUser(auth.uid, username, note);
+      await params.adapter.createUser(auth.uid, username, note, params.role);
     } catch {
       return { created, errorCode: 'write_failed' };
     }

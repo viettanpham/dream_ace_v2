@@ -59,6 +59,7 @@ export interface AccountInfo {
   uid: string;
   username: string;
   isOwner: boolean;
+  isMod: boolean;
 }
 
 interface LocalSaveTag {
@@ -291,6 +292,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
             uid,
             username: record?.username ?? user.displayName ?? uid,
             isOwner: false,
+            isMod: false,
           },
           saveStatus: 'idle',
         });
@@ -300,6 +302,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         uid,
         username: record?.username ?? user.displayName ?? 'Admin',
         isOwner,
+        isMod: record?.isMod === true,
       };
       lastAccessCheckAt = Date.now();
       writeJson(ACCOUNT_CACHE_STORAGE_KEY, account);

@@ -6,7 +6,7 @@
  * on our own host name (no mail is ever sent to it).
  *
  * Firestore:
- *   users/{uid}               { username, isAdmin, isLocked, note, createdAt, lastLoginAt }
+ *   users/{uid}               { username, isAdmin, isMod, isLocked, note, createdAt, lastLoginAt }
  *   users/{uid}/private/save  { saveId, pin, updatedAt }  -> only the account itself can read it
  */
 import {
@@ -29,6 +29,7 @@ export const ACCOUNT_EMAIL_DOMAIN = 'beta.dreamace.pages.dev';
 export const ACCOUNT_LIST_LIMIT = 500;
 export const ACCOUNT_BATCH_MAX = 50;
 export const ACCOUNT_NOTE_MAX = 120;
+export const ACCOUNT_PASSWORD_MIN = 8;
 const PASSWORD_LENGTH = 10;
 /** No 0/O, 1/l/i: these get misread when a password is typed from a message. */
 const PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -38,11 +39,15 @@ export interface UserAccountRecord {
   uid: string;
   username: string;
   isAdmin: boolean;
+  isMod: boolean;
   isLocked: boolean;
   note: string;
   createdAt: string | null;
   lastLoginAt: string | null;
 }
+
+/** player: no flag; mod: isMod; admin: isAdmin. */
+export type AccountRole = 'player' | 'mod' | 'admin';
 
 export interface AccountSaveLink {
   saveId: string;
@@ -50,7 +55,7 @@ export interface AccountSaveLink {
 }
 
 export type EditableAccountFields = Partial<
-  Pick<UserAccountRecord, 'isAdmin' | 'isLocked' | 'note'>
+  Pick<UserAccountRecord, 'isAdmin' | 'isMod' | 'isLocked' | 'note'>
 >;
 
 export interface UserAccountAdapter {
@@ -58,7 +63,12 @@ export interface UserAccountAdapter {
   isOwner(uid: string): Promise<boolean>;
   markLogin(uid: string): Promise<void>;
   listUsers(): Promise<UserAccountRecord[]>;
-  createUser(uid: string, username: string, note: string): Promise<void>;
+  createUser(
+    uid: string,
+    username: string,
+    note: string,
+    role?: AccountRole
+  ): Promise<void>;
   updateUser(uid: string, patch: EditableAccountFields): Promise<void>;
   getSaveLink(uid: string): Promise<AccountSaveLink | null>;
   /**
@@ -131,6 +141,7 @@ export function normalizeUserRecord(
     uid,
     username: typeof raw.username === 'string' ? raw.username : uid,
     isAdmin: raw.isAdmin === true,
+    isMod: raw.isMod === true,
     // Anything but an explicit false counts as locked, same as the security rules
     isLocked: raw.isLocked !== false,
     note: typeof raw.note === 'string' ? raw.note : '',
@@ -178,10 +189,16 @@ export class FirestoreUserAccounts implements UserAccountAdapter {
     return snap.docs.map((d) => normalizeUserRecord(d.id, d.data()));
   }
 
-  async createUser(uid: string, username: string, note: string): Promise<void> {
+  async createUser(
+    uid: string,
+    username: string,
+    note: string,
+    role: AccountRole = 'player'
+  ): Promise<void> {
     await setDoc(doc(requireDb(), 'users', uid), {
       username,
-      isAdmin: false,
+      isAdmin: role === 'admin',
+      isMod: role === 'mod',
       isLocked: false,
       note,
       createdAt: serverTimestamp(),
@@ -251,12 +268,18 @@ export class InMemoryUserAccounts implements UserAccountAdapter {
       .sort((a, b) => a.username.localeCompare(b.username));
   }
 
-  async createUser(uid: string, username: string, note: string): Promise<void> {
+  async createUser(
+    uid: string,
+    username: string,
+    note: string,
+    role: AccountRole = 'player'
+  ): Promise<void> {
     this.check();
     this.users.set(uid, {
       uid,
       username,
-      isAdmin: false,
+      isAdmin: role === 'admin',
+      isMod: role === 'mod',
       isLocked: false,
       note,
       createdAt: new Date().toISOString(),

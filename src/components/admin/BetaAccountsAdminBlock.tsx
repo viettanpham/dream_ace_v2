@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Copy, Loader2, Lock, LockOpen, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
+import { Check, Copy, Loader2, Lock, LockOpen, RefreshCw, Shield, ShieldCheck, UserPlus } from 'lucide-react';
 import { createBetaAccounts, type CreatedBetaAccount } from '../../engine/betaAccounts';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
@@ -8,6 +8,8 @@ import {
   ACCOUNT_BATCH_MAX,
   ACCOUNT_LIST_LIMIT,
   ACCOUNT_NOTE_MAX,
+  ACCOUNT_PASSWORD_MIN,
+  type AccountRole,
   type EditableAccountFields,
   type UserAccountRecord,
 } from '../../lib/userAccounts';
@@ -20,8 +22,17 @@ const BTN =
 const INPUT =
   'w-full min-h-[44px] sm:min-h-[36px] px-2.5 rounded border border-slate-700 bg-slate-950 text-sm text-slate-100 focus:outline-none focus:border-amber-400';
 
-/** Admin CP: create beta accounts in a batch and switch their flags. */
-export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) => void }) {
+/**
+ * Admins create accounts and switch the Admin / Mod / Lock flags.
+ * With `modView` (moderators) only the list and the lock of ordinary players is offered.
+ */
+export function BetaAccountsAdminBlock({
+  onFlash,
+  modView = false,
+}: {
+  onFlash?: (msg: string) => void;
+  modView?: boolean;
+}) {
   const { lang, t } = useI18n();
   const authUser = useCloudConfigStore((s) => s.authUser);
   const isAdmin = useCloudConfigStore((s) => s.isAdmin);
@@ -29,7 +40,8 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
   const signInAdmin = useCloudConfigStore((s) => s.signInAdmin);
 
   const [users, setUsers] = useState<UserAccountRecord[]>([]);
-  const [isOwner, setIsOwner] = useState(false);
+  const [role, setRole] = useState<AccountRole>('player');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState('tester');
   const [count, setCount] = useState('10');
@@ -47,10 +59,7 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
     if (!uid) return;
     setLoading(true);
     try {
-      const adapter = getUserAccountAdapter();
-      const [list, owner] = await Promise.all([adapter.listUsers(), adapter.isOwner(uid)]);
-      setUsers(list);
-      setIsOwner(owner);
+      setUsers(await getUserAccountAdapter().listUsers());
       setErrorKey(null);
     } catch {
       setErrorKey('admin.accounts.err.load');
@@ -60,8 +69,8 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
   }, [uid]);
 
   useEffect(() => {
-    if (isAdmin) void reload();
-  }, [isAdmin, reload]);
+    if (isAdmin || modView) void reload();
+  }, [isAdmin, modView, reload]);
 
   const createdText = useMemo(
     () =>
@@ -97,6 +106,8 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
         name,
         count: Number(count),
         note,
+        role,
+        password,
         existing: users.map((u) => u.username),
         adapter: getUserAccountAdapter(),
         createAuthUser: creator.create,
@@ -104,6 +115,7 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
       });
       // Keep earlier batches: these passwords cannot be shown again
       setCreated((prev) => [...prev, ...res.created]);
+      if (res.created.length > 0) setPassword('');
       await reload();
       if (res.errorCode) setErrorKey(`admin.accounts.err.${res.errorCode}`);
       if (res.created.length > 0) {
@@ -130,7 +142,7 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
     }
   };
 
-  if (!isAdmin) {
+  if (!isAdmin && !modView) {
     return (
       <div data-testid="admin-accounts-signin" className="space-y-2 text-xs text-slate-300">
         <p>{t('admin.accounts.needAdmin')}</p>
@@ -152,61 +164,91 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
 
   return (
     <div data-testid="admin-accounts-block" className="space-y-4 min-w-0">
-      <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_6rem_1fr_auto] gap-2 items-end">
-          <label className="space-y-1 text-xs text-slate-400">
-            <span>{t('admin.accounts.nameLabel')}</span>
-            <input
-              data-testid="admin-accounts-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={20}
-              autoCapitalize="none"
-              spellCheck={false}
-              className={INPUT}
-            />
-          </label>
-          <label className="space-y-1 text-xs text-slate-400">
-            <span>{t('admin.accounts.countLabel')}</span>
-            <input
-              data-testid="admin-accounts-count"
-              type="number"
-              min={1}
-              max={ACCOUNT_BATCH_MAX}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-              className={INPUT}
-            />
-          </label>
-          <label className="space-y-1 text-xs text-slate-400">
-            <span>{t('admin.accounts.noteLabel')}</span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={ACCOUNT_NOTE_MAX}
-              className={INPUT}
-            />
-          </label>
-          <button
-            type="submit"
-            data-testid="admin-accounts-create-btn"
-            disabled={creating || loading}
-            className={`${BTN} border-amber-500/60 bg-amber-500/15 text-amber-200`}
-          >
-            {creating ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <UserPlus className="w-4 h-4" />
-            )}
-            {creating
-              ? t('admin.accounts.creating', { progress })
-              : t('admin.accounts.createBtn')}
-          </button>
-        </div>
-        <p className="text-xs text-slate-400">
-          {t('admin.accounts.createHint', { max: ACCOUNT_BATCH_MAX })}
-        </p>
-      </form>
+      {!modView && (
+        <form onSubmit={(e) => void handleCreate(e)} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <label className="space-y-1 text-xs text-slate-400">
+              <span>{t('admin.accounts.nameLabel')}</span>
+              <input
+                data-testid="admin-accounts-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={20}
+                autoCapitalize="none"
+                spellCheck={false}
+                className={INPUT}
+              />
+            </label>
+            <label className="space-y-1 text-xs text-slate-400">
+              <span>{t('admin.accounts.countLabel')}</span>
+              <input
+                data-testid="admin-accounts-count"
+                type="number"
+                min={1}
+                max={ACCOUNT_BATCH_MAX}
+                value={count}
+                onChange={(e) => setCount(e.target.value)}
+                className={INPUT}
+              />
+            </label>
+            <label className="space-y-1 text-xs text-slate-400">
+              <span>{t('admin.accounts.noteLabel')}</span>
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={ACCOUNT_NOTE_MAX}
+                className={INPUT}
+              />
+            </label>
+            <label className="space-y-1 text-xs text-slate-400">
+              <span>{t('admin.accounts.roleLabel')}</span>
+              <select
+                data-testid="admin-accounts-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as AccountRole)}
+                className={INPUT}
+              >
+                <option value="player">{t('admin.accounts.rolePlayer')}</option>
+                <option value="mod">{t('admin.accounts.roleMod')}</option>
+                <option value="admin">{t('admin.accounts.roleAdmin')}</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs text-slate-400">
+              <span>{t('admin.accounts.passwordLabel')}</span>
+              <input
+                data-testid="admin-accounts-password"
+                value={Number(count) === 1 ? password : ''}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={Number(count) !== 1}
+                minLength={ACCOUNT_PASSWORD_MIN}
+                placeholder={t('admin.accounts.passwordAuto')}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={`${INPUT} disabled:opacity-60`}
+              />
+            </label>
+            <button
+              type="submit"
+              data-testid="admin-accounts-create-btn"
+              disabled={creating || loading}
+              className={`${BTN} border-amber-500/60 bg-amber-500/15 text-amber-200`}
+            >
+              {creating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <UserPlus className="w-4 h-4" />
+              )}
+              {creating
+                ? t('admin.accounts.creating', { progress })
+                : t('admin.accounts.createBtn')}
+            </button>
+          </div>
+          <p className="text-xs text-slate-400">
+            {t('admin.accounts.createHint', { max: ACCOUNT_BATCH_MAX })}
+          </p>
+        </form>
+      )}
 
       {errorKey && (
         <div
@@ -293,26 +335,41 @@ export function BetaAccountsAdminBlock({ onFlash }: { onFlash?: (msg: string) =>
                       : t('admin.accounts.neverLoggedIn')}
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={u.isAdmin}
-                    data-testid={`admin-accounts-admin-${u.username}`}
-                    disabled={rowBusy || !isOwner}
-                    title={isOwner ? undefined : t('admin.accounts.ownerOnly')}
-                    onClick={() => void handlePatch(u, { isAdmin: !u.isAdmin })}
-                    className={`${BTN} ${u.isAdmin ? '!border-amber-400 !bg-amber-500/20 !text-amber-200' : ''}`}
-                  >
-                    <ShieldCheck className="w-4 h-4" />
-                    {t(u.isAdmin ? 'admin.accounts.adminOn' : 'admin.accounts.adminOff')}
-                  </button>
+                <div className="flex flex-wrap gap-2">
+                  {!modView && (
+                    <>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={u.isAdmin}
+                        data-testid={`admin-accounts-admin-${u.username}`}
+                        disabled={rowBusy || isSelf}
+                        onClick={() => void handlePatch(u, { isAdmin: !u.isAdmin })}
+                        className={`${BTN} ${u.isAdmin ? '!border-amber-400 !bg-amber-500/20 !text-amber-200' : ''}`}
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        {t(u.isAdmin ? 'admin.accounts.adminOn' : 'admin.accounts.adminOff')}
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={u.isMod}
+                        data-testid={`admin-accounts-mod-${u.username}`}
+                        disabled={rowBusy || isSelf}
+                        onClick={() => void handlePatch(u, { isMod: !u.isMod })}
+                        className={`${BTN} ${u.isMod ? '!border-sky-400 !bg-sky-500/20 !text-sky-200' : ''}`}
+                      >
+                        <Shield className="w-4 h-4" />
+                        {t(u.isMod ? 'admin.accounts.modOn' : 'admin.accounts.modOff')}
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     role="switch"
                     aria-checked={u.isLocked}
                     data-testid={`admin-accounts-lock-${u.username}`}
-                    disabled={rowBusy || isSelf}
+                    disabled={rowBusy || isSelf || (modView && (u.isAdmin || u.isMod))}
                     onClick={() => void handlePatch(u, { isLocked: !u.isLocked })}
                     className={`${BTN} ${u.isLocked ? '!border-rose-400 !bg-rose-500/20 !text-rose-200' : ''}`}
                   >
