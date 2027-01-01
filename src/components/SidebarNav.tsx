@@ -2,6 +2,7 @@ import {
   Archive,
   BookOpen,
   Landmark,
+  Mail,
   Map,
   Rocket,
   ShoppingBag,
@@ -187,14 +188,14 @@ export function SidebarNav() {
     MOBILE_GRID_COLS[mobileItems.length] ?? 'grid grid-cols-7';
 
   const openQuickInbox = useQuickInboxStore((s) => s.open);
-  const openInboxCount = useMemo(() => {
-    if (!showCommand) return 0;
-    const nationCfg = sanitizeNationConfig(adminConfig?.nation);
-    if (!nationCfg.switches.subsidyInbox && !nationCfg.switches.council) {
-      return 0;
-    }
-    return getInboxBadgeState(pilot).waitingCount;
-  }, [showCommand, adminConfig?.nation, pilot]);
+  const showInbox = useMemo(() => {
+    const { switches } = sanitizeNationConfig(adminConfig?.nation);
+    return showCommand && (switches.subsidyInbox || switches.council);
+  }, [showCommand, adminConfig?.nation]);
+  const openInboxCount = useMemo(
+    () => (showInbox ? getInboxBadgeState(pilot).waitingCount : 0),
+    [showInbox, pilot]
+  );
 
   const activeGear = pilot.gears[pilot.activeGearId];
   const unspentPoints = activeGear.unspentPoints;
@@ -206,44 +207,6 @@ export function SidebarNav() {
     const colors = SIDEBAR_ITEM_COLORS[item.id];
     const isActive = activeTab === item.id;
     const isDisabled = item.id === 'warehouse' && warehouseLocked;
-    if (item.id === 'command' && openInboxCount > 0) {
-      return (
-        <div
-          key={item.id}
-          className={`h-11 rounded border flex items-center justify-between transition-colors ${
-            isActive
-              ? `${colors.text} ${colors.border} ${colors.bg}`
-              : `bg-transparent border-transparent ${colors.text} ${colors.hoverBg}`
-          }`}
-        >
-          <button
-            type="button"
-            data-testid={`nav-desktop-${item.id}`}
-            onClick={() => setActiveTab(item.id)}
-            aria-current={isActive ? 'page' : undefined}
-            className={`h-full flex-1 min-w-0 pl-3 pr-1 text-left text-sm flex items-center gap-2.5 whitespace-nowrap cursor-pointer ${
-              isActive ? 'font-bold' : 'font-normal'
-            }`}
-          >
-            <Icon className={`w-4 h-4 shrink-0 ${colors.text}`} />
-            <span className="truncate">{t(item.labelKey)}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="nav-desktop-command-badge"
-            aria-label={t('quickInbox.badgeAria', { count: openInboxCount })}
-            title={t('quickInbox.badgeAria', { count: openInboxCount })}
-            onClick={(e) => {
-              e.stopPropagation();
-              openQuickInbox();
-            }}
-            className="mr-2.5 px-1.5 min-w-[20px] h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            {openInboxCount}
-          </button>
-        </div>
-      );
-    }
     return (
       <button
         key={item.id}
@@ -253,7 +216,7 @@ export function SidebarNav() {
         title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
         onClick={() => setActiveTab(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        className={`h-11 px-3 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
+        className={`h-11 shrink-0 px-3 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
           isDisabled
             ? 'opacity-45 cursor-not-allowed bg-transparent border-transparent text-slate-500 font-normal'
             : isActive
@@ -279,12 +242,43 @@ export function SidebarNav() {
     );
   };
 
+  const inboxRow = showInbox && (
+    <button
+      key="inbox"
+      type="button"
+      data-testid="nav-desktop-inbox"
+      onClick={openQuickInbox}
+      className="h-11 shrink-0 ml-4 px-3 rounded border border-transparent bg-transparent text-left text-sm text-indigo-300 hover:bg-indigo-500/10 transition-colors flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer"
+    >
+      <span className="inline-flex items-center gap-2.5 min-w-0">
+        <Mail className="w-4 h-4 shrink-0" />
+        <span className="truncate">{t('sidebar.inbox')}</span>
+      </span>
+      {openInboxCount > 0 && (
+        <span
+          data-testid="nav-desktop-command-badge"
+          aria-label={t('quickInbox.badgeAria', { count: openInboxCount })}
+          className="px-1.5 min-w-[20px] h-5 rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+        >
+          {openInboxCount}
+        </span>
+      )}
+    </button>
+  );
+
   return (
     <>
       {/* Desktop / Tablet Left Sidebar (>= 768px) */}
       <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
-        <nav className="flex flex-col gap-1.5" aria-label="Base navigation">
-          {desktopMainItems.map(renderDesktopItem)}
+        <nav
+          className="flex flex-col gap-1.5 min-h-0 overflow-y-auto"
+          aria-label="Base navigation"
+        >
+          {desktopMainItems.flatMap((item) =>
+            item.id === 'command'
+              ? [renderDesktopItem(item), inboxRow]
+              : [renderDesktopItem(item)]
+          )}
         </nav>
 
         {/* Bottom Group: Library above Quick Sortie Launch CTA */}

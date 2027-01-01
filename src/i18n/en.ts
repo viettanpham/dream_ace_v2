@@ -95,6 +95,7 @@ export const EN_TRANSLATIONS = {
   'sidebar.skill': 'Skill',
   'sidebar.shop': 'Shop',
   'sidebar.map': 'Map',
+  'sidebar.inbox': 'Inbox',
   'sidebar.command': 'Command',
   'sidebar.library': 'Library',
   'sidebar.commandShort': 'Command',

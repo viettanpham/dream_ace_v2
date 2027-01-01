@@ -97,6 +97,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'sidebar.skill': 'Skill',
   'sidebar.shop': 'Chợ',
   'sidebar.map': 'Bản đồ',
+  'sidebar.inbox': 'Hộp thư',
   'sidebar.command': 'Bộ chỉ huy',
   'sidebar.library': 'Thư viện',
   'sidebar.commandShort': 'Chỉ huy',
