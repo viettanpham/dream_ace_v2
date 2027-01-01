@@ -276,18 +276,7 @@ describe('TASK CMDR-2a2 — Rest of VSS Commander UI', () => {
       root!.render(createElement(MapView));
     });
 
-    act(() => {
-      container!
-        .querySelector<SVGGElement>(
-          `[data-testid="map-node-${alliedSectorId}"]`
-        )!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-
-    const escortRow = dialog.querySelector(
+    const escortRow = container!.querySelector(
       '[data-testid^="map-option-escort-row-"]'
     ) as HTMLElement | null;
     expect(escortRow).not.toBeNull();
@@ -296,13 +285,13 @@ describe('TASK CMDR-2a2 — Rest of VSS Commander UI', () => {
       .getAttribute('data-testid')!
       .replace('map-option-escort-row-', '');
 
-    const valEl = dialog.querySelector(
+    const valEl = container!.querySelector(
       `[data-testid="map-option-escort-val-${kind}"]`
     );
-    const decBtn = dialog.querySelector(
+    const decBtn = container!.querySelector(
       `[data-testid="map-option-escort-dec-${kind}"]`
     ) as HTMLButtonElement | null;
-    const incBtn = dialog.querySelector(
+    const incBtn = container!.querySelector(
       `[data-testid="map-option-escort-inc-${kind}"]`
     ) as HTMLButtonElement | null;
     expect(valEl).not.toBeNull();
@@ -319,8 +308,8 @@ describe('TASK CMDR-2a2 — Rest of VSS Commander UI', () => {
     const steppedVal = Number(valEl!.textContent?.trim() ?? '0');
     expect(steppedVal).not.toBe(beforeVal);
 
-    const deployBtn = dialog.querySelector(
-      '[data-testid="map-deploy-btn"]'
+    const deployBtn = container!.querySelector(
+      `[data-testid="map-option-deploy-${kind}"]`
     ) as HTMLButtonElement | null;
     expect(deployBtn).not.toBeNull();
 

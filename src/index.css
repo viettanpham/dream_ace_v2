@@ -1367,6 +1367,50 @@
   will-change: opacity;
 }
 
+@keyframes vfx-lane-fade {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.vfx-lane-fade {
+  animation: vfx-lane-fade var(--vfx-dur, 350ms) ease-out both;
+  will-change: opacity;
+}
+
+/* Calm default mode ("Giảm chớp sáng" ON): opacity fade only, never scale above 1.1, no glow/bubbles */
+[data-reduce-flash="true"] .vfx-ring-expand,
+[data-reduce-flash="true"] .vfx-caster-glow,
+[data-reduce-flash="true"] .vfx-crit-flash,
+[data-reduce-flash="true"] .vfx-hit-flash-html,
+[data-reduce-flash="true"] .vfx-defeat-html,
+[data-reduce-flash="true"] .vfx-debuff-shake,
+[data-reduce-flash="true"] .vfx-dodge-slide,
+[data-reduce-flash="true"] .vfx-stealth-veil,
+[data-reduce-flash="true"] .vfx-beam-fire,
+[data-reduce-flash="true"] .vfx-cannon-fly,
+[data-reduce-flash="true"] .vfx-missile-arc {
+  animation-name: vfx-reduced-fade;
+  animation-timing-function: linear;
+  box-shadow: none !important;
+  transform: none;
+}
+
+[data-reduce-flash="true"] .vfx-buff-caret,
+[data-reduce-flash="true"] .vfx-particle-rise,
+[data-reduce-flash="true"] .vfx-particle-fall,
+[data-reduce-flash="true"] .vfx-smoke-puff,
+[data-reduce-flash="true"] .vfx-html-sweep {
+  display: none !important;
+  animation: none !important;
+}
+
 /* Explicit reduced-motion container scope (controlled by user's Reduced Motion setting,
    so Firefox/Windows OS flag never silently disables full FX when setting is Off).
    When active: skip decorative/ambient motion, keep core combat feedback as simple fade without movement. */

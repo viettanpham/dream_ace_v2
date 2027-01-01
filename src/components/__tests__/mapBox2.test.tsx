@@ -224,23 +224,7 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
       root.render(createElement(MapView));
     });
 
-    act(() => {
-      container
-        .querySelector<SVGGElement>(`[data-testid="map-node-${alliedId}"]`)!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-    act(() => {
-      dialog
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="map-dialog-toggle-base"]'
-        )!
-        .click();
-    });
-
-    const forcesBox = dialog.querySelector(
+    const forcesBox = container.querySelector(
       '[data-testid="map-base-forces-box"]'
     );
     expect(forcesBox).not.toBeNull();
@@ -250,7 +234,7 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
     expect(forcesBox!.textContent).toContain('Chi viện quỹ đạo 2/4');
     expect(forcesBox!.textContent).toContain('Đội tuần tra 38/38');
     expect(
-      dialog.querySelector('[data-testid="map-garrison-legacy-box"]')
+      container.querySelector('[data-testid="map-garrison-legacy-box"]')
     ).toBeNull();
 
     // Switch to a base without a force pool -> legacy icon box remains
@@ -259,9 +243,9 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
     });
 
     expect(
-      dialog.querySelector('[data-testid="map-base-forces-box"]')
+      container.querySelector('[data-testid="map-base-forces-box"]')
     ).toBeNull();
-    const legacyBox = dialog.querySelector(
+    const legacyBox = container.querySelector(
       '[data-testid="map-garrison-legacy-box"]'
     );
     expect(legacyBox).not.toBeNull();
@@ -269,7 +253,7 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
     expect(legacyBox!.querySelectorAll('svg').length).toBeGreaterThan(0);
   });
 
-  it('(e) battle row shows "Ta N · Địch ~M" matching getForceCommitView totals, and "Địch ?" at low intel', () => {
+  it('(e) battle button label shows "Ta N · Địch ~M" matching getForceCommitView totals, and "Địch ?" at low intel', () => {
     const state = useGameStore.getState();
     const pilot = state.pilot;
     const nodes = getMapNodes();
@@ -329,43 +313,24 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
       root.render(createElement(MapView));
     });
 
-    act(() => {
-      container
-        .querySelector<SVGGElement>(
-          `[data-testid="map-node-${hostileFrontlineNode.id}"]`
-        )!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-    act(() => {
-      dialog
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="map-dialog-toggle-base"]'
-        )!
-        .click();
-    });
-
-    const deployBtn = dialog.querySelector<HTMLButtonElement>(
+    const deployBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
     )!;
-    const optionRow = dialog.querySelector<HTMLElement>(
+    const optionRow = container.querySelector<HTMLElement>(
       '[data-testid="map-option-row-assault"]'
     )!;
-    const enemyEstimate = dialog.querySelector<HTMLElement>(
+    const enemyEstimate = container.querySelector<HTMLElement>(
       '[data-testid="map-enemy-estimate-value"]'
     )!;
-    const enemyBoxSummary = dialog.querySelector<HTMLElement>(
+    const enemyBoxSummary = container.querySelector<HTMLElement>(
       '[data-testid="map-base-forces-enemy-summary"]'
     )!;
 
     const expectedPair = `Ta ${expectedView.ally.totalInBattle} · Địch ~${expectedView.enemy.totalInBattle}`;
-    expect(deployBtn.textContent).toContain('Xuất kích: Tấn công');
-    expect(optionRow.textContent).toContain('Tấn công');
-    expect(optionRow.textContent).toContain(expectedPair);
+    expect(deployBtn.textContent).toContain(`Tấn công căn cứ (${expectedPair})`);
+    expect(optionRow.textContent).toContain(`Tấn công (${expectedPair})`);
     expect(enemyEstimate.textContent).toContain(
-      `~${expectedView.enemy.totalInBattle}`
+      `~${expectedView.enemy.totalInBattle} × ~Lv`
     );
     expect(enemyBoxSummary.textContent).toContain(
       `~${expectedView.enemy.totalInBattle} GEAR (theo tình báo)`
@@ -402,21 +367,22 @@ describe('TASK MAP-BOX-2 — BaseInfoDialog view on map & MapView force groups/b
       defendState.adminConfig.battleSizeOverride
     );
 
-    const defendBtn = dialog.querySelector<HTMLButtonElement>(
+    const defendBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
     )!;
-    const defendRow = dialog.querySelector<HTMLElement>(
+    const defendRow = container.querySelector<HTMLElement>(
       '[data-testid="map-option-row-defend"]'
     )!;
-    const lowIntelEstimate = dialog.querySelector<HTMLElement>(
+    const lowIntelEstimate = container.querySelector<HTMLElement>(
       '[data-testid="map-enemy-estimate-value"]'
     )!;
 
-    expect(defendBtn.textContent).toContain('Xuất kích: Phòng thủ');
-    expect(defendRow.textContent).toContain('Phòng thủ');
-    expect(defendRow.textContent).toContain(
-      `Ta ${defendView.ally.totalInBattle} · Địch ?`
+    expect(defendBtn.textContent).toContain(
+      `Phòng thủ căn cứ (Ta ${defendView.ally.totalInBattle} · Địch ?)`
     );
-    expect(lowIntelEstimate.textContent).toContain('?');
+    expect(defendRow.textContent).toContain(
+      `Phòng thủ (Ta ${defendView.ally.totalInBattle} · Địch ?)`
+    );
+    expect(lowIntelEstimate.textContent).toContain('Địch ? × ~Lv');
   });
 });

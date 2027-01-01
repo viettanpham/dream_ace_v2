@@ -185,7 +185,7 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
 
     // Empty CREDIT stock + 0 owned renders empty line cleanly without sell section
     act(() => {
-      useGameStore.setState({ supplyShopStock: [], crateShopStockCredit: [] });
+      useGameStore.setState({ supplyShopStock: [] });
       root!.render(createElement(ShopScreen));
     });
     expect(container!.querySelector('[data-testid="supply-shop-empty"]')).not.toBeNull();
@@ -261,7 +261,7 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
     expect(container!.textContent).toContain(`Đã bán 5×`);
   });
 
-  it('4) vi/en keys match cleanly and SupplyShopPanel uses HubTabs 4-tab bar with no nested scroll box', () => {
+  it('4) vi/en keys match cleanly and SupplyShopPanel uses grid-cols-4 phone tabs with no nested scroll box', () => {
     expect(Object.keys(VI_TRANSLATIONS).sort()).toEqual(
       Object.keys(EN_TRANSLATIONS).sort()
     );
@@ -274,15 +274,10 @@ describe('TASK CS3b — Shop tab "Vật tư" + Admin CP block "Cửa hàng vật
       root!.render(createElement(ShopScreen));
     });
 
-    const supplyTab = container!.querySelector(
+    const tabBar = container!.querySelector(
       '[data-testid="shop-tab-supply"]'
-    ) as HTMLButtonElement;
-    const tabBar = supplyTab.parentElement!;
-    expect(tabBar.getAttribute('role')).toBe('tablist');
-    expect(tabBar.className).toContain('flex-nowrap');
-    expect(tabBar.className).toContain('overflow-x-auto');
-    expect(tabBar.querySelectorAll('[role="tab"]').length).toBe(5);
-    expect(supplyTab.className).toContain('min-h-[44px]');
+    )!.parentElement!;
+    expect(tabBar.className).toContain('grid-cols-4');
 
     const panel = container!.querySelector('[data-testid="supply-shop-panel"]')!;
     expect(panel.innerHTML).not.toContain('overflow-y-auto');

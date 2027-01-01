@@ -118,7 +118,6 @@ import type {
   SupplyTemplate,
 } from '../types/game';
 import { compareItemStats, type StatCompareRow } from '../utils/gearCompare';
-import { AircraftHubTabs } from './HubTabBars';
 import { soundFx } from '../utils/sound';
 import { AutoEquipModal } from './AutoEquipModal';
 import { Notice } from './Notice';
@@ -1114,7 +1113,7 @@ export function GearView() {
                       }}
                       className="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 font-bold cursor-pointer"
                     >
-                      {t('gear.slotUnequipShort')}
+                      {t('shop.unequipShortcut')}
                     </button>
                     {activeDetailInstance.slot !== 'module' && (
                       <button
@@ -1125,7 +1124,7 @@ export function GearView() {
                         }
                         className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 font-bold cursor-pointer"
                       >
-                        {t('gear.slotReplaceShort')}
+                        {t('gear.swapBtn')}
                       </button>
                     )}
                   </span>
@@ -1214,7 +1213,7 @@ export function GearView() {
                 </button>
               )}
 
-              {confirmingUnequipSlot === selection.slot && (
+              {confirmingUnequipSlot === selection.slot ? (
                 <>
                   <button
                     type="button"
@@ -1234,6 +1233,17 @@ export function GearView() {
                     {t('common.cancel')}
                   </button>
                 </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setConfirmingUnequipSlot(selection.slot);
+                  }}
+                  className="min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 text-sm lg:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {t('gear.previewUnequip')}
+                </button>
               )}
             </>
           )}
@@ -1452,9 +1462,7 @@ export function GearView() {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      <AircraftHubTabs />
-      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+    <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-3.5 sm:space-y-4">
       <GearChooserBar
         onBeforeSelectOrBuy={() => {
           setSelection(null);
@@ -1533,7 +1541,7 @@ export function GearView() {
             {/* Ship box: radar rings and glow stay strictly inside and centered on the ship */}
             <div
               data-testid="gear-ship-box"
-              className="relative w-full min-h-[130px] h-[130px] lg:min-h-[220px] lg:h-[220px] flex items-center justify-center overflow-hidden rounded-lg"
+              className="relative w-full min-h-[210px] sm:min-h-[260px] lg:min-h-[300px] flex items-center justify-center overflow-hidden rounded-lg"
             >
               <div
                 data-testid="gear-radar-rings"
@@ -1542,7 +1550,7 @@ export function GearView() {
               >
                 <svg
                   viewBox="0 0 280 280"
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[150px] h-[150px] lg:w-[220px] lg:h-[220px] opacity-25"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[240px] h-[240px] sm:w-[270px] sm:h-[270px] lg:w-[300px] lg:h-[300px] opacity-25"
                 >
                   <circle
                     cx="140"
@@ -1573,7 +1581,7 @@ export function GearView() {
 
                 <div
                   data-testid="gear-radar-glow"
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-36 h-36 lg:w-44 lg:h-44 rounded-full blur-3xl opacity-20"
+                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full blur-3xl opacity-20"
                   style={{ backgroundColor: activeClass.accentHex }}
                 />
               </div>
@@ -1582,9 +1590,9 @@ export function GearView() {
                 classId={activeGear.classId}
                 side="ally"
                 facing="right"
-                size="md"
+                size="lg"
                 heroHover
-                className="relative z-10 !w-[112px] !h-[112px] lg:!w-[196px] lg:!h-[196px] max-w-full max-h-full shrink-0"
+                className="relative z-10 w-36 h-36 sm:w-48 sm:h-48 lg:w-56 lg:h-56 xl:w-64 xl:h-64 shrink-0"
               />
             </div>
           </div>
@@ -1618,7 +1626,7 @@ export function GearView() {
                 data-testid="gear-phone-left"
                 className="flex flex-col gap-1.5 min-w-0"
               >
-                {PAPER_DOLL_LEFT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
+                {PAPER_DOLL_LEFT_SLOTS.map((slotKey) =>
                   renderPaperDollTile(slotKey, 'phone')
                 )}
               </div>
@@ -1626,7 +1634,7 @@ export function GearView() {
                 data-testid="gear-phone-right"
                 className="flex flex-col gap-1.5 min-w-0"
               >
-                {PAPER_DOLL_RIGHT_SLOTS.filter(isEquipmentSlotKey).map((slotKey) =>
+                {PAPER_DOLL_RIGHT_SLOTS.map((slotKey) =>
                   renderPaperDollTile(slotKey, 'phone')
                 )}
               </div>
@@ -1642,10 +1650,10 @@ export function GearView() {
               <SupplyLoadoutBar variant="phone" gear={activeGear} />
             </div>
 
-            {/* Collapsed Ext 1-5 Locked Tile (all sizes) */}
+            {/* Desktop Collapsed Ext 1-5 Locked Tile (>= lg) */}
             <div
               data-testid="gear-ext-locked-collapsed"
-              className="flex items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75"
+              className="hidden lg:flex items-center justify-center gap-1.5 w-full py-1 px-2.5 rounded border border-slate-800/70 bg-slate-950/60 text-[11px] text-slate-400 opacity-75"
             >
               <Lock className="w-3 h-3 shrink-0 text-slate-500" aria-hidden="true" />
               <span>{t('slot.extCollapsedSoon')}</span>
@@ -3337,7 +3345,6 @@ export function GearView() {
           </div>
         )}
       </BottomSheet>
-      </div>
     </div>
   );
 }

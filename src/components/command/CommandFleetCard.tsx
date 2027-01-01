@@ -10,7 +10,7 @@ import {
   Sliders,
   UserCheck,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatAdmiralDisplayName, resolveFleetAdmiral } from '../../engine/admirals';
 import {
   getCapitalSectorIdForFaction,
@@ -44,24 +44,16 @@ export function CommandFleetCard({
   view,
   pilot,
   adminConfig,
-  initialExpanded = false,
-  focused = false,
   onOpenDialog,
 }: {
   fleet: Fleet;
   view: FleetViewRow;
   pilot: PilotAccount;
   adminConfig: AdminConfig;
-  initialExpanded?: boolean;
-  focused?: boolean;
   onOpenDialog: (fleet: Fleet, kind: FleetCardDialogKind) => void;
 }) {
   const { lang, t } = useI18n();
-  const [expanded, setExpanded] = useState(Boolean(initialExpanded));
-
-  useEffect(() => {
-    if (focused) setExpanded(true);
-  }, [focused]);
+  const [expanded, setExpanded] = useState(false);
 
   const cfg = useMemo(
     () => sanitizeFleetsConfig(adminConfig.fleets),
@@ -193,14 +185,11 @@ export function CommandFleetCard({
   return (
     <article
       data-testid={`fleet-card-${fleet.id}`}
-      data-focused={focused ? 'true' : undefined}
-      className={`rounded-lg border bg-slate-900/75 p-3.5 space-y-2.5 min-w-0 ${
-        focused ? 'border-amber-400/80 ring-1 ring-amber-400/60' : 'border-slate-800'
-      }`}
+      className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0"
     >
       {/* Card Header */}
-      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-2.5 min-w-0">
-        <div className="min-w-0 lg:flex-1 space-y-1">
+      <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
             <h3 className="text-sm sm:text-base font-bold text-slate-100 break-words">
               {fleet.name}
@@ -218,11 +207,9 @@ export function CommandFleetCard({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0">
-            <span className="text-slate-200 break-words">{admiralTitle}</span>
-            <span aria-hidden="true" className="text-slate-600">
-              ·
-            </span>
+          <p className="text-xs text-slate-200 break-words">{admiralTitle}</p>
+
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs min-w-0">
             {renderStatusLine()}
             <span aria-hidden="true" className="text-slate-600">
               ·

@@ -9,7 +9,6 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
 } from '../../engine/baseLifeConfig';
-import { sanitizeFleetsConfig } from '../../engine/fleets';
 import { isVisible } from '../../engine/frontline';
 import {
   computeMonthlyManagerSalaryTotal,
@@ -44,7 +43,6 @@ function cloneAdmin(a: AdminConfig): AdminConfig {
 function makeAdmin(overrides?: {
   economy?: boolean;
   managers?: boolean;
-  enemyLeaders?: boolean;
 }): AdminConfig {
   const base = cloneAdmin(
     baseAdminSnapshot ?? useGameStore.getState().adminConfig
@@ -66,12 +64,7 @@ function makeAdmin(overrides?: {
           Object.keys(DEFAULT_NATION_CONFIG.switches).map((k) => [k, false])
         ) as unknown as typeof DEFAULT_NATION_CONFIG.switches),
         managers: overrides?.managers ?? false,
-        enemyLeaders: overrides?.enemyLeaders ?? false,
       },
-    },
-    fleets: {
-      ...sanitizeFleetsConfig(base.fleets),
-      switchOn: false,
     },
   };
 }
@@ -142,7 +135,10 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
 
     expect(
-      container!.querySelector('[data-testid="nav-item-command"]')
+      container!.querySelector('[data-testid="nav-desktop-command"]')
+    ).toBeNull();
+    expect(
+      container!.querySelector('[data-testid="nav-mobile-command"]')
     ).toBeNull();
 
     act(() => {
@@ -150,16 +146,21 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
     });
 
     const desktopBtn = container!.querySelector(
-      '[data-testid="nav-item-command"]'
+      '[data-testid="nav-desktop-command"]'
+    );
+    const mobileBtn = container!.querySelector(
+      '[data-testid="nav-mobile-command"]'
     );
     expect(desktopBtn).not.toBeNull();
     expect(desktopBtn?.textContent).toContain('Bộ chỉ huy');
+    expect(mobileBtn).not.toBeNull();
+    expect(mobileBtn?.textContent).toContain('Chỉ huy');
 
     act(() => {
       useGameStore.setState({ adminConfig: makeAdmin({ economy: true }) });
     });
     expect(
-      container!.querySelector('[data-testid="nav-item-command"]')
+      container!.querySelector('[data-testid="nav-desktop-command"]')
     ).not.toBeNull();
   });
 
@@ -218,7 +219,7 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       },
     ];
 
-    const admin = makeAdmin({ economy: true, managers: true, enemyLeaders: true });
+    const admin = makeAdmin({ economy: true, managers: true });
     const lifeCfg = sanitizeBaseLifeConfig(admin.baseLife);
     const expectedSplit = computeMonthlyIncomeSplit(
       pilot.baseStates,
@@ -239,20 +240,8 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       root!.render(createElement(CommandView));
     });
 
-    const vssToggle = container!.querySelector(
-      '[data-testid="overview-vss-leader-toggle"]'
-    ) as HTMLButtonElement | null;
-    if (vssToggle && vssToggle.getAttribute('aria-expanded') === 'false') {
-      act(() => {
-        vssToggle.click();
-      });
-    }
-    const leaderCardText =
-      container!.querySelector('[data-testid="overview-vss-leader-card"]')
-        ?.textContent ?? '';
-    expect(leaderCardText).toContain('Tổng chỉ huy');
-    expect(leaderCardText).toContain('Hưng Đạo');
-    expect(leaderCardText).toContain('VSS');
+    const viewText = container!.textContent ?? '';
+    expect(viewText).toContain('Tổng chỉ huy · Hưng Đạo · Liên Minh VSS');
     expect(
       container!.querySelector('[data-testid="command-nation-fund"]')
         ?.textContent
@@ -402,15 +391,6 @@ describe('CMD-1a — Bộ chỉ huy VSS screen', () => {
       });
       root!.render(createElement(CommandView));
     });
-
-    const newsToggle = container!.querySelector(
-      '[data-testid="overview-news-toggle"]'
-    ) as HTMLButtonElement | null;
-    if (newsToggle && newsToggle.getAttribute('aria-expanded') === 'false') {
-      act(() => {
-        newsToggle.click();
-      });
-    }
 
     const visibleChip = container!.querySelector(
       `[data-testid="base-link-chip-${visibleNode.id}"]`

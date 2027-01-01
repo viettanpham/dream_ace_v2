@@ -10,7 +10,6 @@ import { VI_TRANSLATIONS } from '../../i18n/vi';
 import { useGameStore } from '../../store/useGameStore';
 import { soundFx } from '../../utils/sound';
 import { HangarScreen } from '../HangarScreen';
-import { LogisticsHubTabs } from '../HubTabBars';
 import { SidebarNav } from '../SidebarNav';
 import { WarehouseView } from '../WarehouseView';
 
@@ -82,28 +81,28 @@ afterEach(() => {
 });
 
 describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic WarehouseView', () => {
-  it('1) SidebarNav renders 4 hubs and LogisticsHubTabs renders Kho đồ tab', () => {
+  it('1) SidebarNav renders 6 tabs with KHO ĐỒ / Warehouse right after GEAR and fits 6 truncated tabs in mobile bar', () => {
     act(() => {
-      root!.render(
-        createElement('div', null, createElement(SidebarNav), createElement(LogisticsHubTabs))
-      );
+      root!.render(createElement(SidebarNav));
     });
 
-    const warehouseTab = container!.querySelector(
-      '[data-testid="hub-tab-warehouse"]'
+    const desktopWarehouse = container!.querySelector(
+      '[data-testid="nav-desktop-warehouse"]'
     ) as HTMLButtonElement;
-    expect(warehouseTab).not.toBeNull();
-    expect(warehouseTab.textContent).toContain('Kho đồ');
-    expect(warehouseTab.disabled).toBe(false);
+    expect(desktopWarehouse).not.toBeNull();
+    expect(desktopWarehouse.textContent).toContain('KHO ĐỒ');
+    expect(desktopWarehouse.disabled).toBe(false);
 
     const mobileGrid = container!.querySelector(
       'nav[aria-label="Mobile navigation"] > div'
     ) as HTMLElement;
     const mobileBtns = Array.from(mobileGrid.querySelectorAll('button'));
-    expect(mobileBtns.length).toBe(4);
-    expect(mobileGrid.style.gridTemplateColumns).toMatch(/^repeat\(4, minmax\(0(px)?, 1fr\)\)$/);
-    expect(mobileBtns[0].getAttribute('data-testid')).toBe('nav-mobile-map');
-    expect(mobileBtns[2].getAttribute('data-testid')).toBe('nav-mobile-logistics');
+    expect(mobileBtns.length).toBe(5);
+    expect(mobileGrid.style.gridTemplateColumns).toMatch(/^repeat\(5, minmax\(0(px)?, 1fr\)\)$/);
+    expect(mobileBtns[0].getAttribute('data-testid')).toBe('nav-mobile-gear');
+    expect(mobileBtns[mobileBtns.length - 1].getAttribute('data-testid')).toBe(
+      'nav-mobile-more'
+    );
     for (const btn of mobileBtns) {
       expect(btn.className).toContain('min-w-0');
       expect(btn.querySelector('span.truncate')?.className).toContain(
@@ -111,32 +110,55 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
       );
     }
 
+    // Open More sheet to verify warehouse entry lives inside
+    const moreBtn = container!.querySelector(
+      '[data-testid="nav-mobile-more"]'
+    ) as HTMLButtonElement;
+    act(() => {
+      moreBtn.click();
+    });
+    const mobileWarehouse = document.body.querySelector(
+      '[data-testid="nav-mobile-warehouse"]'
+    ) as HTMLButtonElement;
+    expect(mobileWarehouse).not.toBeNull();
+
     act(() => {
       useGameStore.setState({ language: 'en' });
     });
-    expect(warehouseTab.textContent).toContain('Warehouse');
+    expect(desktopWarehouse.textContent).toContain('Warehouse');
   });
 
-  it('2) disables Kho đồ tab with "Chỉ dùng ở căn cứ" / "Base only" and blocks setActiveTab("warehouse") during active battle or active loop', () => {
+  it('2) disables KHO ĐỒ tab with "Chỉ dùng ở căn cứ" / "Base only" and blocks setActiveTab("warehouse") during active battle or active loop', () => {
     const clickSpy = vi.spyOn(soundFx, 'playClick');
 
     // Active battle
     useGameStore.getState().startBattle('border_outpost');
     act(() => {
-      root!.render(createElement(LogisticsHubTabs));
+      root!.render(createElement(SidebarNav));
     });
 
-    const warehouseTab = container!.querySelector(
-      '[data-testid="hub-tab-warehouse"]'
+    const desktopWarehouse = container!.querySelector(
+      '[data-testid="nav-desktop-warehouse"]'
+    ) as HTMLButtonElement;
+    const moreBtn = container!.querySelector(
+      '[data-testid="nav-mobile-more"]'
+    ) as HTMLButtonElement;
+    act(() => {
+      moreBtn.click();
+    });
+    const mobileWarehouse = document.body.querySelector(
+      '[data-testid="nav-mobile-warehouse"]'
     ) as HTMLButtonElement;
 
-    expect(warehouseTab.disabled).toBe(true);
-    expect(warehouseTab.className).toContain('opacity-45');
-    expect(warehouseTab.title).toBe('Chỉ dùng ở căn cứ');
+    expect(desktopWarehouse.disabled).toBe(true);
+    expect(desktopWarehouse.className).toContain('opacity-45');
+    expect(desktopWarehouse.title).toBe('Chỉ dùng ở căn cứ');
+    expect(mobileWarehouse.disabled).toBe(true);
+    expect(mobileWarehouse.title).toBe('Chỉ dùng ở căn cứ');
 
     useGameStore.getState().setActiveTab('warehouse');
     expect(useGameStore.getState().screen).toBe('BATTLE');
-    expect(useGameStore.getState().activeTab).not.toBe('warehouse');
+    expect(useGameStore.getState().activeTab).toBe('gear');
     expect(clickSpy).not.toHaveBeenCalled();
 
     // Outside active battle, during active loop
@@ -144,7 +166,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
       useGameStore.setState({
         screen: 'HANGAR',
         battle: null,
-        activeTab: 'shop',
+        activeTab: 'gear',
         language: 'en',
         autoRepeatSession: {
           active: true,
@@ -163,10 +185,10 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
       });
     });
 
-    expect(warehouseTab.disabled).toBe(true);
-    expect(warehouseTab.title).toBe('Base only');
+    expect(desktopWarehouse.disabled).toBe(true);
+    expect(desktopWarehouse.title).toBe('Base only');
     useGameStore.getState().setActiveTab('warehouse');
-    expect(useGameStore.getState().activeTab).toBe('shop');
+    expect(useGameStore.getState().activeTab).toBe('gear');
 
     // End loop -> enabled and switches tab into HangarScreen
     act(() => {
@@ -174,7 +196,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
         autoRepeatSession: null,
       });
     });
-    expect(warehouseTab.disabled).toBe(false);
+    expect(desktopWarehouse.disabled).toBe(false);
     useGameStore.getState().setActiveTab('warehouse');
     expect(useGameStore.getState().activeTab).toBe('warehouse');
 
@@ -325,7 +347,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
       '[data-testid="warehouse-sheet-move-btn"]'
     ) as HTMLButtonElement;
     expect(moveToWhBtn.disabled).toBe(false);
-    expect(moveToWhBtn.textContent).toContain('Cất vào kho');
+    expect(moveToWhBtn.textContent).toContain('Chuyển sang Kho');
     act(() => {
       moveToWhBtn.click();
     });
@@ -349,7 +371,7 @@ describe('W1b-1 — KHO ĐỒ tab, "Hòm đồ" labels, battle/loop lock, basic 
     const moveToBoxBtn = document.querySelector(
       '[data-testid="warehouse-sheet-move-btn"]'
     ) as HTMLButtonElement;
-    expect(moveToBoxBtn.textContent).toContain('Lấy về hòm đồ');
+    expect(moveToBoxBtn.textContent).toContain('Lấy ra Hòm');
     act(() => {
       moveToBoxBtn.click();
     });

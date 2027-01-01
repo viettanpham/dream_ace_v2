@@ -2908,3 +2908,17 @@ docs/_archive/ is gitignored: task archive zips live on Drive (ACE_DREAM_PROJECT
 - firestore.rules + firebase-blueprint.json — added `admins/{uid}`, `gameConfig/live`, and `gameConfigHistory/{rev}` rules/schema while keeping `/saves/{saveId}` rules unchanged.
 - docs/HOSTING.md + public/_headers + .env.example — Vietnamese Firebase + Cloudflare Pages setup guide, cache headers, and `VITE_PUBLIC_BUILD` flag.
 - src/engine/__tests__/configCloud1.test.ts — 12 CLOUD-1 tests covering publish, conflict, `NON_PUBLISHABLE_KEYS`, merge, per-section fallback, offline/missing, save-load override, draft protection, battle deferral, rollback, public build gating, and 900 KB limit.
+
+## UI-BACK-1 Restored Layout, Shortcuts, Quick Inbox & Calm VFX
+- src/components/QuickInboxDialog.tsx — `useQuickInboxStore`, `getInboxBadgeState()`, and `QuickInboxDialog` reusing `CommandInboxTab mode="decisions"`.
+- src/components/TopHud.tsx — restored layout with CLOUD-1 `showAdminBtn` guard plus `tophud-inbox-btn` / badge and mounted `QuickInboxDialog`.
+- src/components/SidebarNav.tsx — restored 8 coloured nav items, clickable command badge opening `QuickInboxDialog`, and `>= 10px` phone labels (`Kho`/`Chỉ huy`, no `truncate`).
+- src/components/ShopScreen.tsx — restored layout plus mobile `RowActionButton` on rotating WP offers, opening cards, and equipment stock lists.
+- src/components/SkillView.tsx — restored layout plus mobile `RowActionButton` on active skill rows.
+- src/components/WarehouseView.tsx — restored layout plus 3-column Equip/Sell/Lock footer actions in `BottomSheet` detail view.
+- src/components/MapView.tsx — restored layout plus `map-auto-deploy-all-btn`, merged blocked rows, hidden empty options heading, duplicate row diffing, and 360px phone action bar.
+- src/components/BattleVfxOverlay.tsx — calm VFX mode (`MAX_CALM_VFX_ELEMENTS = 8`, lane fade + summary for `> 3` buffs, thin fade-only rings for `1-3` targets, capped multi-hit/status FX).
+- src/components/BattleRadarView.tsx — moved `radar-speech-bubble` to top strip above lanes (max 1 per side).
+- src/utils/reduceFlashPref.ts — `getDefaultReduceFlash()` now defaults to `true`.
+- src/index.css — added `.vfx-lane-fade` and `[data-reduce-flash="true"]` calm VFX overrides.
+- src/components/__tests__/uiBack1.test.tsx — 10 tests for restored nav, phone labels, MapView mission rows/auto-deploy-all, Shop/Skill `RowActionButton`, `QuickInboxDialog`, and calm VFX.

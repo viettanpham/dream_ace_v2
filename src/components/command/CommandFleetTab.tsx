@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   getCapitalPoolView,
   getFleetView,
@@ -119,35 +119,14 @@ function CollapsibleFleetSection({
   );
 }
 
-export function CommandFleetTab({
-  focusFleetId,
-}: {
-  focusFleetId?: string | null;
-} = {}) {
+export function CommandFleetTab() {
   const { lang, t } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
 
   const [sectionOpen, setSectionOpen] = useState<
     Record<FleetSectionId, boolean>
-  >(() => {
-    const initial = loadAllFleetSectionStates();
-    if (focusFleetId) initial.regular = true;
-    return initial;
-  });
-
-  useEffect(() => {
-    if (!focusFleetId) return;
-    setSectionOpen((prev) => ({ ...prev, regular: true }));
-    if (typeof document !== 'undefined') {
-      const el = document.querySelector(
-        `[data-testid="fleet-card-${focusFleetId}"]`
-      );
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-  }, [focusFleetId]);
+  >(() => loadAllFleetSectionStates());
   const [createOpen, setCreateOpen] = useState(false);
   const [activeCardDialog, setActiveCardDialog] = useState<{
     fleetId: string;
@@ -261,8 +240,8 @@ export function CommandFleetTab({
     <div data-testid="command-fleet-tab" className="flex flex-col gap-3 min-w-0">
       {/* Header summary + labelled status bar + Collapse/Expand All */}
       <section className="rounded-lg border border-slate-800 bg-slate-900/75 p-3.5 space-y-2.5 min-w-0">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 min-w-0">
-          <div className="min-w-0 lg:flex-1 space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0 flex-1 space-y-1">
             <h2 className="text-sm sm:text-base font-bold text-slate-100">
               {t('command.fleet.title')}
             </h2>
@@ -377,8 +356,6 @@ export function CommandFleetTab({
                   view={view}
                   pilot={effectivePilot}
                   adminConfig={adminConfig}
-                  initialExpanded={fleet.id === focusFleetId}
-                  focused={fleet.id === focusFleetId}
                   onOpenDialog={(targetFleet, kind) =>
                     setActiveCardDialog({ fleetId: targetFleet.id, kind })
                   }

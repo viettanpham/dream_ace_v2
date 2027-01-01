@@ -223,26 +223,10 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
       root.render(createElement(MapView));
     });
 
-    act(() => {
-      container
-        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-    const readiness = dialog.querySelector('[data-testid="map-base-readiness"]');
+    const readiness = container.querySelector('[data-testid="map-base-readiness"]');
     expect(readiness?.textContent).toContain('Sẵn sàng');
 
-    const patrolRow = dialog.querySelector<HTMLElement>(
-      '[data-testid="map-option-row-patrol"]'
-    )!;
-    act(() => {
-      patrolRow.click();
-    });
-
-    const autoBtn = dialog.querySelector<HTMLButtonElement>(
+    const autoBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="map-option-auto-patrol"]'
     );
     expect(autoBtn?.textContent).toContain('Tự điều quân');
@@ -257,12 +241,13 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
     expect(runs[0].kind).toBe('patrol');
 
     expect(
-      dialog.querySelector('[data-testid="map-option-auto-running-patrol"]')
+      container.querySelector('[data-testid="map-option-auto-running-patrol"]')
         ?.textContent
     ).toContain('Đang tự điều quân');
     expect(
-      dialog.querySelector('[data-testid="map-deploy-btn"]')?.textContent
-    ).toContain('Tham chiến: Tuần tra');
+      container.querySelector('[data-testid="map-option-deploy-patrol"]')
+        ?.textContent
+    ).toContain('Xuất kích (vào trận)');
   });
 
   it('(c) running auto run line text and its join button', () => {
@@ -308,16 +293,7 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
       root.render(createElement(MapView));
     });
 
-    act(() => {
-      container
-        .querySelector<SVGGElement>('[data-testid="map-node-aegis_relay"]')!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-    const runningBlock = dialog.querySelector(
+    const runningBlock = container.querySelector(
       '[data-testid="map-running-autoruns"]'
     );
     expect(runningBlock?.textContent).toContain('Trận đang chạy (1)');
@@ -325,7 +301,7 @@ describe('TASK BR-13 — Force commit, auto missions & base doctrine UI', () => 
       '⚔ Tự tuần tra · 4v3 · lượt 3/5 · còn 50 giờ · còn 2 địch'
     );
 
-    const joinBtn = dialog.querySelector<HTMLButtonElement>(
+    const joinBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="map-running-autorun-join-ar_ui_1"]'
     );
     expect(joinBtn?.textContent).toContain('Xuất kích');

@@ -4382,7 +4382,7 @@ export function BattleRadarView({
         </div>
       )}
 
-      {/* Compact Single-Line Unit Speech Bubbles (ally/player + enemy slots, <= 28 chars, collision-avoiding, 1.5s auto-hide, toggleable) */}
+      {/* Compact Single-Line Unit Speech Strip above the lanes (1 per side max, never on top of ships) */}
       {activeBubbles.map((bubble) => (
         <div
           key={bubble.slot}
@@ -4390,11 +4390,10 @@ export function BattleRadarView({
           data-side={bubble.slot}
           title={bubble.fullText}
           style={{
-            left: `${bubble.leftPct}%`,
-            top: `${bubble.topPct}%`,
-            transform: `translateX(-${Math.min(100, Math.max(0, bubble.leftPct))}%)`,
+            top: '4px',
+            ...(bubble.slot === 'ally' ? { left: '8px' } : { right: '8px' }),
           }}
-          className="pointer-events-none absolute z-30 max-w-[min(205px,calc(100%-16px))] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
+          className="pointer-events-none absolute z-30 max-w-[min(46%,205px)] rounded-md border border-sky-400/65 bg-[#071322]/94 px-2 py-0.5 shadow-md flex items-center gap-1 whitespace-nowrap"
         >
           <Radio className="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true" />
           <span

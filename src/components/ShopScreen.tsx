@@ -4,6 +4,7 @@ import {
   Anchor,
   Award,
   Check,
+  ChevronRight,
   Clock,
   Coins,
   Filter,
@@ -15,9 +16,7 @@ import {
   ShoppingBag,
   Sparkles,
   Unlock,
-  X,
 } from 'lucide-react';
-import { LogisticsHubTabs } from './HubTabBars';
 import { MECH_CLASS_LIST, STAT_KEYS } from '../data/classes';
 import {
   BUFF_CARD_ICON_IDS,
@@ -66,7 +65,6 @@ import { formatThousands } from '../utils/numberInput';
 import {
   formatEquipValidationReason,
   formatItemTraitsList,
-  formatNumber,
   getBuffCardKindLabel,
   getBuffCardName,
   getClassName,
@@ -100,9 +98,9 @@ import {
   getSlotAccentClass,
   SlotIcon,
 } from './GameIcons';
-import { RowActionButton } from './RowActionButton';
 import { SkillIcon } from './SkillIcon';
 import { SupplyShopPanel } from './SupplyShopPanel';
+import { RowActionButton } from './RowActionButton';
 
 type ClassFilter = 'all' | 'usable' | 'universal' | MechClassId;
 
@@ -202,7 +200,6 @@ export function ShopScreen() {
   const refreshWpMarket = useGameStore((s) => s.refreshWpMarket);
   const buyPremiumRookieCard = useGameStore((s) => s.buyPremiumRookieCard);
   const sellItem = useGameStore((s) => s.sellItem);
-  const equipItem = useGameStore((s) => s.equipItem);
   const unequipInstanceEverywhere = useGameStore(
     (s) => s.unequipInstanceEverywhere
   );
@@ -220,7 +217,6 @@ export function ShopScreen() {
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [noticeText, setNoticeText] = useState<string | null>(null);
   const [noticeAction, setNoticeAction] = useState<NoticeAction>('gear');
-  const [noticeEquipItemId, setNoticeEquipItemId] = useState<string | null>(null);
   const [mobileSheet, setMobileSheet] = useState<MobileShopSheetState>(null);
   const [pendingBoxOffer, setPendingBoxOffer] = useState<WpMarketOffer | null>(
     null
@@ -396,22 +392,11 @@ export function ShopScreen() {
     if (item.soldOut || isInventoryFull || pilot.credits < item.price) return;
     const res = buyShopItem(item.instanceId);
     if (res.ok) {
-      const latestState = useGameStore.getState();
-      const boughtInst = latestState.pilot.inventory.find(
-        (it) => it.instanceId === item.instanceId
-      );
-      const latestGear = latestState.pilot.gears[latestState.pilot.activeGearId];
-      const canEquipNow =
-        boughtInst &&
-        latestGear &&
-        validateEquipOnGear(boughtInst, latestGear, latestState.pilot.gears)
-          .canEquip;
-      setNoticeEquipItemId(canEquipNow ? item.instanceId : null);
       setNoticeAction('gear');
       setNoticeText(
         t('shop.boughtMsg', {
           item: getItemInstanceName(lang, item),
-          price: formatNumber(lang, item.price),
+          price: item.price.toLocaleString(),
         })
       );
       setMobileSheet(null);
@@ -423,12 +408,11 @@ export function ShopScreen() {
     if (pilot.credits < blackMarketOffer.creditPrice) return;
     const res = buyBlackMarketOffer();
     if (res.ok) {
-      setNoticeEquipItemId(null);
       setNoticeAction('none');
       setNoticeText(
         t('shop.blackMarketBoughtMsg', {
           name: getMedalName(blackMarketOffer.tier, lang),
-          price: formatNumber(lang, blackMarketOffer.creditPrice),
+          price: blackMarketOffer.creditPrice.toLocaleString(),
         })
       );
     }
@@ -437,7 +421,6 @@ export function ShopScreen() {
   const handleRefresh = () => {
     const res = refreshShopStock();
     if (res.ok) {
-      setNoticeEquipItemId(null);
       setNoticeAction('none');
       setNoticeText(t('shop.refreshedMsg'));
     }
@@ -447,12 +430,11 @@ export function ShopScreen() {
     const name = getItemInstanceName(lang, inst, true);
     const res = sellItem(inst.instanceId);
     if (res.ok) {
-      setNoticeEquipItemId(null);
       setNoticeAction('gear');
       setNoticeText(
         t('shop.soldMsg', {
           item: name,
-          price: formatNumber(lang, res.creditsEarned),
+          price: res.creditsEarned.toLocaleString(),
         })
       );
       setMobileSheet(null);
@@ -462,7 +444,6 @@ export function ShopScreen() {
   const handleBuyOpeningCard = (cardId: string, skillId: string) => {
     const res = buyOpeningCardAction(cardId);
     if (res.ok) {
-      setNoticeEquipItemId(null);
       setNoticeAction('skill');
       setNoticeText(
         t('shop.cardBoughtMsg', {
@@ -567,263 +548,212 @@ export function ShopScreen() {
       : null;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      <LogisticsHubTabs
-        buyCount={availableShopCount}
-        sellCount={sellableInventoryCount}
-        wpCount={availableWpOffersCount}
-        onSelectShopTab={() => setNoticeText(null)}
-        help={{
-          open: headerInfoOpen,
-          onToggle: () => setHeaderInfoOpen((v) => !v),
-          btnTestId: 'shop-header-info-btn',
-          ariaLabel: t('shop.title'),
-          text:
-            shopSubTab === 'warpoints'
-              ? t('shop.wpIntro')
-              : t('shop.subtitle', {
+    <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="mx-auto max-w-[1400px] p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+        {/* Header Bar */}
+        <div className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-slate-100 whitespace-nowrap shrink-0">
+                {t('shop.title')}
+              </h1>
+              <button
+                type="button"
+                data-testid="shop-header-info-btn"
+                aria-expanded={headerInfoOpen}
+                aria-label={t('shop.title')}
+                onClick={() => setHeaderInfoOpen((v) => !v)}
+                className={`min-w-[36px] min-h-[36px] sm:min-w-[28px] sm:min-h-[28px] rounded-full border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                  headerInfoOpen
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-300'
+                }`}
+              >
+                <Info className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+              </button>
+            </div>
+            {headerInfoOpen && (
+              <p
+                data-testid="shop-header-info-text"
+                className="text-xs text-slate-300 rounded border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 leading-snug"
+              >
+                {t('shop.subtitle', {
                   refreshCost: refreshCostCredits,
                   ratio: Math.round(SHOP_CONFIG.sellPriceRatio * 100),
-                }),
-          textTestId: 'shop-header-info-text',
-        }}
-      />
-      <div className="flex-1 min-h-0 overflow-y-auto">
-      <div className="mx-auto max-w-[1400px] p-3 sm:p-5 space-y-3.5 sm:space-y-4">
-        {/* Compact Single-Line Toolbar for Buy/Sell/WP */}
-        {shopSubTab !== 'supply' && (() => {
-          const activeFilterParts: string[] = [];
-          if (slotFilter !== 'all') {
-            activeFilterParts.push(getSlotShort(lang, slotFilter));
-          }
-          if (shopSubTab === 'buy' && classFilter !== 'all') {
-            const clsLabel =
-              classFilter === 'usable'
-                ? t('shop.usableNow', {
-                    class: getClassName(lang, activeGear.classId),
-                    level: activeGear.level,
-                  })
-                : classFilter === 'universal'
-                  ? t('shop.universal')
-                  : getClassName(lang, classFilter);
-            activeFilterParts.push(clsLabel);
-          }
-          const activeFilterLabel =
-            activeFilterParts.length > 0
-              ? activeFilterParts.join(' · ')
-              : t('shop.filterDefaultLabel');
-          const hasActiveFilter = activeFilterParts.length > 0;
+                })}
+              </p>
+            )}
 
-          return (
-            <div className="space-y-2">
-              <div
-                data-testid="shop-toolbar"
-                className="rounded-lg border border-slate-800/90 bg-[#0D131D]/95 px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+            {/* Restock Countdown, Shipyard Bonus & Cargo Status Tags */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span
+                data-testid="shop-restock-countdown"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/90 text-slate-300"
               >
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] min-w-0">
-                  <span
-                    data-testid="shop-restock-countdown"
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-700/80 bg-slate-900/90 text-slate-300 whitespace-nowrap"
-                  >
-                    <Clock className="w-3 h-3 text-sky-400 shrink-0" />
-                    <span>
-                      {t('shop.restockCountdown', { n: battlesUntilRestock })}
-                    </span>
-                  </span>
+                <Clock className="w-3 h-3 text-sky-400 shrink-0" />
+                <span>
+                  {t('shop.restockCountdown', { n: battlesUntilRestock })}
+                </span>
+              </span>
 
-                  {shipyardActive && (
-                    <span
-                      data-testid="shop-shipyard-badge"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold whitespace-nowrap"
-                    >
-                      <Anchor className="w-3 h-3 shrink-0" />
-                      <span>
-                        {t('shop.shipyardBonusBadge', {
-                          n: SHOP_STOCK_CONFIG.shipyardStockBonus,
-                        })}
-                      </span>
-                    </span>
-                  )}
-
-                  {shopSubTab === 'buy' && (
-                    <span
-                      data-testid={
-                        isInventoryFull ? 'shop-cargo-full-tag' : 'shop-cargo-tag'
-                      }
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono-nums whitespace-nowrap ${
-                        isInventoryFull
-                          ? 'border-rose-500/60 bg-rose-500/15 text-rose-200 font-semibold'
-                          : 'border-slate-700/80 bg-slate-900/90 text-slate-400'
-                      }`}
-                    >
-                      <Package className="w-3 h-3 shrink-0" />
-                      <span>
-                        {isInventoryFull
-                          ? t('shop.cargoFullTag', {
-                              count: pilot.inventory.length,
-                              max: boxCap,
-                            })
-                          : t('shop.cargoCount', {
-                              count: pilot.inventory.length,
-                              max: boxCap,
-                            })}
-                      </span>
-                    </span>
-                  )}
-                </div>
-
-                {(shopSubTab === 'buy' || shopSubTab === 'sell') && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      data-testid="shop-filter-open-btn"
-                      onClick={() => setFilterSheetOpen(true)}
-                      className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg md:rounded border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                        hasActiveFilter
-                          ? 'border-amber-400/80 bg-amber-500/15 text-amber-100'
-                          : 'border-slate-700 bg-slate-900/90 text-slate-200 hover:bg-slate-800'
-                      }`}
-                    >
-                      <Filter className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('shop.filterBtn', { label: activeFilterLabel })}</span>
-                    </button>
-
-                    {shopSubTab === 'buy' && (
-                      <span
-                        data-testid="shop-active-slot-stock"
-                        className="text-[11px] font-mono-nums text-slate-400 whitespace-nowrap"
-                      >
-                        {activeSlotAvail}/{activeSlotTotal}
-                      </span>
-                    )}
-
-                    {shopSubTab === 'sell' && (
-                      <span
-                        data-testid="shop-sell-count"
-                        className="text-[11px] font-mono-nums text-slate-400 whitespace-nowrap"
-                      >
-                        {filteredSellInventory.length}
-                      </span>
-                    )}
-
-                    {shopSubTab === 'buy' && (
-                      <button
-                        type="button"
-                        data-testid="shop-refresh-btn"
-                        disabled={!canRefresh}
-                        onClick={handleRefresh}
-                        className="min-h-[44px] md:min-h-0 md:h-9 px-3 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>
-                          {t('shop.refreshStock', { cost: refreshCostCredits })}
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Removable Active Filter Chips */}
-              {(shopSubTab === 'buy' || shopSubTab === 'sell') && hasActiveFilter && (
-                <div
-                  data-testid="shop-active-filter-chips"
-                  className="flex flex-wrap items-center gap-1.5"
+              {shipyardActive && (
+                <span
+                  data-testid="shop-shipyard-badge"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold"
                 >
-                  {slotFilter !== 'all' && (
-                    <button
-                      type="button"
-                      data-testid="shop-active-filter-slot"
-                      aria-label={t('shop.filterClearChip', {
-                        label: getSlotShort(lang, slotFilter),
-                      })}
-                      onClick={() => setSlotFilter('all')}
-                      className="min-h-[32px] px-2.5 rounded-full border border-amber-400/70 bg-amber-500/15 text-amber-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>{getSlotShort(lang, slotFilter)}</span>
-                      <X className="w-3 h-3 shrink-0" />
-                    </button>
-                  )}
-                  {shopSubTab === 'buy' && classFilter !== 'all' && (
-                    <button
-                      type="button"
-                      data-testid="shop-active-filter-class"
-                      aria-label={t('shop.filterClearChip', {
-                        label:
-                          classFilter === 'usable'
-                            ? t('shop.usableNow', {
-                                class: getClassName(lang, activeGear.classId),
-                                level: activeGear.level,
-                              })
-                            : classFilter === 'universal'
-                              ? t('shop.universal')
-                              : getClassName(lang, classFilter),
-                      })}
-                      onClick={() => setClassFilter('all')}
-                      className="min-h-[32px] px-2.5 rounded-full border border-sky-400/70 bg-sky-500/15 text-sky-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>
-                        {classFilter === 'usable'
-                          ? t('shop.usableNow', {
-                              class: getClassName(lang, activeGear.classId),
-                              level: activeGear.level,
-                            })
-                          : classFilter === 'universal'
-                            ? t('shop.universal')
-                            : getClassName(lang, classFilter)}
-                      </span>
-                      <X className="w-3 h-3 shrink-0" />
-                    </button>
-                  )}
-                </div>
+                  <Anchor className="w-3 h-3 shrink-0" />
+                  <span>
+                    {t('shop.shipyardBonusBadge', {
+                      n: SHOP_STOCK_CONFIG.shipyardStockBonus,
+                    })}
+                  </span>
+                </span>
+              )}
+
+              {shopSubTab === 'buy' && (
+                <span
+                  data-testid={
+                    isInventoryFull ? 'shop-cargo-full-tag' : 'shop-cargo-tag'
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mono-nums ${
+                    isInventoryFull
+                      ? 'border-rose-500/60 bg-rose-500/15 text-rose-200 font-semibold'
+                      : 'border-slate-700/80 bg-slate-900/90 text-slate-400'
+                  }`}
+                >
+                  <Package className="w-3 h-3 shrink-0" />
+                  <span>
+                    {isInventoryFull
+                      ? t('shop.cargoFullTag', {
+                          count: pilot.inventory.length,
+                          max: boxCap,
+                        })
+                      : t('shop.cargoCount', {
+                          count: pilot.inventory.length,
+                          max: boxCap,
+                        })}
+                  </span>
+                </span>
               )}
             </div>
-          );
-        })()}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {shopSubTab === 'buy' && (
+              <button
+                type="button"
+                data-testid="shop-refresh-btn"
+                disabled={!canRefresh}
+                onClick={handleRefresh}
+                className="min-h-[44px] md:min-h-0 md:h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg md:rounded border border-sky-500/50 bg-sky-500/15 hover:bg-sky-500/25 disabled:bg-slate-900 disabled:border-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>
+                  {t('shop.refreshStock', { cost: refreshCostCredits })}
+                </span>
+              </button>
+            )}
+
+            <div className="w-full md:w-auto grid grid-cols-4 md:flex items-center gap-1 p-1 rounded-lg bg-slate-900 border border-slate-800">
+              <button
+                type="button"
+                data-testid="shop-tab-buy"
+                onClick={() => {
+                  setShopSubTab('buy');
+                  setNoticeText(null);
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  shopSubTab === 'buy'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-slate-100'
+                }`}
+              >
+                <ShoppingBag className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabBuyShort')}</span>
+                <span className="hidden md:inline truncate">
+                  {t('shop.tabBuy', { count: availableShopCount })}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="shop-tab-sell"
+                onClick={() => {
+                  setShopSubTab('sell');
+                  setNoticeText(null);
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  shopSubTab === 'sell'
+                    ? 'bg-amber-500 text-slate-950'
+                    : 'text-slate-300 hover:text-slate-100'
+                }`}
+              >
+                <Coins className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabSellShort')}</span>
+                <span className="hidden md:inline truncate">
+                  {t('shop.tabSell', { count: sellableInventoryCount })}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="shop-tab-wp"
+                onClick={() => {
+                  setShopSubTab('warpoints');
+                  setNoticeText(null);
+                }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 md:gap-1.5 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  shopSubTab === 'warpoints'
+                    ? 'bg-purple-500 text-white'
+                    : 'text-purple-300 hover:text-purple-100'
+                }`}
+              >
+                <Award className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span className="md:hidden">{t('shop.tabWpOnly')}</span>
+                <span className="hidden md:inline truncate">
+                  {t('shop.tabWpShort', { count: availableWpOffersCount })}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="shop-tab-supply"
+                onClick={() => { setShopSubTab('supply'); setNoticeText(null); }}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-1.5 md:px-3 inline-flex items-center justify-center gap-1 rounded text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  shopSubTab === 'supply' ? 'bg-emerald-500 text-slate-950' : 'text-emerald-300 hover:text-emerald-100'
+                }`}
+              >
+                <Package className="hidden md:block w-3.5 h-3.5 shrink-0" />
+                <span>{t('shop.tabSupply')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
 
         {/* Inline Feedback */}
         {noticeText && (
           <div className="rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm md:text-xs text-emerald-200">
             <span>{noticeText}</span>
-            <div className="flex flex-wrap items-center gap-2">
-              {noticeEquipItemId && (
-                <button
-                  type="button"
-                  data-testid="shop-notice-equip-now-btn"
-                  onClick={() => {
-                    const res = equipItem(noticeEquipItemId);
-                    if (res.canEquip) {
-                      setNoticeEquipItemId(null);
-                      setNoticeAction('gear');
-                      setActiveTab('gear');
-                    }
-                  }}
-                  className="min-h-[36px] px-3 rounded border border-amber-400/70 bg-amber-500/20 font-bold text-amber-100 hover:bg-amber-500/30 cursor-pointer whitespace-nowrap"
-                >
-                  {t('shop.equipNow')}
-                </button>
-              )}
-              {noticeAction !== 'none' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (noticeAction === 'consumables') {
-                      setInventoryFilterState({ slot: 'consumables' });
-                      setActiveTab('gear');
-                    } else {
-                      setActiveTab(noticeAction === 'skill' ? 'skill' : 'gear');
-                    }
-                  }}
-                  className="min-h-[36px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap"
-                >
-                  {noticeAction === 'skill'
-                    ? t('shop.goToSkillTab')
-                    : noticeAction === 'consumables'
-                    ? t('shop.goToConsumables')
-                    : t('shop.equipInHangar')}
-                </button>
-              )}
-            </div>
+            {noticeAction !== 'none' && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (noticeAction === 'consumables') {
+                    setInventoryFilterState({ slot: 'consumables' });
+                    setActiveTab('gear');
+                  } else {
+                    setActiveTab(noticeAction === 'skill' ? 'skill' : 'gear');
+                  }
+                }}
+                className="min-h-[36px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer whitespace-nowrap"
+              >
+                {noticeAction === 'skill'
+                  ? t('shop.goToSkillTab')
+                  : noticeAction === 'consumables'
+                  ? t('shop.goToConsumables')
+                  : t('shop.equipInHangar')}
+              </button>
+            )}
           </div>
         )}
 
@@ -852,6 +782,206 @@ export function ShopScreen() {
           </div>
         )}
 
+        {/* Filters for Buy / Sell */}
+        {(shopSubTab === 'buy' || shopSubTab === 'sell') && (() => {
+          const activeFilterParts: string[] = [];
+          if (slotFilter !== 'all') {
+            activeFilterParts.push(getSlotShort(lang, slotFilter));
+          }
+          if (shopSubTab === 'buy' && classFilter !== 'all') {
+            const clsLabel =
+              classFilter === 'usable'
+                ? t('shop.usableNow', {
+                    class: getClassName(lang, activeGear.classId),
+                    level: activeGear.level,
+                  })
+                : classFilter === 'universal'
+                  ? t('shop.universal')
+                  : getClassName(lang, classFilter);
+            activeFilterParts.push(clsLabel);
+          }
+          const activeFilterLabel =
+            activeFilterParts.length > 0
+              ? activeFilterParts.join(' · ')
+              : t('shop.filterDefaultLabel');
+          const hasActiveFilter = activeFilterParts.length > 0;
+
+          return (
+            <>
+              {/* Phone collapsed filter trigger (< md) */}
+              <div className="md:hidden flex items-center justify-between gap-2 min-w-0">
+                <button
+                  type="button"
+                  data-testid="shop-filter-open-btn"
+                  onClick={() => setFilterSheetOpen(true)}
+                  className={`min-h-[44px] flex-1 px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-between gap-2 cursor-pointer min-w-0 ${
+                    hasActiveFilter
+                      ? 'border-amber-400/80 bg-amber-500/15 text-amber-100'
+                      : 'border-slate-700 bg-[#0D131D]/95 text-slate-200'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Filter className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('shop.filterBtn', { label: activeFilterLabel })}
+                    </span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 shrink-0 opacity-75" />
+                </button>
+                {shopSubTab === 'buy' && (
+                  <span className="text-[11px] font-mono-nums text-slate-400 shrink-0 whitespace-nowrap">
+                    {activeSlotAvail}/{activeSlotTotal}
+                  </span>
+                )}
+              </div>
+
+              {/* Desktop/tablet inline filter rows (md+ unchanged) */}
+              <div className="hidden md:block rounded-lg border border-slate-800/90 bg-[#0D131D]/95 p-3 sm:p-4 space-y-2.5">
+                <div
+                  data-testid="shop-slot-tabs"
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="tablist"
+                >
+              <button
+                type="button"
+                data-testid="shop-slot-tab-all"
+                onClick={() => setSlotFilter('all')}
+                className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg md:rounded border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                  slotFilter === 'all'
+                    ? 'bg-slate-800 border-amber-400/80 text-slate-50'
+                    : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <SlotIcon slot="all" className="w-3.5 h-3.5 shrink-0" />
+                <span>{t('shop.allSlots')}</span>
+                <span className="font-mono-nums text-[11px] opacity-80">
+                  {shopSubTab === 'buy'
+                    ? `(${availableShopCount}/${shopStock.length})`
+                    : `(${pilot.inventory.length})`}
+                </span>
+              </button>
+
+              {ITEM_SLOTS.map((slot) => {
+                const counts = slotStockCounts[slot];
+                return (
+                  <button
+                    key={slot}
+                    type="button"
+                    data-testid={`shop-slot-tab-${slot}`}
+                    onClick={() => setSlotFilter(slot)}
+                    className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg md:rounded border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                      slotFilter === slot
+                        ? 'bg-slate-800 border-amber-400/80 text-slate-50'
+                        : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <SlotIcon slot={slot} className="w-3.5 h-3.5 shrink-0" />
+                    <span className="md:hidden">{getSlotShort(lang, slot)}</span>
+                    <span className="hidden md:inline">
+                      {getSlotLabel(lang, slot)}
+                    </span>
+                    <span className="font-mono-nums text-[11px] opacity-80">
+                      {shopSubTab === 'buy'
+                        ? `(${counts.avail}/${counts.total})`
+                        : `(${sellSlotCounts[slot]})`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {shopSubTab === 'buy' && (
+              <div
+                data-testid="shop-class-tabs"
+                className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80"
+              >
+                <div className="flex flex-wrap items-center gap-1.5" role="tablist">
+                  {(
+                    [
+                      {
+                        id: 'all',
+                        label: t('common.allClasses'),
+                        icon: (
+                          <ClassIcon
+                            classId="all"
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      },
+                      {
+                        id: 'usable',
+                        label: t('shop.usableNow', {
+                          className: getClassName(lang, activeGear.classId),
+                          level: activeGear.level,
+                        }),
+                        icon: (
+                          <ClassIcon
+                            classId={activeGear.classId}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      },
+                      {
+                        id: 'universal',
+                        label: t('shop.universal'),
+                        icon: (
+                          <ClassIcon
+                            classId="general"
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      },
+                      ...MECH_CLASS_LIST.map((c) => ({
+                        id: c.id as ClassFilter,
+                        label: t('shop.classLockedFilter', {
+                          className: getClassName(lang, c.id),
+                        }),
+                        icon: (
+                          <ClassIcon
+                            classId={c.id}
+                            className="w-3.5 h-3.5 shrink-0"
+                          />
+                        ),
+                      })),
+                    ] as Array<{
+                      id: ClassFilter;
+                      label: string;
+                      icon: ReactNode;
+                    }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`shop-class-tab-${opt.id}`}
+                      onClick={() => setClassFilter(opt.id)}
+                      className={`min-h-[44px] md:min-h-0 md:h-9 px-3 rounded-lg md:rounded border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                        classFilter === opt.id
+                          ? 'bg-slate-800 border-sky-400/80 text-slate-50'
+                          : 'bg-slate-900/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.icon}
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <span
+                  data-testid="shop-active-slot-stock"
+                  className="text-[11px] font-mono-nums text-slate-400"
+                >
+                  {t('shop.stockAvailable', {
+                    avail: activeSlotAvail,
+                    total: activeSlotTotal,
+                  })}
+                </span>
+              </div>
+            )}
+              </div>
+            </>
+          );
+        })()}
+
         {shopSubTab === 'supply' && (
           <SupplyShopPanel onNotice={(msg) => { setNoticeAction('none'); setNoticeText(msg); }} />
         )}
@@ -859,6 +989,33 @@ export function ShopScreen() {
         {/* WAR POINT SHOP: ROTATING RANDOM OFFERS + OPENING CARDS */}
         {shopSubTab === 'warpoints' && (
           <div className="space-y-4">
+            {/* WP Header Summary */}
+            <div className="rounded-lg border border-purple-500/40 bg-[#100D1E]/95 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 max-w-2xl">
+                <div className="flex items-center gap-2 text-purple-300 font-display text-lg font-bold">
+                  <KeyRound className="w-5 h-5" />
+                  <span>
+                    {t('shop.tabWarPoints', {
+                      owned: ownedCardsCount,
+                      total: openingCardsList.length,
+                    })}
+                  </span>
+                </div>
+                <p className="text-sm md:text-xs text-slate-300 leading-relaxed">
+                  {t('shop.wpIntro')}
+                </p>
+              </div>
+
+              <div className="rounded-md border border-purple-500/40 bg-[#080B14] px-3.5 py-2 text-right font-mono-nums">
+                <div className="text-[11px] text-slate-400">
+                  {t('shop.availableWp')}
+                </div>
+                <div className="text-lg sm:text-xl font-bold text-purple-300 flex items-center gap-1.5">
+                  <Award className="w-5 h-5 text-purple-400" />
+                  <span>{(pilot.warPoints ?? 0).toLocaleString()} WP</span>
+                </div>
+              </div>
+            </div>
 
             {/* Premium Zone ("Khu Cao cấp") — shown ONLY when premium stock is present */}
             {premiumNotice && (
@@ -1074,156 +1231,255 @@ export function ShopScreen() {
                   {t('shop.wpNoOffers')}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                  {wpMarketOffers.map((offer) => {
-                    const { name, avgValueWp } = getWpOfferText(
-                      lang,
-                      t,
-                      offer,
-                      mysteryBoxesCfg
-                    );
-                    const isSoldOut = Boolean(offer.soldOut);
-                    const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
-                    const rarityStyle =
-                      offer.kind === 'equipment_crate' && offer.minRarity
-                        ? RARITY_META[offer.minRarity]
-                        : null;
-                    return (
-                      <div
-                        key={offer.id}
-                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#080C14] hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
-                          isSoldOut
-                            ? 'border-slate-800 opacity-75'
-                            : rarityStyle
-                              ? rarityStyle.borderClass
-                              : 'border-purple-500/40'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          data-testid={`wp-offer-card-${offer.id}`}
-                          onClick={() =>
-                            setMobileSheet({ kind: 'wpOffer', offerId: offer.id })
-                          }
-                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                <>
+                  {/* Mobile Rotating WP List (< md) */}
+                  <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#080C14] overflow-hidden">
+                    {wpMarketOffers.map((offer) => {
+                      const { name } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
+                      const isSoldOut = Boolean(offer.soldOut);
+                      const wpBal = pilot.warPoints ?? 0;
+                      const canAffordWp = wpBal >= offer.wpCost;
+                      return (
+                        <div
+                          key={offer.id}
+                          className={`w-full min-h-[64px] px-3 py-2 flex items-center justify-between gap-2.5 ${
+                            isSoldOut ? 'opacity-65' : ''
+                          }`}
                         >
-                          <div
-                            className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${
-                              rarityStyle
-                                ? `${rarityStyle.borderClass} ${rarityStyle.bgTintClass} ${rarityStyle.textClass}`
-                                : 'border-purple-400/50 bg-purple-500/15 text-purple-300'
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMobileSheet({ kind: 'wpOffer', offerId: offer.id })
+                            }
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left py-1 active:bg-slate-800/70 rounded cursor-pointer"
                           >
-                            {offer.kind === 'buff_card' && offer.buffKind ? (
-                              <CatalogIcon
-                                row={
-                                  getCatalogRow(
-                                    BUFF_CARD_ICON_IDS[offer.buffKind],
-                                    adminConfig.iconCatalogMods
-                                  ) ?? null
-                                }
-                                size="sm"
-                                showBadges={false}
-                                showArrowBadge={false}
-                              />
-                            ) : (
-                              <ConsumableIcon
-                                kind={offer.kind}
-                                className="w-4 h-4"
-                              />
-                            )}
-                          </div>
-                          <div className="min-w-0">
                             <div
-                              className={`text-sm font-bold leading-tight line-clamp-2 ${
-                                rarityStyle
-                                  ? rarityStyle.textClass
-                                  : 'text-slate-100'
+                              className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                                offer.kind === 'equipment_crate' && offer.minRarity
+                                  ? `${RARITY_META[offer.minRarity].borderClass} ${RARITY_META[offer.minRarity].bgTintClass} ${RARITY_META[offer.minRarity].textClass}`
+                                  : 'border-purple-400/50 bg-purple-500/15 text-purple-300'
                               }`}
                             >
-                              {name}
-                            </div>
-                            <div className="text-[11px] text-slate-400 truncate flex items-center gap-1.5">
-                              {offer.slot && (
-                                <SlotIcon
-                                  slot={offer.slot}
-                                  className="w-3 h-3 shrink-0"
+                              {offer.kind === 'buff_card' && offer.buffKind ? (
+                                <CatalogIcon
+                                  row={
+                                    getCatalogRow(
+                                      BUFF_CARD_ICON_IDS[offer.buffKind],
+                                      adminConfig.iconCatalogMods
+                                    ) ?? null
+                                  }
+                                  size="sm"
+                                  showBadges={false}
+                                  showArrowBadge={false}
+                                />
+                              ) : (
+                                <ConsumableIcon
+                                  kind={offer.kind}
+                                  className="w-5 h-5"
                                 />
                               )}
-                              <span>
-                                {offer.slot
-                                  ? getSlotLabel(lang, offer.slot)
-                                  : t('inv.tabConsumables')}
-                              </span>
-                              {offer.kind === 'mystery_box' && (
-                                <>
-                                  <span
-                                    data-testid={`wp-box-stock-${offer.id}`}
-                                    className="font-mono-nums text-slate-300"
-                                  >
-                                    ·{' '}
-                                    {t('shop.wp.boxStock', {
-                                      stock: Math.max(0, offer.stock ?? 0),
-                                    })}
-                                  </span>
-                                  {showAdditionalInfo &&
-                                    typeof avgValueWp === 'number' && (
-                                      <span
-                                        data-testid={`wp-box-avg-${offer.id}`}
-                                        className="font-mono-nums text-amber-300"
-                                      >
-                                        ·{' '}
-                                        {t('shop.wp.boxAvgValue', {
-                                          val: formatNumber(lang, avgValueWp),
-                                        })}
-                                      </span>
-                                    )}
-                                </>
-                              )}
                             </div>
-                          </div>
-                        </button>
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-slate-100 truncate">
+                                {name}
+                              </div>
+                              <div className="text-xs text-slate-400 truncate flex items-center gap-1.5">
+                                {offer.slot && (
+                                  <SlotIcon
+                                    slot={offer.slot}
+                                    className="w-3 h-3 shrink-0"
+                                  />
+                                )}
+                                <span>
+                                  {offer.slot
+                                    ? getSlotLabel(lang, offer.slot)
+                                    : t('inv.tabConsumables')}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
 
-                        {isSoldOut ? (
-                          <span
-                            data-testid="shop-sold-out-badge"
-                            className="px-2 py-1 rounded border border-slate-700 bg-slate-800 text-[11px] font-bold text-slate-300 shrink-0"
-                          >
-                            {t('rowAction.soldOut')}
-                          </span>
-                        ) : canAffordWp ? (
                           <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={`${formatNumber(lang, offer.wpCost)} WP`}
+                            testId={`shop-wp-offer-row-action-${offer.id}`}
+                            label={
+                              isSoldOut
+                                ? t('rowAction.soldOut')
+                                : t('rowAction.buy')
+                            }
+                            sub={
+                              isSoldOut
+                                ? undefined
+                                : canAffordWp
+                                ? `${offer.wpCost} WP`
+                                : t('rowAction.shortWp', {
+                                    amount: (offer.wpCost - wpBal).toLocaleString(),
+                                  })
+                            }
                             tone="wp"
-                            testId={`wp-offer-buy-btn-${offer.id}`}
+                            blocked={isSoldOut || !canAffordWp}
                             onClick={() => handleBuyWpOffer(offer)}
-                          />
-                        ) : (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={t('rowAction.shortWp', {
-                              amount: formatNumber(
-                                lang,
-                                Math.max(0, offer.wpCost - (pilot.warPoints ?? 0))
-                              ),
-                            })}
-                            tone="wp"
-                            blocked
-                            testId={`wp-offer-buy-btn-${offer.id}`}
-                            onClick={() => {}}
                             onBlockedClick={() =>
-                              setMobileSheet({
-                                kind: 'wpOffer',
-                                offerId: offer.id,
-                              })
+                              setMobileSheet({ kind: 'wpOffer', offerId: offer.id })
                             }
                           />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Rotating WP Grid (>= md) */}
+                  <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3">
+                    {wpMarketOffers.map((offer) => {
+                      const { name, desc, avgValueWp } = getWpOfferText(
+                        lang,
+                        t,
+                        offer,
+                        mysteryBoxesCfg
+                      );
+                      const isSoldOut = Boolean(offer.soldOut);
+                      const canAffordWp = (pilot.warPoints ?? 0) >= offer.wpCost;
+                      const rarityStyle =
+                        offer.kind === 'equipment_crate' && offer.minRarity
+                          ? RARITY_META[offer.minRarity]
+                          : null;
+
+                      return (
+                        <div
+                          key={offer.id}
+                          data-testid={`wp-offer-card-${offer.id}`}
+                          className={`rounded-lg border p-3.5 flex flex-col justify-between gap-3 bg-[#080C14] ${
+                            isSoldOut
+                              ? 'border-slate-800 opacity-60'
+                              : rarityStyle
+                              ? rarityStyle.borderClass
+                              : 'border-purple-500/40'
+                          }`}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <div
+                                  className={`w-10 h-10 rounded-md border flex items-center justify-center shrink-0 ${
+                                    rarityStyle
+                                      ? `${rarityStyle.borderClass} ${rarityStyle.bgTintClass} ${rarityStyle.textClass}`
+                                      : 'border-purple-400/50 bg-purple-500/15 text-purple-300'
+                                  }`}
+                                >
+                                  {offer.kind === 'buff_card' && offer.buffKind ? (
+                                    <CatalogIcon
+                                      row={
+                                        getCatalogRow(
+                                          BUFF_CARD_ICON_IDS[offer.buffKind],
+                                          adminConfig.iconCatalogMods
+                                        ) ?? null
+                                      }
+                                      size="sm"
+                                      showBadges={false}
+                                      showArrowBadge={false}
+                                    />
+                                  ) : (
+                                    <ConsumableIcon
+                                      kind={offer.kind}
+                                      className="w-5 h-5"
+                                    />
+                                  )}
+                                </div>
+
+                                <div className="min-w-0">
+                                  <h3
+                                    className={`font-display text-base font-bold leading-tight ${
+                                      rarityStyle
+                                        ? rarityStyle.textClass
+                                        : 'text-slate-100'
+                                    }`}
+                                  >
+                                    {name}
+                                  </h3>
+                                  {offer.slot && (
+                                    <div className="inline-flex items-center gap-1 text-[11px] text-slate-400 mt-0.5">
+                                      <SlotIcon
+                                        slot={offer.slot}
+                                        className={`w-3 h-3 shrink-0 ${getSlotAccentClass(
+                                          offer.slot
+                                        )}`}
+                                      />
+                                      <span>{getSlotLabel(lang, offer.slot)}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {isSoldOut && (
+                                <span
+                                  data-testid="shop-sold-out-badge"
+                                  className="px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-[10px] font-bold text-slate-300 shrink-0"
+                                >
+                                  {t('shop.soldOut')}
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="text-xs text-slate-400 leading-relaxed">
+                              {desc}
+                            </p>
+                            {offer.kind === 'mystery_box' && (
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums">
+                                <span
+                                  data-testid={`wp-box-stock-${offer.id}`}
+                                  className="text-slate-300"
+                                >
+                                  {t('shop.wp.boxStock', {
+                                    stock: Math.max(0, offer.stock ?? 0),
+                                  })}
+                                </span>
+                                {showAdditionalInfo &&
+                                  typeof avgValueWp === 'number' && (
+                                    <span
+                                      data-testid={`wp-box-avg-${offer.id}`}
+                                      className="text-amber-300"
+                                    >
+                                      {t('shop.wp.boxAvgValue', {
+                                        val: avgValueWp.toLocaleString(
+                                          lang === 'vi' ? 'vi-VN' : 'en-US'
+                                        ),
+                                      })}
+                                    </span>
+                                  )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+                            <div className="font-mono-nums text-sm font-bold text-purple-300 flex items-center gap-1">
+                              <Award className="w-4 h-4 text-purple-400" />
+                              <span>{offer.wpCost} WP</span>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={isSoldOut || !canAffordWp}
+                              onClick={() => handleBuyWpOffer(offer)}
+                              className="h-9 px-3.5 rounded bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              {isSoldOut
+                                ? t('shop.soldOut')
+                                : canAffordWp
+                                ? t('shop.buyOfferBtn', { cost: offer.wpCost })
+                                : t('shop.insufficientWp', {
+                                    cost: offer.wpCost,
+                                  })}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </section>
 
@@ -1338,7 +1594,7 @@ export function ShopScreen() {
                                 canAfford ? 'text-purple-300' : 'text-red-400'
                               }`}
                             >
-                              {formatNumber(lang, price)} WP
+                              {price.toLocaleString()} WP
                             </span>
                             <button
                               type="button"
@@ -1365,98 +1621,193 @@ export function ShopScreen() {
                   {t('shop.wpOpeningCardsEmpty')}
                 </p>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                  {filteredOpeningCards.map((card) => {
-                    const skill = getSkillById(card.skillId, adminConfig);
-                    if (!skill) return null;
-                    const isOwned = pilot.ownedOpeningCards.includes(card.id);
-                    const isElite = card.category === 'elite';
-                    const cardPrice = getSkillCardPrice(card, adminConfig);
-                    const canAfford = (pilot.warPoints ?? 0) >= cardPrice;
-                    return (
-                      <div
-                        key={card.id}
-                        className={`w-full min-h-[60px] px-3 py-2 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
-                          isOwned
-                            ? 'border-emerald-500/45'
-                            : isElite
-                              ? 'border-amber-400/55'
-                              : 'border-purple-400/50'
-                        }`}
+                <>
+                  {/* Mobile Opening Cards List (< md) */}
+                  <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#0D131D]/95 overflow-hidden">
+                    {filteredOpeningCards.map((card) => {
+                      const skill = getSkillById(card.skillId, adminConfig);
+                  if (!skill) return null;
+                  const isOwned = pilot.ownedOpeningCards.includes(card.id);
+                  const isElite = card.category === 'elite';
+                  const cardPrice = getSkillCardPrice(card, adminConfig);
+                  const wpBal = pilot.warPoints ?? 0;
+                  const canAffordCard = wpBal >= cardPrice;
+                  return (
+                    <div
+                      key={card.id}
+                      className="w-full min-h-[64px] px-3 py-2 flex items-center justify-between gap-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMobileSheet({ kind: 'wp', cardId: card.id })
+                        }
+                        className="flex items-center gap-3 min-w-0 flex-1 text-left py-1 active:bg-slate-800/70 rounded cursor-pointer"
                       >
-                        <button
-                          type="button"
-                          data-testid={`wp-card-row-${card.id}`}
-                          onClick={() =>
-                            setMobileSheet({ kind: 'wp', cardId: card.id })
-                          }
-                          className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer"
+                        <div
+                          className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${
+                            isElite
+                              ? 'border-amber-400/60 bg-amber-500/15 text-amber-300'
+                              : 'border-purple-400/60 bg-purple-500/15 text-purple-300'
+                          }`}
                         >
-                          <div
-                            className={`w-9 h-9 rounded-md border flex items-center justify-center shrink-0 ${
-                              isElite
-                                ? 'border-amber-400/60 bg-amber-500/15 text-amber-300'
-                                : 'border-purple-400/60 bg-purple-500/15 text-purple-300'
-                            }`}
-                          >
-                            <SkillIcon icon={skill.icon} className="w-4 h-4" />
+                          <SkillIcon icon={skill.icon} className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-100 truncate">
+                            {getSkillName(lang, skill.id)}
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-slate-100 leading-tight line-clamp-2">
-                              {getSkillName(lang, skill.id)}
+                          <div className="text-xs text-slate-400 truncate">
+                            {getClassName(lang, card.classId)} ·{' '}
+                            {getSkillCategoryLabel(lang, card.category)} · Lv.
+                            {skill.unlockLevel}
+                          </div>
+                        </div>
+                      </button>
+                      <RowActionButton
+                        testId={`shop-card-row-action-${card.id}`}
+                        label={isOwned ? t('common.owned') : t('rowAction.buy')}
+                        sub={
+                          isOwned
+                            ? undefined
+                            : canAffordCard
+                            ? `${cardPrice} WP`
+                            : t('rowAction.shortWp', {
+                                amount: (cardPrice - wpBal).toLocaleString(),
+                              })
+                        }
+                        tone="wp"
+                        blocked={isOwned || !canAffordCard}
+                        onClick={() => handleBuyOpeningCard(card.id, skill.id)}
+                        onBlockedClick={() =>
+                          setMobileSheet({ kind: 'wp', cardId: card.id })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Opening Cards Grid (>= md) */}
+              <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3.5">
+                {filteredOpeningCards.map((card) => {
+                  const skill = getSkillById(card.skillId, adminConfig);
+                  if (!skill) return null;
+                  const isOwned = pilot.ownedOpeningCards.includes(card.id);
+                  const cardPrice = getSkillCardPrice(card, adminConfig);
+                  const canAfford = (pilot.warPoints ?? 0) >= cardPrice;
+                  const isElite = card.category === 'elite';
+
+                  return (
+                    <div
+                      key={card.id}
+                      className={`rounded-lg border p-4 flex flex-col justify-between gap-3 bg-[#0D131D]/95 ${
+                        isOwned
+                          ? 'border-emerald-500/50'
+                          : isElite
+                          ? 'border-amber-400/70'
+                          : 'border-purple-400/60'
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div
+                              className={`w-10 h-10 rounded-md border flex items-center justify-center shrink-0 ${
+                                isElite
+                                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-300'
+                                  : 'border-purple-400/60 bg-purple-500/15 text-purple-300'
+                              }`}
+                            >
+                              <SkillIcon icon={skill.icon} className="w-5 h-5" />
                             </div>
-                            <div className="text-[11px] text-slate-400 truncate">
-                              {getClassName(lang, card.classId)} ·{' '}
-                              {getSkillCategoryLabel(lang, card.category)} · Lv.
-                              {skill.unlockLevel} ·{' '}
-                              {getEffectiveSpCost(
-                                skill,
-                                { level: pilot.gears[card.classId]?.level ?? 1 },
-                                adminConfig
-                              )}{' '}
-                              SP
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-bold border ${
+                                    isElite
+                                      ? 'border-amber-400/70 bg-amber-500/15 text-amber-300'
+                                      : 'border-purple-400/70 bg-purple-500/15 text-purple-300'
+                                  }`}
+                                >
+                                  {getSkillCategoryLabel(lang, card.category)}
+                                </span>
+                                <span className="text-slate-400 inline-flex items-center gap-1">
+                                  <ClassIcon
+                                    classId={card.classId}
+                                    className="w-3 h-3 shrink-0"
+                                  />
+                                  {getClassName(lang, card.classId)} ·{' '}
+                                  {t('common.reqLevel', {
+                                    level: skill.unlockLevel,
+                                  })}
+                                </span>
+                              </div>
+                              <h3 className="font-display text-lg font-bold text-slate-100 leading-tight mt-0.5">
+                                {t('shop.openingCardTitle', {
+                                  skill: getSkillName(lang, skill.id),
+                                })}
+                              </h3>
                             </div>
                           </div>
-                        </button>
+
+                          <span className="font-mono-nums text-xs font-bold text-amber-400 shrink-0">
+                            {getEffectiveSpCost(
+                              skill,
+                              { level: pilot.gears[card.classId]?.level ?? 1 },
+                              adminConfig
+                            )}{' '}
+                            SP
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          {getSkillDesc(lang, skill.id)}
+                        </p>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-3">
+                        <div className="font-mono-nums text-sm font-bold text-purple-300 flex items-center gap-1">
+                          <Award className="w-4 h-4 text-purple-400" />
+                          <span>{cardPrice} WP</span>
+                        </div>
+
                         {isOwned ? (
-                          <RowActionButton
-                            label={t('rowAction.goToSkills')}
-                            tone="secondary"
-                            testId={`wp-card-skill-btn-${card.id}`}
+                          <button
+                            type="button"
                             onClick={() => setActiveTab('skill')}
-                          />
-                        ) : canAfford ? (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={`${formatNumber(lang, cardPrice)} WP`}
-                            tone="wp"
-                            testId={`wp-card-buy-btn-${card.id}`}
+                            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded border border-emerald-500/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-semibold text-xs transition-colors cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>{t('shop.cardOwnedBadge')}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford}
                             onClick={() =>
                               handleBuyOpeningCard(card.id, skill.id)
                             }
-                          />
-                        ) : (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={t('rowAction.shortWp', {
-                              amount: formatNumber(
-                                lang,
-                                Math.max(0, cardPrice - (pilot.warPoints ?? 0))
-                              ),
-                            })}
-                            tone="wp"
-                            blocked
-                            testId={`wp-card-buy-btn-${card.id}`}
-                            onClick={() => {}}
-                            onBlockedClick={() =>
-                              setMobileSheet({ kind: 'wp', cardId: card.id })
-                            }
-                          />
+                            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold text-xs transition-colors cursor-pointer"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>
+                              {canAfford
+                                ? t('shop.buyCardBtn', {
+                                    cost: cardPrice,
+                                  })
+                                : t('shop.insufficientWp', {
+                                    cost: cardPrice,
+                                  })}
+                            </span>
+                          </button>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
+              </div>
+                </>
               )}
             </section>
           </div>
@@ -1501,7 +1852,7 @@ export function ShopScreen() {
                       </h2>
                       <span className="font-mono-nums text-xs font-semibold text-purple-300">
                         {t('shop.blackMarketWpValue', {
-                          wp: formatNumber(lang, blackMarketOffer.wpValue),
+                          wp: blackMarketOffer.wpValue.toLocaleString(),
                         })}
                       </span>
                     </div>
@@ -1513,7 +1864,7 @@ export function ShopScreen() {
 
                 <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                   <div className="font-mono-nums text-base font-bold text-amber-300">
-                    {formatNumber(lang, blackMarketOffer.creditPrice)}{' '}
+                    {blackMarketOffer.creditPrice.toLocaleString()}{' '}
                     <span className="text-xs font-normal text-slate-400">
                       CR
                     </span>
@@ -1532,7 +1883,7 @@ export function ShopScreen() {
                       ? t('shop.soldOut')
                       : pilot.credits >= blackMarketOffer.creditPrice
                       ? t('shop.blackMarketBuyBtn', {
-                          price: formatNumber(lang, blackMarketOffer.creditPrice),
+                          price: blackMarketOffer.creditPrice.toLocaleString(),
                         })
                       : t('shop.insufficientCr')}
                   </button>
@@ -1544,7 +1895,9 @@ export function ShopScreen() {
                 {t('shop.noMatch')}
               </div>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+              <>
+                {/* Mobile Compact List Rows (< md) -> Buy in BottomSheet */}
+                <div className="md:hidden divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-[#0D131D]/95 overflow-hidden">
                   {filteredStock.map((item) => {
                     const isSoldOut = Boolean(item.soldOut);
                     const validation = validateEquipOnGear(
@@ -1553,69 +1906,39 @@ export function ShopScreen() {
                       pilot.gears
                     );
                     const itemStats = getEffectiveItemStats(item);
-                    const currentInSlot =
-                      item.slot !== 'module'
-                        ? equippedOnActive[item.slot]
-                        : null;
-                    const curSlotStats = currentInSlot
-                      ? getEffectiveItemStats(currentInSlot)
-                      : null;
-                    let cmpLabel = '';
-                    let cmpClass = 'text-slate-400';
-                    if (item.slot !== 'module') {
-                      if (!curSlotStats) {
-                        cmpLabel = t('shop.cmpEmptySlot');
-                        cmpClass = 'text-emerald-400';
-                      } else {
-                        let up = 0;
-                        let down = 0;
-                        for (const k of STAT_KEYS) {
-                          const d = itemStats[k] - curSlotStats[k];
-                          if (d > 0) up += 1;
-                          else if (d < 0) down += 1;
-                        }
-                        if (up > 0 && down === 0) {
-                          cmpLabel = t('shop.cmpBetter');
-                          cmpClass = 'text-emerald-400';
-                        } else if (down > 0 && up === 0) {
-                          cmpLabel = t('shop.cmpWorse');
-                          cmpClass = 'text-red-400';
-                        } else if (up > 0 && down > 0) {
-                          cmpLabel = t('shop.cmpMixed');
-                          cmpClass = 'text-amber-300';
-                        } else {
-                          cmpLabel = t('shop.cmpSame');
-                          cmpClass = 'text-slate-400';
-                        }
-                      }
-                    }
                     const statPreview = STAT_KEYS.filter((k) => itemStats[k] > 0)
                       .slice(0, 3)
                       .map((k) => `+${itemStats[k]} ${getStatShort(lang, k)}`)
                       .join(' · ');
 
-                    const canAffordItem = pilot.credits >= item.price;
+                    const canAfford = pilot.credits >= item.price;
+                    const buyBlocked =
+                      isSoldOut || isInventoryFull || !canAfford;
+                    const buySub = isSoldOut
+                      ? undefined
+                      : isInventoryFull
+                      ? t('rowAction.cargoFull')
+                      : canAfford
+                      ? `${item.price.toLocaleString()} CR`
+                      : t('rowAction.shortCr', {
+                          amount: (item.price - pilot.credits).toLocaleString(),
+                        });
+
                     return (
                       <div
                         key={item.instanceId}
-                        className={`w-full min-h-[68px] px-3 py-2.5 rounded-lg border bg-[#0D131D]/95 hover:bg-slate-800/60 flex items-center justify-between gap-2.5 transition-colors ${
-                          isSoldOut
-                            ? 'border-slate-800 opacity-75'
-                            : RARITY_META[item.rarity].borderClass
+                        className={`w-full min-h-[68px] px-3 py-2 flex items-center justify-between gap-2.5 ${
+                          isSoldOut ? 'opacity-65' : ''
                         }`}
                       >
                         <button
                           type="button"
-                          data-testid={`shop-item-card-${item.instanceId}`}
                           onClick={() =>
-                            setMobileSheet({
-                              kind: 'buy',
-                              itemId: item.instanceId,
-                            })
+                            setMobileSheet({ kind: 'buy', itemId: item.instanceId })
                           }
-                          className="min-w-0 flex-1 space-y-0.5 text-left cursor-pointer"
+                          className="min-w-0 flex-1 space-y-0.5 text-left py-1 active:bg-slate-800/70 rounded cursor-pointer"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5">
                             <SlotIcon
                               slot={item.slot}
                               className={`w-3.5 h-3.5 shrink-0 ${getSlotAccentClass(
@@ -1623,96 +1946,239 @@ export function ShopScreen() {
                               )}`}
                             />
                             <span
-                              className={`text-sm font-bold leading-tight line-clamp-2 ${
+                              className={`text-sm font-bold truncate ${
                                 RARITY_META[item.rarity].textClass
                               }`}
                             >
                               {getItemInstanceName(lang, item)}
                             </span>
-                            <span
-                              className={`text-[10px] font-semibold shrink-0 ${
-                                RARITY_META[item.rarity].textClass
-                              }`}
-                            >
-                              {getRarityLabel(lang, item.rarity)}
-                            </span>
                             {!validation.canEquip &&
                               formatEquipValidationReason(lang, validation) &&
                               !isSoldOut && (
-                                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                              )}
-                          </div>
-                          <div className="text-[11px] text-slate-400 truncate">
-                            {getSlotShort(lang, item.slot)} · T{item.tier} · Lv.
-                            {item.requiredLevel} · {item.rollQuality}%
-                            {cmpLabel && (
-                              <span className={`ml-1.5 font-semibold ${cmpClass}`}>
-                                {cmpLabel}
-                              </span>
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                             )}
                           </div>
+                          <div className="text-xs text-slate-400 truncate">
+                            {getSlotShort(lang, item.slot)} · T{item.tier} · Lv.
+                            {item.requiredLevel} · {item.rollQuality}%
+                          </div>
                           {statPreview && (
-                            <div className="text-[11px] font-mono-nums text-emerald-400 truncate">
+                            <div className="text-xs font-mono-nums text-emerald-400 truncate">
                               {statPreview}
                             </div>
                           )}
                         </button>
 
-                        {isSoldOut ? (
-                          <span
-                            data-testid="shop-sold-out-badge"
-                            className="px-2 py-1 rounded border border-slate-700 bg-slate-800 text-[11px] font-bold text-slate-300 shrink-0"
-                          >
-                            {t('rowAction.soldOut')}
-                          </span>
-                        ) : isInventoryFull ? (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={t('rowAction.cargoFull')}
-                            tone="primary"
-                            blocked
-                            testId={`shop-item-buy-btn-${item.instanceId}`}
-                            onClick={() => {}}
-                            onBlockedClick={() =>
-                              setMobileSheet({
-                                kind: 'buy',
-                                itemId: item.instanceId,
-                              })
-                            }
-                          />
-                        ) : canAffordItem ? (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={`${formatNumber(lang, item.price)} CR`}
-                            tone="primary"
-                            testId={`shop-item-buy-btn-${item.instanceId}`}
-                            onClick={() => handleBuy(item)}
-                          />
-                        ) : (
-                          <RowActionButton
-                            label={t('rowAction.buy')}
-                            sub={t('rowAction.shortCr', {
-                              amount: formatNumber(
-                                lang,
-                                Math.max(0, item.price - pilot.credits)
-                              ),
-                            })}
-                            tone="primary"
-                            blocked
-                            testId={`shop-item-buy-btn-${item.instanceId}`}
-                            onClick={() => {}}
-                            onBlockedClick={() =>
-                              setMobileSheet({
-                                kind: 'buy',
-                                itemId: item.instanceId,
-                              })
-                            }
-                          />
-                        )}
+                        <RowActionButton
+                          testId={`shop-item-row-action-${item.instanceId}`}
+                          label={
+                            isSoldOut
+                              ? t('rowAction.soldOut')
+                              : t('rowAction.buy')
+                          }
+                          sub={buySub}
+                          tone="primary"
+                          blocked={buyBlocked}
+                          onClick={() => handleBuy(item)}
+                          onBlockedClick={() =>
+                            setMobileSheet({ kind: 'buy', itemId: item.instanceId })
+                          }
+                        />
                       </div>
                     );
                   })}
                 </div>
+
+                {/* Desktop Multi-Column Card Grid (>= md) */}
+                <div className="hidden md:grid grid-cols-2 xl:grid-cols-3 gap-3.5">
+                  {filteredStock.map((item) => {
+                    const isSoldOut = Boolean(item.soldOut);
+                    const validation = validateEquipOnGear(
+                      item,
+                      activeGear,
+                      pilot.gears
+                    );
+                    const reasonText = formatEquipValidationReason(
+                      lang,
+                      validation
+                    );
+                    const canAfford = pilot.credits >= item.price;
+                    const canBuy = !isSoldOut && canAfford && !isInventoryFull;
+                    const itemStats = getEffectiveItemStats(item);
+                    const currentInSlot =
+                      item.slot !== 'module'
+                        ? equippedOnActive[item.slot]
+                        : null;
+                    const curSlotStats = currentInSlot
+                      ? getEffectiveItemStats(currentInSlot)
+                      : null;
+                    const traits = formatItemTraitsList(lang, item);
+
+                    return (
+                      <div
+                        key={item.instanceId}
+                        data-testid={`shop-item-card-${item.instanceId}`}
+                        className={`rounded-lg border bg-[#0D131D]/95 p-4 flex flex-col justify-between gap-3 ${
+                          isSoldOut
+                            ? 'border-slate-800 opacity-60'
+                            : RARITY_META[item.rarity].borderClass
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <SlotIcon
+                                  slot={item.slot}
+                                  className={`w-4 h-4 shrink-0 ${getSlotAccentClass(
+                                    item.slot
+                                  )}`}
+                                />
+                                <h2
+                                  className={`font-display text-xl font-bold leading-tight truncate ${
+                                    RARITY_META[item.rarity].textClass
+                                  }`}
+                                >
+                                  {getItemInstanceName(lang, item)}
+                                </h2>
+                              </div>
+                              <div className="mt-0.5 text-xs text-slate-400">
+                                {getSlotLabel(lang, item.slot)} ·{' '}
+                                {getRarityLabel(lang, item.rarity)} ·{' '}
+                                {t('common.tier', { tier: item.tier })} ·{' '}
+                                {t('common.levelShort')}
+                                {item.requiredLevel}
+                                {' · '}
+                                {item.classRestriction
+                                  ? t('common.classOnly', {
+                                      className: getClassName(
+                                        lang,
+                                        item.classRestriction
+                                      ),
+                                    })
+                                  : t('common.allClasses')}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                              {isSoldOut && (
+                                <span
+                                  data-testid="shop-sold-out-badge"
+                                  className="px-2 py-0.5 rounded border border-slate-700 bg-slate-800 text-[10px] font-bold text-slate-300"
+                                >
+                                  {t('shop.soldOut')}
+                                </span>
+                              )}
+                              <span
+                                className={`font-mono-nums text-xs font-bold ${
+                                  item.rollQuality >= 80
+                                    ? 'text-amber-400'
+                                    : item.rollQuality >= 50
+                                    ? 'text-emerald-400'
+                                    : 'text-slate-400'
+                                }`}
+                              >
+                                {item.rollQuality}%
+                              </span>
+                            </div>
+                          </div>
+
+                          <p className="text-xs text-slate-400 leading-relaxed">
+                            {getItemInstanceDesc(lang, item)}
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono-nums text-emerald-400 font-semibold">
+                            {STAT_KEYS.filter((k) => itemStats[k] > 0).map(
+                              (key) => (
+                                <span key={key}>
+                                  +{itemStats[key]} {getStatShort(lang, key)}
+                                </span>
+                              )
+                            )}
+                          </div>
+
+                          {traits.length > 0 && (
+                            <div className="flex flex-wrap gap-x-2.5 text-[11px] text-amber-300">
+                              {traits.map((tr, i) => (
+                                <span key={i}>{tr}</span>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="rounded border border-slate-800/90 bg-[#080C14] px-2.5 py-1.5 text-[11px] space-y-0.5">
+                            <div className="text-slate-400">
+                              {t('shop.compareVs', {
+                                gear: getClassName(lang, activeGear.classId),
+                              })}
+                            </div>
+                            {!curSlotStats ? (
+                              <div className="text-emerald-400 font-medium">
+                                {t('shop.emptySlotGain')}
+                              </div>
+                            ) : (
+                              <div className="flex flex-wrap gap-x-2.5 font-mono-nums">
+                                {STAT_KEYS.map((k) => {
+                                  const diff = itemStats[k] - curSlotStats[k];
+                                  if (diff === 0) return null;
+                                  return (
+                                    <span
+                                      key={k}
+                                      className={
+                                        diff > 0
+                                          ? 'text-emerald-400 font-semibold'
+                                          : 'text-red-400 font-semibold'
+                                      }
+                                    >
+                                      {getStatShort(lang, k)}{' '}
+                                      {diff > 0 ? `+${diff}` : diff}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {!validation.canEquip && reasonText && (
+                            <div className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded px-2.5 py-1.5">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                {t('shop.cannotEquipNow', {
+                                  reason: reasonText,
+                                })}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-800/90 flex items-center justify-between gap-3">
+                          <div className="font-mono-nums text-base font-bold text-slate-100">
+                            {item.price.toLocaleString()}{' '}
+                            <span className="text-xs font-normal text-slate-400">
+                              CR
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-testid={`shop-buy-btn-${item.instanceId}`}
+                            disabled={!canBuy}
+                            onClick={() => handleBuy(item)}
+                            className="h-10 px-4 rounded bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            {isSoldOut
+                              ? t('shop.soldOut')
+                              : isInventoryFull
+                              ? t('shop.cargoFullBtn')
+                              : canAfford
+                              ? t('shop.buyBtn')
+                              : t('shop.insufficientCr')}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </>
         )}
@@ -1727,7 +2193,7 @@ export function ShopScreen() {
                   : t('shop.sellEmptyFilter')}
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+              <div className="divide-y divide-slate-800/80">
                 {filteredSellInventory.map((inst) => {
                   const sellPrice = getSellPrice(inst);
                   const effStats = getEffectiveItemStats(inst);
@@ -1742,7 +2208,7 @@ export function ShopScreen() {
                     <div
                       key={inst.instanceId}
                       data-testid={`shop-sell-row-${inst.instanceId}`}
-                      className={`px-3 py-2.5 rounded-lg border bg-[#080C14] flex items-center justify-between gap-2.5 ${RARITY_META[inst.rarity].borderClass}`}
+                      className="px-3.5 py-3 md:px-0 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0 flex-1 space-y-1">
                         <button
@@ -1833,11 +2299,11 @@ export function ShopScreen() {
                       <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
                         <div className="text-right font-mono-nums">
                           <div className="text-sm font-bold text-amber-400">
-                            +{formatNumber(lang, sellPrice)} CR
+                            +{sellPrice.toLocaleString()} CR
                           </div>
                           <div className="hidden sm:block text-[11px] text-slate-500">
                             {t('shop.sellRatioNote', {
-                              price: formatNumber(lang, inst.price),
+                              price: inst.price.toLocaleString(),
                             })}
                           </div>
                         </div>
@@ -1868,8 +2334,8 @@ export function ShopScreen() {
         )}
       </div>
 
-      {/* Shared Detail & Filter BottomSheets (every size) */}
-      <div>
+      {/* Mobile Bottom Sheet for Shop Buy / Sell / WP Card / WP Offer */}
+      <div className="md:hidden">
         <BottomSheet
           open={
             Boolean(mobileSheet) &&
@@ -2016,7 +2482,6 @@ export function ShopScreen() {
 
                   <button
                     type="button"
-                    data-testid={`shop-detail-buy-btn-${item.instanceId}`}
                     disabled={!canBuy}
                     onClick={() => handleBuy(item)}
                     className="w-full min-h-[48px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-slate-950 font-bold text-sm cursor-pointer"
@@ -2026,8 +2491,8 @@ export function ShopScreen() {
                       : isInventoryFull
                       ? t('shop.cargoFullBtn')
                       : canAfford
-                      ? `${t('shop.buyBtn')} (${formatNumber(lang, item.price)} CR)`
-                      : `${t('shop.insufficientCr')} (${formatNumber(lang, item.price)} CR)`}
+                      ? `${t('shop.buyBtn')} (${item.price.toLocaleString()} CR)`
+                      : `${t('shop.insufficientCr')} (${item.price.toLocaleString()} CR)`}
                   </button>
                 </div>
               );
@@ -2105,7 +2570,7 @@ export function ShopScreen() {
                       ? t('inv.sellDisabledEquipped')
                       : isLocked
                       ? t('inv.sellDisabledLocked')
-                      : `${t('shop.sellBtn')} (+${formatNumber(lang, sellPrice)} CR)`}
+                      : `${t('shop.sellBtn')} (+${sellPrice.toLocaleString()} CR)`}
                   </button>
                 </div>
               );
@@ -2143,7 +2608,9 @@ export function ShopScreen() {
                       {showAdditionalInfo && typeof avgValueWp === 'number' && (
                         <span className="text-amber-300">
                           {t('shop.wp.boxAvgValue', {
-                            val: formatNumber(lang, avgValueWp),
+                            val: avgValueWp.toLocaleString(
+                              lang === 'vi' ? 'vi-VN' : 'en-US'
+                            ),
                           })}
                         </span>
                       )}
@@ -2151,7 +2618,6 @@ export function ShopScreen() {
                   )}
                   <button
                     type="button"
-                    data-testid={`shop-detail-wp-offer-buy-btn-${offer.id}`}
                     disabled={isSoldOut || !canAffordWp}
                     onClick={() => handleBuyWpOffer(offer)}
                     className="w-full min-h-[48px] px-4 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm cursor-pointer"
@@ -2209,7 +2675,6 @@ export function ShopScreen() {
                   ) : (
                     <button
                       type="button"
-                      data-testid={`shop-detail-wp-card-buy-btn-${activeWpCard.id}`}
                       disabled={!canAfford}
                       onClick={() =>
                         handleBuyOpeningCard(activeWpCard.id, skill.id)
@@ -2301,7 +2766,9 @@ export function ShopScreen() {
               {t('shop.wp.boxBuyConfirmBody', {
                 name: getWpOfferText(lang, t, pendingBoxOffer, mysteryBoxesCfg)
                   .name,
-                cost: formatNumber(lang, pendingBoxOffer.wpCost),
+                cost: pendingBoxOffer.wpCost.toLocaleString(
+                  lang === 'vi' ? 'vi-VN' : 'en-US'
+                ),
               })}
             </p>
           )}
@@ -2329,10 +2796,7 @@ export function ShopScreen() {
               <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
                 {t('shop.filterSlotGroup')}
               </div>
-              <div
-                data-testid="shop-slot-tabs"
-                className="flex flex-wrap gap-1.5"
-              >
+              <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
                   data-testid="shop-filter-slot-all"
@@ -2370,10 +2834,7 @@ export function ShopScreen() {
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-300">
                   {t('shop.filterClassGroup')}
                 </div>
-                <div
-                  data-testid="shop-class-tabs"
-                  className="flex flex-wrap gap-1.5"
-                >
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       {
@@ -2440,7 +2901,6 @@ export function ShopScreen() {
             )}
           </div>
         </BottomSheet>
-      </div>
       </div>
     </div>
   );

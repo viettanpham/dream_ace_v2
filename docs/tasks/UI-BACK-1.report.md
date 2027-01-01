@@ -1,0 +1,14 @@
+# TASK UI-BACK-1 Report
+- Items done: STEP A + ITEMS 1–6 (restore layout, one-tap rows, MapView controls, QuickInboxDialog, calm VFX, phone nav labels).
+- ITEM 1 checksums: 17/17 exact 12-char SHA-256 matches from public repo (`e7aec94` / `b450452`); 7 obsolete Hub/UI review files removed; CLOUD-1 `TopHud` `showAdminBtn` guard restored (count = 3).
+- New files: `src/components/QuickInboxDialog.tsx`, `src/components/__tests__/uiBack1.test.tsx`.
+- Modified files: `TopHud.tsx`, `SidebarNav.tsx`, `ShopScreen.tsx`, `SkillView.tsx`, `WarehouseView.tsx`, `MapView.tsx`, `BattleVfxOverlay.tsx`, `BattleRadarView.tsx`, `src/utils/reduceFlashPref.ts`, `src/index.css`, `src/i18n/vi.ts`, `src/i18n/en.ts`, `docs/CODEMAP.md`.
+- Typecheck: `npx tsc --noEmit` passed with 0 errors.
+- New tests: `src/components/__tests__/uiBack1.test.tsx` — 10/10 passed.
+- Existing tests (26 restored + `battleVfxG3a.test.tsx`): 105 passed, 25 failed across 19 files (components untouched to preserve restored layout & new defaults).
+- MapView dialog-on-click / collapsed-legend / wording diffs (18): `autoMissionCmdrP25` (1), `baseUi2b` (1), `cmdr2a2` (1), `cmdrRowP26b` (1), `foe2` (1), `forceCommitUiBr13` (2), `frontlineIntegrationF1b` (1), `mapBox2` (2), `mapFrontlineF2` (1), `mapPreviewBrief1` (2), `pirateMapAdmin1b` (2), plus `cmdTabs1` (1), `libraryAdmiralsBr22` (1), `supplyShopV2b` (1).
+- Restored 8-tab nav / wording diffs (5): `u1BattleLock` (1), `uiFrame1` (1), `warehouseQuickSellW1b2` (1), `warehouseViewW1b1` (2).
+- Calm VFX default-ON diffs (2): `battleVfxG3a` (2 — smoke skipped & `radar-hit-ring-*` instead of `radar-hit-flash-*` when `localStorage` is empty).
+- Skipped: full vitest suite and production build (per task rules); old test updates beyond wording avoided.
+- No changes made to `src/engine/`, `src/data/`, battle results, prices, or save version (16).
+- NOT checked in a real browser

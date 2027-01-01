@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   GripVertical,
-  Info,
   LayoutList,
   Sparkles,
 } from 'lucide-react';
@@ -73,7 +72,6 @@ export function FormationEditor() {
   const [draggingUnitId, setDraggingUnitId] = useState<string | null>(null);
   const [dragOverRow, setDragOverRow] = useState<CombatRow | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [infoOpen, setInfoOpen] = useState(false);
 
   const formationConfig = useMemo(
     () => sanitizeFormationConfig(adminConfig.formation),
@@ -267,50 +265,33 @@ export function FormationEditor() {
       className="rounded-lg border border-slate-800/90 bg-[#0C121D]/95 p-4 space-y-4"
     >
       {/* Header + Auto Arrange */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-800/80">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <LayoutList className="w-5 h-5 text-amber-400 shrink-0" />
-            <h2 className="font-display text-base sm:text-xl font-bold tracking-wide text-slate-100 whitespace-nowrap truncate">
+            <h2 className="font-display text-xl font-bold tracking-wide text-slate-100">
               {t('formation.title')}
             </h2>
-            <button
-              type="button"
-              data-testid="formation-info-btn"
-              aria-expanded={infoOpen}
-              aria-label={t('formation.title')}
-              onClick={() => setInfoOpen((v) => !v)}
-              className="min-w-[44px] min-h-[44px] rounded inline-flex items-center justify-center text-slate-400 hover:text-amber-300 hover:bg-slate-800/60 transition-colors cursor-pointer shrink-0"
-            >
-              <Info className="w-4 h-4" />
-            </button>
+            <span className="font-mono-nums text-[13px] font-semibold text-slate-300 px-2 py-0.5 rounded border border-slate-700 bg-slate-900">
+              {t('formation.capacitySummary', {
+                total: squadUnits.length,
+                max: formationConfig.maxUnitsPerSide,
+              })}
+            </span>
           </div>
-          {infoOpen && (
-            <p
-              data-testid="formation-info-text"
-              className="text-[13px] text-slate-300 mt-1"
-            >
-              {t('formation.subtitle')}
-            </p>
-          )}
+          <p className="text-[13px] text-slate-300 mt-1">
+            {t('formation.subtitle')}
+          </p>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-          <span className="font-mono-nums text-[13px] font-semibold text-slate-300 px-2 py-0.5 rounded border border-slate-700 bg-slate-900 shrink-0 whitespace-nowrap">
-            {t('formation.capacitySummary', {
-              total: squadUnits.length,
-              max: formationConfig.maxUnitsPerSide,
-            })}
-          </span>
-          <button
-            type="button"
-            onClick={handleAutoArrange}
-            className="min-h-[44px] px-3 sm:px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-400/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-[13px] sm:text-sm font-semibold transition-colors cursor-pointer shrink-0"
-          >
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>{t('formation.autoArrange')}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleAutoArrange}
+          className="min-h-[44px] px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-amber-400/60 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-sm font-semibold transition-colors cursor-pointer shrink-0"
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>{t('formation.autoArrange')}</span>
+        </button>
       </div>
 
       {/* Minimum-per-row shortfall notice banner */}

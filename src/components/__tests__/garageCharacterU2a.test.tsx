@@ -137,8 +137,8 @@ describe('TASK U2a — Character tab (GarageView)', () => {
   it('shows "Nhân vật" / "Character" title and active Gear summary with level and unspent points', () => {
     renderGarageView();
 
-    const activeTabBtn = container!.querySelector('[data-testid="hub-tab-garage"]');
-    expect(activeTabBtn?.textContent?.trim()).toContain('Nhân vật');
+    const heading = container!.querySelector('h1');
+    expect(heading?.textContent?.trim()).toBe('Nhân vật');
 
     const summary = container!.querySelector(
       '[data-testid="character-summary"]'
@@ -152,9 +152,9 @@ describe('TASK U2a — Character tab (GarageView)', () => {
     act(() => {
       useGameStore.setState({ language: 'en' });
     });
-    expect(
-      container!.querySelector('[data-testid="hub-tab-garage"]')?.textContent?.trim()
-    ).toContain('Character');
+    expect(container!.querySelector('h1')?.textContent?.trim()).toBe(
+      'Character'
+    );
     expect(
       container!.querySelector('[data-testid="character-summary"]')?.textContent
     ).toContain('+12 Unspent Pts');
@@ -389,8 +389,7 @@ describe('TASK U2a — Character tab (GarageView)', () => {
 
     renderGarageView();
     const rootDiv = container!.firstElementChild as HTMLElement;
-    const scrollDiv = rootDiv.children[1] as HTMLElement;
-    expect(scrollDiv.className).toContain('overflow-x-hidden');
+    expect(rootDiv.className).toContain('overflow-x-hidden');
 
     const allocPlus = container!.querySelector<HTMLButtonElement>(
       'button[aria-label="+ATK"]'

@@ -270,34 +270,25 @@ describe('TASK BASE-UI-2b — Per-source %, auto button state, mission history, 
       root.render(createElement(MapView));
     });
 
-    act(() => {
-      container
-        .querySelector<SVGGElement>(`[data-testid="map-node-${sectorId}"]`)!
-        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-testid="map-detail-panel"]'
-    )!;
-
-    const autoBtn = dialog.querySelector(
+    const autoBtn = container.querySelector(
       '[data-testid="map-option-auto-patrol"]'
     ) as HTMLButtonElement | null;
     expect(autoBtn).not.toBeNull();
     expect(autoBtn?.disabled).toBe(true);
 
-    const reasonEl = dialog.querySelector(
+    const reasonEl = container.querySelector(
       '[data-testid="map-option-auto-disabled-reason-patrol"]'
     );
     expect(reasonEl?.textContent).toBe(
       'Không có GEAR sẵn sàng (đang sửa / phi công nghỉ)'
     );
 
-    const deployBtn = dialog.querySelector(
-      '[data-testid="map-deploy-btn"]'
+    const deployBtn = container.querySelector(
+      '[data-testid="map-option-deploy-patrol"]'
     ) as HTMLButtonElement | null;
     expect(deployBtn?.disabled).toBe(false);
 
-    const rowEl = dialog.querySelector(
+    const rowEl = container.querySelector(
       '[data-testid="map-option-row-patrol"]'
     );
     // 1 player + 5 starter commander escort GEAR (CMDR-1c) when base has 0 ready GEAR

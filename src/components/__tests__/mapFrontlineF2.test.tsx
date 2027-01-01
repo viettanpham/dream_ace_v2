@@ -253,13 +253,6 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
         ?.getAttribute('data-kind')
     ).toBe('allied-to-contested');
 
-    // Open "Chú giải" legend toggle (closed by default) before checking entries
-    act(() => {
-      container
-        .querySelector<HTMLButtonElement>('[data-testid="map-legend-toggle-btn"]')!
-        .click();
-    });
-
     // Legend includes both new entries
     expect(
       container.querySelector('[data-testid="map-legend-contested"]')?.textContent
@@ -287,27 +280,16 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
     ).toContain('Trận có thể đánh');
     expect(
       document.body.querySelector('[data-testid="map-option-row-defend"]')?.textContent
-    ).toContain('Phòng thủ');
-    expect(
-      document.body.querySelector('[data-testid="map-option-row-defend"]')?.textContent
-    ).toContain('Ta 4 · Địch 4');
+    ).toContain('Phòng thủ (Ta 4 · Địch 4)');
     expect(
       document.body.querySelector('[data-testid="map-option-row-patrol"]')?.textContent
-    ).toContain('Tuần tra');
-    expect(
-      document.body.querySelector('[data-testid="map-option-row-patrol"]')?.textContent
-    ).toContain('Ta 4 · Địch 4');
+    ).toContain('Tuần tra (Ta 4 · Địch 4)');
     expect(document.body.querySelector('[data-testid="map-option-row-assault"]')).toBeNull();
 
-    // Selecting the Patrol row then clicking the single footer [Xuất kích] button starts a patrol battle!
+    // Clicking [Xuất kích] on the Patrol row starts a patrol battle!
     act(() => {
       document.body
-        .querySelector<HTMLElement>('[data-testid="map-option-row-patrol"]')!
-        .click();
-    });
-    act(() => {
-      document.body
-        .querySelector<HTMLButtonElement>('[data-testid="map-deploy-btn"]')!
+        .querySelector<HTMLButtonElement>('[data-testid="map-option-deploy-patrol"]')!
         .click();
     });
     expect(useGameStore.getState().battle?.sectorId).toBe('aegis_relay');
@@ -345,10 +327,7 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
 
     expect(
       document.body.querySelector('[data-testid="map-option-row-assault"]')?.textContent
-    ).toContain('Tấn công');
-    expect(
-      document.body.querySelector('[data-testid="map-option-row-assault"]')?.textContent
-    ).toContain('Ta 6 · Địch 6');
+    ).toContain('Tấn công (Ta 6 · Địch 6)');
     expect(document.body.querySelector('[data-testid="map-option-row-defend"]')).toBeNull();
     expect(document.body.querySelector('[data-testid="map-option-row-patrol"]')).toBeNull();
 
@@ -381,8 +360,8 @@ describe('TASK MAP-F2 — Map Frontline Nodes, Lanes, Legend, Briefing Options &
     ).toBe('Căn cứ hậu phương — không có giao tranh trực tiếp');
     const desktopDeployBtn = document.body.querySelector<HTMLButtonElement>(
       '[data-testid="map-deploy-btn"]'
-    );
-    expect(desktopDeployBtn).toBeNull();
+    )!;
+    expect(desktopDeployBtn.disabled).toBe(true);
     expect(
       document.body.querySelector('[data-testid="map-deploy-blocked-reason"]')?.textContent
     ).toBe(VI_TRANSLATIONS['map.reason.rearBase']);

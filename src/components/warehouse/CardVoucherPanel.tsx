@@ -601,11 +601,11 @@ export function CardVoucherPanel() {
               }
             >
               {hasAnyCards && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+                <div className="space-y-2 min-w-0">
                   {rookieBoostQty > 0 && (
                     <div
                       data-testid={`warehouse-card-row-${ROOKIE_BOOST_CARD_ID}`}
-                      className="lg:col-span-2 rounded-lg border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/45 via-[#181207]/90 to-slate-950/85 px-3 py-2.5 flex flex-col gap-2 text-xs min-w-0 shadow-[0_0_12px_rgba(251,191,36,0.14)]"
+                      className="rounded-lg border-2 border-amber-400/75 bg-gradient-to-r from-amber-950/45 via-[#181207]/90 to-slate-950/85 px-3 py-2.5 flex flex-col gap-2 text-xs min-w-0 shadow-[0_0_12px_rgba(251,191,36,0.14)]"
                     >
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="flex items-start gap-2 min-w-0 flex-1">
@@ -788,7 +788,7 @@ export function CardVoucherPanel() {
               className={ownedVoucherRows.length > 0 ? 'min-w-0' : 'hidden'}
             >
               {ownedVoucherRows.length > 0 && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2 min-w-0">
                   {ownedVoucherRows.map(({ def, name, qty }) => (
                     <div
                       key={def.id}
@@ -929,7 +929,7 @@ export function CardVoucherPanel() {
               )}
 
               {ownedBuffCardRows.length > 0 && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+                <div className="space-y-2 min-w-0">
                   {ownedBuffCardRows.map(({ def, name, qty, pct }) => (
                     <div
                       key={def.id}
@@ -1067,7 +1067,7 @@ export function CardVoucherPanel() {
               }
             >
               {ownedMedalRows.length > 0 && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+                <div className="space-y-2 min-w-0">
                   {ownedMedalRows.map(({ id, tier, name, wp, qty }) => (
                     <div
                       key={id}

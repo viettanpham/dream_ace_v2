@@ -1,96 +1,163 @@
 import {
+  Archive,
   BookOpen,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Coins,
-  Cpu,
   Landmark,
   Map,
-  Package,
-  PanelLeftClose,
-  PanelLeftOpen,
   Rocket,
-  Shield,
-  Ship,
-  Store,
-  User,
+  ShoppingBag,
+  Sparkles,
+  Swords,
   Warehouse,
   Wrench,
-  type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
+import { sanitizeBaseLifeConfig } from '../engine/baseLifeConfig';
+import {
+  sanitizeCommanderFleetsConfig,
+  sanitizeFleetsConfig,
+} from '../engine/fleets';
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
-import type { BaseTab } from '../types/game';
-import {
-  getHubForTab,
-  getVisibleHubs,
-  getVisibleNavEntries,
-  getVisibleTabsForHub,
-  isCommandTabVisible,
-  isFleetsTabVisible,
-  useIsTouchDevice,
-  useNavLayoutPrefs,
-  type HubId,
-  type NavGroupId,
-} from '../utils/hubNav';
+import type { AdminConfig, BaseTab } from '../types/game';
 import { handleBrandLogoTap } from './TopHud';
+import { getInboxBadgeState, useQuickInboxStore } from './QuickInboxDialog';
 
-export { isCommandTabVisible, isFleetsTabVisible };
+const SIDEBAR_ITEMS: Array<{
+  id: BaseTab;
+  labelKey:
+    | 'sidebar.gear'
+    | 'sidebar.warehouse'
+    | 'sidebar.garage'
+    | 'sidebar.skill'
+    | 'sidebar.shop'
+    | 'sidebar.map'
+    | 'sidebar.command'
+    | 'sidebar.fleets'
+    | 'sidebar.library';
+  mobileLabelKey?: 'sidebar.warehouseShort' | 'sidebar.commandShort';
+  icon: typeof Wrench;
+}> = [
+  { id: 'gear', labelKey: 'sidebar.gear', icon: Wrench },
+  {
+    id: 'warehouse',
+    labelKey: 'sidebar.warehouse',
+    mobileLabelKey: 'sidebar.warehouseShort',
+    icon: Archive,
+  },
+  { id: 'garage', labelKey: 'sidebar.garage', icon: Warehouse },
+  { id: 'skill', labelKey: 'sidebar.skill', icon: Sparkles },
+  { id: 'shop', labelKey: 'sidebar.shop', icon: ShoppingBag },
+  { id: 'map', labelKey: 'sidebar.map', icon: Map },
+  {
+    id: 'command',
+    labelKey: 'sidebar.command',
+    mobileLabelKey: 'sidebar.commandShort',
+    icon: Landmark,
+  },
+  { id: 'fleets', labelKey: 'sidebar.fleets', icon: Swords },
+  { id: 'library', labelKey: 'sidebar.library', icon: BookOpen },
+];
 
-const HUB_ICON: Record<HubId, LucideIcon> = {
-  map: Map,
-  aircraft: Wrench,
-  logistics: Package,
-  command: Landmark,
-};
-
-const HUB_LABEL_KEY: Record<
-  HubId,
-  'hub.map' | 'hub.aircraft' | 'hub.logistics' | 'hub.command'
-> = {
-  map: 'hub.map',
-  aircraft: 'hub.aircraft',
-  logistics: 'hub.logistics',
-  command: 'hub.command',
-};
-
-const TAB_ICON: Record<BaseTab, LucideIcon> = {
-  map: Map,
-  gear: Cpu,
-  garage: User,
-  skill: Shield,
-  shop: Store,
-  warehouse: Warehouse,
-  command: Landmark,
-  fleets: Ship,
-  library: BookOpen,
-};
-
-const TAB_LABEL_KEY: Record<
+const SIDEBAR_ITEM_COLORS: Record<
   BaseTab,
-  | 'hub.map'
-  | 'hub.tab.gear'
-  | 'hub.tab.garage'
-  | 'hub.tab.skill'
-  | 'sidebar.shop'
-  | 'hub.tab.warehouse'
-  | 'sidebar.command'
-  | 'sidebar.fleets'
-  | 'sidebar.library'
+  {
+    text: string;
+    border: string;
+    bg: string;
+    hoverBg: string;
+    topBar: string;
+  }
 > = {
-  map: 'hub.map',
-  gear: 'hub.tab.gear',
-  garage: 'hub.tab.garage',
-  skill: 'hub.tab.skill',
-  shop: 'sidebar.shop',
-  warehouse: 'hub.tab.warehouse',
-  command: 'sidebar.command',
-  fleets: 'sidebar.fleets',
-  library: 'sidebar.library',
+  gear: {
+    text: 'text-sky-400',
+    border: 'border-sky-400/75',
+    bg: 'bg-sky-500/10',
+    hoverBg: 'hover:bg-sky-500/10',
+    topBar: 'bg-sky-400',
+  },
+  warehouse: {
+    text: 'text-orange-400',
+    border: 'border-orange-400/75',
+    bg: 'bg-orange-500/10',
+    hoverBg: 'hover:bg-orange-500/10',
+    topBar: 'bg-orange-400',
+  },
+  garage: {
+    text: 'text-amber-400',
+    border: 'border-amber-400/75',
+    bg: 'bg-amber-500/10',
+    hoverBg: 'hover:bg-amber-500/10',
+    topBar: 'bg-amber-400',
+  },
+  skill: {
+    text: 'text-fuchsia-400',
+    border: 'border-fuchsia-400/75',
+    bg: 'bg-fuchsia-500/10',
+    hoverBg: 'hover:bg-fuchsia-500/10',
+    topBar: 'bg-fuchsia-400',
+  },
+  shop: {
+    text: 'text-emerald-400',
+    border: 'border-emerald-400/75',
+    bg: 'bg-emerald-500/10',
+    hoverBg: 'hover:bg-emerald-500/10',
+    topBar: 'bg-emerald-400',
+  },
+  map: {
+    text: 'text-blue-400',
+    border: 'border-blue-400/75',
+    bg: 'bg-blue-500/10',
+    hoverBg: 'hover:bg-blue-500/10',
+    topBar: 'bg-blue-400',
+  },
+  command: {
+    text: 'text-indigo-400',
+    border: 'border-indigo-400/75',
+    bg: 'bg-indigo-500/10',
+    hoverBg: 'hover:bg-indigo-500/10',
+    topBar: 'bg-indigo-400',
+  },
+  fleets: {
+    text: 'text-teal-400',
+    border: 'border-teal-400/75',
+    bg: 'bg-teal-500/10',
+    hoverBg: 'hover:bg-teal-500/10',
+    topBar: 'bg-teal-400',
+  },
+  library: {
+    text: 'text-rose-400',
+    border: 'border-rose-400/75',
+    bg: 'bg-rose-500/10',
+    hoverBg: 'hover:bg-rose-500/10',
+    topBar: 'bg-rose-400',
+  },
 };
+
+const MOBILE_GRID_COLS: Record<number, string> = {
+  6: 'grid grid-cols-6',
+  7: 'grid grid-cols-7',
+  8: 'grid grid-cols-8',
+};
+
+export function isCommandTabVisible(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const lifeCfg = sanitizeBaseLifeConfig(adminConfig?.baseLife);
+  if (lifeCfg.switches.economy) return true;
+  const nationCfg = sanitizeNationConfig(adminConfig?.nation);
+  return Object.values(nationCfg.switches).some(Boolean);
+}
+
+export function isFleetsTabVisible(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const fleetsCfg = sanitizeFleetsConfig(adminConfig?.fleets);
+  return (
+    fleetsCfg.switchOn &&
+    sanitizeCommanderFleetsConfig(fleetsCfg.commander).switchOn
+  );
+}
 
 export function SidebarNav() {
   const { t } = useI18n();
@@ -104,627 +171,255 @@ export function SidebarNav() {
   );
   const setActiveTab = useGameStore((s) => s.setActiveTab);
   const setScreen = useGameStore((s) => s.setScreen);
-  const openHub = useGameStore((s) => s.openHub);
-  const requestMapLaunch = useGameStore((s) => s.requestMapLaunch);
-
-  const {
-    bucket,
-    bucketPrefs,
-    cycleSidebarMode,
-    setSidebarMode,
-    toggleGroupCollapsed,
-  } = useNavLayoutPrefs();
-  const isTouch = useIsTouchDevice();
-
-  const [openMobileGroup, setOpenMobileGroup] = useState<NavGroupId | null>(
-    null
-  );
-  const mobileBarRef = useRef<HTMLDivElement | null>(null);
-
+  const startBattle = useGameStore((s) => s.startBattle);
   const showCommand = isCommandTabVisible(adminConfig);
-  const visibleEntries = useMemo(
-    () => getVisibleNavEntries(adminConfig),
-    [adminConfig]
-  );
-  const visibleHubs = useMemo(
-    () => getVisibleHubs(adminConfig),
-    [adminConfig]
-  );
-  const activeHub = getHubForTab(activeTab);
-  const isOnMap = activeTab === 'map';
-  const warehouseLocked =
-    isBattleActive({ screen, battle }) || autoRepeatActive;
+  const showFleets = isFleetsTabVisible(adminConfig);
+  const visibleItems = SIDEBAR_ITEMS.filter((item) => {
+    if (item.id === 'command') return showCommand;
+    if (item.id === 'fleets') return showFleets;
+    return true;
+  });
+  const desktopMainItems = visibleItems.filter((item) => item.id !== 'library');
+  const libraryItem =
+    visibleItems.find((item) => item.id === 'library') ?? null;
+  const mobileItems = visibleItems.filter((item) => item.id !== 'library');
+  const mobileGridClass =
+    MOBILE_GRID_COLS[mobileItems.length] ?? 'grid grid-cols-7';
 
+  const openQuickInbox = useQuickInboxStore((s) => s.open);
   const openInboxCount = useMemo(() => {
     if (!showCommand) return 0;
     const nationCfg = sanitizeNationConfig(adminConfig?.nation);
     if (!nationCfg.switches.subsidyInbox && !nationCfg.switches.council) {
       return 0;
     }
-    const items = pilot.nationInbox?.items ?? [];
-    let count = 0;
-    for (const item of items) {
-      if (item.status === 'open') count += 1;
-    }
-    return count;
-  }, [showCommand, adminConfig?.nation, pilot.nationInbox]);
+    return getInboxBadgeState(pilot).waitingCount;
+  }, [showCommand, adminConfig?.nation, pilot]);
 
   const activeGear = pilot.gears[pilot.activeGearId];
-  const unspentPoints = activeGear?.unspentPoints ?? 0;
+  const unspentPoints = activeGear.unspentPoints;
+  const warehouseLocked =
+    isBattleActive({ screen, battle }) || autoRepeatActive;
 
-  useEffect(() => {
-    if (!openMobileGroup) return;
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node | null;
-      if (
-        mobileBarRef.current &&
-        target &&
-        !mobileBarRef.current.contains(target)
-      ) {
-        setOpenMobileGroup(null);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenMobileGroup(null);
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    document.addEventListener('touchstart', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      document.removeEventListener('touchstart', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [openMobileGroup]);
-
-  const getTabBadgeCount = (tabId: BaseTab): number => {
-    if (tabId === 'garage') return unspentPoints;
-    if (tabId === 'command') return openInboxCount;
-    return 0;
-  };
-
-  const getGroupBadgeInfo = (
-    groupId: NavGroupId
-  ): { count: number; testId: string; tone: 'emerald' | 'rose'; prefix: string } | null => {
-    if (groupId === 'aircraft' && unspentPoints > 0) {
-      return {
-        count: unspentPoints,
-        testId: 'aircraft-badge',
-        tone: 'emerald',
-        prefix: '+',
-      };
-    }
-    if (groupId === 'command' && openInboxCount > 0) {
-      return {
-        count: openInboxCount,
-        testId: 'command-badge',
-        tone: 'rose',
-        prefix: '',
-      };
-    }
-    return null;
-  };
-
-  const renderBadgePill = (
-    info: { count: number; tone: 'emerald' | 'rose'; prefix: string },
-    testId: string,
-    compact = false
-  ) => (
-    <span
-      data-testid={testId}
-      className={`${
-        compact
-          ? 'absolute top-0.5 right-0.5 px-1 min-w-[15px] h-[15px] text-[9px] leading-none pointer-events-none'
-          : 'px-1.5 min-w-[18px] h-[18px] text-[10px]'
-      } rounded-full ${
-        info.tone === 'emerald'
-          ? 'bg-emerald-500 text-slate-950'
-          : 'bg-rose-600 text-white'
-      } font-mono-nums font-bold inline-flex items-center justify-center shrink-0`}
-    >
-      {info.prefix}
-      {info.count}
-    </span>
-  );
-
-  const sidebarMode = bucketPrefs.sidebarMode;
-  const isMini = sidebarMode === 'mini';
-  const showMiniLabels = isMini && isTouch;
-  const sidebarWidthClass = isMini
-    ? showMiniLabels
-      ? 'w-[84px]'
-      : 'w-[64px]'
-    : 'w-[176px]';
-
-  const sidebarModeActionLabel = t(
-    sidebarMode === 'full'
-      ? 'nav.sidebarAction.toMini'
-      : 'nav.sidebarAction.toHidden'
-  );
-
-  const handleSelectTab = (tabId: BaseTab) => {
-    if (tabId === 'warehouse' && warehouseLocked) return;
-    setActiveTab(tabId);
-    setOpenMobileGroup(null);
-  };
-
-  const handleMobileHubClick = (hubId: HubId) => {
-    if (hubId === 'map') {
-      setOpenMobileGroup(null);
-      openHub('map');
-      return;
-    }
-    const visibleTabs = getVisibleTabsForHub(hubId, adminConfig);
-    if (visibleTabs.length <= 1) {
-      setOpenMobileGroup(null);
-      openHub(hubId);
-      return;
-    }
-    setOpenMobileGroup((prev) => (prev === hubId ? null : hubId));
-  };
-
-  const openGroupTabs = openMobileGroup
-    ? getVisibleTabsForHub(openMobileGroup, adminConfig)
-    : [];
-
-  return (
-    <>
-      {/* Unified Left Menu (>= 768px): full (~176px), mini (~64px PC / ~84px touch), hidden (left-edge handle) */}
-      {sidebarMode === 'hidden' ? (
+  const renderDesktopItem = (item: (typeof SIDEBAR_ITEMS)[number]) => {
+    const Icon = item.icon;
+    const colors = SIDEBAR_ITEM_COLORS[item.id];
+    const isActive = activeTab === item.id;
+    const isDisabled = item.id === 'warehouse' && warehouseLocked;
+    if (item.id === 'command' && openInboxCount > 0) {
+      return (
         <div
-          data-testid="nav-sidebar-hidden-rail"
-          data-nav-bucket={bucket}
-          className="hidden md:flex shrink-0 w-6 items-center justify-start border-r border-slate-800/70 bg-[#090D15]/80 relative z-20"
+          key={item.id}
+          className={`h-11 rounded border flex items-center justify-between transition-colors ${
+            isActive
+              ? `${colors.text} ${colors.border} ${colors.bg}`
+              : `bg-transparent border-transparent ${colors.text} ${colors.hoverBg}`
+          }`}
         >
           <button
             type="button"
-            data-testid="nav-sidebar-restore-btn"
-            onClick={() => setSidebarMode(bucket === 'tablet' ? 'mini' : 'full')}
-            aria-label={t('nav.sidebarRestore')}
-            title={t('nav.sidebarRestore')}
-            className="relative w-6 min-h-[56px] flex items-center justify-center rounded-r border border-l-0 border-slate-700/80 bg-slate-900/95 text-slate-300 hover:text-amber-300 hover:border-amber-400/70 transition-colors cursor-pointer before:content-[''] before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-[44px] before:h-[56px]"
+            data-testid={`nav-desktop-${item.id}`}
+            onClick={() => setActiveTab(item.id)}
+            aria-current={isActive ? 'page' : undefined}
+            className={`h-full flex-1 min-w-0 pl-3 pr-1 text-left text-sm flex items-center gap-2.5 whitespace-nowrap cursor-pointer ${
+              isActive ? 'font-bold' : 'font-normal'
+            }`}
           >
-            <PanelLeftOpen className="w-4 h-4 shrink-0" />
+            <Icon className={`w-4 h-4 shrink-0 ${colors.text}`} />
+            <span className="truncate">{t(item.labelKey)}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="nav-desktop-command-badge"
+            aria-label={t('quickInbox.badgeAria', { count: openInboxCount })}
+            title={t('quickInbox.badgeAria', { count: openInboxCount })}
+            onClick={(e) => {
+              e.stopPropagation();
+              openQuickInbox();
+            }}
+            className="mr-2.5 px-1.5 min-w-[20px] h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            {openInboxCount}
           </button>
         </div>
-      ) : (
-        <aside
-          data-testid="nav-desktop-sidebar"
-          data-sidebar-mode={sidebarMode}
-          data-nav-bucket={bucket}
-          data-touch={isTouch ? 'true' : 'false'}
-          className={`hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 flex-col min-h-0 ${sidebarWidthClass} ${
-            isMini ? 'p-1.5 gap-1.5' : 'p-2.5 gap-2'
-          }`}
+      );
+    }
+    return (
+      <button
+        key={item.id}
+        type="button"
+        data-testid={`nav-desktop-${item.id}`}
+        disabled={isDisabled}
+        title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
+        onClick={() => setActiveTab(item.id)}
+        aria-current={isActive ? 'page' : undefined}
+        className={`h-11 px-3 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
+          isDisabled
+            ? 'opacity-45 cursor-not-allowed bg-transparent border-transparent text-slate-500 font-normal'
+            : isActive
+            ? `cursor-pointer font-bold ${colors.text} ${colors.border} ${colors.bg}`
+            : `cursor-pointer font-normal bg-transparent border-transparent ${colors.text} ${colors.hoverBg}`
+        }`}
+      >
+        <span className="inline-flex items-center gap-2.5 min-w-0">
+          <Icon
+            className={`w-4 h-4 shrink-0 ${
+              isDisabled ? 'text-slate-600' : colors.text
+            }`}
+          />
+          <span className="truncate">{t(item.labelKey)}</span>
+        </span>
+
+        {item.id === 'garage' && unspentPoints > 0 && (
+          <span className="font-mono-nums text-[11px] font-bold text-emerald-400">
+            +{unspentPoints}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <>
+      {/* Desktop / Tablet Left Sidebar (>= 768px) */}
+      <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
+        <nav className="flex flex-col gap-1.5" aria-label="Base navigation">
+          {desktopMainItems.map(renderDesktopItem)}
+        </nav>
+
+        {/* Bottom Group: Library above Quick Sortie Launch CTA */}
+        <div
+          data-testid="sidebar-bottom-group"
+          className="shrink-0 pt-2.5 border-t border-slate-800/80 flex flex-col gap-2"
         >
-          {/* Mode switch button at top of menu */}
-          <div className={`shrink-0 flex ${isMini ? 'justify-center' : 'justify-end'} pb-1 border-b border-slate-800/70`}>
-            <button
-              type="button"
-              data-testid="nav-sidebar-mode-btn"
-              onClick={cycleSidebarMode}
-              aria-label={sidebarModeActionLabel}
-              title={sidebarModeActionLabel}
-              className="inline-flex items-center justify-center w-9 h-8 rounded border border-slate-800 bg-slate-900/70 text-slate-300 hover:text-amber-300 hover:border-amber-400/60 transition-colors cursor-pointer"
-            >
-              <PanelLeftClose className="w-4 h-4 shrink-0" />
-            </button>
-          </div>
-
-          {/* Scrollable navigation list */}
-          <nav
-            aria-label="Base navigation"
-            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col gap-1 pr-0.5"
+          {libraryItem && renderDesktopItem(libraryItem)}
+          <button
+            type="button"
+            onClick={() => startBattle()}
+            className="h-11 w-full px-3.5 inline-flex items-center justify-center gap-2 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap"
           >
-            {visibleEntries.map((entry, entryIdx) => {
-              if (entry.kind === 'item') {
-                const Icon = TAB_ICON[entry.id];
-                const isActive = activeTab === entry.id;
-                const label = t(entry.labelKey);
-                const itemTestId =
-                  entry.id === 'library'
-                    ? 'nav-desktop-library'
-                    : `nav-desktop-${entry.id}`;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    data-testid={itemTestId}
-                    onClick={() => handleSelectTab(entry.id)}
-                    aria-current={isActive ? 'page' : undefined}
-                    aria-label={isMini && !showMiniLabels ? label : undefined}
-                    title={isMini ? label : undefined}
-                    className={`rounded border transition-colors cursor-pointer shrink-0 ${
-                      isMini
-                        ? showMiniLabels
-                          ? 'min-h-[52px] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5'
-                          : 'h-10 w-full flex items-center justify-center'
-                        : 'h-10 px-2.5 text-left text-sm flex items-center gap-2.5 whitespace-nowrap'
-                    } ${
-                      isActive
-                        ? 'font-bold text-amber-300 border-amber-400/75 bg-amber-500/10'
-                        : 'font-normal bg-transparent border-transparent text-slate-300 hover:text-slate-100 hover:bg-slate-800/50'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    {!isMini && <span className="truncate">{label}</span>}
-                    {showMiniLabels && (
-                      <span className="text-[10px] leading-tight text-center truncate max-w-full">
-                        {label}
-                      </span>
-                    )}
-                  </button>
-                );
-              }
+            <Rocket className="w-4 h-4 shrink-0" />
+            <span>{t('nav.deploy')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="tophud-brand-logo"
+            onClick={() =>
+              handleBrandLogoTap({
+                isBattleActive: isBattleActive({ screen, battle }),
+                onConfirmLeaveBattle: () => {},
+                setScreen,
+              })
+            }
+            className="pt-1 text-center font-display text-[11px] font-semibold tracking-widest text-slate-400 hover:text-amber-300 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+          >
+            {t('app.title')}
+          </button>
+        </div>
+      </aside>
 
-              // Group entry
-              const groupId = entry.id;
-              const isCollapsed =
-                !isMini && Boolean(bucketPrefs.collapsedGroups[groupId]);
-              const isGroupActive = activeHub === groupId;
-              const groupBadge = getGroupBadgeInfo(groupId);
-              const groupLabel = t(entry.labelKey);
-
-              if (isMini) {
-                return (
-                  <div
-                    key={groupId}
-                    data-testid={`nav-group-${groupId}`}
-                    className={`flex flex-col gap-1 ${
-                      entryIdx > 0 ? 'pt-1.5 mt-0.5 border-t border-slate-800/80' : ''
-                    }`}
-                  >
-                    {entry.children.map((child) => {
-                      const Icon = TAB_ICON[child.id];
-                      const isActive = activeTab === child.id;
-                      const isDisabled =
-                        child.id === 'warehouse' && warehouseLocked;
-                      const childLabel = t(child.labelKey);
-                      const badgeCount = getTabBadgeCount(child.id);
-                      const badgeInfo =
-                        badgeCount > 0
-                          ? {
-                              count: badgeCount,
-                              tone:
-                                child.id === 'garage'
-                                  ? ('emerald' as const)
-                                  : ('rose' as const),
-                              prefix: child.id === 'garage' ? '+' : '',
-                            }
-                          : null;
-                      return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          data-testid={`nav-item-${child.id}`}
-                          disabled={isDisabled}
-                          onClick={() => handleSelectTab(child.id)}
-                          aria-current={isActive ? 'page' : undefined}
-                          aria-label={!showMiniLabels ? childLabel : undefined}
-                          title={
-                            isDisabled
-                              ? `${childLabel} — ${t('sidebar.warehouseBaseOnly')}`
-                              : childLabel
-                          }
-                          className={`relative rounded border transition-colors shrink-0 ${
-                            showMiniLabels
-                              ? 'min-h-[52px] px-1 py-1.5 flex flex-col items-center justify-center gap-0.5'
-                              : 'h-10 w-full flex items-center justify-center'
-                          } ${
-                            isDisabled
-                              ? 'opacity-45 cursor-not-allowed text-slate-500 border-transparent'
-                              : isActive
-                                ? 'font-bold text-amber-300 border-amber-400/75 bg-amber-500/10 cursor-pointer'
-                                : 'font-normal bg-transparent border-transparent text-slate-300 hover:text-slate-100 hover:bg-slate-800/50 cursor-pointer'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                          {badgeInfo &&
-                            renderBadgePill(
-                              badgeInfo,
-                              child.id === 'garage'
-                                ? 'nav-desktop-aircraft-badge'
-                                : 'nav-desktop-command-badge',
-                              true
-                            )}
-                          {showMiniLabels && (
-                            <span className="text-[10px] leading-tight text-center truncate max-w-full">
-                              {childLabel}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              }
-
-              // Full mode collapsible group
+      {/* Mobile Fixed Bottom Tab Bar (< 768px) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
+      >
+        <div className={mobileGridClass}>
+          {mobileItems.map((item) => {
+            const Icon = item.icon;
+            const colors = SIDEBAR_ITEM_COLORS[item.id];
+            const isActive = activeTab === item.id;
+            const isDisabled = item.id === 'warehouse' && warehouseLocked;
+            const labelText = t(item.mobileLabelKey ?? item.labelKey);
+            if (item.id === 'command' && openInboxCount > 0) {
               return (
                 <div
-                  key={groupId}
-                  data-testid={`nav-group-${groupId}`}
-                  className="flex flex-col gap-0.5 pt-1 border-t border-slate-800/60"
-                >
-                  <button
-                    type="button"
-                    data-testid={`nav-group-toggle-${groupId}`}
-                    onClick={() => toggleGroupCollapsed(groupId)}
-                    aria-expanded={!isCollapsed}
-                    className={`h-9 px-2 rounded border text-left text-xs tracking-wide uppercase transition-colors flex items-center justify-between gap-1.5 cursor-pointer ${
-                      isCollapsed && isGroupActive
-                        ? 'font-bold text-amber-300 border-amber-400/75 bg-amber-500/10'
-                        : 'font-semibold text-slate-400 border-transparent hover:text-slate-200 hover:bg-slate-800/40'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      {isCollapsed ? (
-                        <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span className="truncate">{groupLabel}</span>
-                    </span>
-                    {isCollapsed &&
-                      groupBadge &&
-                      renderBadgePill(
-                        groupBadge,
-                        `nav-desktop-${groupBadge.testId}`
-                      )}
-                  </button>
-
-                  {!isCollapsed && (
-                    <div
-                      data-testid={`nav-group-children-${groupId}`}
-                      className="flex flex-col gap-0.5 pl-2"
-                    >
-                      {entry.children.map((child) => {
-                        const Icon = TAB_ICON[child.id];
-                        const isActive = activeTab === child.id;
-                        const isDisabled =
-                          child.id === 'warehouse' && warehouseLocked;
-                        const childLabel = t(child.labelKey);
-                        const badgeCount = getTabBadgeCount(child.id);
-                        const badgeInfo =
-                          badgeCount > 0
-                            ? {
-                                count: badgeCount,
-                                tone:
-                                  child.id === 'garage'
-                                    ? ('emerald' as const)
-                                    : ('rose' as const),
-                                prefix: child.id === 'garage' ? '+' : '',
-                              }
-                            : null;
-                        return (
-                          <button
-                            key={child.id}
-                            type="button"
-                            data-testid={`nav-item-${child.id}`}
-                            disabled={isDisabled}
-                            onClick={() => handleSelectTab(child.id)}
-                            aria-current={isActive ? 'page' : undefined}
-                            title={
-                              isDisabled
-                                ? t('sidebar.warehouseBaseOnly')
-                                : undefined
-                            }
-                            className={`h-9 px-2.5 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
-                              isDisabled
-                                ? 'opacity-45 cursor-not-allowed text-slate-500 border-transparent'
-                                : isActive
-                                  ? 'font-bold text-amber-300 border-amber-400/75 bg-amber-500/10 cursor-pointer'
-                                  : 'font-normal bg-transparent border-transparent text-slate-300 hover:text-slate-100 hover:bg-slate-800/50 cursor-pointer'
-                            }`}
-                          >
-                            <span className="inline-flex items-center gap-2 min-w-0">
-                              <Icon className="w-4 h-4 shrink-0" />
-                              <span className="truncate">{childLabel}</span>
-                            </span>
-                            {badgeInfo &&
-                              renderBadgePill(
-                                badgeInfo,
-                                child.id === 'garage'
-                                  ? 'nav-desktop-aircraft-badge'
-                                  : 'nav-desktop-command-badge'
-                              )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* Fixed Bottom Group: Quick Sortie Launch CTA (hidden on map) + brand logo */}
-          <div
-            data-testid="sidebar-bottom-group"
-            className="shrink-0 pt-2 border-t border-slate-800/80 flex flex-col gap-1.5"
-          >
-            {!isOnMap && (
-              <button
-                type="button"
-                data-testid="sidebar-deploy-btn"
-                onClick={() => requestMapLaunch()}
-                aria-label={isMini && !showMiniLabels ? t('nav.deploy') : undefined}
-                title={isMini ? t('nav.deploy') : undefined}
-                className={`w-full inline-flex items-center justify-center rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                  isMini
-                    ? showMiniLabels
-                      ? 'min-h-[44px] flex-col gap-0.5 px-1 py-1 text-[10px]'
-                      : 'h-10 px-1'
-                    : 'h-10 px-3 gap-2 text-xs tracking-wide'
-                }`}
-              >
-                <Rocket className="w-4 h-4 shrink-0" />
-                {(!isMini || showMiniLabels) && (
-                  <span className="truncate">{t('nav.deploy')}</span>
-                )}
-              </button>
-            )}
-
-            <button
-              type="button"
-              data-testid="tophud-brand-logo"
-              onClick={() =>
-                handleBrandLogoTap({
-                  isBattleActive: isBattleActive({ screen, battle }),
-                  onConfirmLeaveBattle: () => {},
-                  setScreen,
-                })
-              }
-              title={isMini ? t('app.title') : undefined}
-              className={`pt-0.5 text-center font-display font-semibold tracking-widest text-slate-400 hover:text-amber-300 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded ${
-                isMini ? 'text-[9px] truncate' : 'text-[11px]'
-              }`}
-            >
-              {isMini ? 'SF' : t('app.title')}
-            </button>
-          </div>
-        </aside>
-      )}
-
-      {/* Mobile Fixed Bottom Tab Bar (< 768px): 4 hubs + popup group panel */}
-      <div ref={mobileBarRef} className="md:hidden">
-        {openMobileGroup && openGroupTabs.length > 1 && (
-          <div
-            role="menu"
-            data-testid="nav-mobile-group-panel"
-            aria-label={t(HUB_LABEL_KEY[openMobileGroup])}
-            className="fixed bottom-[calc(60px+env(safe-area-inset-bottom))] inset-x-2 z-40 rounded-lg border border-slate-700/95 bg-slate-900/98 shadow-2xl p-1.5 flex flex-col gap-1"
-          >
-            {openGroupTabs.map((tabId) => {
-              const Icon = TAB_ICON[tabId];
-              const isCurrent = activeTab === tabId;
-              const isDisabled = tabId === 'warehouse' && warehouseLocked;
-              const badgeCount = getTabBadgeCount(tabId);
-              const badgeInfo =
-                badgeCount > 0
-                  ? {
-                      count: badgeCount,
-                      tone:
-                        tabId === 'garage'
-                          ? ('emerald' as const)
-                          : ('rose' as const),
-                      prefix: tabId === 'garage' ? '+' : '',
-                    }
-                  : null;
-              return (
-                <button
-                  key={tabId}
-                  type="button"
-                  role="menuitem"
-                  data-testid={`nav-mobile-panel-item-${tabId}`}
-                  disabled={isDisabled}
-                  onClick={() => handleSelectTab(tabId)}
-                  aria-current={isCurrent ? 'page' : undefined}
-                  className={`min-h-[44px] px-3 rounded-md border flex items-center justify-between gap-2 text-sm transition-colors ${
-                    isDisabled
-                      ? 'opacity-45 cursor-not-allowed text-slate-500 border-transparent'
-                      : isCurrent
-                        ? 'font-bold text-amber-300 border-amber-400/75 bg-amber-500/15 cursor-pointer'
-                        : 'font-medium text-slate-200 border-transparent hover:bg-slate-800/80 active:bg-slate-800 cursor-pointer'
-                  }`}
-                >
-                  <span className="inline-flex items-center gap-2.5 min-w-0">
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{t(TAB_LABEL_KEY[tabId])}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-2 shrink-0">
-                    {isCurrent && (
-                      <span
-                        className="w-2 h-2 rounded-full bg-amber-400"
-                        aria-hidden="true"
-                      />
-                    )}
-                    {badgeInfo &&
-                      renderBadgePill(
-                        badgeInfo,
-                        `nav-mobile-panel-badge-${tabId}`
-                      )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <nav
-          data-testid="nav-mobile-bar"
-          aria-label="Mobile navigation"
-          className="fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/95 bg-slate-900/95 pb-safe"
-        >
-          <div
-            style={{
-              gridTemplateColumns: `repeat(${Math.max(1, visibleHubs.length)}, minmax(0, 1fr))`,
-            }}
-            className="grid"
-          >
-            {visibleHubs.map((hubId) => {
-              const Icon = HUB_ICON[hubId];
-              const isActive = activeHub === hubId;
-              const isGroupOpen = openMobileGroup === hubId;
-              const isGroupMulti =
-                hubId !== 'map' &&
-                getVisibleTabsForHub(hubId, adminConfig).length > 1;
-              const isPressed = openMobileGroup ? isGroupOpen : isActive;
-              return (
-                <button
-                  key={hubId}
-                  type="button"
-                  data-testid={`nav-mobile-${hubId}`}
-                  onClick={() => handleMobileHubClick(hubId)}
-                  aria-current={isActive ? 'page' : undefined}
-                  aria-expanded={isGroupMulti ? isGroupOpen : undefined}
-                  aria-haspopup={isGroupMulti ? 'menu' : undefined}
-                  className={`relative min-w-0 min-h-[56px] py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer ${
-                    isPressed
-                      ? 'text-amber-300 bg-amber-500/10'
-                      : 'text-slate-400 hover:text-slate-200 active:bg-slate-800/70'
+                  key={item.id}
+                  className={`relative min-w-0 min-h-[54px] flex flex-col items-center justify-center ${
+                    isActive
+                      ? `${colors.text} ${colors.bg}`
+                      : `${colors.text}`
                   }`}
                 >
                   {isActive && (
-                    <span className="absolute top-0 inset-x-2 h-0.5 bg-amber-400 rounded-b" />
+                    <span
+                      className={`absolute top-0 inset-x-1 h-0.5 ${colors.topBar} rounded-b`}
+                    />
                   )}
-                  <div className="relative">
-                    <Icon className="w-5 h-5" />
-                    {isGroupOpen && (
-                      <ChevronUp className="w-3 h-3 absolute -top-2.5 left-1/2 -translate-x-1/2 text-amber-300" />
-                    )}
-                    {hubId === 'aircraft' && unspentPoints > 0 && (
-                      <span
-                        data-testid="nav-mobile-aircraft-badge"
-                        className="absolute -top-1.5 -right-2 px-1 min-w-[16px] h-4 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[10px] font-bold flex items-center justify-center"
-                      >
-                        +{unspentPoints}
-                      </span>
-                    )}
-                    {hubId === 'command' && openInboxCount > 0 && (
-                      <span
-                        data-testid="nav-mobile-command-badge"
-                        className="absolute -top-1.5 -right-2 px-1 min-w-[16px] h-4 rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold flex items-center justify-center"
-                      >
-                        {openInboxCount}
-                      </span>
-                    )}
-                  </div>
-                  <span
-                    className={`text-[12px] tracking-tight leading-tight truncate whitespace-nowrap max-w-full ${
-                      isPressed ? 'font-bold' : 'font-medium'
-                    }`}
+                  <button
+                    type="button"
+                    data-testid={`nav-mobile-${item.id}`}
+                    onClick={() => setActiveTab(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full h-full py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer active:bg-slate-800/70`}
                   >
-                    {t(HUB_LABEL_KEY[hubId])}
-                  </span>
-                </button>
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span
+                      className={`text-[10px] leading-tight whitespace-nowrap ${
+                        isActive ? 'font-bold' : 'font-normal'
+                      }`}
+                    >
+                      {labelText}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="nav-mobile-command-badge"
+                    aria-label={t('quickInbox.badgeAria', {
+                      count: openInboxCount,
+                    })}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openQuickInbox();
+                    }}
+                    className="absolute top-0.5 right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-rose-600 hover:bg-rose-500 text-white font-mono-nums text-[10px] font-bold flex items-center justify-center cursor-pointer z-10"
+                  >
+                    {openInboxCount}
+                  </button>
+                </div>
               );
-            })}
-          </div>
-        </nav>
-      </div>
+            }
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`nav-mobile-${item.id}`}
+                disabled={isDisabled}
+                title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
+                onClick={() => setActiveTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative min-w-0 min-h-[54px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 transition-colors ${
+                  isDisabled
+                    ? 'opacity-45 cursor-not-allowed text-slate-500 font-normal'
+                    : isActive
+                    ? `cursor-pointer ${colors.text} ${colors.bg}`
+                    : `cursor-pointer ${colors.text} active:bg-slate-800/70`
+                }`}
+              >
+                {isActive && !isDisabled && (
+                  <span
+                    className={`absolute top-0 inset-x-1 h-0.5 ${colors.topBar} rounded-b`}
+                  />
+                )}
+                <div className="relative">
+                  <Icon className="w-4 h-4" />
+                  {item.id === 'garage' && unspentPoints > 0 && (
+                    <span className="absolute -top-1.5 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-emerald-500 text-slate-950 font-mono-nums text-[9px] font-bold flex items-center justify-center">
+                      {unspentPoints}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[10px] leading-tight whitespace-nowrap ${
+                    isActive && !isDisabled ? 'font-bold' : 'font-normal'
+                  }`}
+                >
+                  {labelText}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </>
   );
 }

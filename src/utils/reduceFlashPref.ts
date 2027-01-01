@@ -5,14 +5,8 @@ export const REDUCE_FLASH_PHONE_BREAKPOINT_PX = 640;
 
 const reduceFlashListeners = new Set<() => void>();
 
-export function getDefaultReduceFlash(width?: number): boolean {
-  const effectiveWidth =
-    typeof width === 'number' && Number.isFinite(width)
-      ? width
-      : typeof window !== 'undefined' && Number.isFinite(window.innerWidth)
-      ? window.innerWidth
-      : REDUCE_FLASH_PHONE_BREAKPOINT_PX + 1;
-  return effectiveWidth <= REDUCE_FLASH_PHONE_BREAKPOINT_PX;
+export function getDefaultReduceFlash(_width?: number): boolean {
+  return true;
 }
 
 export function subscribeReduceFlashPref(listener: () => void): () => void {

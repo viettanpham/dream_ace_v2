@@ -197,22 +197,6 @@ describe('FOE-2 — Faction leaders in Tổng quan, Tình báo tab, and Map brie
     act(() => {
       root!.render(createElement(CommandView));
     });
-    const vssToggle = container!.querySelector(
-      '[data-testid="overview-vss-leader-toggle"]'
-    ) as HTMLButtonElement | null;
-    const enemyToggle = container!.querySelector(
-      '[data-testid="overview-enemy-leader-toggle"]'
-    ) as HTMLButtonElement | null;
-    if (vssToggle && vssToggle.getAttribute('aria-expanded') === 'false') {
-      act(() => {
-        vssToggle.click();
-      });
-    }
-    if (enemyToggle && enemyToggle.getAttribute('aria-expanded') === 'false') {
-      act(() => {
-        enemyToggle.click();
-      });
-    }
     expect(container!.querySelector('[data-testid="overview-vss-leader-title"]')?.textContent).toBe(
       'Tổng chỉ huy Vance'
     );
@@ -473,14 +457,6 @@ describe('FOE-2 — Faction leaders in Tổng quan, Tình báo tab, and Map brie
     act(() => {
       root!.render(createElement(CommandView));
     });
-    const enemyToggle4 = container!.querySelector(
-      '[data-testid="overview-enemy-leader-toggle"]'
-    ) as HTMLButtonElement | null;
-    if (enemyToggle4 && enemyToggle4.getAttribute('aria-expanded') === 'false') {
-      act(() => {
-        enemyToggle4.click();
-      });
-    }
 
     // Portrait + doctrine ARE shown at intel 2, but Lòng dân / Nhiệm kỳ MUST be hidden
     expect(container!.querySelector('[data-testid="overview-enemy-leader-card-doctrine"]')).not.toBeNull();

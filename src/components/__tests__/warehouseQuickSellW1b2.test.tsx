@@ -684,13 +684,10 @@ describe('W1b-2 — Warehouse multi-select bulk move, Quick Sell sources & undo,
       if (
         key.startsWith('warehouse.') ||
         key.startsWith('sidebar.warehouse') ||
-        key === 'hub.tab.warehouse' ||
         key.startsWith('qs.') ||
         key.startsWith('admin.cardShop.') ||
         key === 'admin.warehouseCapacity' ||
         key === 'admin.fieldDesc.warehouseCapacity' ||
-        key === 'admin.itemsSection.capacity.desc' ||
-        key === 'admin.items.warehouseCapacityEx' ||
         key === 'admin.battleSection.supplyGive.desc' ||
         key === 'shop.blackMarketBoughtMsg'
       ) {

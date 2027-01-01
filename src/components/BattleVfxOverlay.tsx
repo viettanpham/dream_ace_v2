@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type {
+  BattleEvent,
   BattleSpeed,
   BattleState,
   CombatFxEvent,
@@ -624,6 +625,50 @@ export function BattleVfxOverlay({
 
   const containerRectNow = containerRef.current?.getBoundingClientRect() ?? null;
   const showDebugLine = effectsDebugEnabled || autoReducedNoticeVisible;
+  // Hard cap: when calm mode ("Giảm chớp sáng") is ON, at most 8 animated vfx- elements
+  // may be rendered at the same time regardless of target count.
+  const MAX_CALM_VFX_ELEMENTS = 8;
+  let calmVfxRemaining = reduceFlash ? MAX_CALM_VFX_ELEMENTS : Number.POSITIVE_INFINITY;
+  const takeCalmSlot = (count = 1): boolean => {
+    if (!reduceFlash) return true;
+    if (calmVfxRemaining < count) return false;
+    calmVfxRemaining -= count;
+    return true;
+  };
+  const resolveLaneSummaryLabel = (
+    fx: CombatFxEvent,
+    recentEvents: BattleEvent[],
+    count: number
+  ): string => {
+    const tone = resolveFxTone(fx);
+    const matching = recentEvents.filter((e) => e.actorId === fx.fromUnitId);
+    const statusEv = matching.find(
+      (e) => e.type === 'status_applied' && e.statusId
+    );
+    if (statusEv?.statusId) {
+      const sign = statusEv.flags?.isDebuff ? '-' : '+';
+      const tagMap: Record<string, string> = {
+        atk_up: 'ATK',
+        def_up: 'Giáp',
+        def_down: 'Giáp',
+        spd_up: 'SPD',
+        eva_up: 'EVA',
+        shield_break: 'Khiên',
+        regen_hp: 'HP',
+        vulnerable: 'DEF',
+      };
+      const label = tagMap[statusEv.statusId] ?? 'Buff';
+      return `${sign}${label} x${count}`;
+    }
+    const shieldEv = matching.find((e) => e.type === 'shield_grant');
+    if (shieldEv) return `+Khiên x${count}`;
+    const healEv = matching.find((e) => e.type === 'heal');
+    if (healEv) return `+HP x${count}`;
+    if (tone === 'damage') return `-Hiệu ứng x${count}`;
+    if (tone === 'shield') return `+Khiên x${count}`;
+    if (tone === 'heal') return `+HP x${count}`;
+    return `+Buff x${count}`;
+  };
 
   return (
     <div
@@ -654,8 +699,8 @@ export function BattleVfxOverlay({
         </div>
       )}
 
-      {/* Pure HTML Ambient Radar Sweep (transform rotate only; no SVG transform) */}
-      {vfxConfig.showAmbientSweep && (
+      {/* Pure HTML Ambient Radar Sweep (transform rotate only; no SVG transform; hidden in calm mode) */}
+      {vfxConfig.showAmbientSweep && !reduceFlash && (
         <div
           data-testid="radar-sweep-layer"
           className="vfx-html-sweep pointer-events-none absolute left-1/2 top-1/2 w-[140%] aspect-square rounded-full"
@@ -707,9 +752,10 @@ export function BattleVfxOverlay({
         </div>
       )}
 
-      {/* Short compositor-only slide animation when the engine moves a unit to another row (skipped in reduced motion) */}
+      {/* Short compositor-only slide animation when the engine moves a unit to another row (skipped in reduced motion / calm mode) */}
       {!vfxConfig.animationsSkipped &&
         !vfxConfig.reducedMotion &&
+        !reduceFlash &&
         rowSlides.map((slide) => {
           const fromPt = resolveSvgPointInOverlay(
             slide.fromPos,
@@ -799,6 +845,53 @@ export function BattleVfxOverlay({
               )
             : new Set<string>();
 
+          const isMassCalmSupport = reduceFlash && isHealFx && targetIds.length > 3;
+          const isMassCalmAttack = reduceFlash && !isHealFx && targetIds.length > 3;
+          const maxCalmTargets = isMassCalmAttack ? 3 : targetIds.length;
+          const massLaneLeft = fx.toSide === 'ally' ? '2%' : '52%';
+          const massLaneLabel = isMassCalmSupport
+            ? resolveLaneSummaryLabel(fx, recentEvents, targetIds.length)
+            : '';
+
+          if (isMassCalmSupport) {
+            const allowLaneFade = takeCalmSlot(1);
+            return (
+              <div
+                key={fx.id}
+                data-testid={`radar-fx-${fx.id}`}
+                data-fx-kind={fx.kind}
+                data-fx-tone={fxTone}
+                data-weapon-vfx="heal"
+                data-fx-duration={350}
+                data-calm-mass="true"
+                className="pointer-events-none absolute inset-0"
+              >
+                {allowLaneFade && (
+                  <div
+                    data-testid={`vfx-lane-border-${fx.id}`}
+                    data-fx-tone={fxTone}
+                    className="vfx-lane-fade absolute top-[6%] bottom-[6%] w-[46%] rounded-lg flex items-start justify-center pt-2"
+                    style={
+                      {
+                        left: massLaneLeft,
+                        border: `1.5px solid ${toneColor}`,
+                        '--vfx-dur': '350ms',
+                      } as CSSProperties
+                    }
+                  >
+                    <span
+                      data-testid={`vfx-lane-summary-${fx.id}`}
+                      className="px-2 py-0.5 rounded bg-slate-950/90 border border-slate-700/80 text-[11px] font-bold whitespace-nowrap"
+                      style={{ color: toneColor }}
+                    >
+                      {massLaneLabel}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           return (
             <div
               key={fx.id}
@@ -808,11 +901,11 @@ export function BattleVfxOverlay({
               data-weapon-vfx={isHealFx ? 'heal' : weaponStyle}
               data-fx-duration={durationMs}
               data-used-fallback={snap.usedFallback ? 'true' : 'false'}
-              data-reduced-marker={vfxConfig.reducedMotion ? 'true' : 'false'}
+              data-reduced-marker={vfxConfig.reducedMotion || reduceFlash ? 'true' : 'false'}
               className="pointer-events-none absolute inset-0"
             >
-              {/* Short caster glow ring (~400ms) for support/heal actions */}
-              {isHealFx && vfxConfig.showMainImpactOrHeal && (
+              {/* Short caster glow ring (~400ms) for support/heal actions (skipped in calm mode to avoid circles) */}
+              {isHealFx && vfxConfig.showMainImpactOrHeal && !reduceFlash && (
                 <div
                   data-testid={`vfx-heal-caster-${fx.id}`}
                   data-fx-tone={fxTone}
@@ -825,15 +918,15 @@ export function BattleVfxOverlay({
                       height: '38px',
                       marginLeft: '-19px',
                       marginTop: '-19px',
-                      border: `${reduceFlash ? '1.5px' : '2px'} solid ${toneColor}`,
-                      boxShadow: reduceFlash ? 'none' : `0 0 12px ${toneColor}`,
+                      border: `2px solid ${toneColor}`,
+                      boxShadow: `0 0 12px ${toneColor}`,
                       '--vfx-dur': `${casterGlowDurationMs}ms`,
                     } as CSSProperties
                   }
                 />
               )}
 
-              {targetIds.map((targetId, tIdx) => {
+              {targetIds.slice(0, maxCalmTargets).map((targetId, tIdx) => {
                 const to = snap.targets[targetId];
                 if (!to) return null;
                 const from = snap.from;
@@ -844,8 +937,36 @@ export function BattleVfxOverlay({
                   targetUnit
                 );
 
-                // Support / Heal FX: optional non-damaging projectile + tone-colored ring (+ buff carets)
+                // Support / Heal FX: calm 1-3 targets -> single thin 1.5px fade-only ring, no glow/caret/line
                 if (isHealFx) {
+                  if (reduceFlash) {
+                    if (!vfxConfig.showMainImpactOrHeal || !takeCalmSlot(1)) {
+                      return null;
+                    }
+                    return (
+                      <div key={targetId} className="absolute inset-0">
+                        <div
+                          data-testid={`vfx-heal-ring-${targetId}`}
+                          data-fx-tone={fxTone}
+                          data-reduced-marker="true"
+                          className="vfx-reduced-marker absolute rounded-full"
+                          style={
+                            {
+                              left: to.leftCss,
+                              top: to.topCss,
+                              width: '34px',
+                              height: '34px',
+                              marginLeft: '-17px',
+                              marginTop: '-17px',
+                              border: `1.5px solid ${toneColor}`,
+                              boxShadow: 'none',
+                              '--vfx-dur': `${vfxDurationMs}ms`,
+                            } as CSSProperties
+                          }
+                        />
+                      </div>
+                    );
+                  }
                   const firesHealProj = healProjectileTargetSet.has(targetId);
                   const hDx = to.x - from.x;
                   const hDy = to.y - from.y;
@@ -1033,13 +1154,18 @@ export function BattleVfxOverlay({
                 const impactDurMs = Math.max(110, Math.round(vfxDurationMs * 0.68));
                 const isSecondaryAreaHit =
                   weaponStyle === 'area' && (isSplash || tIdx > 0);
+                const allowAttackProj =
+                  vfxConfig.showProjectiles &&
+                  !isSecondaryAreaHit &&
+                  takeCalmSlot(1);
+                const allowAttackImpact =
+                  vfxConfig.showMainImpactOrHeal && takeCalmSlot(1);
 
                 return (
                   <div key={targetId} className="absolute inset-0">
                     {/* 1) PROJECTILE OR BEAM (fade-only static instant line/marker under reduced motion) */}
-                    {vfxConfig.showProjectiles &&
-                      !isSecondaryAreaHit &&
-                      (vfxConfig.reducedMotion ? (
+                    {allowAttackProj &&
+                      (vfxConfig.reducedMotion || reduceFlash ? (
                         <div
                           data-testid={
                             weaponStyle === 'beam'
@@ -1216,7 +1342,7 @@ export function BattleVfxOverlay({
                       ))}
 
                     {/* 2) TARGET IMPACT / OUTCOME EFFECT */}
-                    {vfxConfig.showMainImpactOrHeal &&
+                    {allowAttackImpact &&
                       outcome === 'dodge' &&
                       targetUnit?.alive !== false && (
                         <div
@@ -1239,7 +1365,7 @@ export function BattleVfxOverlay({
                         />
                       )}
 
-                    {vfxConfig.showMainImpactOrHeal &&
+                    {allowAttackImpact &&
                       outcome === 'shield_absorbed' && (
                         <div
                           data-testid={`vfx-shield-ripple-${fx.id}-${targetId}`}
@@ -1263,20 +1389,20 @@ export function BattleVfxOverlay({
                         />
                       )}
 
-                    {vfxConfig.showMainImpactOrHeal && outcome === 'crit' && (
+                    {allowAttackImpact && outcome === 'crit' && (
                       reduceFlash ? (
                         <>
                           <div
                             data-testid={`vfx-impact-${fx.id}-${targetId}`}
-                            className="vfx-ring-expand absolute rounded-full"
+                            className="vfx-reduced-marker absolute rounded-full"
                             style={
                               {
                                 left: to.leftCss,
                                 top: to.topCss,
-                                width: '44px',
-                                height: '44px',
-                                marginLeft: '-22px',
-                                marginTop: '-22px',
+                                width: '34px',
+                                height: '34px',
+                                marginLeft: '-17px',
+                                marginTop: '-17px',
                                 border: '1.5px solid #ef4444',
                                 backgroundColor: 'transparent',
                                 animationDelay: `${impactDelayMs}ms`,
@@ -1284,22 +1410,6 @@ export function BattleVfxOverlay({
                               } as CSSProperties
                             }
                           />
-                          <span
-                            data-testid={`vfx-crit-bang-${fx.id}-${targetId}`}
-                            className="vfx-reduced-marker absolute text-[12px] font-black leading-none text-red-400 select-none"
-                            style={
-                              {
-                                left: to.leftCss,
-                                top: to.topCss,
-                                marginLeft: '14px',
-                                marginTop: '-22px',
-                                animationDelay: `${impactDelayMs}ms`,
-                                '--vfx-dur': `${impactDurMs}ms`,
-                              } as CSSProperties
-                            }
-                          >
-                            !
-                          </span>
                         </>
                       ) : (
                         <>
@@ -1343,7 +1453,7 @@ export function BattleVfxOverlay({
                       )
                     )}
 
-                    {vfxConfig.showMainImpactOrHeal && outcome === 'normal' && (
+                    {allowAttackImpact && outcome === 'normal' && (
                       <div
                         data-testid={`vfx-impact-${fx.id}-${targetId}`}
                         className="vfx-ring-expand absolute"
@@ -1412,9 +1522,10 @@ export function BattleVfxOverlay({
         }
       )}
 
-      {/* Brief HTML Hit Flash per unit (replaces SVG animated hit flash; skipped under reduced motion / Off) */}
+      {/* Brief HTML Hit Flash per unit (replaces SVG animated hit flash; skipped under reduced motion / Off; budgeted in calm mode) */}
       {vfxConfig.showMainImpactOrHeal &&
         Array.from(hitFlashUnitIds).map((unitId) => {
+          if (!takeCalmSlot(1)) return null;
           const pt = unitCenter(unitId);
           if (!pt) return null;
           const unit = battle.units.find((u) => u.id === unitId);
@@ -1429,7 +1540,7 @@ export function BattleVfxOverlay({
               }
               className={
                 reduceFlash
-                  ? 'vfx-ring-expand absolute rounded-full'
+                  ? 'vfx-reduced-marker absolute rounded-full'
                   : 'vfx-hit-flash-html absolute rounded-full'
               }
               style={
@@ -1462,6 +1573,7 @@ export function BattleVfxOverlay({
       {/* Defeat Fade-Out Overlay (pure HTML translate3d + opacity) */}
       {vfxConfig.showMainImpactOrHeal &&
         Array.from(defeatFadingUnitIds).map((unitId) => {
+          if (!takeCalmSlot(1)) return null;
           const pt = unitCenter(unitId);
           if (!pt) return null;
           return (
@@ -1486,14 +1598,38 @@ export function BattleVfxOverlay({
           );
         })}
 
-      {/* Per-Unit Queued Status Effects (max 2 simultaneous per unit, ring/shard VFX only; zero overlapping text pills) */}
+      {/* Per-Unit Queued Status Effects (max 2 simultaneous per unit; collapsed per lane in calm mode when >3) */}
       {vfxConfig.showStatusEffects &&
-        activeStatusEffects.map((fx) => {
-          const unit = battle.units.find((u) => u.id === fx.unitId);
-          if (!unit || !unit.alive) return null;
-          const pt = unitCenter(fx.unitId);
-          if (!pt) return null;
-          const dur = `${fx.durationMs}ms`;
+        (reduceFlash && activeStatusEffects.length > 3
+          ? (['ally', 'enemy'] as const).map((side) => {
+              const sideCount = activeStatusEffects.filter(
+                (st) => st.side === side
+              ).length;
+              if (sideCount === 0 || !takeCalmSlot(1)) return null;
+              return (
+                <div
+                  key={`calm-status-lane-${side}`}
+                  data-testid={`vfx-status-lane-${side}`}
+                  className="vfx-lane-fade absolute top-[6%] bottom-[6%] w-[46%] rounded-lg"
+                  style={
+                    {
+                      left: side === 'ally' ? '2%' : '52%',
+                      border: `1.5px solid ${
+                        side === 'ally' ? '#4ade80' : '#f87171'
+                      }`,
+                      '--vfx-dur': '350ms',
+                    } as CSSProperties
+                  }
+                />
+              );
+            })
+          : activeStatusEffects.map((fx) => {
+              if (!takeCalmSlot(1)) return null;
+              const unit = battle.units.find((u) => u.id === fx.unitId);
+              if (!unit || !unit.alive) return null;
+              const pt = unitCenter(fx.unitId);
+              if (!pt) return null;
+              const dur = `${fx.durationMs}ms`;
 
           if (fx.kind === 'hp_heal') {
             return (
@@ -1758,7 +1894,7 @@ export function BattleVfxOverlay({
               />
             </div>
           );
-        })}
+        }))}
     </div>
   );
 }

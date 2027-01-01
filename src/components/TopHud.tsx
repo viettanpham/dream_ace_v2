@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
-  BookOpen,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -10,10 +9,10 @@ import {
   Home,
   LayoutGrid,
   LogOut,
+  Mail,
   Menu,
-  PanelTopClose,
-  PanelTopOpen,
   Radar,
+  Rocket,
   Settings,
   Shield,
   Sliders,
@@ -37,10 +36,15 @@ import {
 } from '../engine/starterSupport';
 import { getEffectiveStarterSupportWorldLevel } from '../engine/worldLevel';
 import { getExpForNextLevel } from '../engine/stats';
-import { formatNumber, getClassName, useI18n } from '../i18n';
+import { getClassName, useI18n } from '../i18n';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { useCloudConfigStore } from '../store/useCloudConfigStore';
 import { ENABLE_ADMIN_CP, useGameStore } from '../store/useGameStore';
+import {
+  getInboxBadgeState,
+  QuickInboxDialog,
+  useQuickInboxStore,
+} from './QuickInboxDialog';
 import type {
   EventLayer,
   IconCatalogModRow,
@@ -67,10 +71,6 @@ import {
   getEventLocalizedName,
   getMsUntilUpcomingStart,
 } from '../utils/eventUi';
-import {
-  TOP_HUD_LEAVE_BATTLE_EVENT,
-  useNavLayoutPrefs,
-} from '../utils/hubNav';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { BottomSheet } from './BottomSheet';
 import { CloudSaveSection } from './CloudSaveSection';
@@ -366,13 +366,16 @@ export function handleBrandLogoTap(opts: {
   opts.setScreen('TITLE');
 }
 
-function formatCompactHudNumber(value: number, lang: 'vi' | 'en'): string {
+function formatCompactHudNumber(value: number, locale: string): string {
   const abs = Math.abs(value);
-  if (abs < 10_000) return formatNumber(lang, value);
-  const sep = lang === 'vi' ? ',' : '.';
+  if (abs < 10_000) return value.toLocaleString(locale);
+  const sep = locale.startsWith('vi') ? ',' : '.';
   if (abs >= 1_000_000) {
-    const floored = Math.trunc((value / 1_000_000) * 10) / 10;
-    const str = floored.toFixed(1).replace(/\.0$/, '');
+    const num = value / 1_000_000;
+    const str =
+      abs >= 10_000_000
+        ? Math.round(num).toString()
+        : num.toFixed(1).replace(/\.0$/, '');
     return `${str.replace('.', sep)}M`;
   }
   const num = value / 1_000;
@@ -393,10 +396,9 @@ export function TopHud() {
   const adminConfig = useGameStore((s) => s.adminConfig);
   const showAdditionalInfo = useShowAdditionalInfo();
   const setScreen = useGameStore((s) => s.setScreen);
-  const activeTab = useGameStore((s) => s.activeTab);
-  const setActiveTab = useGameStore((s) => s.setActiveTab);
   const returnToHangar = useGameStore((s) => s.returnToHangar);
   const toggleMute = useGameStore((s) => s.toggleMute);
+  const startBattle = useGameStore((s) => s.startBattle);
   const setBattleViewMode = useGameStore((s) => s.setBattleViewMode);
   const toggleAdminPanel = useGameStore((s) => s.toggleAdminPanel);
 
@@ -703,24 +705,6 @@ export function TopHud() {
     }
   };
 
-  const { bucket, bucketPrefs, cycleTopBarMode, setTopBarMode } =
-    useNavLayoutPrefs();
-  const requestExitBattleRef = useRef(requestExitBattle);
-  requestExitBattleRef.current = requestExitBattle;
-
-  useEffect(() => {
-    const onRequestLeave = () => {
-      requestExitBattleRef.current('HANGAR');
-    };
-    window.addEventListener(TOP_HUD_LEAVE_BATTLE_EVENT, onRequestLeave);
-    return () => {
-      window.removeEventListener(TOP_HUD_LEAVE_BATTLE_EVENT, onRequestLeave);
-    };
-  }, []);
-
-  const topBarMode = bucketPrefs.topBarMode;
-  const isDesktopLikeBar = !isPhoneBattle && layoutMode !== 'phone-portrait';
-
   const confirmExitBattle = () => {
     const dest = leaveConfirmDest;
     setLeaveConfirmDest(null);
@@ -743,12 +727,14 @@ export function TopHud() {
   const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const pilotDisplayName = (pilot.name || 'Vance').trim() || 'Vance';
   const pilotInitial = pilotDisplayName.charAt(0).toUpperCase();
-  const expText = `${formatNumber(lang, activeGear.exp)} / ${formatNumber(lang, expNeeded)} EXP`;
+  const expText = `${activeGear.exp.toLocaleString(locale)} / ${expNeeded.toLocaleString(locale)} EXP`;
   const nextMonthText = formatNextMonth(clockView, lang);
   const cheatsActive = isAnyCheatActive(adminConfig);
   const cloudIsAdmin = useCloudConfigStore((s) => s.isAdmin);
   const showAdminBtn =
     ENABLE_ADMIN_CP && (!isPublicBuild() || cloudIsAdmin || canAccessAdminCp());
+  const openQuickInbox = useQuickInboxStore((s) => s.open);
+  const inboxBadge = useMemo(() => getInboxBadgeState(pilot), [pilot]);
   const effectiveDefaultMode =
     battleViewMode ?? (layoutMode === 'phone-portrait' ? 'radar' : 'card');
 
@@ -760,10 +746,10 @@ export function TopHud() {
           data-testid="tophud-phone-battle"
           className="h-12 max-h-[48px] shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2 flex items-center justify-between gap-2"
         >
-          {/* Left/Middle: Pilot Name + Active Gear (no logo or clock in phone battle header) */}
-          <div className="flex-1 min-w-0 flex items-center justify-start gap-1.5 text-[13px] leading-none px-1">
+          {/* Left/Middle: Pilot Name + Active Gear (no logo in phone header) */}
+          <div className="flex-1 min-w-0 flex items-center justify-center gap-2 text-[13px] leading-none">
             <span className="font-semibold text-slate-100 truncate">
-              {pilot.name || 'Vance'}
+              {formatShortUnitName(pilot.name || 'Vance', 10)}
             </span>
             <span className="text-slate-600 shrink-0">·</span>
             <span className="font-mono-nums font-bold text-amber-400 whitespace-nowrap shrink-0">
@@ -772,7 +758,7 @@ export function TopHud() {
             </span>
           </div>
 
-          {/* Right: Active Events / Nation Buffs Chips (if any) + Menu Button */}
+          {/* Right: World Clock + Active Events Chip (if any) + Menu Button */}
           <div className="flex items-center gap-1 shrink-0 min-w-0">
             {nationBuffView.totalCount > 0 && (
               <button
@@ -792,6 +778,23 @@ export function TopHud() {
                 <span>{nationBuffView.totalCount}</span>
               </button>
             )}
+            <span
+              data-testid="tophud-world-clock"
+              title={
+                nextMonthText
+                  ? `${nextMonthText} · ${t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })}`
+                  : t('worldClock.tooltip', {
+                      preset: clockView.presetName,
+                      seconds: worldTime.monthSeconds,
+                    })
+              }
+              className="h-7 px-1.5 rounded-lg border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[10px] font-mono-nums font-semibold inline-flex items-center whitespace-nowrap min-w-0 max-w-[104px]"
+            >
+              <span className="truncate">{phoneClockText}</span>
+            </span>
             {totalActiveEventCount > 0 && (
               <button
                 type="button"
@@ -811,6 +814,28 @@ export function TopHud() {
                 <span>{totalActiveEventCount}</span>
               </button>
             )}
+            <button
+              type="button"
+              data-testid="tophud-inbox-btn"
+              onClick={openQuickInbox}
+              aria-label={t('quickInbox.btnAria')}
+              title={t('quickInbox.btnAria')}
+              className="relative min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900/90 hover:bg-slate-800 text-slate-200 shrink-0 cursor-pointer"
+            >
+              <Mail className="w-4 h-4" />
+              {inboxBadge.waitingCount > 0 && (
+                <span
+                  data-testid="tophud-inbox-badge"
+                  className={`absolute -top-1 -right-1 px-1 min-w-[16px] h-4 rounded-full font-mono-nums text-[10px] font-bold inline-flex items-center justify-center ${
+                    inboxBadge.hasUrgent
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-amber-500 text-slate-950'
+                  }`}
+                >
+                  {inboxBadge.waitingCount}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               data-testid="tophud-menu-btn"
@@ -885,20 +910,28 @@ export function TopHud() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                data-testid="tophud-mobile-library-btn"
-                onClick={() => setActiveTab('library')}
-                aria-label={t('sidebar.library')}
-                title={t('sidebar.library')}
-                className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border transition-colors cursor-pointer shrink-0 ${
-                  activeTab === 'library'
-                    ? 'border-amber-400/75 bg-amber-500/15 text-amber-300'
-                    : 'border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200'
-                }`}
+                data-testid="tophud-inbox-btn"
+                onClick={openQuickInbox}
+                aria-label={t('quickInbox.btnAria')}
+                title={t('quickInbox.btnAria')}
+                className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
               >
-                <BookOpen className="w-5 h-5" />
+                <Mail className="w-5 h-5" />
+                {inboxBadge.waitingCount > 0 && (
+                  <span
+                    data-testid="tophud-inbox-badge"
+                    className={`absolute top-0.5 right-0.5 px-1 min-w-[16px] h-4 rounded-full font-mono-nums text-[10px] font-bold inline-flex items-center justify-center ${
+                      inboxBadge.hasUrgent
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-amber-500 text-slate-950'
+                    }`}
+                  >
+                    {inboxBadge.waitingCount}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -921,10 +954,10 @@ export function TopHud() {
               data-testid="tophud-credits"
               aria-expanded={isCreditsInfoOpen}
               aria-label={t('tophud.creditsWalletAria', {
-                amount: formatNumber(lang, pilot.credits),
+                amount: pilot.credits.toLocaleString(locale),
               })}
               title={t('tophud.creditsWalletTooltip', {
-                amount: formatNumber(lang, pilot.credits),
+                amount: pilot.credits.toLocaleString(locale),
               })}
               onClick={() => {
                 setWpClickOpen(false);
@@ -935,7 +968,7 @@ export function TopHud() {
             >
               <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="font-mono-nums text-[12px] font-semibold text-amber-300">
-                {formatCompactHudNumber(pilot.credits, lang)}
+                {formatCompactHudNumber(pilot.credits, locale)}
               </span>
             </button>
 
@@ -945,10 +978,10 @@ export function TopHud() {
               data-testid="tophud-war-points"
               aria-expanded={wpClickOpen}
               aria-label={t('tophud.wpWalletAria', {
-                amount: formatNumber(lang, pilot.warPoints ?? 0),
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
               })}
               title={t('tophud.wpWalletTooltip', {
-                amount: formatNumber(lang, pilot.warPoints ?? 0),
+                amount: (pilot.warPoints ?? 0).toLocaleString(locale),
               })}
               onClick={() => {
                 setCreditsClickOpen(false);
@@ -959,7 +992,7 @@ export function TopHud() {
             >
               <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span className="font-mono-nums text-[12px] font-semibold text-purple-300">
-                {formatCompactHudNumber(pilot.warPoints ?? 0, lang)}
+                {formatCompactHudNumber(pilot.warPoints ?? 0, locale)}
               </span>
             </button>
 
@@ -1039,7 +1072,7 @@ export function TopHud() {
                 className="absolute left-0 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
               >
                 {t('tophud.creditsWalletTooltip', {
-                  amount: formatNumber(lang, pilot.credits),
+                  amount: pilot.credits.toLocaleString(locale),
                 })}
               </div>
             )}
@@ -1052,139 +1085,16 @@ export function TopHud() {
                 className="absolute left-12 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-purple-200 whitespace-nowrap"
               >
                 {t('tophud.wpWalletTooltip', {
-                  amount: formatNumber(lang, pilot.warPoints ?? 0),
+                  amount: (pilot.warPoints ?? 0).toLocaleString(locale),
                 })}
               </div>
             )}
-          </div>
-        </header>
-      ) : isDesktopLikeBar && topBarMode === 'hidden' ? (
-        /* HIDDEN TOP BAR HANDLE (>= 768px): small top-edge handle restores top bar */
-        <div
-          data-testid="tophud-hidden-bar"
-          data-topbar-mode="hidden"
-          data-nav-bucket={bucket}
-          className="h-6 min-h-[24px] shrink-0 border-b border-slate-800/70 bg-[#0A0F18]/90 flex items-center justify-center relative z-20"
-        >
-          <button
-            type="button"
-            data-testid="tophud-restore-btn"
-            onClick={() => setTopBarMode('full')}
-            aria-label={t('nav.topBarRestore')}
-            title={t('nav.topBarRestore')}
-            className="relative h-6 px-3.5 rounded-b border border-t-0 border-slate-700/80 bg-slate-900/95 text-slate-300 hover:text-amber-300 hover:border-amber-400/70 inline-flex items-center justify-center gap-1.5 text-[11px] leading-none py-0.5 transition-colors cursor-pointer before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-[44px]"
-          >
-            <PanelTopOpen className="w-3.5 h-3.5 shrink-0" />
-            <span className="whitespace-nowrap">{t('nav.topBarRestore')}</span>
-          </button>
-        </div>
-      ) : isDesktopLikeBar && topBarMode === 'mini' ? (
-        /* MINI TOP BAR (>= 768px): single ~32px row (name, level, CR, WP, date, settings, switch) */
-        <header
-          data-testid="tophud-standard"
-          data-topbar-mode="mini"
-          data-nav-bucket={bucket}
-          className="relative h-8 max-h-[32px] shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-3 flex items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden text-[12px] leading-none">
-            <span className="font-semibold text-slate-100 truncate">
-              {pilotDisplayName}
-            </span>
-            <span className="font-mono-nums font-semibold text-amber-400 whitespace-nowrap shrink-0">
-              {t('common.levelShort')}
-              {activeGear.level}
-            </span>
-            <button
-              ref={creditsTriggerRef}
-              type="button"
-              data-testid="tophud-credits"
-              aria-expanded={isCreditsInfoOpen}
-              aria-label={t('tophud.creditsWalletAria', {
-                amount: formatNumber(lang, pilot.credits),
-              })}
-              title={t('tophud.creditsWalletTooltip', {
-                amount: formatNumber(lang, pilot.credits),
-              })}
-              onClick={() => setCreditsClickOpen((v) => !v)}
-              className="flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer bg-transparent border-0 p-0 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-amber-400 rounded"
-            >
-              <Coins className="w-3 h-3 text-amber-400 shrink-0" />
-              <span className="font-mono-nums font-semibold text-amber-300">
-                {formatNumber(lang, pilot.credits)}
-              </span>
-            </button>
-            <div
-              data-testid="tophud-war-points"
-              aria-label={`${t('common.warPoints')}: ${formatNumber(lang, pilot.warPoints ?? 0)}`}
-              title={t('common.warPoints')}
-              className="flex items-center gap-1 whitespace-nowrap shrink-0"
-            >
-              <Award className="w-3 h-3 text-purple-400 shrink-0" />
-              <span className="font-mono-nums font-semibold text-purple-300">
-                {formatNumber(lang, pilot.warPoints ?? 0)}
-              </span>
-            </div>
-          </div>
-
-          {isCreditsInfoOpen && (
-            <div
-              ref={creditsPopoverRef}
-              data-testid="tophud-credits-popover"
-              role="status"
-              className="absolute left-32 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
-            >
-              {t('tophud.creditsWalletTooltip', {
-                amount: formatNumber(lang, pilot.credits),
-              })}
-            </div>
-          )}
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              data-testid="tophud-world-clock"
-              title={fullClockText}
-              className="h-6 px-2 rounded border border-sky-500/40 bg-sky-500/12 text-sky-200 text-[11px] font-mono-nums font-semibold inline-flex items-center whitespace-nowrap shrink-0"
-            >
-              {narrowDesktopClockText}
-            </span>
-            {screen === 'BATTLE' && (
-              <button
-                type="button"
-                data-testid="tophud-return-hangar"
-                onClick={() => requestExitBattle('HANGAR')}
-                className="h-6 px-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-medium text-[11px] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {t('nav.returnHangar')}
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="tophud-settings-btn"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t('hud.settingsLabel')}
-              title={t('hud.settingsLabel')}
-              className="h-6 w-6 flex items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              data-testid="tophud-mode-btn"
-              onClick={cycleTopBarMode}
-              aria-label={t('nav.topBarAction.toHidden')}
-              title={t('nav.topBarAction.toHidden')}
-              className="h-6 w-6 flex items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
-            >
-              <PanelTopClose className="w-3.5 h-3.5" />
-            </button>
           </div>
         </header>
       ) : (
         /* STANDARD TOP BAR (Hangar / Shop / Tablet & PC Battle) */
         <header
           data-testid="tophud-standard"
-          data-topbar-mode="full"
-          data-nav-bucket={bucket}
           className={`relative ${
             screen === 'BATTLE' ? 'h-12 max-h-[48px]' : 'min-h-[52px] md:h-14'
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
@@ -1286,10 +1196,10 @@ export function TopHud() {
               data-testid="tophud-credits"
               aria-expanded={isCreditsInfoOpen}
               aria-label={t('tophud.creditsWalletAria', {
-                amount: formatNumber(lang, pilot.credits),
+                amount: pilot.credits.toLocaleString(locale),
               })}
               title={t('tophud.creditsWalletTooltip', {
-                amount: formatNumber(lang, pilot.credits),
+                amount: pilot.credits.toLocaleString(locale),
               })}
               onMouseEnter={() => {
                 if (layoutMode !== 'phone-portrait') {
@@ -1309,19 +1219,19 @@ export function TopHud() {
             >
               <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="font-mono-nums text-[13px] font-semibold text-amber-300">
-                {formatNumber(lang, pilot.credits)}
+                {pilot.credits.toLocaleString(locale)}
               </span>
             </button>
 
             <div
               data-testid="tophud-war-points"
-              aria-label={`${t('common.warPoints')}: ${formatNumber(lang, pilot.warPoints ?? 0)}`}
+              aria-label={`${t('common.warPoints')}: ${(pilot.warPoints ?? 0).toLocaleString(locale)}`}
               title={t('common.warPoints')}
               className="hidden sm:flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
               <span className="font-mono-nums text-[13px] font-semibold text-purple-300">
-                {formatNumber(lang, pilot.warPoints ?? 0)}
+                {(pilot.warPoints ?? 0).toLocaleString(locale)}
               </span>
             </div>
           </div>
@@ -1333,7 +1243,7 @@ export function TopHud() {
               className="absolute left-3 sm:left-48 top-full mt-1 px-2.5 py-1 rounded-lg border border-slate-700 bg-[#0D1420]/98 shadow-xl z-50 font-mono-nums text-[11px] text-amber-200 whitespace-nowrap"
             >
               {t('tophud.creditsWalletTooltip', {
-                amount: formatNumber(lang, pilot.credits),
+                amount: pilot.credits.toLocaleString(locale),
               })}
             </div>
           )}
@@ -1831,31 +1741,45 @@ export function TopHud() {
 
             <button
               type="button"
-              data-testid="tophud-settings-btn"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={t('hud.settingsLabel')}
-              title={t('hud.settingsLabel')}
-              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:h-9 md:w-9 xl:w-auto xl:px-2.5 flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
+              data-testid="tophud-inbox-btn"
+              onClick={openQuickInbox}
+              aria-label={t('quickInbox.btnAria')}
+              title={t('quickInbox.btnAria')}
+              className="relative min-w-[40px] min-h-[40px] md:min-w-0 md:min-h-0 md:h-9 md:w-9 flex items-center justify-center rounded-lg md:rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
             >
-              <Settings className="w-5 h-5 md:w-4 md:h-4" />
-              <span className="hidden xl:inline text-[12px] font-semibold">
-                {t('hud.settingsLabel')}
-              </span>
+              <Mail className="w-4 h-4" />
+              {inboxBadge.waitingCount > 0 && (
+                <span
+                  data-testid="tophud-inbox-badge"
+                  className={`absolute -top-1.5 -right-1.5 px-1 min-w-[17px] h-[17px] rounded-full font-mono-nums text-[10px] font-bold inline-flex items-center justify-center ${
+                    inboxBadge.hasUrgent
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-amber-500 text-slate-950'
+                  }`}
+                >
+                  {inboxBadge.waitingCount}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
-              data-testid="tophud-mode-btn"
-              onClick={cycleTopBarMode}
-              aria-label={t('nav.topBarAction.toMini')}
-              title={t('nav.topBarAction.toMini')}
-              className="hidden md:flex h-9 w-9 items-center justify-center rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+              data-testid="tophud-settings-btn"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t('mobile.settings')}
+              title={t('mobile.settingsTitle')}
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:h-9 md:w-9 xl:w-auto xl:px-2.5 flex items-center justify-center gap-1.5 rounded-lg md:rounded border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer shrink-0"
             >
-              <PanelTopClose className="w-4 h-4" />
+              <Settings className="w-5 h-5 md:w-4 md:h-4" />
+              <span className="hidden xl:inline text-[12px] font-semibold">
+                {t('fx.sectionTitle')}
+              </span>
             </button>
           </div>
         </header>
       )}
+
+      <QuickInboxDialog />
 
       {/* Leave Battle Confirmation Dialog */}
       {leaveConfirmDest && (
@@ -1921,7 +1845,7 @@ export function TopHud() {
             <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/70">
               <div className="text-[12px] text-slate-400">{t('common.credits')}</div>
               <div className="font-mono-nums text-[15px] font-bold text-amber-300 mt-0.5">
-                {formatNumber(lang, pilot.credits)} CR
+                {pilot.credits.toLocaleString()} CR
               </div>
             </div>
             <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/70">
@@ -1930,7 +1854,7 @@ export function TopHud() {
               </div>
               <div className="font-mono-nums text-[15px] font-bold text-purple-300 mt-0.5 flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-purple-400" />
-                {formatNumber(lang, pilot.warPoints ?? 0)} {t('common.wpShort')}
+                {(pilot.warPoints ?? 0).toLocaleString()} {t('common.wpShort')}
               </div>
             </div>
           </div>
@@ -1942,6 +1866,21 @@ export function TopHud() {
             </span>
             <LanguageToggle />
           </div>
+
+          {/* Primary Sortie Action when in Base */}
+          {screen !== 'BATTLE' && (
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsOpen(false);
+                startBattle();
+              }}
+              className="w-full min-h-[48px] px-4 rounded-lg bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-bold text-[15px] flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Rocket className="w-4 h-4" />
+              <span>{t('nav.deploy')}</span>
+            </button>
+          )}
 
           {/* Combat View Preference */}
           <div className="p-3 rounded-lg border border-slate-800 bg-slate-900/50 space-y-2">
@@ -1976,23 +1915,8 @@ export function TopHud() {
             </div>
           </div>
 
-          {/* Sound Toggle Row */}
-          <button
-            type="button"
-            onClick={toggleMute}
-            className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[13px] font-medium flex items-center justify-between cursor-pointer"
-          >
-            <span className="inline-flex items-center gap-2.5">
-              {muted ? (
-                <VolumeX className="w-4 h-4 text-slate-400" />
-              ) : (
-                <Volume2 className="w-4 h-4 text-emerald-400" />
-              )}
-              <span>
-                {muted ? t('common.audioMuted') : t('common.audioOn')}
-              </span>
-            </span>
-          </button>
+          {/* Effects Settings (Full/Compact/Off, Reduced Motion, Status Labels, Debug & Test Preview) */}
+          <EffectsSettingsPanel />
 
           {/* Cloud Save (PIN-encrypted cross-device sync) */}
           <CloudSaveSection />
@@ -2000,11 +1924,24 @@ export function TopHud() {
           {/* Portable Save Export / Import with Optional PIN */}
           <SaveTransferSection />
 
-          {/* Effects Settings (3 collapsed groups: Battle display, Effects, Advanced) */}
-          <EffectsSettingsPanel />
-
           {/* Utility Buttons */}
           <div className="grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className="min-h-[44px] px-3.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-200 text-[13px] font-medium flex items-center justify-between cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2.5">
+                {muted ? (
+                  <VolumeX className="w-4 h-4 text-slate-400" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-emerald-400" />
+                )}
+                <span>
+                  {muted ? t('common.audioMuted') : t('common.audioOn')}
+                </span>
+              </span>
+            </button>
 
             {screen === 'BATTLE' && (
               <button
