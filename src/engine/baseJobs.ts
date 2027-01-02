@@ -1,3 +1,4 @@
+import { getIdMap } from './lifeMemo';
 import {
   CORE_BUILDING_IDS,
   DEFAULT_BASE_BUILDINGS,
@@ -338,6 +339,11 @@ function computeHousingPopCapMultPct(
  * Pure building job allocation engine (P2-3 ITEM 2).
  * Does NOT call getBaseModifiers, so baseModifiers can call it safely with no recursion.
  */
+const buildingMapCache = new WeakMap<
+  readonly BaseLifeBuildingDef[],
+  Map<string, BaseLifeBuildingDef>
+>();
+
 export function computeBuildingJobAllocations(
   life: BaseJobsLifeInput | null | undefined,
   baseType: BaseType = 'outpost',
@@ -352,9 +358,7 @@ export function computeBuildingJobAllocations(
     cfg.buildings?.catalog && cfg.buildings.catalog.length > 0
       ? cfg.buildings.catalog
       : DEFAULT_BASE_BUILDINGS;
-  const buildingMap = new Map<string, BaseLifeBuildingDef>(
-    catalog.map((b) => [b.id, b])
-  );
+  const buildingMap = getIdMap(buildingMapCache, catalog);
 
   const tierCount = Math.max(1, cfg.tiers.length);
   const mk = getBaseMk(

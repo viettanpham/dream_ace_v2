@@ -9,10 +9,12 @@ import type {
   BaseLifeBuildingDef,
   BaseLifeConfig,
   BaseLifeGarrisonState,
+  BaseLifeTraitDef,
   BaseType,
   NationPolicyEffect,
 } from '../types/game';
 import { sumEffectRows } from './baseEffects';
+import { getIdMap } from './lifeMemo';
 import {
   computeBuildingJobAllocations,
   HOUSING_AND_DEFENCE_EFFECT_KEYS,
@@ -84,6 +86,15 @@ function round2(n: number): number {
  * - Traits apply only when cfg.switches.traits is true.
  * - Buildings apply when cfg.switches.buildings is true; prebuilt buildings also apply as soon as cfg.switches.life is true.
  */
+const buildingMapCache = new WeakMap<
+  readonly BaseLifeBuildingDef[],
+  Map<string, BaseLifeBuildingDef>
+>();
+const traitMapCache = new WeakMap<
+  readonly BaseLifeTraitDef[],
+  Map<string, BaseLifeTraitDef>
+>();
+
 export function getBaseModifiers(
   life: BaseLifeModifierInput | null | undefined,
   cfg: BaseLifeConfig,
@@ -121,9 +132,7 @@ export function getBaseModifiers(
     cfg.buildings?.catalog && cfg.buildings.catalog.length > 0
       ? cfg.buildings.catalog
       : DEFAULT_BASE_BUILDINGS;
-  const buildingMap = new Map<string, BaseLifeBuildingDef>(
-    catalog.map((b) => [b.id, b])
-  );
+  const buildingMap = getIdMap(buildingMapCache, catalog);
   const prebuiltSet = new Set(getPrebuiltBuildingsForTier(effectiveTier, cfg));
 
   const activeBuildings: Array<{
@@ -221,7 +230,7 @@ export function getBaseModifiers(
       cfg.traits?.table && cfg.traits.table.length > 0
         ? cfg.traits.table
         : DEFAULT_BASE_TRAITS;
-    const traitMap = new Map(table.map((t) => [t.id, t]));
+    const traitMap = getIdMap(traitMapCache, table);
     const seen = new Set<string>();
     for (const id of safeLife.traits) {
       if (typeof id !== 'string' || seen.has(id)) continue;

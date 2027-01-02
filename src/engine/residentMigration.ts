@@ -7,6 +7,7 @@
  * When baseLife.migration2.enabled is false, all P2-5 passes are no-ops and legacy migration runs unchanged.
  */
 
+import { memoByLife } from './lifeMemo';
 import { getMapNodeById, getMapNodes } from '../data/maps';
 import type {
   BaseLifeConfig,
@@ -313,7 +314,7 @@ export function getBaseFreeCampRoom(
   return Math.max(0, cap - curCampPop);
 }
 
-function computeBaseMaxPopAndMods(
+const computeBaseMaxPopAndMods = memoByLife(function computeMaxPopAndMods(
   life: BaseLifeState,
   node: SectorDefinition,
   cfg: BaseLifeConfig,
@@ -365,7 +366,7 @@ function computeBaseMaxPopAndMods(
         ? mods.extra.refugeeIntakePct
         : 0,
   };
-}
+});
 
 export interface DestinationScoreResult {
   sectorId: string;

@@ -1,3 +1,4 @@
+import { memoByLife } from './lifeMemo';
 import { getCachedConfig, setCachedConfig } from './configCache';
 import { COMBAT_FORMULAS } from '../data/balance';
 import { MECH_CLASS_LIST } from '../data/classes';
@@ -235,6 +236,43 @@ export interface BaseSiegeBonusMods {
   siegeHpPlus: number;
 }
 
+let defaultLifeCfg: BaseLifeConfig | null = null;
+
+const computeSiegeBonusMods = memoByLife(function computeBonus(
+  life: BaseLifeState,
+  baseType: BaseType,
+  baseLifeCfg: Partial<BaseLifeConfig> | null | undefined,
+  baseTypesCfg: BaseTypesConfigInput,
+  baseTypeVariant: string | null | undefined
+): BaseSiegeBonusMods {
+  const mods = getBaseModifiers(
+    {
+      baseType,
+      ...(baseTypeVariant ? { baseTypeVariant } : {}),
+      tier: life.tier,
+      traits: life.traits,
+      buildings: (life.buildings ?? [])
+        .filter((b) => b.level > 0)
+        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
+      pop: life.pop,
+      garrison: life.garrison,
+      support: life.support,
+      effects: life.effectRows,
+      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
+    },
+    // No config given: the default one is read-only here, so one copy is enough
+    baseLifeCfg
+      ? sanitizeBaseLifeConfig(baseLifeCfg)
+      : (defaultLifeCfg ??= sanitizeBaseLifeConfig(undefined)),
+    baseTypesCfg
+  );
+  return {
+    siegeHpMaxPct: mods.extra.siegeHpMaxPct ?? 0,
+    siegeShieldMaxPct: mods.extra.siegeShieldMaxPct ?? 0,
+    siegeHpPlus: mods.extra.siegeHpPlus ?? 0,
+  };
+});
+
 export function getBaseSiegeBonusMods(
   life: BaseLifeState | undefined | null,
   baseType: BaseType,
@@ -251,29 +289,13 @@ export function getBaseSiegeBonusMods(
   if (!hasEffects && !hasBuildings) {
     return { siegeHpMaxPct: 0, siegeShieldMaxPct: 0, siegeHpPlus: 0 };
   }
-  const mods = getBaseModifiers(
-    {
-      baseType,
-      ...(baseTypeVariant ? { baseTypeVariant } : {}),
-      tier: life.tier,
-      traits: life.traits,
-      buildings: (life.buildings ?? [])
-        .filter((b) => b.level > 0)
-        .map((b) => ({ id: b.id, level: b.level, prebuilt: b.prebuilt })),
-      pop: life.pop,
-      garrison: life.garrison,
-      support: life.support,
-      effects: life.effectRows,
-      ...(life.mkFloor !== undefined ? { mkFloor: life.mkFloor } : {}),
-    },
-    sanitizeBaseLifeConfig(baseLifeCfg),
-    baseTypesCfg
+  return computeSiegeBonusMods(
+    life,
+    baseType,
+    baseLifeCfg,
+    baseTypesCfg,
+    baseTypeVariant
   );
-  return {
-    siegeHpMaxPct: mods.extra.siegeHpMaxPct ?? 0,
-    siegeShieldMaxPct: mods.extra.siegeShieldMaxPct ?? 0,
-    siegeHpPlus: mods.extra.siegeHpPlus ?? 0,
-  };
 }
 
 export function getBaseSiegeHpMaxPct(
