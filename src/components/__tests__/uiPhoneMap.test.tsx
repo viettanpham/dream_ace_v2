@@ -156,7 +156,7 @@ describe('TASK UI-PHONE-MAP', () => {
     ).toBeNull();
   });
 
-  it('4. tapping a base opens the centered/bottom-sheet dialog with sticky deploy button and missions open first', () => {
+  it('4. tapping a base opens the centered/bottom-sheet dialog with sticky deploy button and every section open', () => {
     setViewport(1280, 800);
     act(() => {
       root!.render(createElement(MapView));
@@ -179,7 +179,7 @@ describe('TASK UI-PHONE-MAP', () => {
       dialog.querySelector('[data-testid="map-deploy-btn"]')
     ).not.toBeNull();
 
-    // Only the first section (missions) is open by default
+    // Every section is open from the start
     expect(
       dialog
         .querySelector('[data-testid="map-dialog-toggle-missions"]')
@@ -189,21 +189,14 @@ describe('TASK UI-PHONE-MAP', () => {
       dialog
         .querySelector('[data-testid="map-dialog-toggle-base"]')
         ?.getAttribute('aria-expanded')
-    ).toBe('false');
+    ).toBe('true');
     expect(
       dialog
         .querySelector('[data-testid="map-dialog-toggle-intel"]')
         ?.getAttribute('aria-expanded')
-    ).toBe('false');
+    ).toBe('true');
 
     // Expanding Base section reveals siege block ONCE
-    act(() => {
-      (
-        dialog.querySelector(
-          '[data-testid="map-dialog-toggle-base"]'
-        ) as HTMLButtonElement
-      ).click();
-    });
     expect(
       dialog.querySelectorAll('[data-testid="map-briefing-siege-block"]').length
     ).toBeLessThanOrEqual(1);

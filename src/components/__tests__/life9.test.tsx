@@ -126,11 +126,6 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
         .querySelector<HTMLButtonElement>('[data-testid="map-list-card-aegis_relay"]')
         ?.click();
     });
-    act(() => {
-      document.body
-        .querySelector<HTMLButtonElement>('[data-testid="map-dialog-toggle-base"]')
-        ?.click();
-    });
 
     const chip = document.body.querySelector('[data-testid="map-briefing-security-chip"]');
     expect(chip).not.toBeNull();
@@ -186,11 +181,6 @@ describe('TASK LIFE-9 — Map base-life UI', () => {
     act(() => {
       container
         .querySelector<HTMLButtonElement>('[data-testid="map-list-card-aegis_relay"]')
-        ?.click();
-    });
-    act(() => {
-      document.body
-        .querySelector<HTMLButtonElement>('[data-testid="map-dialog-toggle-base"]')
         ?.click();
     });
 

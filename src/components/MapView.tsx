@@ -82,6 +82,7 @@ import {
 import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
 import { canDrawMapFx, useMapFxEnabled } from '../utils/mapFxPrefs';
 import { MapFxLayer } from './MapFxLayer';
+import { MapLaneDialog } from './MapLaneDialog';
 import { MapQuickActions } from './MapQuickActions';
 import { getVisibleWorldOps } from '../engine/worldOps';
 import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
@@ -851,7 +852,7 @@ export function MapView() {
     missions: boolean;
     base: boolean;
     intel: boolean;
-  }>({ missions: true, base: false, intel: false });
+  }>({ missions: true, base: true, intel: true });
   const [runningStripOpen, setRunningStripOpen] = useState(false);
   const [preBattleDetailsOpen, setPreBattleDetailsOpen] = useState(false);
   const [expandedOption, setExpandedOption] = useState<{
@@ -900,6 +901,7 @@ export function MapView() {
   const [showTradeRoutes, setShowTradeRoutes] = useState<boolean>(() =>
     readMapTradeRoutesPref()
   );
+  const [openLane, setOpenLane] = useState<{ from: string; to: string } | null>(null);
   const [selectedTradeRoute, setSelectedTradeRoute] =
     useState<TradeRouteSnapshotEntry | null>(null);
   const toggleShowTradeRoutes = () => {
@@ -1502,7 +1504,7 @@ export function MapView() {
     setForceTooltip(null);
     selectSector(sectorId);
     setPreBattleDetailsOpen(false);
-    setDialogSectionsOpen({ missions: true, base: false, intel: false });
+    setDialogSectionsOpen({ missions: true, base: true, intel: true });
     setMobileBriefingOpen(true);
   };
 
@@ -1512,7 +1514,7 @@ export function MapView() {
     selectSector(sectorId);
     requestMapFocus(sectorId);
     setPreBattleDetailsOpen(false);
-    setDialogSectionsOpen({ missions: true, base: false, intel: false });
+    setDialogSectionsOpen({ missions: true, base: true, intel: true });
     setMobileBriefingOpen(true);
   };
 
@@ -4416,8 +4418,8 @@ export function MapView() {
         );
 
         const bodyContent = (
-          <div className="space-y-3 min-w-0">
-            {/* Section 1: Missions (default OPEN) */}
+          <div className="grid gap-3 min-w-0 items-start lg:grid-cols-[1fr_2fr] lg:grid-rows-[auto_1fr]">
+            {/* Section 1: Missions */}
             <section
               data-testid="map-dialog-section-missions"
               className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
@@ -4450,10 +4452,10 @@ export function MapView() {
               )}
             </section>
 
-            {/* Section 2: Base (default CLOSED, siege HP/shield shown ONCE here) */}
+            {/* Section 2: Base (siege HP/shield shown ONCE here) */}
             <section
               data-testid="map-dialog-section-base"
-              className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
+              className="lg:col-start-2 lg:row-start-1 lg:row-span-2 rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
             >
               <button
                 type="button"
@@ -4475,7 +4477,7 @@ export function MapView() {
                 )}
               </button>
               {dialogSectionsOpen.base && (
-                <div className="p-3 pt-2 space-y-3 border-t border-slate-800/70">
+                <div className="p-3 pt-2 border-t border-slate-800/70 [&>*]:mb-3 [&>*]:break-inside-avoid lg:columns-2 lg:gap-3">
                   {lifeBlockContent}
                   {takeoverBlockContent}
                   {forcesBoxContent}
@@ -4486,7 +4488,7 @@ export function MapView() {
               )}
             </section>
 
-            {/* Section 3: Intel (default CLOSED) */}
+            {/* Section 3: Intel */}
             <section
               data-testid="map-dialog-section-intel"
               className="rounded-lg border border-slate-800/90 bg-[#080C15]/60 overflow-hidden"
@@ -4541,7 +4543,7 @@ export function MapView() {
               aria-modal="true"
               aria-label={getSectorName(lang, selectedSector.id)}
               data-testid="map-detail-panel"
-              className="relative z-10 w-full md:max-w-[720px] max-h-[88dvh] md:max-h-[85vh] rounded-t-2xl md:rounded-xl border border-slate-700/90 bg-[#0C121D] shadow-2xl flex flex-col overflow-hidden"
+              className="relative z-10 w-full md:w-[80vw] md:max-w-[1500px] max-h-[88dvh] md:max-h-[88vh] rounded-t-2xl md:rounded-xl border border-slate-700/90 bg-[#0C121D] shadow-2xl flex flex-col overflow-hidden"
             >
               {/* Sticky header */}
               <div className="shrink-0 border-b border-slate-800 bg-[#0A0F18] px-4 py-3">
@@ -5184,6 +5186,25 @@ export function MapView() {
                     className={isIncomingLane ? 'anim-lane-flow' : undefined}
                     opacity={opacity}
                   />
+                  {/* Wide and unseen, so a finger can hit the thin line */}
+                  <path
+                    data-testid={`map-lane-hit-${lane.id}`}
+                    d={pathD}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth="16"
+                    pointerEvents="stroke"
+                    className="cursor-pointer"
+                    onClick={() => {
+                      if (dragOriginRef.current?.moved) return;
+                      soundFx.playClick();
+                      setOpenLane({ from: lane.from, to: lane.to });
+                    }}
+                  >
+                    <title>
+                      {`${getSectorName(lang, lane.from)} ↔ ${getSectorName(lang, lane.to)}`}
+                    </title>
+                  </path>
                   {securityEnabled &&
                     showTensionLines &&
                     (() => {
@@ -5236,12 +5257,13 @@ export function MapView() {
                 const sA = getSectorById(route.a);
                 const sB = getSectorById(route.b);
                 if (!sA || !sB) return null;
-                const x1 = sA.mapPos.x;
-                const y1 = sA.mapPos.y;
-                const x2 = sB.mapPos.x;
-                const y2 = sB.mapPos.y;
-                const mx = (x1 + x2) / 2;
-                const my = (y1 + y2) / 2;
+                // Along the lanes, not straight across the sky
+                const points = (route.path?.length > 1 ? route.path : [route.a, route.b]).map(
+                  (id) => getSectorById(id).mapPos
+                );
+                const middle = Math.floor((points.length - 1) / 2);
+                const mx = (points[middle].x + points[middle + 1].x) / 2;
+                const my = (points[middle].y + points[middle + 1].y) / 2;
                 const strokeColor =
                   route.status === 'blocked'
                     ? '#F43F5E'
@@ -5266,11 +5288,9 @@ export function MapView() {
                       setSelectedTradeRoute(route);
                     }}
                   >
-                    <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
+                    <polyline
+                      points={points.map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill="none"
                       stroke={strokeColor}
                       strokeWidth="2.2"
                       strokeDasharray="6 4"
@@ -7237,6 +7257,14 @@ export function MapView() {
         }}
       />
 
+      <MapLaneDialog
+        lane={openLane}
+        onClose={() => setOpenLane(null)}
+        onOpenBase={(id) => {
+          setOpenLane(null);
+          handleJumpToBannerSector(id);
+        }}
+      />
       <TradeRouteDetailDialog
         route={selectedTradeRoute}
         onClose={() => setSelectedTradeRoute(null)}

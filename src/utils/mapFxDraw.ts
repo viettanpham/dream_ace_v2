@@ -201,10 +201,18 @@ export function drawMapFx(c: CanvasRenderingContext2D, scene: MapFxScene, f: Map
         : (m.progress ?? 0) + (f.day - scene.worldDay) * (m.perDay ?? 0);
     // Stay clear of both bases
     const q = 0.12 + Math.max(0, Math.min(1, p)) * 0.76;
-    const x = m.from.x + (m.to.x - m.from.x) * q;
-    const y = m.from.y + (m.to.y - m.from.y) * q;
+    // The lane of the way this ship is on, and how far along it
+    const points = [m.from, ...(m.stops ?? []), m.to];
+    const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+    let rest = q * lengths.reduce((n, l) => n + l, 0);
+    let leg = 0;
+    while (leg < lengths.length - 1 && rest > lengths[leg]) rest -= lengths[leg++];
+    const [from, to] = [points[leg], points[leg + 1]];
+    const share = rest / Math.max(1, lengths[leg]);
+    const x = from.x + (to.x - from.x) * share;
+    const y = from.y + (to.y - from.y) * share;
     if (!seen({ x, y })) return;
-    const a = Math.atan2(m.to.y - m.from.y, m.to.x - m.from.x);
+    const a = Math.atan2(to.y - from.y, to.x - from.x);
     const cos = Math.cos(a);
     const sin = Math.sin(a);
     const place = (back: number, side: number, kind: ShipKind, size = 1) => {

@@ -124,6 +124,7 @@ import {
   countPendingRadioDecisions,
   formatRadioBadgeCount,
 } from './BattleRadioDialog';
+import { BattleSplitHandle, useBattleRightPct } from './BattleSplitHandle';
 import { BattleSidebarUnitPanel } from './BattleSidebarUnitPanel';
 import {
   getBattleRelevantEvents,
@@ -314,6 +315,8 @@ export function BattleScreen() {
   const [fxSettings] = useFxSettings();
   const [actionStageEnabled] = useActionStageEnabled();
   const osReducedMotion = usePrefersReducedMotion();
+  const [rightPct, setRightPct] = useBattleRightPct();
+  const splitBoxRef = useRef<HTMLDivElement | null>(null);
   const [sidebarLogMode, setSidebarLogMode] = useState<SidebarCombatLogMode>(
     () => readSidebarLogMode(isPhonePortrait ? 'line' : 'expanded')
   );
@@ -2496,6 +2499,7 @@ export function BattleScreen() {
       lang={lang}
       getRowTitle={getRowTitle}
       onSelectTarget={selectTarget}
+      grow={sidebarLogMode === 'line'}
       t={t}
     />
   );
@@ -2936,8 +2940,12 @@ export function BattleScreen() {
       ) : (
         /* ==================== TABLET (600-1023) & PC (>= 1024) & LANDSCAPE PHONE LAYOUT ==================== */
         <div
+          ref={splitBoxRef}
           data-testid="battle-desktop-layout"
-          className="flex-1 min-h-0 h-full w-full max-w-full grid grid-cols-[minmax(0,65fr)_minmax(260px,35fr)] gap-2 px-2.5 py-2 overflow-hidden"
+          style={{
+            gridTemplateColumns: `minmax(0,${100 - rightPct}fr) auto minmax(260px,${rightPct}fr)`,
+          }}
+          className="flex-1 min-h-0 h-full w-full max-w-full grid px-2.5 py-2 overflow-hidden"
         >
           {/* LEFT COLUMN (~65%): Controls + Balance Bar + Player Status + Field + Action Bar under field */}
           <div
@@ -3513,6 +3521,8 @@ export function BattleScreen() {
               </div>
             )}
           </div>
+
+          <BattleSplitHandle boxRef={splitBoxRef} pct={rightPct} onChange={setRightPct} />
 
           {/* RIGHT COLUMN (~35%): Turn Queue + Selected Unit Detail + Full Combat Log */}
           <aside

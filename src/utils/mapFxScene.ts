@@ -31,6 +31,8 @@ export interface BaseFx extends Pt {
 export interface TripFx {
   from: Pt;
   to: Pt;
+  /** Bases on the way, when the trip is longer than one lane. */
+  stops?: Pt[];
   ship: ShipKind;
   ships: number;
   label?: string;
@@ -217,15 +219,18 @@ export function buildMapFxScene(
         visible.has(r.b)
     )
     .slice(0, MAX_CARGO)
-    .forEach((r, i) =>
+    .forEach((r, i) => {
+      const path = r.path?.length > 1 ? r.path : [r.a, r.b];
+      const stops = (i % 2 ? [...path].reverse() : path).map(at);
       trips.push({
-        from: at(i % 2 ? r.b : r.a),
-        to: at(i % 2 ? r.a : r.b),
+        from: stops[0],
+        to: stops[stops.length - 1],
+        stops: stops.slice(1, -1),
         ship: 'cargo',
         ships: 1,
-        loopSec: r.status === 'reduced' ? 26 : 16,
-      })
-    );
+        loopSec: (r.status === 'reduced' ? 26 : 16) * (stops.length - 1),
+      });
+    });
 
   return {
     worldDay,

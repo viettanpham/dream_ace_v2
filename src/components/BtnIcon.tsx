@@ -55,7 +55,7 @@ export function BtnIcon({ n, gap = false }: { n: BtnIconName; gap?: boolean }) {
   return (
     <Icon
       aria-hidden="true"
-      className={`btn-ico w-4 h-4 shrink-0 ${gap ? 'inline-block align-[-3px] mr-1.5' : ''}`}
+      className={`btn-ico inline-block align-[-3px] w-4 h-4 shrink-0 ${gap ? 'mr-1.5' : ''}`}
     />
   );
 }

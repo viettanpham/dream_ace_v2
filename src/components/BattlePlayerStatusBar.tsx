@@ -328,6 +328,7 @@ export function BattlePlayerStatusBar({
         showLabels={showStatusLabels}
         fallbackWidthPx={440}
         compact
+        pills="line"
         rootTestId="battle-player-status-effects"
         chipTestIdPrefix="player-status-chip"
         overflowTestId="player-status-overflow"

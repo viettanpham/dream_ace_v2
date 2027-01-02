@@ -125,7 +125,10 @@ export function AutoRepeatBatchSummaryModal({
       aria-modal="true"
       aria-labelledby="repeat-summary-title"
     >
-      <div className="w-full max-w-md rounded-lg border border-emerald-500/50 bg-[#0E1521] p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto tactical-scroll">
+      <div
+        data-testid="repeat-summary-panel"
+        className="w-full max-w-md md:max-w-none md:w-[60vw] md:min-w-[640px] rounded-lg border border-emerald-500/50 bg-[#0E1521] p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto tactical-scroll"
+      >
         <div className="space-y-1">
           <div className="text-[12px] font-semibold tracking-widest uppercase text-emerald-400 flex items-center gap-1.5">
             <Repeat className="w-3.5 h-3.5" />
@@ -151,12 +154,12 @@ export function AutoRepeatBatchSummaryModal({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="rounded border border-slate-800 bg-[#090D14] p-3">
             <div className="text-[12px] text-slate-400">
               {t('auto.repeatLabel')}
             </div>
-            <div className="mt-0.5 font-mono-nums text-[20px] font-bold text-emerald-400">
+            <div className="mt-0.5 font-mono-nums text-[17px] font-bold text-emerald-400">
               {t('auto.repeatSummaryRuns', {
                 wins: session.wins,
                 runs: session.completedRuns,
@@ -170,7 +173,7 @@ export function AutoRepeatBatchSummaryModal({
                 gear: getClassName(lang, deployedGearId),
               })}
             </div>
-            <div className="mt-0.5 font-mono-nums text-[20px] font-bold text-amber-400">
+            <div className="mt-0.5 font-mono-nums text-[17px] font-bold text-amber-400">
               +{session.totalExp.toLocaleString()} EXP
             </div>
           </div>
@@ -179,7 +182,7 @@ export function AutoRepeatBatchSummaryModal({
             <div className="text-[12px] text-slate-400">
               {t('summary.creditsAwarded')}
             </div>
-            <div className="mt-0.5 font-mono-nums text-[15px] font-bold text-slate-100">
+            <div className="mt-0.5 font-mono-nums text-[17px] font-bold text-slate-100">
               +{session.totalCredits.toLocaleString()} CR
             </div>
           </div>
@@ -188,7 +191,7 @@ export function AutoRepeatBatchSummaryModal({
             <div className="text-[12px] text-purple-200">
               {t('summary.warPointsAwarded')}
             </div>
-            <div className="mt-0.5 font-mono-nums text-[15px] font-bold text-purple-300">
+            <div className="mt-0.5 font-mono-nums text-[17px] font-bold text-purple-300">
               +{session.totalWarPoints.toLocaleString()} WP
             </div>
           </div>
@@ -211,7 +214,7 @@ export function AutoRepeatBatchSummaryModal({
               {t('summary.noDrops')}
             </div>
           ) : (
-            <div className="space-y-1.5 max-h-40 overflow-y-auto tactical-scroll">
+            <div className="grid md:grid-cols-2 gap-1.5 max-h-[40vh] overflow-y-auto tactical-scroll">
               {session.totalDrops.map((inst) => (
                 <div
                   key={inst.instanceId}
@@ -235,21 +238,21 @@ export function AutoRepeatBatchSummaryModal({
           )}
         </div>
 
-        <div className="space-y-2 pt-1">
+        <div className="flex flex-col md:flex-row gap-2 pt-1">
           <button
             type="button"
             onClick={onOpenReport}
-            className="w-full min-h-[44px] px-4 rounded-lg border border-sky-500/50 bg-sky-500/12 hover:bg-sky-500/22 text-sky-200 font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="md:flex-1 min-h-[44px] px-4 rounded-lg border border-sky-500/50 bg-sky-500/12 hover:bg-sky-500/22 text-sky-200 font-semibold text-[13px] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <BarChart3 className="w-4 h-4 text-sky-400" />
             <span>{t('stats.reportBtn')}</span>
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 md:flex-[2]">
             <button data-tone="move"
               type="button"
               onClick={onReturnHangar}
               className="flex-1 min-h-[44px] px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[13px] transition-colors cursor-pointer"
-            ><BtnIcon n="recall" />
+            ><BtnIcon n="recall" gap />
               {t('nav.returnHangar')}
             </button>
             <button data-tone="attack"
@@ -259,7 +262,7 @@ export function AutoRepeatBatchSummaryModal({
                 onStartAutoRepeat(autoRepeatLimit, sectorId);
               }}
               className="flex-1 min-h-[44px] px-4 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-medium text-[13px] transition-colors cursor-pointer"
-            ><BtnIcon n="attack" />
+            ><BtnIcon n="attack" gap />
               {t('auto.repeatStart')}
             </button>
           </div>

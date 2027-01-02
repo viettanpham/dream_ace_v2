@@ -56,6 +56,8 @@ export interface BattleSidebarUnitPanelProps {
   lang: Language;
   getRowTitle: (row: CombatRow) => string;
   onSelectTarget: (unitId: string) => void;
+  /** Takes the free room below instead of its fixed height. */
+  grow?: boolean;
   t: TranslateFn;
 }
 
@@ -75,9 +77,12 @@ export function BattleSidebarUnitPanel({
   lang,
   getRowTitle,
   onSelectTarget,
+  grow = false,
   t,
 }: BattleSidebarUnitPanelProps) {
-  const panelFixedStyle = {
+  const panelFixedStyle = grow
+    ? { flex: '1 1 auto', minHeight: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`, maxHeight: '420px' }
+    : {
     height: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
     minHeight: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
     maxHeight: `${SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}px`,
@@ -89,7 +94,9 @@ export function BattleSidebarUnitPanel({
         data-testid="battle-selected-unit-panel"
         data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
         style={panelFixedStyle}
-        className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
+        className={`rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex items-center justify-center text-[13px] text-slate-400 text-center overflow-hidden ${
+          grow ? '' : 'shrink-0 h-[236px] min-h-[236px] max-h-[236px]'
+        }`}
       >
         {t('battle.noUnitSelected')}
       </div>
@@ -134,7 +141,9 @@ export function BattleSidebarUnitPanel({
       data-testid="battle-selected-unit-panel"
       data-panel-height-px={SIDEBAR_UNIT_PANEL_TOTAL_HEIGHT_PX}
       style={panelFixedStyle}
-      className="rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 shrink-0 h-[236px] min-h-[236px] max-h-[236px] overflow-hidden"
+      className={`rounded-lg border border-slate-800 bg-[#0A101B] px-2.5 py-1.5 flex flex-col gap-1 overflow-hidden ${
+          grow ? '' : 'shrink-0 h-[236px] min-h-[236px] max-h-[236px]'
+        }`}
     >
       <div
         data-testid="sidebar-unit-header"
@@ -335,7 +344,7 @@ export function BattleSidebarUnitPanel({
       <FixedStatusArea
         statuses={sidebarUnit.statuses}
         rows={2}
-        scrollOverflow
+        pills="groups"
         unit={sidebarUnit}
         unitTitle={sidebarUnit.name}
         badgeLayout={badgeLayout}

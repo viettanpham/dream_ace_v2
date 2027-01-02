@@ -34,6 +34,7 @@ import {
 import { BottomSheet } from './BottomSheet';
 import { CatalogIcon } from './CatalogIcon';
 import { StatusChip } from './StatusChip';
+import { StatusPills } from './StatusPills';
 
 export { getFixedStatusAreaHeightPx, STATUS_ROW_GAP_PX };
 
@@ -62,6 +63,8 @@ interface FixedStatusAreaProps {
   scrollOnOverflow?: boolean;
   /** When true alongside scrollOverflow/scrollOnOverflow, keeps rendering the "+N" overflow mark */
   showOverflowMarkInScroll?: boolean;
+  /** One-line pills instead of the fixed chip grid: two groups that wrap, or a single row */
+  pills?: 'groups' | 'line';
   className?: string;
 }
 
@@ -232,6 +235,7 @@ export function FixedStatusArea({
   scrollOverflow = false,
   scrollOnOverflow = false,
   showOverflowMarkInScroll = false,
+  pills,
   className = '',
 }: FixedStatusAreaProps) {
   const { lang, t } = useI18n();
@@ -426,7 +430,7 @@ export function FixedStatusArea({
             setDetailOpen(true);
           }
         }}
-        style={{
+        style={pills ? undefined : {
           height: `${heightPx}px`,
           minHeight: `${heightPx}px`,
           maxHeight: `${heightPx}px`,
@@ -466,7 +470,11 @@ export function FixedStatusArea({
               : STATUS_BADGE_SAFE_PX
           }px`,
         }}
-        className={`w-full min-w-0 ${
+        className={pills ? `w-full min-w-0 rounded cursor-pointer hover:bg-slate-800/30 ${
+          pills === 'groups'
+            ? 'flex-1 min-h-0 pt-1 overflow-y-auto overflow-x-hidden tactical-scroll tactical-scroll-thin'
+            : ''
+        } ${className}` : `w-full min-w-0 ${
           scrollOverflow && sorted.length === 0
             ? 'flex items-center justify-center'
             : 'grid grid-cols-2 content-start items-start'
@@ -476,7 +484,17 @@ export function FixedStatusArea({
             : 'overflow-x-hidden overflow-y-visible'
         } rounded cursor-pointer hover:bg-slate-800/30 transition-colors ${className}`}
       >
-        {scrollOverflow && sorted.length === 0 ? (
+        {pills && unit ? (
+          <StatusPills
+            statuses={statuses}
+            unit={unit}
+            iconMods={iconMods}
+            singleLine={pills === 'line'}
+            testId={rootTestId && `${rootTestId}-pills`}
+            pillTestId={chipTestIdPrefix}
+            emptyTestId={emptyTestId}
+          />
+        ) : scrollOverflow && sorted.length === 0 ? (
           <div
             data-testid={emptyTestId}
             className="w-full h-full flex items-center justify-center text-center text-[12px] text-slate-400 select-none"
@@ -514,7 +532,7 @@ export function FixedStatusArea({
           })()
         )}
 
-        {overflowCount > 0 && (
+        {!pills && overflowCount > 0 && (
           <span
             data-testid={overflowTestId}
             style={{

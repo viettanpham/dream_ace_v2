@@ -9,14 +9,20 @@ import { getMapNodeById } from '../../data/maps';
 import { getEventsCatalog } from '../../engine/event3';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
-import type { Language, NationInboxChoice, NationInboxItem } from '../../types/game';
+import { useState } from 'react';
+import type {
+  Language,
+  ManagerActionPayer,
+  NationInboxChoice,
+  NationInboxItem,
+} from '../../types/game';
 
 interface EventInboxCardProps {
   item: NationInboxItem;
   remainingDays: number;
   isInteractive: boolean;
   cardReason?: string;
-  onResolve: (id: string, choice: NationInboxChoice) => void;
+  onResolve: (id: string, choice: NationInboxChoice, payer?: ManagerActionPayer) => void;
 }
 
 function formatCr(n: number, lang: Language): string {
@@ -32,6 +38,7 @@ export function EventInboxCard({
 }: EventInboxCardProps) {
   const { t, lang } = useI18n();
   const adminConfig = useGameStore((s) => s.adminConfig);
+  const pilot = useGameStore((s) => s.pilot);
   const catalog = getEventsCatalog(adminConfig);
 
   const rowId = String(item.payload?.rowId ?? '');
@@ -39,6 +46,23 @@ export function EventInboxCard({
   const sectorId = String(item.payload?.sectorId ?? item.sectorId ?? '');
   const baseName = sectorId ? getMapNodeById(sectorId)?.name ?? sectorId : '';
   const costCr = Number(item.payload?.costCr ?? item.amount ?? 0);
+  const isBaseEvent = item.kind === 'base_event';
+  // Only these letters have an answer that costs CR
+  const payable = isBaseEvent
+    ? rowId === EVENT3_DICH_BENH_ID || rowId === EVENT3_SU_CO_CONG_TRINH_ID
+    : true;
+  const payers = [
+    ...(isBaseEvent
+      ? [{ id: 'base' as const, balance: pilot.baseStates?.[sectorId]?.life?.fund ?? 0 }]
+      : []),
+    { id: 'nation' as const, balance: pilot.nationFund ?? 0 },
+    { id: 'commander' as const, balance: pilot.credits ?? 0 },
+  ];
+  const need = isBaseEvent ? costCr : Number(item.payload?.feeCr ?? costCr);
+  const [picked, setPicked] = useState<'base' | ManagerActionPayer | null>(null);
+  // Starts with the first source that has enough, but never with the commander's own money
+  const payer =
+    picked ?? payers.find((p) => p.id !== 'commander' && p.balance >= need)?.id ?? payers[0].id;
   const subtype = String(item.payload?.subtype ?? '');
 
   const title =
@@ -170,11 +194,11 @@ export function EventInboxCard({
         detail:
           subtype === 'end_scandal'
             ? lang === 'en'
-              ? `${formatCr(costCr, lang)} CR from national fund · ends scandal`
-              : `${formatCr(costCr, lang)} CR từ quỹ quốc gia · chấm dứt bê bối`
+              ? `${formatCr(costCr, lang)} CR · ends scandal`
+              : `${formatCr(costCr, lang)} CR · chấm dứt bê bối`
             : lang === 'en'
-              ? `${formatCr(Number(item.payload?.feeCr ?? item.amount ?? 0), lang)} CR from national fund`
-              : `${formatCr(Number(item.payload?.feeCr ?? item.amount ?? 0), lang)} CR từ quỹ quốc gia`,
+              ? `${formatCr(Number(item.payload?.feeCr ?? item.amount ?? 0), lang)} CR`
+              : `${formatCr(Number(item.payload?.feeCr ?? item.amount ?? 0), lang)} CR`,
         tone: 'primary',
       },
       {
@@ -206,6 +230,25 @@ export function EventInboxCard({
 
       {desc && <p className="text-xs text-slate-400 break-words">{desc}</p>}
 
+      {payable && isInteractive && (
+        <label className="flex flex-wrap items-center gap-2 text-xs text-slate-300 min-w-0">
+          {t('command.inbox.payer.label')}
+          <select
+            data-testid={`event3-inbox-payer-${item.id}`}
+            value={payer}
+            onChange={(e) => setPicked(e.target.value as 'base' | ManagerActionPayer)}
+            className="min-h-[44px] md:min-h-[34px] max-w-full px-2.5 rounded border border-slate-700 bg-slate-950 text-xs text-slate-100"
+          >
+            {payers.map((p) => (
+              <option key={p.id} value={p.id}>
+                {t(p.id === 'base' ? 'event3.inbox.payerBase' : `command.inbox.payer.${p.id}`)}:{' '}
+                {formatCr(p.balance, lang)} CR
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
         {options.map((opt) => (
           <button
@@ -213,7 +256,13 @@ export function EventInboxCard({
             type="button"
             disabled={!isInteractive}
             data-testid={`event3-inbox-opt-${item.id}-${opt.choice}`}
-            onClick={() => onResolve(item.id, opt.choice)}
+            onClick={() =>
+              onResolve(
+                item.id,
+                opt.choice,
+                payable && opt.choice === 'approve' && payer !== 'base' ? payer : undefined
+              )
+            }
             className={`min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors min-w-0 ${
               !isInteractive
                 ? 'border-slate-800 bg-slate-900/40 text-slate-500 cursor-not-allowed'

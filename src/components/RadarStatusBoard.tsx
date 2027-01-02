@@ -30,6 +30,7 @@ import {
   countStatusChipRows,
   FixedStatusArea,
 } from './FixedStatusArea';
+import { StatusPills } from './StatusPills';
 
 export const STATUS_BOARD_STORAGE_KEY = 'dreamAce.statusBoard.v1';
 export const STATUS_BOARD_HEADER_HEIGHT_PX = 28;
@@ -393,7 +394,7 @@ export function RadarStatusBoard({
         data-status-rows={areaRows}
         data-selected={isSelected ? 'true' : 'false'}
         onClick={() => onSelectUnit(unit)}
-        className={`relative w-full px-2 py-1 flex items-center gap-2 text-left transition-colors min-w-0 overflow-y-visible ${
+        className={`relative w-full px-2 ${isPhone ? 'py-1' : 'py-0.5'} flex items-center gap-2 text-left transition-colors min-w-0 overflow-y-visible ${
           isSelected
             ? 'bg-sky-500/18 ring-1 ring-inset ring-sky-400/60'
             : 'hover:bg-slate-800/50'
@@ -410,30 +411,42 @@ export function RadarStatusBoard({
           }}
           className={`${
             isPhone ? 'w-[100px] max-w-[100px]' : 'w-[110px] max-w-[110px]'
-          } shrink-0 truncate text-left text-[12px] font-semibold leading-tight cursor-pointer py-1`}
+          } shrink-0 truncate text-left text-[12px] font-semibold leading-tight cursor-pointer ${
+            isPhone ? 'py-1' : ''
+          }`}
         >
           {unit.name}
         </button>
 
-        <FixedStatusArea
-          statuses={unit.statuses}
-          rows={areaRows}
-          unit={unit}
-          unitTitle={unit.name}
-          badgeLayout={badgeLayout}
-          chipSize={activeChipSize}
-          iconMods={iconMods}
-          showLabels={true}
-          fallbackWidthPx={chipAreaWidthPx}
-          compact={false}
-          scrollOnOverflow={true}
-          showOverflowMarkInScroll={true}
-          rootTestId={`status-board-chips-${unit.id}`}
-          chipTestIdPrefix={`status-board-chip-${unit.id}`}
-          labelTestIdPrefix={`status-board-chip-label-${unit.id}`}
-          overflowTestId={`status-board-overflow-${unit.id}`}
-          className="flex-1 min-w-0"
-        />
+        {isPhone ? (
+          <FixedStatusArea
+            statuses={unit.statuses}
+            rows={areaRows}
+            unit={unit}
+            unitTitle={unit.name}
+            badgeLayout={badgeLayout}
+            chipSize={activeChipSize}
+            iconMods={iconMods}
+            showLabels={true}
+            fallbackWidthPx={chipAreaWidthPx}
+            compact={false}
+            scrollOnOverflow={true}
+            showOverflowMarkInScroll={true}
+            rootTestId={`status-board-chips-${unit.id}`}
+            chipTestIdPrefix={`status-board-chip-${unit.id}`}
+            labelTestIdPrefix={`status-board-chip-label-${unit.id}`}
+            overflowTestId={`status-board-overflow-${unit.id}`}
+            className="flex-1 min-w-0"
+          />
+        ) : (
+          <StatusPills
+            singleLine
+            statuses={unit.statuses}
+            unit={unit}
+            iconMods={iconMods}
+            testId={`status-board-chips-${unit.id}`}
+          />
+        )}
       </div>
     );
   };
@@ -488,6 +501,9 @@ export function RadarStatusBoard({
             allies: allAllyUnits.length,
             enemies: allEnemyUnits.length,
           })}
+          {!isPhone && !collapsed && (
+            <span className="ml-2 font-normal text-slate-400">{t('statusBoard.turnsHint')}</span>
+          )}
         </span>
         {collapsed ? (
           <ChevronRight

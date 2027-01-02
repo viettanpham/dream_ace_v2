@@ -444,8 +444,8 @@ export function CommandInboxTab({
                   remainingDays={remainingDays}
                   isInteractive={isInteractiveDecisions}
                   cardReason={cardReason}
-                  onResolve={(id, choice) => {
-                    const res = resolveInboxItem(id, choice);
+                  onResolve={(id, choice, payer) => {
+                    const res = resolveInboxItem(id, choice, payer);
                     if (res.ok) {
                       setReasonsById((prev) => {
                         if (!prev[id]) return prev;

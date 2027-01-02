@@ -501,13 +501,6 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     const dialog = document.body.querySelector<HTMLElement>(
       '[data-testid="map-detail-panel"]'
     )!;
-    act(() => {
-      dialog
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="map-dialog-toggle-base"]'
-        )!
-        .click();
-    });
     expect(
       dialog.querySelector('[data-testid="map-briefing-auto-order-chip"]')
         ?.textContent
@@ -661,13 +654,6 @@ describe('TASK BASE-UI-1 — Base overview, auto-missions status, auto-run count
     const dialog = document.body.querySelector<HTMLElement>(
       '[data-testid="map-detail-panel"]'
     )!;
-    act(() => {
-      dialog
-        .querySelector<HTMLButtonElement>(
-          '[data-testid="map-dialog-toggle-intel"]'
-        )!
-        .click();
-    });
 
     const alliedIntro = dialog.querySelector(
       '[data-testid="prebattle-intro"]'

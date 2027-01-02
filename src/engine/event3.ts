@@ -1318,6 +1318,27 @@ export function tickMonthlyWorldAndNationEvents(
   return { pilot: cur, news };
 }
 
+/** Takes `cost` from the commander's wallet and gives the nation its money and ledger back. */
+function chargeCommander(
+  before: PilotAccount,
+  after: PilotAccount,
+  cost: number
+): InboxKindApplyResult {
+  const wallet = Math.round(before.credits ?? 0);
+  if (wallet < cost) return { ok: false, reason: 'no_money', pilot: before };
+  return {
+    ok: true,
+    status: 'approved',
+    paidAmount: cost,
+    pilot: {
+      ...after,
+      credits: wallet - cost,
+      nationFund: before.nationFund,
+      nationLedger: before.nationLedger,
+    },
+  };
+}
+
 // Register nation_event inbox handler
 function applyNationEventInboxHandler(
   ctx: InboxKindApplyContext
@@ -1333,12 +1354,24 @@ function applyNationEventInboxHandler(
   const subtype = String(item.payload?.subtype ?? '');
   if (subtype === 'end_scandal') {
     const res = payToEndFinancialScandal(pilot, 'allied', day, mergedAdmin);
+    if (res.ok && choice === 'commander_wallet') {
+      return chargeCommander(pilot, res.pilot, res.costCr);
+    }
     return { ok: res.ok, pilot: res.pilot, status: res.ok ? 'approved' : 'expired' };
   }
   if (subtype === 'propose_nation_event') {
     const rowId = String(item.payload?.rowId ?? '');
     const scaleId = String(item.payload?.scaleId ?? 'normal');
-    const res = startNationEvent(pilot, rowId, scaleId, 'allied', day, mergedAdmin);
+    const byCommander = choice === 'commander_wallet';
+    const res = startNationEvent(
+      byCommander ? { ...pilot, nationFund: Number.MAX_SAFE_INTEGER } : pilot,
+      rowId,
+      scaleId,
+      'allied',
+      day,
+      mergedAdmin
+    );
+    if (res.ok && byCommander) return chargeCommander(pilot, res.pilot, res.feeCr ?? 0);
     return { ok: res.ok, pilot: res.pilot, status: res.ok ? 'approved' : 'expired' };
   }
   return { ok: true, pilot, status: 'rejected' };

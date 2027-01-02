@@ -1013,18 +1013,39 @@ function applyBaseEventInboxHandler(
       })
     : mapInboxChoiceToCardOption(rowId, choice);
 
-  const res = resolveBaseEventCard(
-    pilot,
-    sectorId,
-    rowId,
-    optionId,
-    day,
-    mergedAdmin,
-    {
+  const resolveWith = (p: PilotAccount) =>
+    resolveBaseEventCard(p, sectorId, rowId, optionId, day, mergedAdmin, {
       buildingId,
       autoResolved: isAuto,
+    });
+  // The card always pays from the base. Another payer first hands that base the money.
+  const payer = !isAuto && choice !== 'reject' ? ctx.payer : undefined;
+  let payingPilot = pilot;
+  if (payer) {
+    const life = pilot.baseStates[sectorId]?.life;
+    const cost = life
+      ? resolveWith(updateBaseLife(pilot, sectorId, { ...life, fund: Number.MAX_SAFE_INTEGER })).costCr
+      : 0;
+    if (life && cost > 0) {
+      const purse = Math.round((payer === 'nation' ? pilot.nationFund : pilot.credits) ?? 0);
+      if (purse < cost) return { ok: false, reason: 'no_money', pilot };
+      payingPilot = {
+        ...updateBaseLife(pilot, sectorId, { ...life, fund: Math.round(life.fund) + cost }),
+        ...(payer === 'nation'
+          ? {
+              nationFund: purse - cost,
+              nationLedger: appendNationLedger(
+                pilot.nationLedger,
+                [{ day, kind: 'subsidy_inbox', amount: -cost, sectorId }],
+                nationCfg.ledgerSize
+              ),
+            }
+          : { credits: purse - cost }),
+      };
     }
-  );
+  }
+
+  const res = resolveWith(payingPilot);
   if (!res.ok) {
     if (isAuto) {
       const fallback = chooseBaseEventAutoOption(
@@ -1055,6 +1076,7 @@ function applyBaseEventInboxHandler(
     ok: true,
     pilot: res.pilot,
     status: isAuto ? 'auto' : choice === 'reject' ? 'rejected' : 'approved',
+    ...(res.costCr > 0 ? { paidAmount: res.costCr } : {}),
   };
 }
 

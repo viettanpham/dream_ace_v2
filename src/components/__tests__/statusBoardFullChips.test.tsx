@@ -150,7 +150,7 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
       root!.render(
         createElement(RadarStatusBoard, {
           units,
-          variant: 'desktop',
+          variant: 'phone',
           collapsed: false,
           onToggleCollapse: vi.fn(),
           onSelectUnit: vi.fn(),
@@ -180,17 +180,12 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
     expect(label1.textContent).toBe('+25% ST');
   });
 
-  it('2) Board row height uses max chip rows across Ta | Địch side by side and hides empty units', () => {
-    const s1 = statusesForRowCount(1);
-    const s2 = statusesForRowCount(2);
+  it('2) Desktop rows keep every unit on one line and hide units without statuses', () => {
     const units = [
-      makeUnit('a1', 'Ally 1', 'ally', s1, { isPlayer: true, formationCol: 0 }),
-      makeUnit('a2', 'Ally 2', 'ally', s1, { row: 'middle', formationCol: 0 }),
+      makeUnit('a1', 'Ally 1', 'ally', statusesForRowCount(1), { isPlayer: true }),
       makeUnit('a_empty', 'No Status', 'ally', []),
-      makeUnit('e1', 'Enemy 1', 'enemy', s2, { formationCol: 0 }),
-      makeUnit('e2', 'Enemy 2', 'enemy', s1, { row: 'middle', formationCol: 0 }),
+      makeUnit('e1', 'Enemy 1', 'enemy', statusesForRowCount(2)),
     ];
-
     act(() => {
       root!.render(
         createElement(RadarStatusBoard, {
@@ -202,78 +197,16 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
         })
       );
     });
-
-    expect(
-      container!.querySelector('[data-testid="status-board-row-a_empty"]')
-    ).toBeNull();
-
-    // Row 0 pair (a1=1 row, e1=2 rows) -> both sides get 2 rows (92px)
-    const a1Area = container!.querySelector(
-      '[data-testid="status-board-chips-a1"]'
-    ) as HTMLElement;
-    const e1Area = container!.querySelector(
-      '[data-testid="status-board-chips-e1"]'
-    ) as HTMLElement;
-    expect(a1Area.getAttribute('data-status-area-rows')).toBe('2');
-    expect(e1Area.getAttribute('data-status-area-rows')).toBe('2');
-    expect(a1Area.style.height).toBe(`${getFixedStatusAreaHeightPx(2, false)}px`);
-    expect(e1Area.style.height).toBe(`${getFixedStatusAreaHeightPx(2, false)}px`);
-
-    // Row 1 pair (a2=1 row, e2=1 row) -> both sides get 1 row (46px)
-    const a2Area = container!.querySelector(
-      '[data-testid="status-board-chips-a2"]'
-    ) as HTMLElement;
-    const e2Area = container!.querySelector(
-      '[data-testid="status-board-chips-e2"]'
-    ) as HTMLElement;
-    expect(a2Area.getAttribute('data-status-area-rows')).toBe('1');
-    expect(e2Area.getAttribute('data-status-area-rows')).toBe('1');
-    expect(a2Area.style.height).toBe(`${getFixedStatusAreaHeightPx(1, false)}px`);
-    expect(e2Area.style.height).toBe(`${getFixedStatusAreaHeightPx(1, false)}px`);
+    const q = (id: string) => container!.querySelector(`[data-testid="${id}"]`);
+    expect(q('status-board-row-a_empty')).toBeNull();
+    for (const unit of [units[0], units[2]]) {
+      const row = q(`status-board-chips-${unit.id}`)!;
+      expect(row.querySelectorAll('[data-status-kind]')).toHaveLength(unit.statuses.length);
+      expect(row.className).toContain('h-[24px]');
+    }
   });
 
-  it('3) Caps visible height at 2 rows and enables inner scroll + "+N" only when chip rows >= 3 (including phone stacked)', () => {
-    const s2 = statusesForRowCount(2);
-    const s3 = statusesForRowCount(3);
-    const units = [
-      makeUnit('p1', 'Vance', 'ally', s2, { isPlayer: true }),
-      makeUnit('e1', 'Boss Drone', 'enemy', s3),
-    ];
-
-    act(() => {
-      root!.render(
-        createElement(RadarStatusBoard, {
-          units,
-          variant: 'desktop',
-          collapsed: false,
-          onToggleCollapse: vi.fn(),
-          onSelectUnit: vi.fn(),
-        })
-      );
-    });
-
-    const p1Area = container!.querySelector(
-      '[data-testid="status-board-chips-p1"]'
-    ) as HTMLElement;
-    const e1Area = container!.querySelector(
-      '[data-testid="status-board-chips-e1"]'
-    ) as HTMLElement;
-
-    expect(p1Area.className).toContain('overflow-visible');
-    expect(p1Area.className).not.toContain('overflow-y-auto');
-    expect(
-      container!.querySelector('[data-testid="status-board-overflow-p1"]')
-    ).toBeNull();
-
-    expect(e1Area.getAttribute('data-status-area-rows')).toBe('2');
-    expect(e1Area.style.height).toBe(`${getFixedStatusAreaHeightPx(2, false)}px`);
-    expect(e1Area.className).toContain('overflow-y-auto');
-    const e1Overflow = container!.querySelector(
-      '[data-testid="status-board-overflow-e1"]'
-    ) as HTMLElement;
-    expect(e1Overflow).not.toBeNull();
-    expect(e1Overflow.textContent?.trim()).toMatch(/^\+\d+$/);
-
+  it('3) On a phone the chip area scrolls inside when it needs 3 rows or more', () => {
     // Phone: board body stays non-scrolling, only the >=3 row status area scrolls
     setViewport(390, 844);
     const phoneS3 = statusesForRowCount(3, 240);
@@ -314,7 +247,7 @@ describe('TASK STATUS-1 — RadarStatusBoard full card-mode chips', () => {
       root!.render(
         createElement(RadarStatusBoard, {
           units,
-          variant: 'desktop',
+          variant: 'phone',
           collapsed: false,
           onToggleCollapse: vi.fn(),
           onSelectUnit,
