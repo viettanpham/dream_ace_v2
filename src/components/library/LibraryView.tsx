@@ -162,6 +162,13 @@ function foldRosterCategory(raw: string): string {
   return match[1].toLowerCase() === 'core' ? 'Core' : 'Outfit';
 }
 
+function parseViewerSex(raw: string | null | undefined): 'F' | 'M' | undefined {
+  const clean = (raw ?? '').trim().toLowerCase();
+  if (['f', 'female', 'nữ', 'nu'].includes(clean)) return 'F';
+  if (['m', 'male', 'nam'].includes(clean)) return 'M';
+  return undefined;
+}
+
 function buildFallbackRosterEntries(): RosterLibraryEntry[] {
   return ROSTER.characters.map((character) => ({
     id: character.id,
@@ -625,6 +632,7 @@ export function LibraryView() {
         thumbUrls: getPilotThumbFallbackUrls(release, p),
         images: getVerifiedImagesFromList(release, p.images),
         group: 'pilot',
+        sex: parseViewerSex(p.profile.gender),
       };
     });
 
@@ -643,6 +651,7 @@ export function LibraryView() {
         thumbUrls: getRosterThumbFallbackUrls(release, r),
         images: getVerifiedImagesFromList(release, r.images),
         group: r.group as ViewerCharacterGroup,
+        sex: parseViewerSex(r.character.sex),
         code: r.code,
         title: getViewerTitle(r.character, t),
       };
