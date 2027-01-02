@@ -1421,8 +1421,8 @@ export function LibraryView() {
     );
   };
 
-  const renderEmptyStage = (compact = false) => {
-    if (sectionTab !== 'pilots' && activeRosterEntry) {
+  const renderEmptyStage = (compact = false, fallbackName = '') => {
+    if (sectionTab !== 'pilots' && (activeRosterEntry || fallbackName)) {
       return (
         <div
           data-testid={compact ? 'library-mobile-no-image' : 'library-no-image'}
@@ -1434,7 +1434,7 @@ export function LibraryView() {
           <span
             className={`font-display ${compact ? 'text-2xl' : 'text-3xl'} font-bold tracking-wider uppercase text-slate-200`}
           >
-            {activeRosterEntry.name}
+            {activeRosterEntry?.name ?? fallbackName}
           </span>
           <span className="text-xs text-slate-400">
             {t('library.noImagesSoon')}
@@ -1459,7 +1459,7 @@ export function LibraryView() {
     );
   };
 
-  const renderCenterViewer = () => {
+  const renderCenterViewer = (fallbackName = '') => {
     const quote =
       sectionTab === 'pilots'
         ? (activePilot?.profile.characterQuote ?? '')
@@ -1494,7 +1494,7 @@ export function LibraryView() {
               />
             </>
           ) : (
-            renderEmptyStage(false)
+            renderEmptyStage(false, fallbackName)
           )}
 
           {/* Top-left counter chip + auto-slide controls */}
@@ -2549,6 +2549,18 @@ export function LibraryView() {
           }}
           onBackToList={() => setMobileShowDetail(false)}
           gallery={admiralGallery}
+          desktop={
+            isWideScreen
+              ? {
+                  leftCollapsed,
+                  rightCollapsed,
+                  searchQuery,
+                  onSearch: setSearchQuery,
+                  onExpandRight: () => setRightCollapsed(false),
+                  renderCenter: renderCenterViewer,
+                }
+              : null
+          }
         />
       ) : (
         <>

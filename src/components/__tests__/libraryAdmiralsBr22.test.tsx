@@ -234,6 +234,11 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
     ).toBe('VSS-Phoenix');
     expect(container!.textContent).toContain('Rảnh');
 
+    act(() => {
+      container!
+        .querySelector<HTMLButtonElement>('[data-testid="admiral-filter-recruits"]')!
+        .click();
+    });
     // Section Đô đốc tuyển: 20 classes, ally recruit shown, enemy recruit excluded
     const recruitClasses = container!.querySelectorAll(
       '[data-testid^="admiral-recruit-class-"]'
@@ -366,7 +371,13 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       container!.querySelector<T>(`[data-testid="${id}"]`);
     const click = (id: string) => act(() => q<HTMLButtonElement>(id)!.click());
 
-    async function openAdmirals() {
+    const desktopWidth = window.innerWidth;
+    afterEach(() => {
+      window.innerWidth = desktopWidth;
+    });
+
+    async function openAdmirals(width = 800) {
+      window.innerWidth = width;
       const base = 'https://cdn.example/releases/r-br22';
       installMinimalLibraryFetch({
         [`${base}/galleries/index.json`]: {
@@ -399,13 +410,13 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       expect(q('admiral-tab-gallery')?.textContent).toContain('3');
       expect(q('admiral-profile-buffs')).toBeNull();
       expect(
-        container!.querySelectorAll('[data-testid^="gallery-thumb-"]').length
+        container!.querySelectorAll('[data-testid^="gallery-mobile-thumb-"]').length
       ).toBe(3);
       // One chip per group, not one per picture
-      expect(q('gallery-chip-Core')?.textContent).toContain('2');
-      expect(q('gallery-chip-Outfit')?.textContent).toContain('1');
+      expect(q('gallery-mobile-chip-Core')?.textContent).toContain('2');
+      expect(q('gallery-mobile-chip-Outfit')?.textContent).toContain('1');
 
-      click('gallery-thumb-adm-a06-3');
+      click('gallery-mobile-thumb-adm-a06-3');
       expect(q('admiral-stage-counter')?.textContent).toBe('3 / 3');
       expect(q('admiral-stage-image')?.getAttribute('src')).toContain(
         'adm-a06-3.webp'
@@ -418,6 +429,35 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       expect(q('fullscreen-group-section-admiral')?.textContent).toContain(
         'Đô đốc VSS (1)'
       );
+    });
+
+    it('(g) desktop uses the same three panes as the other tabs', async () => {
+      const admin = useGameStore.getState().adminConfig;
+      const p = recruitAdmiral(useGameStore.getState().pilot, 'dot_kich', admin, {
+        faction: 'ally',
+        rng: () => 0.1,
+      }).pilot;
+      const rec = p.admirals!.recruits.find((x) => x.faction === 'ally')!;
+      useGameStore.setState({ pilot: p });
+      await openAdmirals(1400);
+
+      click('admiral-card-A06');
+      expect(q('library-left-panel')).not.toBeNull();
+      expect(q('library-image-counter')?.textContent).toBe('Core · 1 / 3');
+      click('library-next-image');
+      expect(q('library-image-counter')?.textContent).toContain('2 / 3');
+      click('admiral-tab-gallery');
+      expect(
+        container!.querySelectorAll('[data-testid^="gallery-thumb-"]').length
+      ).toBe(3);
+
+      // A recruit has no pictures: own name in the middle, never a pilot's
+      click('admiral-filter-recruits');
+      act(() => {
+        q(`admiral-recruit-entry-${rec.id}`)!.querySelector('button')!.click();
+      });
+      expect(q('library-no-image')?.textContent).toContain(rec.name);
+      expect(q('admiral-profile-name')?.textContent).toBe(rec.name);
     });
 
     it('(e) admirals without pictures and recruits keep the plain profile', async () => {
