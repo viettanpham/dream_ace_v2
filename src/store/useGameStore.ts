@@ -800,6 +800,8 @@ import {
   abandonRaidRun,
   buildRaidStageBattleState,
   getPilotRaidProgress,
+  getRaidNpcGearRange,
+  makeRaidSimLossKey,
   onStageLoss,
   onStageWin,
   spawnRaidStage2Wave2,
@@ -2188,6 +2190,7 @@ function finalizeRaidOutcome(
   let barDeltaPct = 0;
   let barAfterPct = progress.barPct;
   let unlockedNewMk: number | null = null;
+  let unlockedRaidId: RaidId | null = null;
 
   if (won) {
     const winRes = onStageWin(nextPilot, state.adminConfig, {
@@ -2201,6 +2204,7 @@ function finalizeRaidOutcome(
     barDeltaPct = winRes.barDeltaPct;
     barAfterPct = winRes.barAfterPct;
     unlockedNewMk = winRes.unlockedNewMk;
+    unlockedRaidId = winRes.unlockedRaidId;
     if (winRes.unlockedNewMk && winRes.unlockNewsVi) {
       nextPilot = {
         ...nextPilot,
@@ -2233,6 +2237,10 @@ function finalizeRaidOutcome(
 
   const enemies = updatedUnits.filter((u) => u.side === 'enemy');
   const aliveAllies = updatedUnits.filter((u) => u.side === 'ally' && u.alive);
+  const simLossesAfter =
+    getPilotRaidProgress(nextPilot, raid.raidId).simLosses[
+      makeRaidSimLossKey(raid.mk, raid.mode)
+    ] ?? 0;
   const raidSummary: BattleRaidSummary = {
     raidId: raid.raidId,
     mk: raid.mk,
@@ -2251,6 +2259,27 @@ function finalizeRaidOutcome(
     barDeltaPct,
     barAfterPct,
     unlockedNewMk,
+    won,
+    triesLeft: runEnded
+      ? 0
+      : won
+        ? raidsCfg.maxTry
+        : Math.max(0, raidsCfg.maxTry - raid.tryNo),
+    ifPointsRun: nextStageIfPaid,
+    simDataPctBefore: raid.simDataPct,
+    simDataPctAfter: simLossesAfter * raidsCfg.simDataPctPerLoss,
+    gearRangeBefore: getRaidNpcGearRange(
+      state.pilot,
+      raid.simLosses,
+      state.adminConfig
+    ).range,
+    gearRangeAfter: getRaidNpcGearRange(
+      state.pilot,
+      simLossesAfter,
+      state.adminConfig
+    ).range,
+    barBeforePct: progress.barPct,
+    unlockedRaidId,
   };
 
   return {
@@ -2316,6 +2345,16 @@ function finalizeRaidOutcome(
       },
     },
   };
+}
+
+/** Leaving an unfinished raid battle costs one try, exactly like a retreat; any other state changes nothing. */
+function settleLeftRaidBattle(state: GameStoreState): PilotAccount {
+  const { battle } = state;
+  if (!battle?.raid || battle.summary) return state.pilot;
+  return (
+    finalizeRaidOutcome(state, battle, battle.units, false, true).pilot ??
+    state.pilot
+  );
 }
 
 function finalizeBattleOutcome(
@@ -3641,6 +3680,8 @@ function launchBattleForSector(
   sectorId?: string,
   opts?: LaunchBattleOptions
 ): void {
+  // A raid battle still running must be finished or left first
+  if (state.battle?.raid && !state.battle.summary) return;
   const targetSectorId = sectorId ?? state.selectedSectorId;
   const activeLoopKind =
     opts?.kind === undefined && state.autoRepeatSession?.active
@@ -11920,7 +11961,7 @@ export const useGameStore = create<GameStoreState>()(
               logEntries: raidTurnOverride.logs,
               popups: raidTurnOverride.popups,
               events: raidTurnOverride.events,
-              fxEvents: [] as CombatFxEvent[],
+              fxEvents: raidTurnOverride.fxEvents ?? ([] as CombatFxEvent[]),
               destroyedUnitIds: raidTurnOverride.units
                 .filter((u, idx) => workingBattle.units[idx]?.alive && !u.alive)
                 .map((u) => u.id),
@@ -12327,6 +12368,9 @@ export const useGameStore = create<GameStoreState>()(
 
       startRaid: (mk, mode, raidId = 'kemete') => {
         const state = get();
+        if (state.battle && !state.battle.summary) {
+          return { ok: false, reason: 'battle' };
+        }
         const res = startRaidRun(state.pilot, mk, mode, state.adminConfig, {
           raidId,
         });
@@ -12341,6 +12385,8 @@ export const useGameStore = create<GameStoreState>()(
 
       launchRaidStage: (raidId = 'kemete') => {
         const state = get();
+        // An unfinished battle must end first, or a raid try could be thrown away for free
+        if (state.battle && !state.battle.summary) return null;
         const battle = buildRaidStageBattleState({
           pilot: state.pilot,
           raidId,
@@ -12358,7 +12404,7 @@ export const useGameStore = create<GameStoreState>()(
 
       abandonRaid: (raidId = 'kemete') => {
         const state = get();
-        const res = abandonRaidRun(state.pilot, state.adminConfig, { raidId });
+        const res = abandonRaidRun(settleLeftRaidBattle(state), state.adminConfig, { raidId });
         set({
           pilot: res.pilot,
           hasSaveData: true,
@@ -12493,9 +12539,10 @@ export const useGameStore = create<GameStoreState>()(
       returnToHangar: () => {
         soundFx.playClick();
         set((state) => {
+          const settled = settleLeftRaidBattle(state);
           let released = state.battle?.forceRef
-            ? releaseBaseGear(state.pilot, state.battle.forceRef)
-            : state.pilot;
+            ? releaseBaseGear(settled, state.battle.forceRef)
+            : settled;
           if (state.battle && !state.battle.summary) {
             const exitFleetIds = Array.from(
               new Set(

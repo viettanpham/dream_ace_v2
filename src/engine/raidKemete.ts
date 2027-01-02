@@ -1,5 +1,6 @@
 import {
   formatRaidMkRoman,
+  RAID_ROW_LABEL_VI,
   sanitizeRaidsConfig,
 } from '../data/raids';
 import { getSkillById } from '../data/skills';
@@ -10,16 +11,24 @@ import type {
   BattleRaidTelegraph,
   BattleState,
   CombatLogEntry,
+  CombatFxEvent,
+  CombatFxKind,
   CombatRow,
   CombatUnit,
   FloatingPopup,
   RaidModeId,
   RaidsConfig,
 } from '../types/game';
+import {
+  chooseAiDecision,
+  resolveMultiStepTurn,
+  resolveUnitAction,
+} from './combat';
 import { buildCombatUnit } from './combatStats';
 import { applyDamageToUnit } from './combatTargeting';
 import { nextId } from './combatUtil';
 import { assignFormationColumns } from './formation';
+import { generateNpcAllocations } from './stats';
 
 export const KEMETE_PHASE1_LINE =
   'Phát hiện kẻ xâm nhập. Bắt đầu thanh lọc.';
@@ -27,6 +36,11 @@ export const KEMETE_PHASE2_LINE =
   'Năng lượng không đủ. Đang tìm nguồn mới.';
 export const KEMETE_PHASE3_LINE =
   'Lịch trình: va chạm. Không thể hủy.';
+
+/** Same multiplier as a basic attack in combat.ts. Raid scripts must use it: "one normal attack" = ATK x 2.15. */
+export const RAID_BASIC_ATTACK_MULT = 2.15;
+/** Kemete's shield break arms again only after the shield climbs above this share of max shield. */
+const SHIELD_BREAK_REARM_RATIO = 0.1;
 
 const ROW_ORDER: readonly CombatRow[] = ['front', 'middle', 'back'];
 
@@ -64,6 +78,7 @@ export function buildRaidDroneUnit(params: {
   mode: RaidModeId;
   raidsCfg: RaidsConfig;
   adminConfig?: Partial<AdminConfig>;
+  rng?: () => number;
 }): CombatUnit {
   const modeCfg = params.raidsCfg.kemete.modes[params.mode];
   const base = buildCombatUnit({
@@ -73,18 +88,15 @@ export function buildRaidDroneUnit(params: {
     side: 'enemy',
     row: params.row,
     isPlayer: false,
-    classId: 'striker',
+    classId: 'interceptor',
     archetype: 'drone',
     isBoss: false,
     level: Math.max(1, Math.floor(params.level)),
-    allocatedPoints: {
-      attack: 0,
-      defense: 0,
-      fuel: 0,
-      spirit: 0,
-      shield: 0,
-      evasion: 0,
-    },
+    allocatedPoints: generateNpcAllocations(
+      'interceptor',
+      Math.max(1, Math.floor(params.level)),
+      params.rng ?? Math.random
+    ),
     adminConfig: params.adminConfig,
   });
   const scaled = scaleRaidEnemyStats(
@@ -109,6 +121,7 @@ export function buildKemeteBossUnit(params: {
   mode: RaidModeId;
   playerLevel: number;
   adminConfig?: Partial<AdminConfig>;
+  rng?: () => number;
 }): CombatUnit {
   const raidsCfg = sanitizeRaidsConfig(params.adminConfig?.raids);
   const modeCfg = raidsCfg.kemete.modes[params.mode];
@@ -132,14 +145,11 @@ export function buildKemeteBossUnit(params: {
     archetype: 'gunship',
     isBoss: true,
     level: bossLevel,
-    allocatedPoints: {
-      attack: 0,
-      defense: 0,
-      fuel: 0,
-      spirit: 0,
-      shield: 0,
-      evasion: 0,
-    },
+    allocatedPoints: generateNpcAllocations(
+      'siege',
+      bossLevel,
+      params.rng ?? Math.random
+    ),
     adminConfig: params.adminConfig,
   });
 
@@ -183,6 +193,7 @@ export function buildKemeteBossUnit(params: {
     ...finalUnit,
     pinnedRearRow: true,
     raidRole: 'kemete',
+    raidDotMult: raidsCfg.bossDotPct / 100,
     raidActsPerRound: modeCfg.bossActsPerRound,
     raidActionCounter: 0,
     raidKemeteSelfRepairUsed: false,
@@ -213,6 +224,72 @@ function pickRandomRows(
     picked.push(pool.splice(idx, 1)[0]);
   }
   return picked;
+}
+
+function rowNames(rows: readonly CombatRow[]): string {
+  return rows.map((r) => RAID_ROW_LABEL_VI[r]).join(', ');
+}
+
+/** Shot effect of a raid skill on many targets, same shape as a normal multi-target skill. */
+function makeRaidFx(
+  units: CombatUnit[],
+  actorId: string,
+  targetIds: readonly string[],
+  kind: CombatFxKind
+): CombatFxEvent[] {
+  const ids = [...new Set(targetIds)];
+  if (ids.length === 0) return [];
+  const actor = units.find((u) => u.id === actorId);
+  const fromSide = actor?.side ?? 'enemy';
+  const sameSide = units.filter((u) => u.side === fromSide);
+  const otherSide = units.filter((u) => u.side !== fromSide);
+  return [
+    {
+      id: nextId('fx'),
+      kind,
+      fromSide,
+      fromSlotIndex: Math.max(
+        0,
+        sameSide.findIndex((u) => u.id === actorId)
+      ),
+      fromUnitId: actorId,
+      toSide: fromSide === 'ally' ? 'enemy' : 'ally',
+      toSlotIndices: ids.map((id) =>
+        Math.max(
+          0,
+          otherSide.findIndex((u) => u.id === id)
+        )
+      ),
+      toUnitIds: ids,
+      accentHex: '#F97316',
+    },
+  ];
+}
+
+export interface RaidTelegraphView {
+  source: BattleRaidTelegraph['source'];
+  rows: CombatRow[];
+  round: number;
+  labelVi: string;
+  labelEn: string;
+}
+
+/** Every active row warning of a raid battle (belt cannon, KEMETE laser, all SENTINEL-4 sweeps). */
+export function getRaidTelegraphs(
+  battle: Pick<BattleState, 'raid'>
+): RaidTelegraphView[] {
+  const raid = battle.raid;
+  if (!raid) return [];
+  return [
+    ...(raid.telegraph ? [raid.telegraph] : []),
+    ...Object.values(raid.sentinelTelegraphs ?? {}),
+  ].map((tg) => ({
+    source: tg.source,
+    rows: tg.rows ?? [tg.row],
+    round: tg.round,
+    labelVi: tg.labelVi ?? '',
+    labelEn: tg.labelEn ?? '',
+  }));
 }
 
 function makeRaidLog(
@@ -332,11 +409,13 @@ export function applyRaidPostActionChecks(
         // ITEM 7: Shield Break when shield drops from > 0 to 0 (phases 1 & 2)
         if (
           curPhase !== 3 &&
+          nextRaid.kemeteShieldBreakArmed !== false &&
           prevKemete &&
           prevKemete.shield > 0 &&
           kemete.shield === 0
         ) {
           nextRaid.kemeteSkipNextAction = true;
+          nextRaid.kemeteShieldBreakArmed = false;
           nextRaid.kemeteBrokenUntilRound = battle.round + 1;
           if (nextRaid.telegraph?.source === 'kemete_laser') {
             nextRaid.telegraph = null;
@@ -352,7 +431,7 @@ export function applyRaidPostActionChecks(
             makeRaidLog(
               battle.round,
               kemete.name,
-              `${kemete.name} bị phá khiên! Mất lượt kế tiếp, hủy đòn đã báo và nhận +50% sát thương đến hết hiệp sau.`,
+              `${kemete.name} bị phá khiên! Mất lượt kế tiếp, hủy đòn đã báo và nhận +50% sát thương đến hết vòng sau.`,
               'enemy',
               'SHIELD'
             )
@@ -445,7 +524,7 @@ export function applyRaidPostActionChecks(
             makeRaidLog(
               battle.round,
               kemete.name,
-              `${kemete.name} bước vào Giai đoạn 3! Khiên về 0, ATK +30%, đếm ngược va chạm: ${raidsCfg.countdownRounds} hiệp.`
+              `${kemete.name} bước vào Giai đoạn 3! Khiên về 0, ATK +30%, đếm ngược va chạm: ${raidsCfg.countdownRounds} vòng.`
             )
           );
           popups.push({
@@ -511,6 +590,9 @@ export function applyRaidPostActionChecks(
           );
         }
 
+        if (kemete.shield > kemete.derived.maxShield * SHIELD_BREAK_REARM_RATIO) {
+          nextRaid.kemeteShieldBreakArmed = true;
+        }
         units[kemeteIdx] = kemete;
       }
     }
@@ -567,7 +649,7 @@ export function initRaidStage1Telegraph(
       makeRaidLog(
         1,
         'Pháo Vành Đai',
-        `Cảnh báo: Pháo Vành Đai đang khóa hàng ${row} — sẽ khai hỏa ở hiệp 2!`,
+        `Cảnh báo: Pháo Vành Đai đang khóa ${RAID_ROW_LABEL_VI[row]} — sẽ khai hỏa ở vòng 2!`,
         'enemy',
         'SYSTEM'
       ),
@@ -680,7 +762,7 @@ export function onRaidRoundStart(
             makeRaidLog(
               nextRound,
               'Pháo Vành Đai',
-              `Pháo Vành Đai khai hỏa vào hàng ${targetRow} (${modeCfg.beltPct}% tổng HP+Khiên, không kết liễu)!`,
+              `Pháo Vành Đai khai hỏa vào ${RAID_ROW_LABEL_VI[targetRow]} (${modeCfg.beltPct}% tổng HP+Khiên, không kết liễu)!`,
               'enemy',
               'ATTACK'
             )
@@ -706,7 +788,7 @@ export function onRaidRoundStart(
           makeRaidLog(
             nextRound,
             'Pháo Vành Đai',
-            `Cảnh báo: Pháo Vành Đai đang khóa hàng ${row} — sẽ khai hỏa ở hiệp ${nextRound + 1}!`,
+            `Cảnh báo: Pháo Vành Đai đang khóa ${RAID_ROW_LABEL_VI[row]} — sẽ khai hỏa ở vòng ${nextRound + 1}!`,
             'enemy',
             'SYSTEM'
           )
@@ -801,7 +883,7 @@ export function onRaidRoundStart(
             makeRaidLog(
               nextRound,
               kemete.name,
-              `Đếm ngược va chạm của ${kemete.name}: còn ${rem} hiệp!`,
+              `Đếm ngược va chạm của ${kemete.name}: còn ${rem} vòng!`,
               'enemy',
               'SYSTEM'
             )
@@ -814,8 +896,72 @@ export function onRaidRoundStart(
   return { units, raid: nextRaid, logs, popups, events, crashLost };
 }
 
+/** Start-of-turn ticks of a scripted raid boss (regen, burn, DoT, status durations, stun). */
+function runRaidTurnStartTicks(
+  units: CombatUnit[],
+  actorId: string,
+  round: number,
+  adminConfig: Partial<AdminConfig> | undefined,
+  rng: () => number,
+  logs: CombatLogEntry[],
+  popups: FloatingPopup[],
+  events: BattleEvent[]
+): { units: CombatUnit[]; canAct: boolean } {
+  const res = resolveUnitAction(
+    units,
+    actorId,
+    'defend',
+    null,
+    round,
+    adminConfig,
+    rng,
+    undefined,
+    undefined,
+    { startTicksOnly: true }
+  );
+  logs.push(...res.logEntries);
+  popups.push(...res.popups);
+  events.push(...res.events);
+  const actor = res.updatedUnits.find((u) => u.id === actorId);
+  return {
+    units: res.updatedUnits,
+    canAct:
+      Boolean(actor?.alive) && !res.events.some((e) => e.type === 'stunned'),
+  };
+}
+
+/** One normal AI turn (attack or skill) of a raid boss; ticks already ran. */
+function runRaidNormalAiAction(
+  units: CombatUnit[],
+  actorId: string,
+  round: number,
+  adminConfig: Partial<AdminConfig> | undefined,
+  rng: () => number,
+  logs: CombatLogEntry[],
+  popups: FloatingPopup[],
+  events: BattleEvent[],
+  fxEvents: CombatFxEvent[]
+): CombatUnit[] {
+  const res = resolveMultiStepTurn({
+    units,
+    actorId,
+    round,
+    adminConfig,
+    rng,
+    skipTurnStartTicks: true,
+    chooseNextDecision: (cur, actor, locked, _step, step2Used) =>
+      chooseAiDecision(actor, cur, rng, adminConfig, locked, step2Used),
+  });
+  logs.push(...res.logEntries);
+  popups.push(...res.popups);
+  events.push(...res.events);
+  fxEvents.push(...res.fxEvents);
+  return res.updatedUnits;
+}
+
 export interface RaidSpecialTurnResult {
   handled: boolean;
+  fxEvents?: CombatFxEvent[];
   units: CombatUnit[];
   raid: BattleRaidState;
   logs: CombatLogEntry[];
@@ -868,6 +1014,26 @@ export function resolveSentinelRaidTurn(
   const logs: CombatLogEntry[] = [];
   const popups: FloatingPopup[] = [];
   const events: BattleEvent[] = [];
+  const fxEvents: CombatFxEvent[] = [];
+
+  const ticked = runRaidTurnStartTicks(
+    units,
+    sentinelId,
+    battle.round,
+    adminConfig,
+    rng,
+    logs,
+    popups,
+    events
+  );
+  units = ticked.units;
+  if (!ticked.canAct) {
+    units[sentinelIdx] = {
+      ...units[sentinelIdx],
+      raidActionCounter: nextCount - 1,
+    };
+    return { handled: true, units, raid, logs, popups, events };
+  }
 
   if (nextCount % 4 === 0) {
     const livingRows = getLivingAllyRows(units);
@@ -885,7 +1051,7 @@ export function resolveSentinelRaidTurn(
         makeRaidLog(
           battle.round,
           sentinel.name,
-          `${sentinel.name} tung Quét Hành Lang vào hàng ${targetRow} (x1.3 ATK)!`
+          `${sentinel.name} tung Quét Hành Lang vào ${RAID_ROW_LABEL_VI[targetRow]} (x1.3 ATK)!`
         )
       );
       const targets = units.filter(
@@ -899,7 +1065,7 @@ export function resolveSentinelRaidTurn(
           units,
           attacker,
           units[tIdx],
-          attacker.derived.attackPower * 1.3,
+          attacker.derived.attackPower * RAID_BASIC_ATTACK_MULT * 1.3,
           {
             round: battle.round,
             actionMeta: {
@@ -919,9 +1085,25 @@ export function resolveSentinelRaidTurn(
         logs.push(...dmgRes.logs);
         popups.push(...dmgRes.popups);
       }
+      fxEvents.push(
+        ...makeRaidFx(
+          units,
+          sentinelId,
+          targets.map((u) => u.id),
+          'laser'
+        )
+      );
     }
 
-    return { handled: true, units, raid: nextRaid, logs, popups, events };
+    return {
+      handled: true,
+      units,
+      raid: nextRaid,
+      logs,
+      popups,
+      events,
+      fxEvents,
+    };
   }
 
   // Telegraph 1 own turn earlier (3rd, 7th, 11th...)
@@ -942,7 +1124,7 @@ export function resolveSentinelRaidTurn(
         makeRaidLog(
           battle.round,
           sentinel.name,
-          `${sentinel.name} đang khóa hàng ${row} cho đòn Quét Hành Lang!`,
+          `${sentinel.name} đang khóa ${RAID_ROW_LABEL_VI[row]} cho đòn Quét Hành Lang!`,
           'enemy',
           'SYSTEM'
         )
@@ -950,32 +1132,28 @@ export function resolveSentinelRaidTurn(
     }
   }
 
-  // Normal single attack for non-4th turns
-  const livingAllies = units.filter((u) => u.side === 'ally' && u.alive);
-  if (livingAllies.length > 0) {
-    const target = livingAllies[Math.floor(rng() * livingAllies.length)];
-    const tIdx = units.findIndex((u) => u.id === target.id);
-    const dmgRes = applyDamageToUnit(
-      units,
-      units[sentinelIdx],
-      units[tIdx],
-      units[sentinelIdx].derived.attackPower,
-      {
-        round: battle.round,
-        actionMeta: { skillId: 'attack', hitIndex: 1, totalHits: 1 },
-        tag: 'ATTACK',
-        adminConfig,
-        rng,
-        events,
-      }
-    );
-    units[sentinelIdx] = dmgRes.attackerAfter;
-    units[tIdx] = dmgRes.targetAfter;
-    logs.push(...dmgRes.logs);
-    popups.push(...dmgRes.popups);
-  }
+  // Other turns: normal AI turn
+  units = runRaidNormalAiAction(
+    units,
+    sentinelId,
+    battle.round,
+    adminConfig,
+    rng,
+    logs,
+    popups,
+    events,
+    fxEvents
+  );
 
-  return { handled: true, units, raid: nextRaid, logs, popups, events };
+  return {
+    handled: true,
+    units,
+    raid: nextRaid,
+    logs,
+    popups,
+    events,
+    fxEvents,
+  };
 }
 
 /**
@@ -1016,6 +1194,26 @@ export function resolveKemeteRaidTurn(
   const logs: CombatLogEntry[] = [];
   const popups: FloatingPopup[] = [];
   const events: BattleEvent[] = [];
+  const fxEvents: CombatFxEvent[] = [];
+
+  // Ticks run once per round (Kemete acts several times a round)
+  if (nextRaid.kemeteLastTickRound !== battle.round) {
+    nextRaid.kemeteLastTickRound = battle.round;
+    const ticked = runRaidTurnStartTicks(
+      units,
+      kemeteId,
+      battle.round,
+      adminConfig,
+      rng,
+      logs,
+      popups,
+      events
+    );
+    units = ticked.units;
+    if (!ticked.canAct) {
+      return { handled: true, units, raid: nextRaid, logs, popups, events };
+    }
+  }
 
   const actNo = (nextRaid.kemeteActionCount ?? 0) + 1;
   nextRaid.kemeteActionCount = actNo;
@@ -1060,7 +1258,7 @@ export function resolveKemeteRaidTurn(
       units,
       units[kemeteIdx],
       units[tIdx],
-      units[kemeteIdx].derived.attackPower * atkMult,
+      units[kemeteIdx].derived.attackPower * RAID_BASIC_ATTACK_MULT * atkMult,
       {
         round: battle.round,
         actionMeta: { skillId, hitIndex, totalHits },
@@ -1099,7 +1297,7 @@ export function resolveKemeteRaidTurn(
         makeRaidLog(
           battle.round,
           kemeteStart.name,
-          `${kemeteStart.name} phóng ${skillName} vào hàng ${targetRows.join(', ')} (x1.8 ATK)!`
+          `${kemeteStart.name} phóng ${skillName} vào ${rowNames(targetRows)} (x1.8 ATK)!`
         )
       );
       const victims = units.filter(
@@ -1115,8 +1313,24 @@ export function resolveKemeteRaidTurn(
           victims.length
         );
       }
+      fxEvents.push(
+        ...makeRaidFx(
+          units,
+          kemeteId,
+          victims.map((u) => u.id),
+          'laser'
+        )
+      );
     }
-    return { handled: true, units, raid: nextRaid, logs, popups, events };
+    return {
+      handled: true,
+      units,
+      raid: nextRaid,
+      logs,
+      popups,
+      events,
+      fxEvents,
+    };
   }
 
   // Every 4th action offset by 2 (2, 6, 10...): Phase skill
@@ -1139,7 +1353,7 @@ export function resolveKemeteRaidTurn(
           makeRaidLog(
             battle.round,
             kemeteStart.name,
-            `${kemeteStart.name} bật Tường Lửa Cách Ly (2 hiệp: sát thương từ phi cơ không thuộc Siege giảm 30%)!`
+            `${kemeteStart.name} bật Tường Lửa Cách Ly (2 vòng: sát thương từ phi cơ không thuộc Siege giảm 30%)!`
           )
         );
       } else {
@@ -1168,8 +1382,24 @@ export function resolveKemeteRaidTurn(
             );
           }
         }
+        fxEvents.push(
+          ...makeRaidFx(
+            units,
+            kemeteId,
+            chosen.map((u) => u.id),
+            'railgun'
+          )
+        );
       }
-      return { handled: true, units, raid: nextRaid, logs, popups, events };
+      return {
+        handled: true,
+        units,
+        raid: nextRaid,
+        logs,
+        popups,
+        events,
+        fxEvents,
+      };
     }
 
     if (phase === 2) {
@@ -1217,7 +1447,7 @@ export function resolveKemeteRaidTurn(
           battle.round,
           kemeteStart.name,
           `${kemeteStart.name} kích hoạt Xâm Nhập Hệ Thống (${hackedIds.size} phi cơ mất 30% SP${
-            nextRaid.mk >= 4 ? ' + Khóa Vũ Khí 2 hiệp' : ''
+            nextRaid.mk >= 4 ? ' + Khóa Vũ Khí 2 vòng' : ''
           })!`
         )
       );
@@ -1228,8 +1458,17 @@ export function resolveKemeteRaidTurn(
         const target =
           aliveAfterHack[Math.floor(rng() * aliveAfterHack.length)];
         performSingleHit(target.id, 1.0, 'attack', 'ATTACK', 1, 1);
+        fxEvents.push(...makeRaidFx(units, kemeteId, [target.id], 'railgun'));
       }
-      return { handled: true, units, raid: nextRaid, logs, popups, events };
+      return {
+        handled: true,
+        units,
+        raid: nextRaid,
+        logs,
+        popups,
+        events,
+        fxEvents,
+      };
     }
 
     // Phase 3 alternating: "Xung EMP" / "Bão Tên Lửa"
@@ -1263,6 +1502,7 @@ export function resolveKemeteRaidTurn(
           `${kemeteStart.name} phóng Bão Tên Lửa (${totalShots} phát ngẫu nhiên x0.7 ATK)!`
         )
       );
+      const hitIds: string[] = [];
       for (let i = 1; i <= totalShots; i++) {
         const pool = livingAllies();
         if (pool.length === 0) break;
@@ -1275,17 +1515,33 @@ export function resolveKemeteRaidTurn(
           i,
           totalShots
         );
+        hitIds.push(target.id);
       }
+      fxEvents.push(...makeRaidFx(units, kemeteId, hitIds, 'missile'));
     }
-    return { handled: true, units, raid: nextRaid, logs, popups, events };
+    return {
+      handled: true,
+      units,
+      raid: nextRaid,
+      logs,
+      popups,
+      events,
+      fxEvents,
+    };
   }
 
-  // Other actions (actNo % 4 === 1 or 3): normal attack
-  const pool = livingAllies();
-  if (pool.length > 0) {
-    const target = pool[Math.floor(rng() * pool.length)];
-    performSingleHit(target.id, 1.0, 'attack', 'ATTACK', 1, 1);
-  }
+  // Other actions (actNo % 4 === 1 or 3): normal AI turn
+  units = runRaidNormalAiAction(
+    units,
+    kemeteId,
+    battle.round,
+    adminConfig,
+    rng,
+    logs,
+    popups,
+    events,
+    fxEvents
+  );
 
   // One action before Quét Laser (actNo % 4 === 3): announce laser row(s)
   if (actNo % 4 === 3) {
@@ -1309,7 +1565,7 @@ export function resolveKemeteRaidTurn(
         makeRaidLog(
           battle.round,
           kemeteStart.name,
-          `Cảnh báo: ${kemeteStart.name} đang tụ năng lượng ${labelVi} vào hàng ${rows.join(', ')}!`,
+          `Cảnh báo: ${kemeteStart.name} đang tụ năng lượng ${labelVi} vào ${rowNames(rows)}!`,
           'enemy',
           'SYSTEM'
         )
@@ -1317,5 +1573,13 @@ export function resolveKemeteRaidTurn(
     }
   }
 
-  return { handled: true, units, raid: nextRaid, logs, popups, events };
+  return {
+    handled: true,
+    units,
+    raid: nextRaid,
+    logs,
+    popups,
+    events,
+    fxEvents,
+  };
 }

@@ -2257,7 +2257,13 @@ export interface PilotAccount {
   raids?: PilotRaidsState;
 }
 
-export type RaidId = 'kemete';
+export type RaidId =
+  | 'kemete'
+  | 'tiamat'
+  | 'apophis'
+  | 'surtr'
+  | 'kronos'
+  | 'nihil';
 
 export type RaidModeId = 'de' | 'trung_binh' | 'kho' | 'dia_nguc';
 
@@ -2311,6 +2317,10 @@ export interface RaidsConfig {
   unlockFailPct: number;
   maxMk: number;
   mkLevelStep: number;
+  /** RAID-1-ENGINE-B: % of max-HP based burn / DoT a raid boss takes (100 = same as other units). */
+  bossDotPct: number;
+  /** RAID-1-ENGINE-B: 2 = boss numbers retuned; older saved configs are upgraded once. */
+  tuneVersion: number;
 }
 
 export type RaidRewardStepKind = 'mult' | 'add';
@@ -2364,11 +2374,13 @@ export interface PilotRaidProgress {
   simLosses: Record<string, number>;
   run?: RaidActiveRunState;
   bonusClears?: Record<string, number>;
+  /** Number of runs already ENDED; fixes the ally roster of the next run. */
+  runsStarted?: number;
+  /** Stage 3 wins in any mode; 1 opens the next raid of the catalog. */
+  clears?: number;
 }
 
-export interface PilotRaidsState {
-  kemete?: PilotRaidProgress;
-}
+export type PilotRaidsState = Partial<Record<RaidId, PilotRaidProgress>>;
 
 export interface BattleRaidTelegraph {
   source: 'belt' | 'sentinel' | 'kemete_laser';
@@ -2386,6 +2398,7 @@ export interface BattleRaidState {
   mode: RaidModeId;
   stage: RaidStageNumber;
   tryNo: number;
+  maxTry: number;
   missionId: string;
   parties: number;
   simLosses: number;
@@ -2400,6 +2413,10 @@ export interface BattleRaidState {
   kemeteFirewallRoundsLeft?: number;
   kemeteBrokenUntilRound?: number | null;
   kemeteSkipNextAction?: boolean;
+  /** RAID-1-ENGINE-B: false right after a shield break until the shield climbs above 10%. */
+  kemeteShieldBreakArmed?: boolean;
+  /** RAID-1-ENGINE-B: last round in which Kemete ran its start-of-turn ticks. */
+  kemeteLastTickRound?: number;
   kemeteCountdown?: number | null;
   kemeteLastLine?: string | null;
   lossReason?: 'raid_crash' | null;
@@ -2423,6 +2440,18 @@ export interface BattleRaidSummary {
   barDeltaPct: number;
   barAfterPct: number;
   unlockedNewMk?: number | null;
+  won: boolean;
+  /** Tries left after this battle (next stage gets all tries back); 0 when the run ended. */
+  triesLeft: number;
+  /** IF-Points paid by this run so far, this battle included. */
+  ifPointsRun: number;
+  simDataPctBefore: number;
+  simDataPctAfter: number;
+  gearRangeBefore: [number, number];
+  gearRangeAfter: [number, number];
+  barBeforePct: number;
+  /** Next raid of the catalog, only when this win opened it. */
+  unlockedRaidId: RaidId | null;
 }
 
 export type TaskForceStatus = 'gathering' | 'active';
@@ -3952,6 +3981,8 @@ export interface CombatUnit {
   raidPassive?: boolean;
   /** RAID-1-ENGINE: Actions per round for multi-action raid bosses (Kemete). */
   raidActsPerRound?: number;
+  /** RAID-1-ENGINE-B: multiplier on damage-over-time based on max HP (0.1 = takes 10%). */
+  raidDotMult?: number;
   /** RAID-1-ENGINE: Own action counter (Sentinel every 4th turn, Kemete turn script). */
   raidActionCounter?: number;
   /** RAID-1-ENGINE: Sentinel once-per-battle 50% HP shield refill flag. */

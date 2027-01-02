@@ -1,11 +1,13 @@
 import { BALANCE_CONFIG } from '../data/balance';
 import { EMPTY_STAT_BLOCK, STAT_KEYS } from '../data/classes';
-import { EQUIPMENT_SLOTS } from '../data/items';
 import { PILOT_PERSONAS } from '../data/pilotPersonas';
 import {
   formatRaidMkRoman,
   getRaidDefinition,
+  RAID_CATALOG,
   RAID_MODE_ORDER,
+  RAID_ORDER,
+  type RaidGearStep,
   resolveRaidStandardGearForMk,
   sanitizeRaidsConfig,
 } from '../data/raids';
@@ -36,8 +38,6 @@ import {
   sortTurnOrder,
 } from './combatTurnOrder';
 import {
-  generateItemInstance,
-  getEffectiveItemStats,
   sumGearEquipmentStats,
   sumGearSpecialTraits,
 } from './equipment';
@@ -63,6 +63,8 @@ import {
   getGearPassiveBonuses,
 } from './skills';
 import { generateNpcAllocations } from './stats';
+import { getRaidGearAdvice, rollRaidGearSet } from './raidGearLadder';
+import { createSeededRng } from './raidRng';
 import { createInitialBattleVoiceState, sanitizeVoiceConfig } from './voice';
 
 const VALID_RAID_MODES = new Set<RaidModeId>(RAID_MODE_ORDER);
@@ -90,14 +92,22 @@ export function makeRaidSimLossKey(mk: number, mode: RaidModeId): string {
   return `${Math.max(1, Math.floor(mk))}:${mode}`;
 }
 
-export function createSeededRng(seed: number): () => number {
-  let a = (seed >>> 0) || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export { createSeededRng };
+
+/** Seed of a run's ally roster. The lobby and startRaidRun share it, so the team shown is the team that fights. */
+export function getRaidRunSeed(
+  raidId: RaidId,
+  mk: number,
+  mode: RaidModeId,
+  runsStarted: number
+): number {
+  let h = 0x811c9dc5;
+  const key = `${raidId}|${Math.max(1, Math.floor(mk))}|${mode}|${Math.max(0, Math.floor(runsStarted))}`;
+  for (let i = 0; i < key.length; i++) {
+    h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  }
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  return ((h ^ (h >>> 13)) >>> 0) || 1;
 }
 
 function sanitizeRaidProgress(raw: unknown): PilotRaidProgress {
@@ -194,6 +204,32 @@ function sanitizeRaidProgress(raw: unknown): PilotRaidProgress {
     simLosses,
     ...(run ? { run } : {}),
     bonusClears,
+    ...sanitizeRaidCounter(rec, 'runsStarted'),
+    ...sanitizeRaidCounter(rec, 'clears'),
+  };
+}
+
+function sanitizeRaidCounter(
+  rec: Record<string, unknown>,
+  key: 'runsStarted' | 'clears'
+): Partial<PilotRaidProgress> {
+  const v = rec[key];
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1
+    ? { [key]: Math.floor(v) }
+    : {};
+}
+
+/** The progress after a run ended: no open run, roster counter + 1. */
+function endRaidRun(
+  progress: PilotRaidProgress,
+  patch: Partial<PilotRaidProgress>
+): PilotRaidProgress {
+  const { run: _run, ...rest } = progress;
+  return {
+    ...rest,
+    bonusClears: progress.bonusClears ?? {},
+    runsStarted: (progress.runsStarted ?? 0) + 1,
+    ...patch,
   };
 }
 
@@ -202,10 +238,13 @@ export function sanitizePilotRaids(
 ): PilotRaidsState | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const rec = raw as Record<string, unknown>;
-  if (!rec.kemete || typeof rec.kemete !== 'object') return undefined;
-  return {
-    kemete: sanitizeRaidProgress(rec.kemete),
-  };
+  const out: PilotRaidsState = {};
+  for (const id of RAID_ORDER) {
+    if (rec[id] && typeof rec[id] === 'object') {
+      out[id] = sanitizeRaidProgress(rec[id]);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 export function getPilotRaidProgress(
@@ -234,8 +273,67 @@ function updatePilotRaidProgress(
   };
 }
 
+export interface RaidCatalogRow {
+  id: RaidId;
+  no: number;
+  tier: 1 | 2 | 3;
+  playable: boolean;
+  unlocked: boolean;
+  /** The raid that must be cleared once first (only when locked). */
+  lockedBy?: RaidId;
+  topMk: number;
+  barPct: number;
+}
+
+/** The raid that opens `raidId`, or null for the first raid. */
+function getPreviousRaidId(raidId: RaidId): RaidId | null {
+  return RAID_ORDER[RAID_ORDER.indexOf(raidId) - 1] ?? null;
+}
+
+export function isRaidUnlocked(pilot: PilotAccount, raidId: RaidId): boolean {
+  const prev = getPreviousRaidId(raidId);
+  return prev === null || (pilot.raids?.[prev]?.clears ?? 0) >= 1;
+}
+
+/** The 6 raid cards of Infinity Mode. */
+export function getRaidCatalog(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig>
+): RaidCatalogRow[] {
+  const { maxMk } = sanitizeRaidsConfig(adminConfig?.raids);
+  return RAID_ORDER.map((id) => {
+    const def = RAID_CATALOG[id];
+    const progress = getPilotRaidProgress(pilot, id);
+    const unlocked = isRaidUnlocked(pilot, id);
+    const prev = getPreviousRaidId(id);
+    return {
+      id,
+      no: def.no,
+      tier: def.tier,
+      playable: def.playable,
+      unlocked,
+      ...(!unlocked && prev ? { lockedBy: prev } : {}),
+      topMk: Math.min(maxMk, progress.unlockedMk),
+      barPct: progress.barPct,
+    };
+  });
+}
+
+/** Lowest commander GEAR level of a mode (KEMETE reads the Admin config). */
+function getRaidMinLevel(
+  raidId: RaidId,
+  mode: RaidModeId,
+  adminConfig?: Partial<AdminConfig>
+): number {
+  return raidId === 'kemete'
+    ? sanitizeRaidsConfig(adminConfig?.raids).kemete.modes[mode].minLevel
+    : RAID_CATALOG[raidId].minLevels[mode];
+}
+
 export type RaidStartRejectReason =
   | 'raid_disabled'
+  | 'raid_locked'
+  | 'battle'
   | 'run_in_progress'
   | 'mk_locked'
   | 'level_too_low';
@@ -255,22 +353,25 @@ export type StartRaidRunResult =
 
 /**
  * ITEM 2 — Starts a new raid run (stage 1, tryNo 1).
- * Refuses with a clear reason if disabled, active run exists, mk > unlockedMk, or deployed GEAR level < minLevel.
+ * Refuses with a clear reason if disabled, locked, active run exists, mk > unlockedMk, or deployed GEAR level < minLevel.
  */
 export function startRaidRun(
   pilot: PilotAccount,
   mk: number,
   mode: RaidModeId,
   adminConfig?: Partial<AdminConfig>,
-  opts?: { raidId?: RaidId; rng?: () => number; runSeed?: number }
+  opts?: { raidId?: RaidId; runSeed?: number }
 ): StartRaidRunResult {
   const raidId: RaidId = opts?.raidId ?? 'kemete';
   const raidsCfg = sanitizeRaidsConfig(adminConfig?.raids);
   if (!raidsCfg.enabled) {
     return { ok: false, reason: 'raid_disabled' };
   }
+  if (!RAID_CATALOG[raidId]?.playable || !isRaidUnlocked(pilot, raidId)) {
+    return { ok: false, reason: 'raid_locked' };
+  }
   const progress = getPilotRaidProgress(pilot, raidId);
-  if (progress.run) {
+  if (getOpenRaidRun(pilot)) {
     return { ok: false, reason: 'run_in_progress' };
   }
   const safeMk = Math.max(1, Math.floor(Number.isFinite(mk) ? mk : 1));
@@ -281,21 +382,16 @@ export function startRaidRun(
       unlockedMk: progress.unlockedMk,
     };
   }
-  const modeCfg = raidsCfg.kemete.modes[mode];
+  const minLevel = getRaidMinLevel(raidId, mode, adminConfig);
   const deployedGear = getDeployedGearForRaid(pilot);
-  if (!deployedGear || deployedGear.level < modeCfg.minLevel) {
-    return {
-      ok: false,
-      reason: 'level_too_low',
-      minLevel: modeCfg.minLevel,
-    };
+  if (!deployedGear || deployedGear.level < minLevel) {
+    return { ok: false, reason: 'level_too_low', minLevel };
   }
 
-  const rng = opts?.rng ?? Math.random;
   const runSeed =
     typeof opts?.runSeed === 'number' && Number.isFinite(opts.runSeed)
       ? (Math.floor(opts.runSeed) >>> 0) || 1
-      : (Math.floor(rng() * 0xffffffff) >>> 0) || 1;
+      : getRaidRunSeed(raidId, safeMk, mode, progress.runsStarted ?? 0);
   const run: RaidActiveRunState = {
     mk: safeMk,
     mode,
@@ -325,6 +421,8 @@ export interface RaidStageWinResult {
   unlockedNewMk: number | null;
   unlockNewsVi: string | null;
   unlockNewsEn: string | null;
+  /** Next raid of the catalog, only when this win opened it. */
+  unlockedRaidId: RaidId | null;
 }
 
 /**
@@ -355,6 +453,7 @@ export function onStageWin(
       unlockedNewMk: null,
       unlockNewsVi: null,
       unlockNewsEn: null,
+      unlockedRaidId: null,
     };
   }
 
@@ -378,6 +477,7 @@ export function onStageWin(
       unlockedNewMk: null,
       unlockNewsVi: null,
       unlockNewsEn: null,
+      unlockedRaidId: null,
     };
   }
 
@@ -413,12 +513,14 @@ export function onStageWin(
     }
   }
 
-  const nextProgress: PilotRaidProgress = {
+  const clearsBefore = progress.clears ?? 0;
+  const nextProgress = endRaidRun(progress, {
     unlockedMk: nextUnlockedMk,
     barPct: nextBarPct,
     simLosses: nextSimLosses,
     bonusClears: nextBonusClears,
-  };
+    clears: clearsBefore + 1,
+  });
 
   return {
     pilot: updatePilotRaidProgress(pilot, raidId, nextProgress),
@@ -429,6 +531,10 @@ export function onStageWin(
     unlockedNewMk,
     unlockNewsVi,
     unlockNewsEn,
+    unlockedRaidId:
+      clearsBefore === 0
+        ? (RAID_ORDER[RAID_ORDER.indexOf(raidId) + 1] ?? null)
+        : null,
   };
 }
 
@@ -502,12 +608,10 @@ export function onStageLoss(
     nextBarPct = rawNext;
   }
 
-  const nextProgress: PilotRaidProgress = {
-    unlockedMk: progress.unlockedMk,
+  const nextProgress = endRaidRun(progress, {
     barPct: nextBarPct,
     simLosses: nextSimLosses,
-    bonusClears: progress.bonusClears ?? {},
-  };
+  });
 
   return {
     pilot: updatePilotRaidProgress(pilot, raidId, nextProgress),
@@ -554,12 +658,7 @@ export function abandonRaidRun(
     nextBarPct = rawNext;
   }
 
-  const nextProgress: PilotRaidProgress = {
-    unlockedMk: progress.unlockedMk,
-    barPct: nextBarPct,
-    simLosses: { ...progress.simLosses },
-    bonusClears: progress.bonusClears ?? {},
-  };
+  const nextProgress = endRaidRun(progress, { barPct: nextBarPct });
 
   return {
     pilot: updatePilotRaidProgress(pilot, raidId, nextProgress),
@@ -638,53 +737,35 @@ function generateStandardGearBonuses(
   const raidsCfg = sanitizeRaidsConfig(adminConfig?.raids);
   const modeCfg = raidsCfg.kemete.modes[mode];
   const spec = resolveRaidStandardGearForMk(modeCfg.standardGear, mk);
+  return rollRaidGearSet(classId, level, spec, adminConfig, rng);
+}
 
-  const stats: StatBlock = { ...EMPTY_STAT_BLOCK };
-  let critBonusPct = 0;
-  let armorPiercePct = 0;
-  let splashPct = 0;
-  let spRegenPerTurn = 0;
-  let evasionMod = 0;
-  let accuracyPct = 0;
-
-  for (const slot of EQUIPMENT_SLOTS) {
-    const inst = generateItemInstance(
-      {
-        slot,
-        rarity: spec.rarity,
-        enchantLevel: spec.enchant,
-        requiredLevel: Math.max(1, Math.floor(level)),
-        classRestriction: classId,
-        itemLevels: adminConfig?.itemLevels,
-      },
+/** Strength of the commander's gear against the standard set of his own class: 1 = exactly standard, 0 = no gear. */
+export function computeRaidCommanderGearRatio(params: {
+  ownStats: StatBlock;
+  classId: MechClassId;
+  level: number;
+  mk: number;
+  mode: RaidModeId;
+  adminConfig?: Partial<AdminConfig>;
+}): number {
+  const SAMPLES = 8;
+  const rng = createSeededRng(0x51f15e);
+  let standardSum = 0;
+  for (let i = 0; i < SAMPLES; i++) {
+    const std = generateStandardGearBonuses(
+      params.classId,
+      params.level,
+      params.mk,
+      params.mode,
+      params.adminConfig,
       rng
     );
-    const eff = getEffectiveItemStats(inst);
-    for (const k of STAT_KEYS) {
-      stats[k] += eff[k];
-    }
-    const tr = inst.specialTraits;
-    if (tr) {
-      critBonusPct += tr.critBonusPct ?? 0;
-      armorPiercePct += tr.armorPiercePct ?? 0;
-      splashPct += tr.splashPct ?? 0;
-      spRegenPerTurn += tr.spRegenPerTurn ?? 0;
-      evasionMod += tr.evasionMod ?? 0;
-      accuracyPct += tr.accuracyPct ?? 0;
-    }
+    for (const k of STAT_KEYS) standardSum += Math.max(0, std.stats[k]);
   }
-
-  return {
-    stats,
-    traits: {
-      critBonusPct,
-      armorPiercePct,
-      splashPct,
-      spRegenPerTurn,
-      evasionMod,
-      accuracyPct,
-    },
-  };
+  let ownSum = 0;
+  for (const k of STAT_KEYS) ownSum += Math.max(0, params.ownStats[k]);
+  return standardSum > 0 ? ownSum / (standardSum / SAMPLES) : 1;
 }
 
 export function getRaidCreditsEventBonusPct(
@@ -699,6 +780,27 @@ export function getRaidCreditsEventBonusPct(
     worldDay: pilot.worldClock?.worldDay,
   }).percent;
   return Math.max(0, Number.isFinite(pct) ? pct : 0);
+}
+
+/** Gear % range of the NPC allies: config range + lost tries + active credits event. */
+export function getRaidNpcGearRange(
+  pilot: PilotAccount,
+  simLosses: number,
+  adminConfig?: Partial<AdminConfig>
+): { creditsEventPct: number; bonusShift: number; range: [number, number] } {
+  const raidsCfg = sanitizeRaidsConfig(adminConfig?.raids);
+  const creditsEventPct = getRaidCreditsEventBonusPct(pilot, adminConfig);
+  const bonusShift =
+    raidsCfg.npcGearPerLossPct * Math.max(0, simLosses) +
+    raidsCfg.npcGearPer50RewardPct * (creditsEventPct / 50);
+  return {
+    creditsEventPct,
+    bonusShift,
+    range: [
+      Math.round(raidsCfg.npcGearMinPct + bonusShift),
+      Math.round(raidsCfg.npcGearMaxPct + bonusShift),
+    ],
+  };
 }
 
 /**
@@ -741,13 +843,19 @@ export function buildRaidAllyRosterSpecs(params: {
   );
 
   const follow = Math.max(0, Math.min(1, raidsCfg.npcGearFollowPct / 100));
-  const creditsEventPct = getRaidCreditsEventBonusPct(pilot, adminConfig);
-  const bonusShift =
-    raidsCfg.npcGearPerLossPct * Math.max(0, simLosses) +
-    raidsCfg.npcGearPer50RewardPct * (creditsEventPct / 50);
-
-  const gearRangeMinPct = Math.round(raidsCfg.npcGearMinPct + bonusShift);
-  const gearRangeMaxPct = Math.round(raidsCfg.npcGearMaxPct + bonusShift);
+  const ownGearRatio = computeRaidCommanderGearRatio({
+    ownStats,
+    classId: playerClass,
+    level: playerLevel,
+    mk,
+    mode,
+    adminConfig,
+  });
+  const {
+    creditsEventPct,
+    bonusShift,
+    range: [gearRangeMinPct, gearRangeMaxPct],
+  } = getRaidNpcGearRange(pilot, simLosses, adminConfig);
 
   // Determine which slot in Party 1 the player replaces
   // Default: first Striker slot; if player's class is not Striker, take the slot of their own class.
@@ -803,56 +911,24 @@ export function buildRaidAllyRosterSpecs(params: {
       const effectiveFactorPct = rolledBasePct + bonusShift;
       const mult = effectiveFactorPct / 100;
 
+      // The NPC keeps the gear of its OWN class. Only the strength of the commander's gear is followed.
+      const gearScale = (1 - follow + ownGearRatio * follow) * mult;
       const equipmentBonuses: StatBlock = { ...EMPTY_STAT_BLOCK };
       for (const k of STAT_KEYS) {
-        const blended =
-          standard.stats[k] * (1 - follow) + ownStats[k] * follow;
-        equipmentBonuses[k] = Math.max(0, Math.round(blended * mult));
+        equipmentBonuses[k] = Math.max(
+          0,
+          Math.round(standard.stats[k] * gearScale)
+        );
       }
-
+      const scaleTrait = (v: number | undefined) =>
+        Math.round((v ?? 0) * gearScale * 100) / 100;
       const specialTraits: ItemSpecialTraits = {
-        critBonusPct:
-          Math.round(
-            ((standard.traits.critBonusPct ?? 0) * (1 - follow) +
-              (ownTraits.critBonusPct ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
-        armorPiercePct:
-          Math.round(
-            ((standard.traits.armorPiercePct ?? 0) * (1 - follow) +
-              (ownTraits.armorPiercePct ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
-        splashPct:
-          Math.round(
-            ((standard.traits.splashPct ?? 0) * (1 - follow) +
-              (ownTraits.splashPct ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
-        spRegenPerTurn:
-          Math.round(
-            ((standard.traits.spRegenPerTurn ?? 0) * (1 - follow) +
-              (ownTraits.spRegenPerTurn ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
-        evasionMod:
-          Math.round(
-            ((standard.traits.evasionMod ?? 0) * (1 - follow) +
-              (ownTraits.evasionMod ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
-        accuracyPct:
-          Math.round(
-            ((standard.traits.accuracyPct ?? 0) * (1 - follow) +
-              (ownTraits.accuracyPct ?? 0) * follow) *
-              mult *
-              100
-          ) / 100,
+        critBonusPct: scaleTrait(standard.traits.critBonusPct),
+        armorPiercePct: scaleTrait(standard.traits.armorPiercePct),
+        splashPct: scaleTrait(standard.traits.splashPct),
+        spRegenPerTurn: scaleTrait(standard.traits.spRegenPerTurn),
+        evasionMod: scaleTrait(standard.traits.evasionMod),
+        accuracyPct: scaleTrait(standard.traits.accuracyPct),
       };
 
       roster.push({
@@ -1058,7 +1134,7 @@ export function buildRaidStageBattleState(params: {
       tag: 'SYSTEM',
       templateKey: 'log.raidEvent',
       params: {
-        text: `LAST HOPE — KEMETE MK-${formatRaidMkRoman(run.mk)} · Giai đoạn ${run.stage}/3 (Lần thử ${run.tryNo}/${raidsCfg.maxTry})`,
+        text: `LAST HOPE — KEMETE MK-${formatRaidMkRoman(run.mk)} · Màn ${run.stage}/3 (Lần thử ${run.tryNo}/${raidsCfg.maxTry})`,
       },
     },
   ];
@@ -1178,6 +1254,7 @@ export function buildRaidStageBattleState(params: {
     mode: run.mode,
     stage: run.stage,
     tryNo: run.tryNo,
+    maxTry: raidsCfg.maxTry,
     missionId: run.missionId,
     parties: modeCfg.parties,
     simLosses,
@@ -1316,6 +1393,7 @@ export function spawnRaidStage2Wave2(
     sentinels.push({
       ...finalSentinel,
       raidRole: 'sentinel',
+      raidDotMult: raidsCfg.bossDotPct / 100,
       raidActionCounter: 0,
       raidSentinelShieldUsed: false,
     });
@@ -1401,6 +1479,38 @@ export interface RaidLobbyView {
   allies: RaidLobbyNpcPreview[];
   bonusWin: RaidBonusWinStatus;
   rewardPreview: RaidRewardPreview;
+  maxTry: number;
+  bossActsPerRound: number;
+  stage1: { drones: number; turrets: number; beltPct: number };
+  stage2: { drones: number; snipers: number; sentinels: number };
+  countdownRounds: number;
+  /** HIGHER CLASS bar: isTop = this mk is the highest unlocked one (only Hell mode moves it). */
+  bar: { isTop: boolean; winPct: number; failPct: number };
+  /** An open run of another raid, or of another mk / mode of this raid. */
+  otherRun: {
+    raidId: RaidId;
+    mk: number;
+    mode: RaidModeId;
+    stage: RaidStageNumber;
+    tryNo: number;
+  } | null;
+  battleActive: boolean;
+  recommendedGear: RaidGearStep;
+  /** Null = weaker than a full common set. */
+  commanderGear: RaidGearStep | null;
+  /** Commander step minus recommended step. */
+  gearStepDiff: number;
+}
+
+/** The open run of any raid (only one run can be open at a time). */
+export function getOpenRaidRun(
+  pilot: PilotAccount
+): { raidId: RaidId; run: RaidActiveRunState } | null {
+  for (const id of RAID_ORDER) {
+    const run = pilot.raids?.[id]?.run;
+    if (run) return { raidId: id, run };
+  }
+  return null;
 }
 
 export function getRaidLobbyView(
@@ -1408,7 +1518,11 @@ export function getRaidLobbyView(
   mk: number,
   mode: RaidModeId,
   adminConfig?: Partial<AdminConfig>,
-  opts?: { raidId?: RaidId; worldMonthIndex?: number }
+  opts?: {
+    raidId?: RaidId;
+    worldMonthIndex?: number;
+    battleActive?: boolean;
+  }
 ): RaidLobbyView {
   const raidId: RaidId = opts?.raidId ?? 'kemete';
   const raidsCfg = sanitizeRaidsConfig(adminConfig?.raids);
@@ -1418,25 +1532,28 @@ export function getRaidLobbyView(
   const deployedGear = getDeployedGearForRaid(pilot);
   const playerLevel = Math.max(1, Math.floor(deployedGear?.level ?? 1));
 
+  const minLevel = getRaidMinLevel(raidId, mode, adminConfig);
+  const battleActive = opts?.battleActive === true;
+  const openRun = getOpenRaidRun(pilot);
+
   let rejectReason: RaidStartRejectReason | null = null;
   if (!raidsCfg.enabled) rejectReason = 'raid_disabled';
-  else if (progress.run) rejectReason = 'run_in_progress';
+  else if (!RAID_CATALOG[raidId].playable || !isRaidUnlocked(pilot, raidId))
+    rejectReason = 'raid_locked';
+  else if (battleActive) rejectReason = 'battle';
+  else if (openRun) rejectReason = 'run_in_progress';
   else if (safeMk > progress.unlockedMk) rejectReason = 'mk_locked';
-  else if (playerLevel < modeCfg.minLevel) rejectReason = 'level_too_low';
+  else if (playerLevel < minLevel) rejectReason = 'level_too_low';
 
   const lossKey = makeRaidSimLossKey(safeMk, mode);
   const simLosses = progress.simLosses[lossKey] ?? 0;
   const simDataPct = simLosses * raidsCfg.simDataPctPerLoss;
 
-  // Use active runSeed if viewing the active run's mk/mode; otherwise deterministic preview seed
+  // The open run keeps its own seed; otherwise the seed the next run will really use
   const previewSeed =
     progress.run && progress.run.mk === safeMk && progress.run.mode === mode
       ? progress.run.runSeed
-      : (((safeMk * 73856093) ^
-          (RAID_MODE_ORDER.indexOf(mode) * 19349663) ^
-          (playerLevel * 83492791)) >>>
-          0) ||
-        1;
+      : getRaidRunSeed(raidId, safeMk, mode, progress.runsStarted ?? 0);
 
   const rosterData = buildRaidAllyRosterSpecs({
     pilot,
@@ -1494,7 +1611,7 @@ export function getRaidLobbyView(
     canStart: rejectReason === null,
     rejectReason,
     playerLevel,
-    minLevel: modeCfg.minLevel,
+    minLevel,
     parties: modeCfg.parties,
     allyCount: modeCfg.parties * 6,
     mobLevel,
@@ -1515,5 +1632,52 @@ export function getRaidLobbyView(
       opts?.worldMonthIndex
     ),
     rewardPreview,
+    maxTry: raidsCfg.maxTry,
+    bossActsPerRound: modeCfg.bossActsPerRound,
+    stage1: {
+      drones: modeCfg.stage1Drones,
+      turrets: modeCfg.stage1Turrets,
+      beltPct: modeCfg.beltPct,
+    },
+    stage2: {
+      drones: modeCfg.stage2Drones,
+      snipers: modeCfg.stage2Snipers,
+      sentinels: modeCfg.sentinels,
+    },
+    countdownRounds: raidsCfg.countdownRounds,
+    bar: {
+      isTop: safeMk === progress.unlockedMk,
+      winPct: raidsCfg.unlockWinPct,
+      failPct: raidsCfg.unlockFailPct,
+    },
+    otherRun:
+      openRun &&
+      (openRun.raidId !== raidId ||
+        openRun.run.mk !== safeMk ||
+        openRun.run.mode !== mode)
+        ? {
+            raidId: openRun.raidId,
+            mk: openRun.run.mk,
+            mode: openRun.run.mode,
+            stage: openRun.run.stage,
+            tryNo: openRun.run.tryNo,
+          }
+        : null,
+    battleActive,
+    ...getRaidGearAdvice({
+      standardGear: modeCfg.standardGear,
+      mk: safeMk,
+      classId: deployedGear?.classId ?? 'striker',
+      level: playerLevel,
+      ownStats: deployedGear
+        ? sumGearEquipmentStats(
+            deployedGear,
+            pilot.inventory,
+            adminConfig,
+            pilot.warehouse
+          )
+        : { ...EMPTY_STAT_BLOCK },
+      adminConfig,
+    }),
   };
 }

@@ -11161,6 +11161,8 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'raid.admin.resetBtn': 'Khôi phục mặc định',
   'raid.admin.resetDone': 'Đã khôi phục cấu hình Raid và thưởng về mặc định.',
   'raid.admin.sharedTitle': 'Tham số chung',
+  'raid.admin.catalogTitle': 'Các phó bản sau',
+  'raid.admin.noBattleYet': 'Chưa có trận đánh',
   'raid.admin.modesTitle': 'Thông số KEMETE theo độ khó',
   'raid.admin.rewardsTitle': 'Bảng thưởng Raid (dùng chung mọi Raid)',
   'raid.admin.tierTitle': 'Hệ số Bậc Raid (KEMETE = Bậc 1)',

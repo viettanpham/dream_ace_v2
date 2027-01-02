@@ -16,6 +16,7 @@ import {
   cloneRaidsConfig,
   DEFAULT_RAIDS_CONFIG,
   formatRaidMkRoman,
+  getRaidDefinition,
   RAID_MODE_LABELS,
   RAID_MODE_ORDER,
   sanitizeRaidsConfig,
@@ -28,7 +29,7 @@ import {
   getRaidRewardPreview,
   sanitizeRaidRewardsConfig,
 } from '../../engine/raidReward';
-import { getPilotRaidProgress } from '../../engine/raid';
+import { getPilotRaidProgress, getRaidCatalog } from '../../engine/raid';
 import { useI18n } from '../../i18n';
 
 interface RaidAdminBlockProps {
@@ -75,6 +76,8 @@ export const RaidAdminBlock: React.FC<RaidAdminBlockProps> = ({
   const cfg = sanitizeRaidsConfig(adminConfig.raids);
   const rewards = sanitizeRaidRewardsConfig(adminConfig.raidRewards);
   const progress = getPilotRaidProgress(pilot, 'kemete');
+  const fmt = (n: number) =>
+    n.toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 });
 
   const [activeMode, setActiveMode] = useState<RaidModeId>('dia_nguc');
   const [previewMk, setPreviewMk] = useState<number>(Math.max(1, progress.unlockedMk));
@@ -310,8 +313,19 @@ export const RaidAdminBlock: React.FC<RaidAdminBlockProps> = ({
                   : `1000 HP gốc → ${Math.round(1000 * cfg.sentinelHpMult)} HP`,
             },
             {
+              key: 'bossDotPct' as const,
+              label: lang === 'en' ? 'Burn / DoT on raid bosses (%)' : 'Cháy và sát thương theo thời gian lên trùm (%)',
+              min: 0,
+              max: 100,
+              step: 1,
+              example:
+                lang === 'en'
+                  ? `KEMETE ${fmt(100000)} HP, burn 4%: loses ${fmt(40 * cfg.bossDotPct)} instead of ${fmt(4000)}`
+                  : `KEMETE ${fmt(100000)} máu, cháy 4%: mất ${fmt(40 * cfg.bossDotPct)} thay vì ${fmt(4000)}`,
+            },
+            {
               key: 'maxTry' as const,
-              label: lang === 'en' ? 'Max tries / stage' : 'Số lần thử / giai đoạn',
+              label: lang === 'en' ? 'Max tries / stage' : 'Số lần thử / màn',
               min: 1,
               step: 1,
               example:
@@ -382,13 +396,13 @@ export const RaidAdminBlock: React.FC<RaidAdminBlockProps> = ({
             },
             {
               key: 'countdownRounds' as const,
-              label: lang === 'en' ? 'Phase 3 countdown (rounds)' : 'Đếm ngược pha 3 (lượt)',
+              label: lang === 'en' ? 'Phase 3 countdown (rounds)' : 'Đếm ngược Giai đoạn 3 (vòng)',
               min: 1,
               step: 1,
               example:
                 lang === 'en'
                   ? `0 after ${cfg.countdownRounds} rounds → crash loss`
-                  : `Hết ${cfg.countdownRounds} lượt → thua va chạm`,
+                  : `Hết ${cfg.countdownRounds} vòng → thua va chạm`,
             },
             {
               key: 'unlockWinPct' as const,
@@ -453,6 +467,30 @@ export const RaidAdminBlock: React.FC<RaidAdminBlockProps> = ({
               </span>
             </label>
           ))}
+        </div>
+      </div>
+
+      {/* Later raids of the catalog */}
+      <div
+        data-testid="admin-raid-catalog"
+        className="rounded-lg border border-slate-800 bg-slate-950/70 p-3 space-y-2 min-w-0"
+      >
+        <span className="text-xs font-bold text-slate-100 block">
+          {t('raid.admin.catalogTitle')}
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {getRaidCatalog(pilot, adminConfig)
+            .filter((row) => !row.playable)
+            .map((row) => (
+              <span
+                key={row.id}
+                className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300"
+              >
+                {row.no}. {lang === 'en' ? getRaidDefinition(row.id).nameEn : getRaidDefinition(row.id).nameVi}
+                {' · '}
+                {t('raid.admin.noBattleYet')}
+              </span>
+            ))}
         </div>
       </div>
 

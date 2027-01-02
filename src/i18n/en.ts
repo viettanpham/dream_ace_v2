@@ -11165,6 +11165,8 @@ export const EN_TRANSLATIONS = {
   'raid.admin.resetBtn': 'Reset defaults',
   'raid.admin.resetDone': 'Reset Raid and reward settings to defaults.',
   'raid.admin.sharedTitle': 'Shared Parameters',
+  'raid.admin.catalogTitle': 'Later raids',
+  'raid.admin.noBattleYet': 'No battle yet',
   'raid.admin.modesTitle': 'KEMETE Parameters by Difficulty',
   'raid.admin.rewardsTitle': 'Raid Reward Table (Shared Across All Raids)',
   'raid.admin.tierTitle': 'Raid Tier Multipliers (KEMETE = Tier 1)',

@@ -445,6 +445,8 @@ export function resolveSpTransfer(
 }
 
 export interface ResolveUnitActionOptions {
+  /** RAID-1-ENGINE-B: run only the start-of-turn ticks (regen, DoT, status durations, stun check), then stop. */
+  startTicksOnly?: boolean;
   skipTurnStartTicks?: boolean;
   turnLockedSkillIds?: readonly string[];
 }
@@ -773,7 +775,11 @@ function resolveUnitActionCore(
           ? 0
           : Math.max(
               5,
-              Math.round(actor.derived.maxHp * BALANCE_CONFIG.burnDamageRatio)
+              Math.round(
+                actor.derived.maxHp *
+                  BALANCE_CONFIG.burnDamageRatio *
+                  (actor.raidDotMult ?? 1)
+              )
             );
       const nextHp = Math.max(0, actor.hp - burnDmg);
       const burnedOut = nextHp <= 0;
@@ -970,6 +976,18 @@ function resolveUnitActionCore(
       actorId: actor.id,
       type: 'stunned',
     });
+    return {
+      updatedUnits: nextUnits,
+      logEntries: logs,
+      popups,
+      fxEvent: null,
+      destroyedUnitIds,
+      soundCue: 'defend',
+    };
+  }
+
+  // RAID-1-ENGINE-B: scripted raid bosses tick here, then run their own action
+  if (options?.startTicksOnly) {
     return {
       updatedUnits: nextUnits,
       logEntries: logs,
@@ -3834,6 +3852,8 @@ export function resolveMultiStepTurn(params: {
   rng?: () => number;
   initialTurnStep2Used?: number;
   initialTurnLockedSkillIds?: readonly string[];
+  /** RAID-1-ENGINE-B: start-of-turn ticks already ran for this actor in this round. */
+  skipTurnStartTicks?: boolean;
   chooseNextDecision: (
     currentUnits: CombatUnit[],
     currentActor: CombatUnit,
@@ -3915,7 +3935,8 @@ export function resolveMultiStepTurn(params: {
       decision.skillId,
       decision.transferCount,
       {
-        skipTurnStartTicks: stepIdx > 0 || baseStep2Used > 0,
+        skipTurnStartTicks:
+          Boolean(params.skipTurnStartTicks) || stepIdx > 0 || baseStep2Used > 0,
         turnLockedSkillIds: lockedSkillIds,
       }
     );

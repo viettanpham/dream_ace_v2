@@ -861,7 +861,12 @@ export function processRegistryTickEffects(
           adminConfig?.godMode && actor.isPlayer
             ? 0
             : entry.mode === 'percent'
-            ? Math.max(1, Math.round(actor.derived.maxHp * totalVal))
+            ? Math.max(
+                1,
+                Math.round(
+                  actor.derived.maxHp * totalVal * (actor.raidDotMult ?? 1)
+                )
+              )
             : Math.max(1, Math.round(totalVal));
         const dmgRes = applyShieldThenHull(actor, rawDmg, {
           ignoreShield: Boolean(entry.ignoresShield),

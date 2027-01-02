@@ -1,5 +1,6 @@
 import { getCachedConfig, setCachedConfig } from '../engine/configCache';
 import type {
+  CombatRow,
   ItemRarity,
   RaidGearSpec,
   RaidId,
@@ -10,7 +11,11 @@ import type {
 
 export interface RaidDefinition {
   id: RaidId;
+  no: number;
   tier: 1 | 2 | 3;
+  /** False = the card is shown but the raid has no battle yet. */
+  playable: boolean;
+  minLevels: Record<RaidModeId, number>;
   nameVi: string;
   nameEn: string;
   bossNamePrefix: string;
@@ -38,15 +43,132 @@ export const RAID_MODE_LABELS: Record<
 export const RAID_CATALOG: Record<RaidId, RaidDefinition> = {
   kemete: {
     id: 'kemete',
+    no: 1,
     tier: 1,
+    playable: true,
+    minLevels: { de: 10, trung_binh: 25, kho: 35, dia_nguc: 45 },
     nameVi: 'KEMETE',
     nameEn: 'KEMETE',
     bossNamePrefix: 'KEMETE',
     descriptionVi:
-      'Chiến hạm tự hành KEMETE đang lao thẳng về hành tinh. Đột nhập qua 3 giai đoạn và phá hủy lõi trước khi va chạm.',
+      'Chiến hạm tự hành KEMETE đang lao thẳng về hành tinh. Đột nhập qua 3 màn và phá hủy lõi trước khi va chạm.',
     descriptionEn:
       'Autonomous dreadnought KEMETE is on a collision course. Breach through 3 stages and destroy its core before impact.',
   },
+  tiamat: {
+    id: 'tiamat',
+    no: 2,
+    tier: 1,
+    playable: false,
+    minLevels: { de: 10, trung_binh: 25, kho: 35, dia_nguc: 45 },
+    nameVi: 'TIAMAT',
+    nameEn: 'TIAMAT',
+    bossNamePrefix: 'TIAMAT',
+    descriptionVi:
+      'Chưa có trận đánh.',
+    descriptionEn:
+      'No battle yet.',
+  },
+  apophis: {
+    id: 'apophis',
+    no: 3,
+    tier: 2,
+    playable: false,
+    minLevels: { de: 30, trung_binh: 50, kho: 60, dia_nguc: 70 },
+    nameVi: 'APOPHIS',
+    nameEn: 'APOPHIS',
+    bossNamePrefix: 'APOPHIS',
+    descriptionVi:
+      'Chưa có trận đánh.',
+    descriptionEn:
+      'No battle yet.',
+  },
+  surtr: {
+    id: 'surtr',
+    no: 4,
+    tier: 2,
+    playable: false,
+    minLevels: { de: 35, trung_binh: 55, kho: 65, dia_nguc: 75 },
+    nameVi: 'SURTR',
+    nameEn: 'SURTR',
+    bossNamePrefix: 'SURTR',
+    descriptionVi:
+      'Chưa có trận đánh.',
+    descriptionEn:
+      'No battle yet.',
+  },
+  kronos: {
+    id: 'kronos',
+    no: 5,
+    tier: 3,
+    playable: false,
+    minLevels: { de: 45, trung_binh: 60, kho: 75, dia_nguc: 95 },
+    nameVi: 'KRONOS',
+    nameEn: 'KRONOS',
+    bossNamePrefix: 'KRONOS',
+    descriptionVi:
+      'Chưa có trận đánh.',
+    descriptionEn:
+      'No battle yet.',
+  },
+  nihil: {
+    id: 'nihil',
+    no: 6,
+    tier: 3,
+    playable: false,
+    minLevels: { de: 50, trung_binh: 65, kho: 80, dia_nguc: 100 },
+    nameVi: 'NIHIL',
+    nameEn: 'NIHIL',
+    bossNamePrefix: 'NIHIL',
+    descriptionVi:
+      'Chưa có trận đánh.',
+    descriptionEn:
+      'No battle yet.',
+  },
+};
+
+/** Raids in catalog order (no 1 to 6). */
+export const RAID_ORDER: readonly RaidId[] = [
+  'kemete',
+  'tiamat',
+  'apophis',
+  'surtr',
+  'kronos',
+  'nihil',
+] as const;
+
+/** Battle row names used in raid log lines. */
+export const RAID_ROW_LABEL_VI: Record<CombatRow, string> = {
+  front: 'Tiền tuyến',
+  middle: 'Trung tuyến',
+  back: 'Hậu tuyến',
+};
+
+export interface RaidGearStep extends RaidGearSpec {
+  /** Infinity tier I, II, III: the legendary set x 1.15 / 1.25 / 1.35. Display only, no such item exists. */
+  ifTier?: 1 | 2 | 3;
+}
+
+/** Ladder of the recommended gear shown in the lobby (NPC gear keeps RAID_STANDARD_GEAR_LADDER). */
+export const RAID_GEAR_STEPS: readonly RaidGearStep[] = [
+  { rarity: 'common', enchant: 0 },
+  { rarity: 'uncommon', enchant: 0 },
+  { rarity: 'rare', enchant: 0 },
+  { rarity: 'rare', enchant: 3 },
+  { rarity: 'epic', enchant: 0 },
+  { rarity: 'epic', enchant: 3 },
+  { rarity: 'legendary', enchant: 0 },
+  { rarity: 'legendary', enchant: 5 },
+  { rarity: 'legendary', enchant: 5, ifTier: 1 },
+  { rarity: 'legendary', enchant: 5, ifTier: 2 },
+  { rarity: 'legendary', enchant: 7, ifTier: 2 },
+  { rarity: 'legendary', enchant: 10, ifTier: 3 },
+] as const;
+
+export const RAID_IF_TIER_MULT: Record<1 | 2 | 3, number> = {
+  1: 1.15,
+  2: 1.25,
+  3: 1.35,
 };
 
 export function getRaidDefinition(raidId: RaidId): RaidDefinition {
@@ -136,8 +258,8 @@ export const DEFAULT_RAID_KEMETE_MODES: Record<
     stage2Drones: 3,
     stage2Snipers: 1,
     sentinels: 1,
-    bossHpShieldMult: 1,
-    bossAtkMult: 1,
+    bossHpShieldMult: 1.5,
+    bossAtkMult: 1.4,
     bossActsPerRound: 2,
     standardGear: { rarity: 'uncommon', enchant: 0 },
     gearHpMult: 2.08,
@@ -157,8 +279,8 @@ export const DEFAULT_RAID_KEMETE_MODES: Record<
     stage2Drones: 6,
     stage2Snipers: 2,
     sentinels: 1,
-    bossHpShieldMult: 2,
-    bossAtkMult: 1.2,
+    bossHpShieldMult: 3.6,
+    bossAtkMult: 1.5,
     bossActsPerRound: 3,
     standardGear: { rarity: 'rare', enchant: 0 },
     gearHpMult: 1.94,
@@ -178,8 +300,8 @@ export const DEFAULT_RAID_KEMETE_MODES: Record<
     stage2Drones: 12,
     stage2Snipers: 4,
     sentinels: 2,
-    bossHpShieldMult: 2.6,
-    bossAtkMult: 1.3,
+    bossHpShieldMult: 5,
+    bossAtkMult: 1.75,
     bossActsPerRound: 4,
     standardGear: { rarity: 'rare', enchant: 3 },
     gearHpMult: 2.07,
@@ -199,8 +321,8 @@ export const DEFAULT_RAID_KEMETE_MODES: Record<
     stage2Drones: 24,
     stage2Snipers: 8,
     sentinels: 3,
-    bossHpShieldMult: 3.4,
-    bossAtkMult: 1.5,
+    bossHpShieldMult: 7.2,
+    bossAtkMult: 2,
     bossActsPerRound: 5,
     standardGear: { rarity: 'epic', enchant: 0 },
     gearHpMult: 2.09,
@@ -234,6 +356,8 @@ export const DEFAULT_RAIDS_CONFIG: RaidsConfig = {
   unlockFailPct: 5,
   maxMk: 5,
   mkLevelStep: 3,
+  bossDotPct: 10,
+  tuneVersion: 2,
 };
 
 function cloneModeConfig(m: RaidKemeteModeConfig): RaidKemeteModeConfig {
@@ -311,6 +435,24 @@ function sanitizeModeConfig(
   };
 }
 
+/** [bossHpShieldMult, bossAtkMult] shipped before RAID-1-ENGINE-B. */
+const TUNE_V1_BOSS_MULTS: Record<RaidModeId, readonly [number, number]> = {
+  de: [1, 1],
+  trung_binh: [2, 1.2],
+  kho: [2.6, 1.3],
+  dia_nguc: [3.4, 1.5],
+};
+
+/** Saved configs that still hold the untouched v1 boss numbers take the new defaults; edited numbers stay. */
+function upgradeTuneV1Mode(raw: unknown, mode: RaidModeId): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const rec = raw as Record<string, unknown>;
+  const [hp, atk] = TUNE_V1_BOSS_MULTS[mode];
+  if (rec.bossHpShieldMult !== hp || rec.bossAtkMult !== atk) return raw;
+  const { bossHpShieldMult: _hp, bossAtkMult: _atk, ...rest } = rec;
+  return rest;
+}
+
 export function sanitizeRaidsConfig(raw?: unknown): RaidsConfig {
   if (!raw || typeof raw !== 'object') {
     return cloneRaidsConfig(DEFAULT_RAIDS_CONFIG);
@@ -323,10 +465,16 @@ export function sanitizeRaidsConfig(raw?: unknown): RaidsConfig {
     rec.kemete && typeof rec.kemete === 'object'
       ? (rec.kemete as Record<string, unknown>)
       : {};
-  const rawModes =
+  const storedModes =
     rawKemete.modes && typeof rawKemete.modes === 'object'
       ? (rawKemete.modes as Record<string, unknown>)
       : {};
+  const isTuneV1 = !(typeof rec.tuneVersion === 'number' && rec.tuneVersion >= 2);
+  const rawModes: Record<string, unknown> = isTuneV1
+    ? Object.fromEntries(
+        RAID_MODE_ORDER.map((m) => [m, upgradeTuneV1Mode(storedModes[m], m)])
+      )
+    : storedModes;
 
   const npcGearMinPct = clampNum(
     rec.npcGearMinPct,
@@ -439,6 +587,13 @@ export function sanitizeRaidsConfig(raw?: unknown): RaidsConfig {
       0,
       999_999_999
     ),
+    bossDotPct: clampNum(
+      rec.bossDotPct,
+      DEFAULT_RAIDS_CONFIG.bossDotPct,
+      0,
+      100
+    ),
+    tuneVersion: 2,
   };
 
   return setCachedConfig(raidsConfigCache, raw, clean);
