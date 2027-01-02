@@ -150,6 +150,16 @@ export function isCommandTabVisible(
   return Object.values(nationCfg.switches).some(Boolean);
 }
 
+/** The inbox exists only while the nation sends letters. */
+export function isInboxAvailable(
+  adminConfig?: Partial<AdminConfig> | null
+): boolean {
+  const { switches } = sanitizeNationConfig(adminConfig?.nation);
+  return (
+    isCommandTabVisible(adminConfig) && (switches.subsidyInbox || switches.council)
+  );
+}
+
 export function isFleetsTabVisible(
   adminConfig?: Partial<AdminConfig> | null
 ): boolean {
@@ -188,10 +198,7 @@ export function SidebarNav() {
     MOBILE_GRID_COLS[mobileItems.length] ?? 'grid grid-cols-7';
 
   const openQuickInbox = useQuickInboxStore((s) => s.open);
-  const showInbox = useMemo(() => {
-    const { switches } = sanitizeNationConfig(adminConfig?.nation);
-    return showCommand && (switches.subsidyInbox || switches.council);
-  }, [showCommand, adminConfig?.nation]);
+  const showInbox = useMemo(() => isInboxAvailable(adminConfig), [adminConfig]);
   const openInboxCount = useMemo(
     () => (showInbox ? getInboxBadgeState(pilot).waitingCount : 0),
     [showInbox, pilot]

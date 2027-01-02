@@ -80,6 +80,9 @@ import {
   MapForcesLegend,
 } from './MapForcesLegend';
 import { useMapForcesPrefs } from '../utils/statusDisplayPrefs';
+import { canDrawMapFx, useMapFxEnabled } from '../utils/mapFxPrefs';
+import { MapFxLayer } from './MapFxLayer';
+import { MapQuickActions } from './MapQuickActions';
 import { getVisibleWorldOps } from '../engine/worldOps';
 import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
 import { openEventMissionDialog } from './EventMissionDialog';
@@ -893,6 +896,7 @@ export function MapView() {
     markLegendSeen,
   } = useMapForcesPrefs();
   const showMapForces = mapForcesPrefs.showMapForces;
+  const mapFxOn = useMapFxEnabled() && canDrawMapFx();
   const [showTradeRoutes, setShowTradeRoutes] = useState<boolean>(() =>
     readMapTradeRoutesPref()
   );
@@ -5021,11 +5025,13 @@ export function MapView() {
                 ? `absolute bottom-2 left-2 z-10 max-w-[calc(100%-148px)] text-[11px] leading-tight text-slate-300 bg-slate-950/85 border border-slate-800 rounded px-2 py-1 pointer-events-none transition-opacity duration-500 ${
                     hintFaded ? 'opacity-0' : 'opacity-100'
                   }`
-                : 'absolute top-2 left-2.5 z-10 text-[11px] text-slate-400 bg-slate-950/85 border border-slate-800 rounded px-2 py-1 pointer-events-none'
+                : 'absolute bottom-2 left-2.5 z-10 text-[11px] text-slate-400 bg-slate-950/85 border border-slate-800 rounded px-2 py-1 pointer-events-none'
             }
           >
             {t('mobile.mapPanHint')}
           </div>
+
+          <MapQuickActions compact={isPhone} />
 
           {forceTooltip && (
             <div
@@ -5089,7 +5095,9 @@ export function MapView() {
 
           <svg
             viewBox={`0 0 ${activeMapBounds.width} ${activeMapBounds.height}`}
-            className="w-full h-full overflow-visible select-none transition-transform duration-75"
+            className={`w-full h-full overflow-visible select-none ${
+              mapFxOn ? '' : 'transition-transform duration-75'
+            }`}
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
@@ -5198,7 +5206,7 @@ export function MapView() {
                         />
                       );
                     })()}
-                  {isIncomingLane && (
+                  {isIncomingLane && !mapFxOn && (
                     <>
                       {[0, 0.33, 0.66].map((offset) => (
                         <circle
@@ -5340,42 +5348,45 @@ export function MapView() {
                         opacity="0.88"
                         pointerEvents="none"
                       />
-                      <g
-                        data-testid={`map-march-pill-${march.fromId}-${march.toId}-${march.kind}`}
-                        transform={`translate(${midX}, ${midY})`}
-                        onPointerDown={(e) =>
-                          startForceLongPress(e, marchTooltipText)
-                        }
-                        onPointerUp={clearForceLongPress}
-                        onPointerCancel={clearForceLongPress}
-                        onPointerLeave={clearForceLongPress}
-                        onClick={(e) => e.stopPropagation()}
-                        className="cursor-pointer"
-                      >
-                        <rect
-                          x="-15"
-                          y="-9"
-                          width="30"
-                          height="16"
-                          rx="8"
-                          fill="#0B1322"
-                          stroke="#38BDF8"
-                          strokeWidth="1"
-                        />
-                        <g transform="translate(-7, -1)">
-                          <ForceMedalGlyph kind={march.kind} scale={0.72} />
-                        </g>
-                        <text
-                          x="6.5"
-                          y="2.5"
-                          textAnchor="middle"
-                          fill="#F8FAFC"
-                          fontSize="8.5"
-                          fontWeight="700"
+                      {/* With map effects on, the number flies along with the fleet */}
+                      {!mapFxOn && (
+                        <g
+                          data-testid={`map-march-pill-${march.fromId}-${march.toId}-${march.kind}`}
+                          transform={`translate(${midX}, ${midY})`}
+                          onPointerDown={(e) =>
+                            startForceLongPress(e, marchTooltipText)
+                          }
+                          onPointerUp={clearForceLongPress}
+                          onPointerCancel={clearForceLongPress}
+                          onPointerLeave={clearForceLongPress}
+                          onClick={(e) => e.stopPropagation()}
+                          className="cursor-pointer"
                         >
-                          {march.gear}
-                        </text>
-                      </g>
+                          <rect
+                            x="-15"
+                            y="-9"
+                            width="30"
+                            height="16"
+                            rx="8"
+                            fill="#0B1322"
+                            stroke="#38BDF8"
+                            strokeWidth="1"
+                          />
+                          <g transform="translate(-7, -1)">
+                            <ForceMedalGlyph kind={march.kind} scale={0.72} />
+                          </g>
+                          <text
+                            x="6.5"
+                            y="2.5"
+                            textAnchor="middle"
+                            fill="#F8FAFC"
+                            fontSize="8.5"
+                            fontWeight="700"
+                          >
+                            {march.gear}
+                          </text>
+                        </g>
+                      )}
                     </g>
                   );
                 });
@@ -6303,6 +6314,15 @@ export function MapView() {
               );
             })}
           </svg>
+          {mapFxOn && (
+            <MapFxLayer
+              hostRef={mapViewportRef}
+              bounds={activeMapBounds}
+              zoom={zoom}
+              pan={pan}
+              selectedId={selectedSector.id}
+            />
+          )}
         </div>
 
         {/* Collapsible Map Legend Strip (closed by default, opened via "Chú giải" toggle) */}

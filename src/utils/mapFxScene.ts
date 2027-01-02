@@ -1,0 +1,266 @@
+import { getBaseForceBadges, getFleetForceKind, getTransferForceKind } from '../components/mapForcesBadges';
+import { getSectorById, MAP_LANES, SECTORS_CATALOG } from '../data/maps';
+import { fleetTotalGear } from '../engine/fleets';
+import { isVisible } from '../engine/frontline';
+import { getActivePirateIncidentForNode } from '../engine/pirates';
+import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
+import { getVisibleWorldOps } from '../engine/worldOps';
+import type { AdminConfig, PilotAccount, TravelLeg } from '../types/game';
+
+/** Who stands guard at a base. Each one has its own ship shape on the map. */
+export type GuardKind = 'local' | 'orbit' | 'national' | 'commander' | 'patrol';
+export type ShipKind = GuardKind | 'enemy' | 'pirate' | 'cargo';
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+export interface BaseFx extends Pt {
+  id: string;
+  /** Only the most urgent thing is drawn at a base. */
+  scene:
+    | { kind: 'battle'; foe: 'enemy' | 'pirate'; ours: number; theirs: number; round: number; rounds: number }
+    | { kind: 'siege'; count: number }
+    | { kind: 'pirates'; count: number }
+    | { kind: 'guard'; groups: { kind: GuardKind; count: number }[] };
+}
+/** Something that flies from one base to another. */
+export interface TripFx {
+  from: Pt;
+  to: Pt;
+  ship: ShipKind;
+  ships: number;
+  label?: string;
+  /** Real trip: share of the way done at `worldDay`, and how much one day adds. */
+  progress?: number;
+  perDay?: number;
+  /** No real position known: flies in a loop, this long in seconds. */
+  loopSec?: number;
+  escorted?: boolean;
+  ambushed?: boolean;
+}
+export interface AreaFx {
+  fx: string;
+  nodes: Pt[];
+}
+export interface MapFxScene {
+  worldDay: number;
+  daysPerSec: number;
+  bases: BaseFx[];
+  trips: TripFx[];
+  areas: AreaFx[];
+  motherships: Pt[];
+}
+
+const MAX_TRIPS = 40;
+const MAX_CARGO = 14;
+
+/** Small squads show one ship, large ones three: the real number is written next to the base. */
+export const shipsFor = (count: number) => (count > 50 ? 3 : count > 5 ? 2 : 1);
+
+const at = (id: string): Pt => getSectorById(id).mapPos;
+
+export function buildMapFxScene(
+  pilot: PilotAccount,
+  adminConfig: AdminConfig,
+  opts: { guards: boolean }
+): MapFxScene {
+  const clock = pilot.worldClock;
+  const worldDay = Math.max(0, clock?.worldDay ?? 0);
+  const daysPerSec =
+    clock && !clock.paused && clock.secondsPerDay > 0 ? 1 / clock.secondsPerDay : 0;
+  const visible = new Set(
+    SECTORS_CATALOG.filter((s) => isVisible(pilot, s.id)).map((s) => s.id)
+  );
+  const bases: BaseFx[] = [];
+  const trips: TripFx[] = [];
+
+  for (const { id, mapPos } of SECTORS_CATALOG) {
+    if (!visible.has(id)) continue;
+    const add = (scene: BaseFx['scene']) => bases.push({ id, x: mapPos.x, y: mapPos.y, scene });
+
+    const runs = (pilot.autoRuns ?? []).filter(
+      (r) =>
+        r.faction === 'allied' &&
+        r.sectorId === id &&
+        r.round < r.rounds &&
+        r.ourLeft > 0 &&
+        r.enemyLeft > 0
+    );
+    if (runs.length > 0) {
+      const sum = (pick: (r: (typeof runs)[number]) => number) =>
+        runs.reduce((n, r) => n + Math.max(0, Math.floor(pick(r))), 0);
+      add({
+        kind: 'battle',
+        foe: runs.every((r) => r.kind === 'pirate') ? 'pirate' : 'enemy',
+        ours: sum((r) => r.ourLeft),
+        theirs: sum((r) => r.enemyLeft),
+        round: Math.min(...runs.map((r) => r.round)) + 1,
+        rounds: runs[0].rounds,
+      });
+      continue;
+    }
+
+    const badges = getBaseForceBadges(pilot, id, adminConfig);
+    if (badges.besiegers) {
+      add({ kind: 'siege', count: badges.besiegers });
+      continue;
+    }
+    const pirates = getActivePirateIncidentForNode(pilot, id, adminConfig.pirates);
+    if (pirates) {
+      add({ kind: 'pirates', count: pirates.size });
+      continue;
+    }
+    if (!opts.guards) continue;
+    const groups = (
+      [
+        { kind: 'local', count: badges.garrison },
+        { kind: 'orbit', count: badges.orbit.base },
+        { kind: 'national', count: badges.orbit.national },
+        { kind: 'commander', count: badges.orbit.commander },
+        { kind: 'patrol', count: badges.patrol },
+      ] as const
+    ).filter((g) => g.count > 0);
+    if (groups.length > 0) add({ kind: 'guard', groups });
+  }
+
+  // Enemy squads on their way to a base
+  for (const lane of MAP_LANES) {
+    for (const [from, to] of [
+      [lane.from, lane.to],
+      [lane.to, lane.from],
+    ]) {
+      const target = pilot.baseStates?.[to];
+      if (!visible.has(to) || !target?.underAttack || target.attackFromSectorId !== from) continue;
+      trips.push({ from: at(from), to: at(to), ship: 'enemy', ships: 3, loopSec: 9 });
+    }
+  }
+
+  // Our fleets and GEAR transfers, at the point they have reached
+  const marches = new Map<string, TripFx & { gear: number }>();
+  const addMarch = (
+    leg: TravelLeg | undefined,
+    startDay: number | undefined,
+    gear: number,
+    ship: ShipKind
+  ) => {
+    if (!leg || gear <= 0 || !visible.has(leg.from) || !visible.has(leg.to)) return;
+    const days = Math.max(0.1, leg.days);
+    const progress = (worldDay - (startDay ?? worldDay)) / days;
+    const key = `${leg.from}>${leg.to}>${ship}>${startDay}`;
+    const same = marches.get(key);
+    const total = gear + (same?.gear ?? 0);
+    marches.set(key, {
+      from: at(leg.from),
+      to: at(leg.to),
+      ship,
+      gear: total,
+      ships: shipsFor(total),
+      label: `${total} GEAR`,
+      progress,
+      perDay: 1 / days,
+    });
+  };
+  for (const fleet of pilot.fleets?.ally ?? []) {
+    if (fleet.status !== 'moving') continue;
+    addMarch(
+      fleet.route?.[fleet.currentLegIndex ?? 0],
+      fleet.legStartDay,
+      fleetTotalGear(fleet),
+      getFleetForceKind(fleet) === 'commander' ? 'commander' : 'national'
+    );
+  }
+  for (const move of pilot.gearTransfers ?? []) {
+    if (move.faction !== 'ally') continue;
+    addMarch(
+      move.route?.[move.currentLegIndex ?? 0],
+      move.legStartDay,
+      Math.floor(move.count ?? 0),
+      getTransferForceKind(move) === 'commander' ? 'commander' : 'local'
+    );
+  }
+  trips.push(...marches.values());
+
+  for (const convoy of getActiveSupplyConvoys(pilot)) {
+    const steps = convoy.path.length - 1;
+    const step = Math.max(0, Math.min(steps - 1, Math.floor(convoy.currentStepIndex)));
+    const from = convoy.path[step];
+    const to = convoy.path[step + 1];
+    if (steps < 1 || !visible.has(from) || !visible.has(to)) continue;
+    const daysPerStep = Math.max(0.1, (convoy.arrivalDay - convoy.startDay) / steps);
+    trips.push({
+      from: at(from),
+      to: at(to),
+      ship: convoy.faction === 'allied' ? 'cargo' : 'enemy',
+      ships: 1,
+      progress: (worldDay - convoy.startDay) / daysPerStep - step,
+      perDay: convoy.status === 'ambushed' ? 0 : 1 / daysPerStep,
+      escorted: true,
+      ambushed: convoy.status === 'ambushed',
+    });
+  }
+
+  (pilot.tradeRoutes?.routes ?? [])
+    .filter(
+      (r) =>
+        (r.faction ?? 'allied') === 'allied' &&
+        r.status !== 'blocked' &&
+        visible.has(r.a) &&
+        visible.has(r.b)
+    )
+    .slice(0, MAX_CARGO)
+    .forEach((r, i) =>
+      trips.push({
+        from: at(i % 2 ? r.b : r.a),
+        to: at(i % 2 ? r.a : r.b),
+        ship: 'cargo',
+        ships: 1,
+        loopSec: r.status === 'reduced' ? 26 : 16,
+      })
+    );
+
+  return {
+    worldDay,
+    daysPerSec,
+    bases,
+    trips: trips.slice(0, MAX_TRIPS),
+    areas: getVisibleWorldOps(pilot)
+      .filter((op) => op.kind === 'world_fx' && op.status === 'active')
+      .map((op) => ({
+        fx: op.fxId ?? '',
+        nodes: [...new Set([op.targetId, ...op.areaIds])].filter((id) => visible.has(id)).map(at),
+      }))
+      .filter((a) => a.nodes.length > 0),
+    motherships: (pilot.fleetEvents?.active ?? [])
+      .filter(
+        (e) =>
+          e.status === 'active' && e.leaderKind === 'mothership' && visible.has(e.centreSectorId)
+      )
+      .map((e) => at(e.centreSectorId)),
+  };
+}
+
+export interface FinishedRun extends Pt {
+  won: boolean;
+  credits: number;
+}
+
+/** Automatic battles that were running in `prev` and have a result in `next`. */
+export function findFinishedRuns(prev: PilotAccount, next: PilotAccount): FinishedRun[] {
+  if (prev.autoRuns === next.autoRuns || !prev.autoRuns?.length) return [];
+  const still = new Set((next.autoRuns ?? []).map((r) => r.id));
+  const sectors = new Set(
+    prev.autoRuns
+      .filter((r) => r.faction === 'allied' && !still.has(r.id))
+      .map((r) => r.sectorId)
+  );
+  const out: FinishedRun[] = [];
+  for (const id of sectors) {
+    const entry = next.baseStates?.[id]?.autoRunHistory?.[0];
+    // No new entry: the player took the battle over or called it off
+    if (!entry || entry === prev.baseStates?.[id]?.autoRunHistory?.[0]) continue;
+    if (!isVisible(next, id)) continue;
+    out.push({ ...at(id), won: entry.won, credits: Math.round(entry.baseCr) });
+  }
+  return out;
+}

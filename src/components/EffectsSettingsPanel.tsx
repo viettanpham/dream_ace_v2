@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight, Clapperboard, Eye, Grid, Info, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clapperboard, Eye, Grid, Info, Map as MapIcon, Play, RotateCcw, Sparkles, Tag } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useGameStore } from '../store/useGameStore';
 import type {
@@ -7,6 +7,7 @@ import type {
   StatusChipSizeSetting,
 } from '../types/game';
 import { useActionStageEnabled } from '../utils/actionStagePrefs';
+import { setMapFxEnabled, useMapFxEnabled } from '../utils/mapFxPrefs';
 import { useReduceFlashPref } from '../utils/reduceFlashPref';
 import { usePrefersReducedMotion } from '../utils/battleDisplay';
 import {
@@ -46,6 +47,7 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
   const { t } = useI18n();
   const [fxSettings, updateFxSettings] = useFxSettings();
   const [actionStageEnabled, setActionStageEnabled] = useActionStageEnabled();
+  const mapFxEnabled = useMapFxEnabled();
   const [reduceFlash, setReduceFlash] = useReduceFlashPref();
   const [perfMode, setPerfMode, resolvedPerf] = usePerfMode();
   const perfModeLabel = t(getPerfModeLabelKey(perfMode));
@@ -230,6 +232,14 @@ export function EffectsSettingsPanel({ compact = false }: EffectsSettingsPanelPr
             icon: <Clapperboard className="w-4 h-4 text-emerald-400 shrink-0" />,
             label: t('fx.actionStageLabel'),
             accent: 'emerald',
+          })}
+          {renderSwitchRow({
+            testId: 'toggle-map-fx',
+            checked: mapFxEnabled,
+            onToggle: () => setMapFxEnabled(!mapFxEnabled),
+            icon: <MapIcon className="w-4 h-4 text-sky-400 shrink-0" />,
+            label: t('fx.mapFxLabel'),
+            accent: 'sky',
           })}
           {renderSwitchRow({
             testId: 'battle-toggle-status-labels',

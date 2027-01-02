@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Skull, X } from 'lucide-react';
 import type { RegularForceKind } from '../types/game';
 import { useI18n } from '../i18n';
+import { SHIP_COLOR, SHIP_HULL } from '../utils/mapFxDraw';
 
 /**
  * Inline SVG medal centered at (0, 0), radius ~5.5 with two short ribbon lines above.
@@ -175,6 +176,17 @@ export function ForcePillIconGlyph({
   );
 }
 
+const SHIP_ROWS = [
+  'local',
+  'orbit',
+  'national',
+  'commander',
+  'patrol',
+  'cargo',
+  'enemy',
+  'pirate',
+] as const;
+
 interface MapForcesLegendProps {
   open: boolean;
   onClose: () => void;
@@ -185,6 +197,15 @@ export function MapForcesLegend({ open, onClose }: MapForcesLegendProps) {
   if (!open) return null;
 
   const rows: { key: string; label: string; icon: ReactNode }[] = [
+    ...SHIP_ROWS.map((kind) => ({
+      key: `ship-${kind}`,
+      label: t(`map.forces.legend.ship.${kind}`),
+      icon: (
+        <svg width="28" height="28" viewBox="-11 -11 22 22" aria-hidden="true">
+          <path d={SHIP_HULL[kind]} fill={SHIP_COLOR[kind]} transform="rotate(-90)" />
+        </svg>
+      ),
+    })),
     {
       key: 'orbit-commander',
       label: t('map.forces.legend.orbitCommander'),

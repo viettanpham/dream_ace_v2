@@ -8282,6 +8282,32 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.autoRun.autoDeployAllDone': 'Đã tự điều quân {started} nhiệm vụ.',
   'map.autoRun.autoDeployAllSummary':
     'Đã tự điều quân {started} nhiệm vụ, bỏ qua {skipped} ({reason}).',
+  'map.inboxBtn': 'Hộp thư ({n})',
+  'map.autoAll.btn': 'Tự điều quân mọi căn cứ ({n})',
+  'map.autoAll.btnShort': 'Tự điều quân hết ({n})',
+  'map.autoAll.title': 'Tự điều quân mọi căn cứ',
+  'map.autoAll.kind.mission': 'Nhiệm vụ của căn cứ',
+  'map.autoAll.kind.pirate': 'Diệt cướp biển',
+  'map.autoAll.kind.patrol': 'Tuần tra',
+  'map.autoAll.count': '{jobs} việc ở {bases} căn cứ',
+  'map.autoAll.none': 'hiện không có',
+  'map.autoAll.hint.mission': 'Hộ tống, truy quét, tuần tra theo yêu cầu. Việc sắp hết hạn đi trước.',
+  'map.autoAll.hint.pirate': 'Căn cứ tự đem quân đánh cướp biển đang quấy phá.',
+  'map.autoAll.hint.patrol': 'Căn cứ vốn đã tự tuần tra định kỳ. Bật thêm thì an ninh tốt hơn nhưng tốn GEAR.',
+  'map.autoAll.confirm': 'Điều quân ({n} việc)',
+  'map.autoAll.done': 'Đã điều quân {jobs} việc ở {bases} căn cứ.',
+  'map.autoAll.doneNone': 'Chưa điều được việc nào.',
+  'map.autoAll.skippedGear': 'Bỏ qua {n} việc vì căn cứ hết GEAR sẵn sàng.',
+  'map.autoAll.skippedOther': 'Bỏ qua {n} việc không còn hiệu lực.',
+  'fx.mapFxLabel': 'Hiệu ứng trên bản đồ (tàu bay, giao tranh, cướp biển)',
+  'map.fx.battle': 'Ta {our} · Địch {enemy} · lượt {round}/{rounds}',
+  'map.fx.won': 'Thắng +{cr} CR',
+  'map.fx.lost': 'Thua',
+  'map.fx.guard.local': 'Quân căn cứ',
+  'map.fx.guard.orbit': 'Quỹ đạo',
+  'map.fx.guard.national': 'VSS quốc gia',
+  'map.fx.guard.commander': 'VSS Commander',
+  'map.fx.guard.patrol': 'Tuần tra',
   'map.autoRun.infoBtnAria': 'Giải thích tự điều quân',
   'map.autoRun.infoText':
     'Tự điều quân sẽ chia trận thành nhiều lượt đánh tự động trong ~{hours} giờ thế giới. Chỉ huy có thể vào trận hoặc hủy bất cứ lúc nào.',
@@ -8341,6 +8367,22 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'map.forces.tooltip.besieged': 'Đang bị bao vây: {n} GEAR địch',
   'map.forces.tooltip.hidden': 'Còn {n} nhóm lực lượng ẩn (chạm căn cứ để xem)',
   'map.forces.tooltip.march': 'Đang hành quân: {n} GEAR',
+  'map.forces.legend.ship.local':
+    'Mũi tên nhỏ bay sát căn cứ: Quân của chính căn cứ',
+  'map.forces.legend.ship.orbit':
+    'Vệ tinh 2 cánh: Quân chi viện trên quỹ đạo',
+  'map.forces.legend.ship.national':
+    'Tàu trắng cánh rộng, vạch xanh: Hạm VSS quốc gia',
+  'map.forces.legend.ship.commander':
+    'Tàu vàng lớn, vạch đỏ: Hạm VSS Commander',
+  'map.forces.legend.ship.patrol':
+    'Tàu mảnh bay vòng ngoài cùng: Đội tuần tra',
+  'map.forces.legend.ship.cargo':
+    'Tàu hộp: Tàu hàng, đoàn tiếp tế',
+  'map.forces.legend.ship.enemy':
+    'Tàu 2 mũi: Địch',
+  'map.forces.legend.ship.pirate':
+    'Tàu tím bè ngang: Cướp biển',
   'map.forces.legend.orbitCommander':
     'Vòng nét đứt + huy chương vàng (ngôi sao): Hạm VSS Commander trên quỹ đạo',
   'map.forces.legend.orbitNational':

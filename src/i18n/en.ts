@@ -8287,6 +8287,32 @@ export const EN_TRANSLATIONS = {
   'map.autoRun.autoDeployAllDone': 'Started auto-deploy for {started} missions.',
   'map.autoRun.autoDeployAllSummary':
     'Started {started}, skipped {skipped} ({reason}).',
+  'map.inboxBtn': 'Inbox ({n})',
+  'map.autoAll.btn': 'Auto-deploy at every base ({n})',
+  'map.autoAll.btnShort': 'Auto-deploy all ({n})',
+  'map.autoAll.title': 'Auto-deploy at every base',
+  'map.autoAll.kind.mission': 'Base missions',
+  'map.autoAll.kind.pirate': 'Pirate hunts',
+  'map.autoAll.kind.patrol': 'Patrols',
+  'map.autoAll.count': '{jobs} jobs at {bases} bases',
+  'map.autoAll.none': 'none right now',
+  'map.autoAll.hint.mission': 'Escorts, sweeps and requested patrols. Jobs about to expire go first.',
+  'map.autoAll.hint.pirate': 'Bases send their own GEAR against the pirates nearby.',
+  'map.autoAll.hint.patrol': 'Bases already patrol on a schedule. More patrols raise security but use GEAR.',
+  'map.autoAll.confirm': 'Deploy ({n} jobs)',
+  'map.autoAll.done': 'Sent GEAR to {jobs} jobs at {bases} bases.',
+  'map.autoAll.doneNone': 'No job could be started.',
+  'map.autoAll.skippedGear': 'Skipped {n} jobs: no ready GEAR at the base.',
+  'map.autoAll.skippedOther': 'Skipped {n} jobs that are no longer valid.',
+  'fx.mapFxLabel': 'Map effects (ships, fights, pirates)',
+  'map.fx.battle': 'Us {our} · Enemy {enemy} · round {round}/{rounds}',
+  'map.fx.won': 'Won +{cr} CR',
+  'map.fx.lost': 'Lost',
+  'map.fx.guard.local': 'Base troops',
+  'map.fx.guard.orbit': 'Orbit',
+  'map.fx.guard.national': 'National VSS',
+  'map.fx.guard.commander': 'VSS Commander',
+  'map.fx.guard.patrol': 'Patrol',
   'map.autoRun.infoBtnAria': 'Auto-deploy info',
   'map.autoRun.infoText':
     'Auto-deploy resolves the battle across rounds over ~{hours}h of world time. Commander can join or cancel anytime.',
@@ -8346,6 +8372,22 @@ export const EN_TRANSLATIONS = {
   'map.forces.tooltip.besieged': 'Under siege: {n} enemy GEAR',
   'map.forces.tooltip.hidden': '{n} more force groups hidden (tap base to view)',
   'map.forces.tooltip.march': 'Marching: {n} GEAR',
+  'map.forces.legend.ship.local':
+    'Small arrow close to the base: the base\'s own troops',
+  'map.forces.legend.ship.orbit':
+    'Satellite with two wings: support in orbit',
+  'map.forces.legend.ship.national':
+    'White ship with wide wings and a blue stripe: national VSS fleet',
+  'map.forces.legend.ship.commander':
+    'Large gold ship with a red stripe: VSS Commander fleet',
+  'map.forces.legend.ship.patrol':
+    'Slim ship on the outer circle: patrol',
+  'map.forces.legend.ship.cargo':
+    'Box-shaped ship: cargo and supply convoys',
+  'map.forces.legend.ship.enemy':
+    'Ship with two noses: enemy',
+  'map.forces.legend.ship.pirate':
+    'Wide purple ship: pirates',
   'map.forces.legend.orbitCommander':
     'Dashed ring + gold medal (star): VSS Commander fleet in orbit',
   'map.forces.legend.orbitNational':

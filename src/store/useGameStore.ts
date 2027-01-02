@@ -4,6 +4,11 @@ import { getEffectiveOnlineConfigOverride } from '../engine/configCloud';
 import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { isServerMode } from '../lib/serverMode';
 import {
+  autoDeployAll,
+  type AutoDeployAllResult,
+  type AutoDeployKind,
+} from '../engine/autoDeployAll';
+import {
   approveReinforceRequests,
   type ApproveReinforceRequestsResult,
 } from '../engine/baseReinforce';
@@ -1633,6 +1638,10 @@ interface GameStoreState {
     missionRef: AutoMissionRef,
     opts?: { cmdrPick?: number }
   ) => StartAutoRunResult;
+  /** Auto-dispatch at every allied base in one go. */
+  startAutoRunsEverywhere: (
+    kinds: readonly AutoDeployKind[]
+  ) => Omit<AutoDeployAllResult, 'pilot'>;
   setBaseTax: (
     sectorId: string,
     group: BuildingJobGroup,
@@ -9955,6 +9964,17 @@ export const useGameStore = create<GameStoreState>()(
           set({ pilot: res.pilot, hasSaveData: true });
         }
         return res;
+      },
+
+      startAutoRunsEverywhere: (kinds) => {
+        const state = get();
+        const { pilot, ...summary } = autoDeployAll(
+          state.pilot,
+          kinds,
+          state.adminConfig
+        );
+        if (pilot !== state.pilot) set({ pilot, hasSaveData: true });
+        return summary;
       },
 
       setBaseTax: (sectorId, group, rate) => {
