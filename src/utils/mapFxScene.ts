@@ -5,7 +5,7 @@ import { isVisible } from '../engine/frontline';
 import { getActivePirateIncidentForNode } from '../engine/pirates';
 import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
 import { getVisibleWorldOps } from '../engine/worldOps';
-import type { AdminConfig, PilotAccount, TravelLeg } from '../types/game';
+import type { AdminConfig, AutoMissionRun, PilotAccount, TravelLeg } from '../types/game';
 
 /** Who stands guard at a base. Each one has its own ship shape on the map. */
 export type GuardKind = 'local' | 'orbit' | 'national' | 'commander' | 'patrol';
@@ -60,6 +60,20 @@ export const shipsFor = (count: number) => (count > 50 ? 3 : count > 5 ? 2 : 1);
 
 const at = (id: string): Pt => getSectorById(id).mapPos;
 
+/** All automatic battles at one base, shown as a single fight. */
+function battleScene(runs: readonly AutoMissionRun[]): BaseFx['scene'] {
+  const sum = (pick: (r: AutoMissionRun) => number) =>
+    runs.reduce((n, r) => n + Math.max(0, Math.floor(pick(r))), 0);
+  return {
+    kind: 'battle',
+    foe: runs.every((r) => r.kind === 'pirate') ? 'pirate' : 'enemy',
+    ours: sum((r) => r.ourLeft),
+    theirs: sum((r) => r.enemyLeft),
+    round: Math.min(...runs.map((r) => r.round)) + 1,
+    rounds: runs[0].rounds,
+  };
+}
+
 export function buildMapFxScene(
   pilot: PilotAccount,
   adminConfig: AdminConfig,
@@ -88,16 +102,7 @@ export function buildMapFxScene(
         r.enemyLeft > 0
     );
     if (runs.length > 0) {
-      const sum = (pick: (r: (typeof runs)[number]) => number) =>
-        runs.reduce((n, r) => n + Math.max(0, Math.floor(pick(r))), 0);
-      add({
-        kind: 'battle',
-        foe: runs.every((r) => r.kind === 'pirate') ? 'pirate' : 'enemy',
-        ours: sum((r) => r.ourLeft),
-        theirs: sum((r) => r.enemyLeft),
-        round: Math.min(...runs.map((r) => r.round)) + 1,
-        rounds: runs[0].rounds,
-      });
+      add(battleScene(runs));
       continue;
     }
 
@@ -241,26 +246,32 @@ export function buildMapFxScene(
 }
 
 export interface FinishedRun extends Pt {
+  runIds: string[];
   won: boolean;
   credits: number;
+  /** How the fight last looked, to keep it on the map a little longer. */
+  battle: BaseFx;
 }
 
 /** Automatic battles that were running in `prev` and have a result in `next`. */
 export function findFinishedRuns(prev: PilotAccount, next: PilotAccount): FinishedRun[] {
   if (prev.autoRuns === next.autoRuns || !prev.autoRuns?.length) return [];
   const still = new Set((next.autoRuns ?? []).map((r) => r.id));
-  const sectors = new Set(
-    prev.autoRuns
-      .filter((r) => r.faction === 'allied' && !still.has(r.id))
-      .map((r) => r.sectorId)
-  );
+  const gone = prev.autoRuns.filter((r) => r.faction === 'allied' && !still.has(r.id));
   const out: FinishedRun[] = [];
-  for (const id of sectors) {
+  for (const id of new Set(gone.map((r) => r.sectorId))) {
     const entry = next.baseStates?.[id]?.autoRunHistory?.[0];
     // No new entry: the player took the battle over or called it off
     if (!entry || entry === prev.baseStates?.[id]?.autoRunHistory?.[0]) continue;
     if (!isVisible(next, id)) continue;
-    out.push({ ...at(id), won: entry.won, credits: Math.round(entry.baseCr) });
+    const runs = gone.filter((r) => r.sectorId === id);
+    out.push({
+      ...at(id),
+      runIds: runs.map((r) => r.id),
+      won: entry.won,
+      credits: Math.round(entry.baseCr),
+      battle: { id, ...at(id), scene: battleScene(runs) },
+    });
   }
   return out;
 }

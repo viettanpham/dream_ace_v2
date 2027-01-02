@@ -19,6 +19,8 @@ const MIN_GUARD_SCALE = 0.7;
 const MIN_TEXT_SCALE = 0.65;
 /** A frame that takes longer than this on average drops the guards, then half the frames. */
 const SLOW_FRAME_MS = 5;
+/** At normal world speed a battle is over in seconds: keep showing it at least this long. */
+const MIN_BATTLE_MS = 8000;
 
 /**
  * One canvas over the star map. It reads the state that is already in memory: no requests,
@@ -43,12 +45,21 @@ export function MapFxLayer({ hostRef, bounds, zoom, pan, selectedId }: MapFxLaye
 
   const prevPilot = useRef<PilotAccount>(pilot);
   const results = useRef<(FinishedRun & { at: number })[]>([]);
+  const firstSeen = useRef(new Map<string, number>());
   useEffect(() => {
     const now = performance.now();
+    const seen = firstSeen.current;
+    const finished = findFinishedRuns(prevPilot.current, pilot).map((r) => {
+      const began = Math.min(...r.runIds.map((id) => seen.get(id) ?? now));
+      return { ...r, at: Math.max(now, began + MIN_BATTLE_MS) };
+    });
     results.current = [
       ...results.current.filter((r) => now - r.at < RESULT_SEC * 1000),
-      ...findFinishedRuns(prevPilot.current, pilot).map((r) => ({ ...r, at: now })),
+      ...finished,
     ];
+    firstSeen.current = new Map(
+      (pilot.autoRuns ?? []).map((r) => [r.id, seen.get(r.id) ?? now])
+    );
     prevPilot.current = pilot;
   }, [pilot]);
 
@@ -120,11 +131,14 @@ export function MapFxLayer({ hostRef, bounds, zoom, pan, selectedId }: MapFxLaye
       c.setTransform(unit * density, 0, 0, unit * density, left * density, top * density);
 
       const noGuards = level > 0 || unit < MIN_GUARD_SCALE;
+      const lasting = results.current.filter((r) => now < r.at).map((r) => r.battle);
+      const bases = s.data.bases.filter(
+        (x) =>
+          !(noGuards && x.scene.kind === 'guard') && !lasting.some((l) => l.id === x.id)
+      );
       drawMapFx(
         c,
-        noGuards
-          ? { ...s.data, bases: s.data.bases.filter((x) => x.scene.kind !== 'guard') }
-          : s.data,
+        { ...s.data, bases: [...bases, ...lasting] },
         {
           t: now / 1000,
           day: s.data.worldDay + ((now - s.at) / 1000) * s.data.daysPerSec,

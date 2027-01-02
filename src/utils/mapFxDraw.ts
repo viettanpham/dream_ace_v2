@@ -324,7 +324,7 @@ export function drawMapFx(c: CanvasRenderingContext2D, scene: MapFxScene, f: Map
   }
   for (const r of f.results) {
     const p = r.age / RESULT_SEC;
-    if (p >= 1 || !seen(r)) continue;
+    if (p < 0 || p >= 1 || !seen(r)) continue;
     const color = r.won ? '#4ADE80' : '#F87171';
     ring(r.x, r.y, 24 + p * 20, color, 2.2, 1 - p * p);
     c.globalAlpha = 1 - p * p;
