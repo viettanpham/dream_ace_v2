@@ -347,6 +347,7 @@ import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
 } from './baseLifeConfig';
+import { sanitizeAutoDeployOrder } from './autoDeployAll';
 import { getBaseEffectivePopCap } from './capitalScale';
 import { sanitizeBaseLifeState, sanitizeWorldNews } from './baseLife';
 import {
@@ -3571,6 +3572,12 @@ export function migrateSaveData(
     const sanitizedBaseReinforcements = sanitizePilotBaseReinforcements(
       rawPilot.baseReinforcements
     );
+    const autoDeployOrder = sanitizeAutoDeployOrder(rawPilot.autoDeployOrder);
+    const quotaTotal = Math.floor(Number(rawPilot.reinforceQuota?.total)) || 0;
+    const quotaLeft = Math.min(
+      quotaTotal,
+      Math.floor(Number(rawPilot.reinforceQuota?.left)) || 0
+    );
     const sanitizedCivilForce = sanitizePilotCivilForceState(
       rawPilot.civilForce
     );
@@ -3915,6 +3922,10 @@ export function migrateSaveData(
       ...(sanitizedBaseReinforcements !== undefined &&
       sanitizedBaseReinforcements.length > 0
         ? { baseReinforcements: sanitizedBaseReinforcements }
+        : {}),
+      ...(autoDeployOrder ? { autoDeployOrder } : {}),
+      ...(quotaLeft > 0
+        ? { reinforceQuota: { total: quotaTotal, left: quotaLeft } }
         : {}),
       ...(sanitizedCivilForce !== undefined
         ? { civilForce: sanitizedCivilForce }

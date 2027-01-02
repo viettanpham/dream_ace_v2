@@ -36,7 +36,7 @@ import type {
   WorldNewsEntry,
 } from '../types/game';
 import {
-  getBaseGarrisonCap,
+  getBaseGarrisonNeed,
   getEffectiveRecruitCost,
   getBaseSupportCap,
 } from './baseEconomy';
@@ -784,7 +784,7 @@ export function evaluateCivilTransferConsent(
   const fromFl = getBaseFreelancers(fromBs.life);
   const fromGarrisonCap = Math.max(
     1,
-    getBaseGarrisonCap(fromBs.life, fromNode.baseType, lifeCfg)
+    getBaseGarrisonNeed(fromBs.life, fromNode.baseType, lifeCfg)
   );
   const fromTarget = Math.ceil((fromGarrisonCap * cfg.civilTargetPct) / 100);
   const afterTransfer = fromFl.contracted - qty;
@@ -1402,7 +1402,7 @@ export function tickCivilForceForMonth(
     const civilSchoolLv = getBuildingLevelInLife(life, 'truong_bay_dan_su');
     const garrisonCap = Math.max(
       0,
-      getBaseGarrisonCap(life, node.baseType, lifeCfg)
+      getBaseGarrisonNeed(life, node.baseType, lifeCfg)
     );
     const recruitCost = Math.max(
       0,
@@ -1497,7 +1497,7 @@ export function tickCivilForceForMonth(
 
     const garrisonCap = Math.max(
       1,
-      getBaseGarrisonCap(bs.life, node.baseType, lifeCfg)
+      getBaseGarrisonNeed(bs.life, node.baseType, lifeCfg)
     );
     const target = Math.ceil((garrisonCap * cfg.civilTargetPct) / 100);
     const housing = getCivilHousingCap(bs.life, node.baseType, lifeCfg);
@@ -1717,14 +1717,14 @@ export function tickCivilForceForMonth(
   const hostileSurplus = hostileNodes.filter((n) => {
     const life = curPilot.baseStates[n.id]?.life;
     if (!life) return false;
-    const cap = Math.max(1, getBaseGarrisonCap(life, n.baseType, lifeCfg));
+    const cap = Math.max(1, getBaseGarrisonNeed(life, n.baseType, lifeCfg));
     const target = Math.ceil((cap * cfg.civilTargetPct) / 100);
     return getBaseFreelancers(life).contracted > target;
   });
   const hostileShort = hostileNodes.filter((n) => {
     const life = curPilot.baseStates[n.id]?.life;
     if (!life) return false;
-    const cap = Math.max(1, getBaseGarrisonCap(life, n.baseType, lifeCfg));
+    const cap = Math.max(1, getBaseGarrisonNeed(life, n.baseType, lifeCfg));
     const target = Math.ceil((cap * cfg.civilTargetPct) / 100);
     return getBaseFreelancers(life).contracted < target;
   });

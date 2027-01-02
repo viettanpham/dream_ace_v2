@@ -151,6 +151,7 @@ import { sanitizeNationConfig, sanitizeNationInitConfig } from './nationConfig';
 import { expireInbox } from './nationInbox';
 import { runStorytellerForDay } from './worldOps';
 import { tickWorldFxForDay } from './worldFx';
+import { runAutoDeployOrder } from './autoDeployAll';
 import { tickBaseReinforcementsForDay } from './baseReinforce';
 import {
   sanitizeBaseFreelancersState,
@@ -3546,8 +3547,12 @@ export function runLifeUpdate(
     autoAdminCfg
   );
 
+  const deployedPilot = reinforceRes.pilot.autoDeployOrder
+    ? runAutoDeployOrder(reinforceRes.pilot, autoAdminCfg, rng).pilot
+    : reinforceRes.pilot;
+
   const civilDayRes = tickCivilForceForDay(
-    reinforceRes.pilot,
+    deployedPilot,
     safeDay,
     autoAdminCfg
   );

@@ -1,6 +1,7 @@
 import { BtnIcon } from '../BtnIcon';
 import { useMemo, useState } from 'react';
 import { getMapNodes } from '../../data/maps';
+import { NationalGearLine } from './NationalGearLine';
 import {
   computeGearMarketUnitPrice,
   getActiveGearShipments,
@@ -192,6 +193,8 @@ export function CommandGearMarketTab() {
             count: totalForSale.toLocaleString(locale),
           })}
         </p>
+
+        <NationalGearLine />
 
         <div
           data-testid="gear-market-summary-shortage"

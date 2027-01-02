@@ -1003,14 +1003,9 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               data-testid={`unit-frame-buff-${unitId}`}
               data-arrow="up"
               aria-label={t('unitFrame.buffAria', { count: buffCount })}
-              className="shrink-0 inline-flex items-center font-mono-nums text-[10px] leading-none font-semibold text-emerald-400"
+              className="shrink-0 inline-flex items-center gap-px font-mono-nums text-[10px] leading-none font-semibold text-emerald-400"
             >
-              <span
-                className="material-symbols-outlined text-[11px] leading-none select-none"
-                aria-hidden="true"
-              >
-                arrow_upward
-              </span>
+              <span className="text-[10px]" aria-hidden="true">▲</span>
               {buffCount}
             </span>
           )}
@@ -1019,14 +1014,9 @@ export const BattleUnitFrame = memo(function BattleUnitFrame({
               data-testid={`unit-frame-debuff-${unitId}`}
               data-arrow="down"
               aria-label={t('unitFrame.debuffAria', { count: debuffCount })}
-              className="shrink-0 inline-flex items-center font-mono-nums text-[10px] leading-none font-semibold text-red-400"
+              className="shrink-0 inline-flex items-center gap-px font-mono-nums text-[10px] leading-none font-semibold text-red-400"
             >
-              <span
-                className="material-symbols-outlined text-[11px] leading-none select-none"
-                aria-hidden="true"
-              >
-                arrow_downward
-              </span>
+              <span className="text-[10px]" aria-hidden="true">▼</span>
               {debuffCount}
             </span>
           )}

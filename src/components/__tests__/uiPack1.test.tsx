@@ -175,10 +175,10 @@ describe('UI-PACK-1', () => {
     const debuffEl = container?.querySelector('[data-testid="unit-frame-debuff-ally-1"]');
     expect(buffEl?.getAttribute('data-arrow')).toBe('up');
     expect(buffEl?.className).toContain('text-emerald-400');
-    expect(buffEl?.textContent).toContain('arrow_upward');
+    expect(buffEl?.textContent).toContain('▲');
     expect(debuffEl?.getAttribute('data-arrow')).toBe('down');
     expect(debuffEl?.className).toContain('text-red-400');
-    expect(debuffEl?.textContent).toContain('arrow_downward');
+    expect(debuffEl?.textContent).toContain('▼');
 
     expect(
       container

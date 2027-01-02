@@ -338,6 +338,11 @@ export function sanitizePilotNationInbox(
         ? it.resolvedPayer
         : undefined;
 
+    const paidAmount =
+      typeof it.paidAmount === 'number' && Number.isFinite(it.paidAmount)
+        ? Math.max(0, Math.round(it.paidAmount))
+        : undefined;
+
     seen.add(id);
     cleaned.push({
       id,
@@ -356,6 +361,7 @@ export function sanitizePilotNationInbox(
       ...(resolvedDay !== undefined ? { resolvedDay } : {}),
       ...(resolvedChoice !== undefined ? { resolvedChoice } : {}),
       ...(resolvedPayer !== undefined ? { resolvedPayer } : {}),
+      ...(paidAmount !== undefined ? { paidAmount } : {}),
     });
   }
 
@@ -415,6 +421,8 @@ export interface InboxKindApplyResult {
   status?: NationInboxStatus;
   /** Set when the handler decided differently from the requested choice. */
   choice?: NationInboxChoice;
+  /** CR really paid out. */
+  paidAmount?: number;
 }
 
 export type InboxKindHandler = (
@@ -550,6 +558,7 @@ export function resolveInboxItem(
 
   const handler = getInboxKindHandler(item.kind);
   let nextPilot = pilot;
+  let paidAmount: number | undefined;
   let nextStatus: NationInboxStatus =
     effectiveChoice === 'reject' ? 'rejected' : 'approved';
 
@@ -571,6 +580,7 @@ export function resolveInboxItem(
     if (res.pilot) {
       nextPilot = res.pilot;
     }
+    paidAmount = res.paidAmount;
     if (res.status) {
       nextStatus = res.status;
     }
@@ -595,6 +605,7 @@ export function resolveInboxItem(
     resolvedDay: day,
     resolvedChoice: effectiveChoice,
     ...(resolvedPayer !== undefined ? { resolvedPayer } : {}),
+    ...(paidAmount !== undefined ? { paidAmount } : {}),
   };
   const nextRawItems = [...(nextPilot.nationInbox?.items ?? items)];
   const targetIdx = nextRawItems.findIndex((i) => i.id === id);
@@ -795,13 +806,15 @@ function applySubsidyInboxHandler(
   let paidFromNation = 0;
 
   if (choice === 'approve') {
-    if (nextNationFund < deficit) {
-      if (resolvedBy === 'commander') {
-        return { ok: false, reason: 'no_money' };
-      }
-      paid = nextNationFund;
-    } else {
+    if (resolvedBy === 'commander') {
+      if (nextNationFund < deficit) return { ok: false, reason: 'no_money' };
       paid = deficit;
+    } else {
+      // The council never empties the fund for one letter
+      const spendable = Math.floor(
+        (nextNationFund * (100 - nationCfg.inbox.reservePct)) / 100
+      );
+      paid = Math.min(deficit, spendable);
     }
     nextNationFund -= paid;
     paidFromNation = paid;
@@ -911,6 +924,7 @@ function applySubsidyInboxHandler(
   return {
     ok: true,
     status: choice === 'reject' ? 'rejected' : 'approved',
+    ...(choice === 'reject' ? {} : { paidAmount: paid }),
     pilot: {
       ...pilot,
       credits: nextCredits,

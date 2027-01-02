@@ -225,8 +225,8 @@ export const DEFAULT_COMMANDER_FLEETS_CONFIG: CommanderFleetsConfig = {
   maxBase: 10,
   maxPerMk: 2,
   maxPer5Levels: 1,
-  poolBase: 3000,
-  poolPerMk: 1000,
+  poolBase: 300_000,
+  poolPerMk: 100_000,
   defaultMaxGear: 100,
   elite: {
     hpPct: 10,
@@ -1150,6 +1150,8 @@ export function sanitizeCommanderFleetsConfig(
     joinDaysMin,
     clampInt(raw.joinDaysMax, def.joinDaysMax, 1, FLEETS_MAX_NUM)
   );
+  // Saves keep the whole config, so the first default pool (3.000 + 1.000 per MK) is raised here
+  const oldPool = raw.poolBase === 3000 && raw.poolPerMk === 1000;
   return setCachedConfig(commanderFleetsConfigCache, raw, {
     switchOn: raw.switchOn !== undefined ? Boolean(raw.switchOn) : def.switchOn,
     startFleets: clampInt(raw.startFleets, def.startFleets, 0, FLEETS_MAX_NUM),
@@ -1167,8 +1169,12 @@ export function sanitizeCommanderFleetsConfig(
       0,
       FLEETS_MAX_NUM
     ),
-    poolBase: clampInt(raw.poolBase, def.poolBase, 0, FLEETS_MAX_NUM),
-    poolPerMk: clampInt(raw.poolPerMk, def.poolPerMk, 0, FLEETS_MAX_NUM),
+    poolBase: oldPool
+      ? def.poolBase
+      : clampInt(raw.poolBase, def.poolBase, 0, FLEETS_MAX_NUM),
+    poolPerMk: oldPool
+      ? def.poolPerMk
+      : clampInt(raw.poolPerMk, def.poolPerMk, 0, FLEETS_MAX_NUM),
     defaultMaxGear: clampInt(
       raw.defaultMaxGear,
       def.defaultMaxGear,
@@ -1858,6 +1864,48 @@ export function getFleetGearCap(
       ? Math.floor(fleet.maxGear)
       : Math.max(100, fleet.pool ? fleetTotalGear({ pool: fleet.pool }) : 100);
   return Math.max(0, baseMaxGear + (fs.gearCap - firstCap));
+}
+
+export interface NationalGearSummary {
+  /** In no fleet yet, kept at the capital. */
+  reserve: number;
+  /** Ready in a national fleet that is neither moving nor fighting. */
+  free: number;
+  moving: number;
+  fighting: number;
+  repairing: number;
+  /** reserve + free: what the nation can hand out right now. */
+  available: number;
+  total: number;
+}
+
+/** GEAR the nation itself has. VSS Commander fleets belong to the commander and are left out. */
+export function getNationalGearSummary(
+  pilot: Pick<PilotAccount, 'fleets'> | null | undefined
+): NationalGearSummary {
+  const reserve = Math.max(0, Math.floor(pilot?.fleets?.reserve?.ally ?? 0));
+  let free = 0;
+  let moving = 0;
+  let fighting = 0;
+  let repairing = 0;
+  for (const fleet of pilot?.fleets?.ally ?? []) {
+    if (isCommanderFleet(fleet)) continue;
+    const ready = Math.max(0, Math.floor(fleet.pool.ready));
+    repairing += fleet.pool.damagedUntil.length;
+    if (fleet.status === 'in_battle') fighting += ready;
+    else if (fleet.status === 'moving' || fleet.status === 'joining') moving += ready;
+    else free += ready;
+  }
+  const available = reserve + free;
+  return {
+    reserve,
+    free,
+    moving,
+    fighting,
+    repairing,
+    available,
+    total: available + moving + fighting + repairing,
+  };
 }
 
 export function getFleetShortName(name: string): string {
@@ -5345,6 +5393,18 @@ export function tickFleetsForDayWithEvents(
           });
         }
         return next;
+      }
+
+      // 2c. The base under a parked fleet changed hands: nobody stays behind, it falls back home
+      if (
+        next.status === 'at_base' &&
+        capitalId &&
+        next.locationId &&
+        getSectorFaction(synced, next.locationId) !== ownBaseFaction
+      ) {
+        next = clearRouteFields(next, capitalId, capitalId);
+        changed = true;
+        emitArrival(faction, next, capitalId);
       }
 
       // 3. Movement progression (BR-19 multi-leg route + captured-base re-route)

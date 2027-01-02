@@ -5,11 +5,14 @@ import { canAccessAdminCp, isPublicBuild } from '../lib/firebase';
 import { isServerMode } from '../lib/serverMode';
 import {
   autoDeployAll,
+  startAutoDeployOrder,
+  type AutoDeployLimit,
   type AutoDeployAllResult,
   type AutoDeployKind,
 } from '../engine/autoDeployAll';
 import {
   approveReinforceRequests,
+  setReinforceQuota,
   type ApproveReinforceRequestsResult,
 } from '../engine/baseReinforce';
 import {
@@ -1234,6 +1237,10 @@ interface GameStoreState {
   approveReinforceRequests: (
     limit: number | null
   ) => Omit<ApproveReinforceRequestsResult, 'pilot'>;
+  /** Lets letters use up to `total` GEAR on their own from now on (null = stop). */
+  setReinforceQuota: (
+    total: number | null
+  ) => Omit<ApproveReinforceRequestsResult, 'pilot'>;
   setCmdrNationSharePct: (pct: number) => void;
   withdrawNationToCommander: (amount: number) => NationWithdrawResult;
   exchangeNationWp: (wp: number) => WpExchangeResult;
@@ -1638,10 +1645,13 @@ interface GameStoreState {
     missionRef: AutoMissionRef,
     opts?: { cmdrPick?: number }
   ) => StartAutoRunResult;
-  /** Auto-dispatch at every allied base in one go. */
+  /** Auto-dispatch at every allied base in one go, or day after day until a limit is used up. */
   startAutoRunsEverywhere: (
-    kinds: readonly AutoDeployKind[]
+    kinds: readonly AutoDeployKind[],
+    limit?: AutoDeployLimit,
+    keepGoing?: boolean
   ) => Omit<AutoDeployAllResult, 'pilot'>;
+  stopAutoDeployOrder: () => void;
   setBaseTax: (
     sectorId: string,
     group: BuildingJobGroup,
@@ -6340,6 +6350,18 @@ export const useGameStore = create<GameStoreState>()(
         return summary;
       },
 
+      setReinforceQuota: (total) => {
+        const state = get();
+        const { pilot, ...summary } = setReinforceQuota(
+          state.pilot,
+          total,
+          state.adminConfig
+        );
+        soundFx.playConfirm();
+        set({ pilot: refreshBaseEffects(pilot, state.adminConfig), hasSaveData: true });
+        return summary;
+      },
+
       setCmdrNationSharePct: (pct) => {
         const state = get();
         if (!state.pilot) return;
@@ -9966,15 +9988,18 @@ export const useGameStore = create<GameStoreState>()(
         return res;
       },
 
-      startAutoRunsEverywhere: (kinds) => {
+      startAutoRunsEverywhere: (kinds, limit = { jobs: null, gear: null }, keepGoing = false) => {
         const state = get();
-        const { pilot, ...summary } = autoDeployAll(
-          state.pilot,
-          kinds,
-          state.adminConfig
-        );
+        const { pilot, ...summary } = keepGoing
+          ? startAutoDeployOrder(state.pilot, kinds, limit, state.adminConfig)
+          : autoDeployAll(state.pilot, kinds, state.adminConfig, undefined, limit);
         if (pilot !== state.pilot) set({ pilot, hasSaveData: true });
         return summary;
+      },
+
+      stopAutoDeployOrder: () => {
+        const { autoDeployOrder: _stopped, ...pilot } = get().pilot;
+        set({ pilot, hasSaveData: true });
       },
 
       setBaseTax: (sectorId, group, rate) => {

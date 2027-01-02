@@ -25,7 +25,7 @@ import type {
   PilotAccount,
   WorldNewsEntry,
 } from '../types/game';
-import { getBaseGarrisonCap } from './baseEconomy';
+import { getBaseGarrisonNeed } from './baseEconomy';
 import {
   DEFAULT_BASE_LIFE_CONFIG,
   sanitizeBaseLifeConfig,
@@ -320,9 +320,9 @@ export function shouldBaseRequestReinforcement(
   const node = getMapNodeById(sectorId);
   if (!bs?.life || !node) return false;
   if (isBaseTenseForReinforce(pilot, sectorId, lifeCfg)) return true;
-  const cap = Math.max(1, getBaseGarrisonCap(bs.life, node.baseType, lifeCfg));
+  const garrisonNeed = Math.max(1, getBaseGarrisonNeed(bs.life, node.baseType, lifeCfg));
   const ready = Math.max(0, Math.floor(bs.life.garrison.ready));
-  return ready < (cap * cfg.triggerReadyBelowPct) / 100;
+  return ready < (garrisonNeed * cfg.triggerReadyBelowPct) / 100;
 }
 
 export function computeReinforcementNeed(
@@ -335,8 +335,8 @@ export function computeReinforcementNeed(
   const bs = pilot.baseStates?.[sectorId];
   const node = getMapNodeById(sectorId);
   if (!bs?.life || !node) return 0;
-  const cap = Math.max(1, getBaseGarrisonCap(bs.life, node.baseType, lifeCfg));
-  const comfortTarget = Math.ceil((cap * cfg.targetComfortPct) / 100);
+  const garrisonNeed = Math.max(1, getBaseGarrisonNeed(bs.life, node.baseType, lifeCfg));
+  const comfortTarget = Math.ceil((garrisonNeed * cfg.targetComfortPct) / 100);
   const ready = Math.max(0, Math.floor(bs.life.garrison.ready));
   const view = getBaseReinforcementsView(pilot, sectorId, faction);
   return Math.max(0, comfortTarget - (ready + view.incomingTotal + view.stationedTotal));
@@ -676,6 +676,35 @@ export function approveReinforceRequests(
   return { pilot: current, sentGear, approved, skipped: open.length - approved };
 }
 
+/** Starts a new quota (or stops it with null) and answers the letters already waiting. */
+export function setReinforceQuota(
+  pilot: PilotAccount,
+  total: number | null,
+  adminConfig?: Partial<AdminConfig> | null
+): ApproveReinforceRequestsResult {
+  const { reinforceQuota: _old, ...rest } = pilot;
+  const amount = Math.floor(total ?? 0);
+  if (!(amount >= 1)) return { pilot: rest, sentGear: 0, approved: 0, skipped: 0 };
+  return spendReinforceQuota(
+    { ...rest, reinforceQuota: { total: amount, left: amount } },
+    adminConfig
+  );
+}
+
+/** Answers waiting letters from the quota; only GEAR really sent is taken off. */
+function spendReinforceQuota(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig> | null
+): ApproveReinforceRequestsResult {
+  const quota = pilot.reinforceQuota;
+  if (!quota) return { pilot, sentGear: 0, approved: 0, skipped: 0 };
+  const res = approveReinforceRequests(pilot, quota.left, adminConfig);
+  if (res.sentGear < 1) return res;
+  const { reinforceQuota: _old, ...rest } = res.pilot;
+  const left = quota.left - res.sentGear;
+  return { ...res, pilot: left > 0 ? { ...rest, reinforceQuota: { ...quota, left } } : rest };
+}
+
 registerInboxKindHandler('reinforce_request', applyReinforceRequestInboxHandler);
 
 export interface TickBaseReinforcementsResult {
@@ -934,6 +963,8 @@ export function tickBaseReinforcementsForDay(
       }
     }
   }
+
+  curPilot = spendReinforceQuota(curPilot, adminConfig).pilot;
 
   if (news.length > 0) {
     curPilot = {

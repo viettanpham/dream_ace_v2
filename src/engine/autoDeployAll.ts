@@ -1,5 +1,5 @@
 import { getMapNodes } from '../data/maps';
-import type { AdminConfig, PilotAccount } from '../types/game';
+import type { AdminConfig, AutoDeployOrder, PilotAccount } from '../types/game';
 import {
   sanitizeAutoMissionsConfig,
   startAutoMissionRun,
@@ -25,6 +25,16 @@ export interface AutoDeployAllResult {
   noGear: number;
   /** Jobs refused for any other reason. */
   failed: number;
+  /** Jobs held back by the limit on jobs or GEAR. */
+  limited: number;
+  /** GEAR sent out. */
+  gear: number;
+}
+
+/** Most jobs and GEAR for one call; null = no limit. */
+export interface AutoDeployLimit {
+  jobs: number | null;
+  gear: number | null;
 }
 
 const WORLD_MONTH_DAYS = 30;
@@ -90,19 +100,37 @@ export function autoDeployAll(
   pilot: PilotAccount,
   kinds: readonly AutoDeployKind[],
   adminConfig?: Partial<AdminConfig> | null,
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  limit: AutoDeployLimit = { jobs: null, gear: null }
 ): AutoDeployAllResult {
-  const result: AutoDeployAllResult = { pilot, started: 0, bases: 0, noGear: 0, failed: 0 };
+  const result: AutoDeployAllResult = {
+    pilot, started: 0, bases: 0, noGear: 0, failed: 0, limited: 0, gear: 0,
+  };
+  const maxJobs = limit.jobs ?? Infinity;
+  const maxGear = limit.gear ?? Infinity;
   const senders = new Set<string>();
   const emptyBases = new Set<string>();
   for (const { ref } of listAutoDeployEntries(pilot, adminConfig)) {
     if (!kinds.includes(ref.kind)) continue;
+    if (result.started >= maxJobs || result.gear >= maxGear) {
+      result.limited += 1;
+      continue;
+    }
     if (emptyBases.has(ref.sectorId)) {
       result.noGear += 1;
       continue;
     }
     const run = startAutoMissionRun(result.pilot, ref, adminConfig, rng);
     if (run.ok) {
+      const before = new Set((result.pilot.autoRuns ?? []).map((r) => r.id));
+      const sent = (run.pilot.autoRuns ?? [])
+        .filter((r) => !before.has(r.id))
+        .reduce((sum, r) => sum + r.ourStart, 0);
+      if (result.gear + sent > maxGear) {
+        result.limited += 1;
+        continue;
+      }
+      result.gear += sent;
       result.pilot = run.pilot;
       result.started += 1;
       senders.add(ref.sectorId);
@@ -115,4 +143,55 @@ export function autoDeployAll(
   }
   result.bases = senders.size;
   return result;
+}
+
+const cleanLimit = (n: number | null) => (n !== null && n >= 1 ? Math.floor(n) : null);
+
+/** Starts a deployment that repeats every world day, and does its first round at once. */
+export function startAutoDeployOrder(
+  pilot: PilotAccount,
+  kinds: readonly AutoDeployKind[],
+  limit: AutoDeployLimit,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng?: () => number
+): AutoDeployAllResult {
+  const quota = (n: number | null) => {
+    const total = cleanLimit(n);
+    return total === null ? null : { total, left: total };
+  };
+  const order = { kinds: [...kinds], jobs: quota(limit.jobs), gear: quota(limit.gear) };
+  return runAutoDeployOrder({ ...pilot, autoDeployOrder: order }, adminConfig, rng);
+}
+
+/** One round of the running order. The order ends when a limit is used up. */
+export function runAutoDeployOrder(
+  pilot: PilotAccount,
+  adminConfig?: Partial<AdminConfig> | null,
+  rng?: () => number
+): AutoDeployAllResult {
+  const order = pilot.autoDeployOrder;
+  const res = autoDeployAll(pilot, order?.kinds ?? [], adminConfig, rng, {
+    jobs: order?.jobs?.left ?? null,
+    gear: order?.gear?.left ?? null,
+  });
+  if (!order) return res;
+  const take = (q: AutoDeployOrder['jobs'], n: number) => q && { ...q, left: q.left - n };
+  const next = { ...order, jobs: take(order.jobs, res.started), gear: take(order.gear, res.gear) };
+  // What is left of the GEAR limit may be too little for any job: that ends the order too
+  const done = res.limited > 0 || next.jobs?.left === 0 || next.gear?.left === 0;
+  const { autoDeployOrder: _old, ...rest } = res.pilot;
+  return { ...res, pilot: done ? rest : { ...rest, autoDeployOrder: next } };
+}
+
+/** Save files: drops an order that is not complete. */
+export function sanitizeAutoDeployOrder(raw: unknown): AutoDeployOrder | undefined {
+  const r = raw as Partial<AutoDeployOrder> | undefined;
+  const kinds = (['mission', 'pirate', 'patrol'] as const).filter((k) => r?.kinds?.includes?.(k));
+  if (!r || kinds.length === 0) return undefined;
+  const quota = (q: AutoDeployOrder['jobs'] | undefined) => {
+    const total = cleanLimit(Number(q?.total ?? 0) || 0);
+    const left = cleanLimit(Number(q?.left ?? 0) || 0);
+    return total && left ? { total, left: Math.min(total, left) } : null;
+  };
+  return { kinds, jobs: quota(r.jobs), gear: quota(r.gear) };
 }

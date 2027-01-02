@@ -20,6 +20,7 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  Landmark,
 } from 'lucide-react';
 import { DEFAULT_EVENT_TIMEZONE } from '../data/events';
 import { getCatalogRow } from '../data/iconCatalog';
@@ -46,6 +47,7 @@ import {
   QuickInboxDialog,
   useQuickInboxStore,
 } from './QuickInboxDialog';
+import { MenuModeButtons, MenuReopenTab } from './MenuModeButtons';
 import type {
   EventLayer,
   IconCatalogModRow,
@@ -72,6 +74,7 @@ import {
   getEventLocalizedName,
   getMsUntilUpcomingStart,
 } from '../utils/eventUi';
+import { useMenuMode } from '../utils/menuPrefs';
 import { useShowAdditionalInfo } from '../utils/showAdditionalInfo';
 import { BottomSheet } from './BottomSheet';
 import { CloudSaveSection } from './CloudSaveSection';
@@ -736,12 +739,19 @@ export function TopHud() {
     ENABLE_ADMIN_CP && (!isPublicBuild() || cloudIsAdmin || canAccessAdminCp());
   const openQuickInbox = useQuickInboxStore((s) => s.open);
   const inboxBadge = useMemo(() => getInboxBadgeState(pilot), [pilot]);
+  // In battle the bar holds the way out, so it always stays whole
+  const savedMenuMode = useMenuMode('top');
+  const menuMode = screen === 'BATTLE' ? 'full' : savedMenuMode;
+  const mini = menuMode === 'mini';
+  const openCommandSubTab = useGameStore((s) => s.openCommandSubTab);
   const effectiveDefaultMode =
     battleViewMode ?? (layoutMode === 'phone-portrait' ? 'radar' : 'card');
 
   return (
     <>
-      {isPhoneBattle ? (
+      {menuMode === 'hidden' ? (
+        <MenuReopenTab menu="top" />
+      ) : isPhoneBattle ? (
         /* SLIM PHONE BATTLE TOP BAR (max 48px, zero overlap, >=44px tap targets) */
         <header
           data-testid="tophud-phone-battle"
@@ -922,11 +932,16 @@ export function TopHud() {
               >
                 <Settings className="w-5 h-5" />
               </button>
+              <MenuModeButtons menu="top" phone />
             </div>
           </div>
 
           {/* Row 2: CR | WP | clock | event chip | nation buff chip (strictly single row at 360-430px) */}
-          <div className="relative flex flex-nowrap items-center gap-1 pt-1 border-t border-slate-800/70 min-w-0 overflow-hidden">
+          <div
+            className={`relative flex-nowrap items-center gap-1 pt-1 border-t border-slate-800/70 min-w-0 overflow-hidden ${
+              mini ? 'hidden' : 'flex'
+            }`}
+          >
             <button
               ref={creditsTriggerRef}
               type="button"
@@ -1075,7 +1090,11 @@ export function TopHud() {
         <header
           data-testid="tophud-standard"
           className={`relative ${
-            screen === 'BATTLE' ? 'h-12 max-h-[48px]' : 'min-h-[52px] md:h-14'
+            screen === 'BATTLE'
+              ? 'h-12 max-h-[48px]'
+              : mini
+                ? 'min-h-[40px] md:h-10'
+                : 'min-h-[52px] md:h-14'
           } pt-safe shrink-0 border-b border-slate-800/90 bg-[#0A0F18]/95 px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-4`}
         >
           {/* Left: Avatar + Pilot/Gear Lv + EXP bar w/ numbers + CR + WP */}
@@ -1083,7 +1102,9 @@ export function TopHud() {
             <span
               data-testid="tophud-pilot-avatar"
               aria-hidden="true"
-              className="w-8 h-8 rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-amber-200 font-display text-sm font-bold inline-flex items-center justify-center shrink-0 select-none"
+              className={`${
+                mini ? 'hidden' : 'inline-flex'
+              } w-8 h-8 rounded-full border-2 border-amber-400/80 bg-amber-500/15 text-amber-200 font-display text-sm font-bold items-center justify-center shrink-0 select-none`}
             >
               {pilotInitial}
             </span>
@@ -1142,7 +1163,7 @@ export function TopHud() {
                 {getClassName(lang, activeGear.classId)} {t('common.levelShort')}
                 {activeGear.level}
               </span>
-              {screen !== 'BATTLE' && (
+              {screen !== 'BATTLE' && !mini && (
                 <div
                   title={expText}
                   className="hidden lg:flex items-center gap-2 shrink-0"
@@ -1201,6 +1222,27 @@ export function TopHud() {
                 {pilot.credits.toLocaleString(locale)}
               </span>
             </button>
+
+            {typeof pilot.nationFund === 'number' && (
+              <button
+                type="button"
+                data-testid="tophud-nation-fund"
+                disabled={screen === 'BATTLE'}
+                aria-label={t('tophud.nationFund', {
+                  amount: Math.round(pilot.nationFund).toLocaleString(locale),
+                })}
+                title={t('tophud.nationFund', {
+                  amount: Math.round(pilot.nationFund).toLocaleString(locale),
+                })}
+                onClick={() => openCommandSubTab('fund')}
+                className="hidden lg:flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-default bg-transparent border-0 p-0"
+              >
+                <Landmark className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="font-mono-nums text-[13px] font-semibold text-sky-300">
+                  {Math.round(pilot.nationFund).toLocaleString(locale)}
+                </span>
+              </button>
+            )}
 
             <div
               data-testid="tophud-war-points"
@@ -1754,6 +1796,7 @@ export function TopHud() {
                 {t('fx.sectionTitle')}
               </span>
             </button>
+            {screen !== 'BATTLE' && <MenuModeButtons menu="top" />}
           </div>
         </header>
       )}

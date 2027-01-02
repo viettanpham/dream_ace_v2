@@ -6189,7 +6189,7 @@ export const EN_TRANSLATIONS = {
   'command.inbox.history.resultLine': 'Outcome: {who} · {when} · {outcome}',
   'command.inbox.history.outcomeChanged': 'changed to {target}',
   'command.inbox.history.outcomeKept': 'kept unchanged',
-  'command.inbox.history.subsidyAmount': 'Amount: {amount}',
+  'command.inbox.history.subsidyAmount': 'Amount asked: {amount}',
   'command.inbox.history.subsidyBase': 'Base: {base}',
   'command.inbox.history.subsidyDecision': 'Decision: {who} · {when}',
   'command.inbox.history.subsidyPayer': 'Paying fund: {payer}',
@@ -8695,6 +8695,60 @@ export const EN_TRANSLATIONS = {
   'command.fleet.createBtn': '+ Create fleet',
   'command.fleet.noAdmiral': 'No admiral assigned',
   'command.fleet.gearSummary': '{ready}/{total} GEAR',
+  'admin.baselife.capitalScale.gearNeedMult':
+    'GEAR a capital needs (times a normal base)',
+  'admin.baselife.capitalScale.gearNeedMultEx':
+    'The capital asks for up to {base} × {mult} = {total} GEAR, even with more room',
+  'admin.baselife.capitalScale.campIncomePct':
+    'Share of capital income spent on its camp (%)',
+  'admin.baselife.capitalScale.campIncomePctEx':
+    'With 100,000 CR per month, the camp gets at most {total} CR ({pct}%)',
+  'command.cmdr.seat.fillBtn': 'Appoint',
+  'command.cmdr.seat.pickLabel': 'Pick someone for this seat',
+  'command.cmdr.seat.freeGroup': 'Free admirals',
+  'command.cmdr.seat.newGroup': 'Recruit by speciality',
+  'command.cmdr.seat.recruitBtn': 'Recruit and appoint ({cost} CR)',
+  'command.cmdr.seat.payNote': 'Paid from the national fund.',
+  'command.cmdr.seat.hidden':
+    '{count} more empty seats. They appear as you fill the ones above.',
+  'baseReinforce.quota.running': 'Approval by quota is running: {left}/{total} GEAR left',
+  'baseReinforce.quota.note': 'Letters are answered on their own. Enter another number to start over.',
+  'baseReinforce.quota.stopBtn': 'Stop',
+  'menuMode.side.full': 'Show the full left menu',
+  'menuMode.side.mini': 'Shrink the left menu to icons',
+  'menuMode.side.hidden': 'Hide the left menu',
+  'menuMode.top.full': 'Show the full top menu',
+  'menuMode.top.mini': 'Shrink the top menu',
+  'menuMode.top.hidden': 'Hide the top menu',
+  'tophud.nationFund': 'National fund: {amount} CR',
+  'map.autoAll.btnRunning': 'Deploying on its own',
+  'map.autoAll.running': 'Deploying on its own',
+  'map.autoAll.noLimit': 'No limit',
+  'map.autoAll.leftJobs': '{left}/{total} jobs left',
+  'map.autoAll.leftGear': '{left}/{total} GEAR left',
+  'map.autoAll.stop': 'Stop',
+  'map.autoAll.max.jobs': 'Most jobs',
+  'map.autoAll.max.gear': 'Most GEAR',
+  'map.autoAll.keep': 'Keep going',
+  'map.autoAll.keepHint': 'New jobs are started on their own. Stops when the limit is used up.',
+  'map.autoAll.confirmKeep': 'Start',
+  'map.autoAll.limited': '{n} jobs held back by your limit.',
+  'nationalGear.main':
+    'National VSS GEAR ready to hand out: {available} (of {total} in total)',
+  'nationalGear.detail':
+    'Capital reserve {reserve} · in fleets {free} · moving {moving} · fighting {fighting} · in repair {repairing}. VSS Commander fleets not included.',
+  'command.cmdr.maxGear.label':
+    'Fleet maximum',
+  'command.cmdr.maxGear.saveBtn':
+    'Change maximum',
+  'command.cmdr.maxGear.note':
+    'Changing the maximum is free. You only pay for GEAR you buy.',
+  'command.inbox.history.askedPaid':
+    'asked {asked}, paid {paid}',
+  'command.inbox.history.subsidyPaid':
+    'Paid: {amount}',
+  'command.inbox.kind.campRelief':
+    'Refugee camp relief',
   'command.natFleets.title': 'National VSS fleets',
   'command.natFleets.openBtn': 'Details',
   'command.natFleets.total': '{count} fleets · {total} GEAR on hand · {ready} ready',

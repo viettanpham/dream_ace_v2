@@ -2,7 +2,13 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { autoDeployAll, listAutoDeployEntries } from '../../engine/autoDeployAll';
+import {
+  autoDeployAll,
+  listAutoDeployEntries,
+  runAutoDeployOrder,
+  sanitizeAutoDeployOrder,
+  startAutoDeployOrder,
+} from '../../engine/autoDeployAll';
 import { useGameStore } from '../../store/useGameStore';
 import type { AutoMissionRun, PilotAccount } from '../../types/game';
 import { buildMapFxScene, findFinishedRuns } from '../../utils/mapFxScene';
@@ -67,6 +73,20 @@ it('auto-deploy everywhere starts only the chosen kinds, most urgent first', () 
   expect(autoDeployAll(res.pilot, ['mission', 'pirate'], cfg).started).toBe(0);
 });
 
+it('a standing order respects its limits, goes on each day and then ends', () => {
+  const p = world();
+  const cfg = store().adminConfig;
+  expect(autoDeployAll(p, ['mission', 'pirate'], cfg, () => 0.5, { jobs: 1, gear: null })).toMatchObject({
+    started: 1, limited: 1,
+  });
+  expect(autoDeployAll(p, ['mission'], cfg, () => 0.5, { jobs: null, gear: 1 }).started).toBe(0);
+  const first = startAutoDeployOrder(p, ['mission'], { jobs: 2, gear: null }, cfg, () => 0.5);
+  expect(first.pilot.autoDeployOrder).toMatchObject({ jobs: { total: 2, left: 1 }, gear: null });
+  expect(sanitizeAutoDeployOrder(first.pilot.autoDeployOrder)).toEqual(first.pilot.autoDeployOrder);
+  const again = { ...first.pilot, autoDeployOrder: { ...first.pilot.autoDeployOrder!, kinds: ['pirate' as const] } };
+  expect(runAutoDeployOrder(again, cfg, () => 0.5).pilot.autoDeployOrder).toBeUndefined();
+});
+
 it('a base without ready GEAR is skipped, the others still go', () => {
   const p = world();
   const life = p.baseStates.debris_belt.life!;
@@ -84,8 +104,13 @@ it('the map buttons deploy everywhere and open the inbox', () => {
     act(() => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!.click());
   press('map-auto-everywhere-btn');
   press('map-auto-everywhere-confirm');
-  expect(store().pilot.autoRuns).toHaveLength(2);
-  expect(document.querySelector('[data-testid="map-auto-everywhere-result"]')!.textContent).toMatch(/2/);
+  // Everything is ticked and keeps going, inside the limits that are filled in
+  expect(store().pilot.autoRuns!.map((r) => r.kind)).toEqual(
+    expect.arrayContaining(['mission', 'pirate', 'patrol'])
+  );
+  expect(store().pilot.autoDeployOrder).toMatchObject({ jobs: { total: 1000 }, gear: { total: 10000 } });
+  press('map-auto-order-stop');
+  expect(store().pilot.autoDeployOrder).toBeUndefined();
   press('map-inbox-btn');
   expect(useQuickInboxStore.getState().isOpen).toBe(true);
 });

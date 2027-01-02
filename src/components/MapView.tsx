@@ -6316,7 +6316,6 @@ export function MapView() {
           </svg>
           {mapFxOn && (
             <MapFxLayer
-              hostRef={mapViewportRef}
               bounds={activeMapBounds}
               zoom={zoom}
               pan={pan}

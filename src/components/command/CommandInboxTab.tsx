@@ -861,7 +861,9 @@ export function CommandInboxTab({
               >
                 {/* Title row: "Xin trợ cấp · [base chip] · 12.000 CR" */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm font-semibold text-slate-100 min-w-0">
-                  <span>{t(kindKey)}</span>
+                  <span>
+                    {t(item.payload?.campRelief ? 'command.inbox.kind.campRelief' : kindKey)}
+                  </span>
                   {item.sectorId && baseName && (
                     <Fragment>
                       <span className="text-slate-600" aria-hidden="true">
@@ -1345,6 +1347,10 @@ export function CommandInboxTab({
                   item.amount !== undefined
                     ? `${Math.round(item.amount).toLocaleString(locale)} CR`
                     : '—';
+                const paidDisplay =
+                  item.paidAmount !== undefined
+                    ? `${Math.round(item.paidAmount).toLocaleString(locale)} CR`
+                    : null;
                 const subsidyPayerText =
                   item.resolvedPayer === 'commander' ||
                   item.resolvedChoice === 'commander_wallet'
@@ -1383,7 +1389,9 @@ export function CommandInboxTab({
                             aria-hidden="true"
                           />
                         )}
-                        <span>{t(kindKey)}</span>
+                        <span>
+                          {t(item.payload?.campRelief ? 'command.inbox.kind.campRelief' : kindKey)}
+                        </span>
                         {baseName && (
                           <>
                             <span className="text-slate-600" aria-hidden="true">
@@ -1400,7 +1408,12 @@ export function CommandInboxTab({
                               ·
                             </span>
                             <span className="font-mono-nums">
-                              {amountDisplay}
+                              {paidDisplay !== null
+                                ? t('command.inbox.history.askedPaid', {
+                                    asked: amountDisplay,
+                                    paid: paidDisplay,
+                                  })
+                                : amountDisplay}
                             </span>
                           </>
                         )}
@@ -1428,6 +1441,13 @@ export function CommandInboxTab({
                             amount: amountDisplay,
                           })}
                         </p>
+                        {paidDisplay !== null && (
+                          <p className="font-mono-nums text-slate-200 break-words">
+                            {t('command.inbox.history.subsidyPaid', {
+                              amount: paidDisplay,
+                            })}
+                          </p>
+                        )}
                         <p className="text-slate-200 break-words">
                           {t('command.inbox.history.subsidyBase', {
                             base: baseName ?? '—',

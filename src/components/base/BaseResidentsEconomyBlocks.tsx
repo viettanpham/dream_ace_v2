@@ -2,6 +2,7 @@ import { BtnIcon } from '../BtnIcon';
 import { useState } from 'react';
 import {
   getBaseCampCapacity,
+  getCampDailyBudget,
   getCampFeedCost,
   getCampOccupancy,
   type SocialFundView,
@@ -51,7 +52,13 @@ export function BaseRefugeeBlock({
   const campOcc = campPop > 0 ? getCampOccupancy(campPop, campCap) : null;
   const campFeed =
     campPop > 0
-      ? getCampFeedCost(campPop, campCap, baseLifeCfg.camp, socialView.campSharePct)
+      ? getCampFeedCost(
+          campPop,
+          campCap,
+          baseLifeCfg.camp,
+          socialView.campSharePct,
+          getCampDailyBudget(sectorId, life, baseLifeCfg)
+        )
       : null;
 
   return (

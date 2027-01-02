@@ -20,7 +20,9 @@ import {
 import { sanitizeNationConfig } from '../engine/nationConfig';
 import { useI18n } from '../i18n';
 import { isBattleActive, useGameStore } from '../store/useGameStore';
+import { useMenuMode } from '../utils/menuPrefs';
 import type { AdminConfig, BaseTab } from '../types/game';
+import { MenuModeButtons, MenuReopenTab } from './MenuModeButtons';
 import { handleBrandLogoTap } from './TopHud';
 import { getInboxBadgeState, useQuickInboxStore } from './QuickInboxDialog';
 
@@ -172,6 +174,8 @@ export function isFleetsTabVisible(
 
 export function SidebarNav() {
   const { t } = useI18n();
+  const menuMode = useMenuMode('side');
+  const mini = menuMode === 'mini';
   const activeTab = useGameStore((s) => s.activeTab);
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
@@ -220,10 +224,15 @@ export function SidebarNav() {
         type="button"
         data-testid={`nav-desktop-${item.id}`}
         disabled={isDisabled}
-        title={isDisabled ? t('sidebar.warehouseBaseOnly') : undefined}
+        title={
+          isDisabled ? t('sidebar.warehouseBaseOnly') : mini ? t(item.labelKey) : undefined
+        }
+        aria-label={mini ? t(item.labelKey) : undefined}
         onClick={() => setActiveTab(item.id)}
         aria-current={isActive ? 'page' : undefined}
-        className={`h-11 shrink-0 px-3 rounded border text-left text-sm transition-colors flex items-center justify-between gap-2 whitespace-nowrap ${
+        className={`relative h-11 shrink-0 rounded border text-left text-sm transition-colors flex items-center gap-2 whitespace-nowrap ${
+          mini ? 'justify-center px-0' : 'justify-between px-3'
+        } ${
           isDisabled
             ? 'opacity-45 cursor-not-allowed bg-transparent border-transparent text-slate-500 font-normal'
             : isActive
@@ -237,11 +246,15 @@ export function SidebarNav() {
               isDisabled ? 'text-slate-600' : colors.text
             }`}
           />
-          <span className="truncate">{t(item.labelKey)}</span>
+          {!mini && <span className="truncate">{t(item.labelKey)}</span>}
         </span>
 
         {item.id === 'garage' && unspentPoints > 0 && (
-          <span className="font-mono-nums text-[11px] font-bold text-emerald-400">
+          <span
+            className={`font-mono-nums font-bold text-emerald-400 ${
+              mini ? 'absolute top-0 right-0 text-[9px]' : 'text-[11px]'
+            }`}
+          >
             +{unspentPoints}
           </span>
         )}
@@ -255,17 +268,25 @@ export function SidebarNav() {
       type="button"
       data-testid="nav-desktop-inbox"
       onClick={openQuickInbox}
-      className="h-11 shrink-0 ml-4 px-3 rounded border border-transparent bg-transparent text-left text-sm text-indigo-300 hover:bg-indigo-500/10 transition-colors flex items-center justify-between gap-2 whitespace-nowrap cursor-pointer"
+      title={mini ? t('sidebar.inbox') : undefined}
+      aria-label={mini ? t('sidebar.inbox') : undefined}
+      className={`relative h-11 shrink-0 rounded border border-transparent bg-transparent text-left text-sm text-indigo-300 hover:bg-indigo-500/10 transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+        mini ? 'justify-center px-0' : 'justify-between ml-4 px-3'
+      }`}
     >
       <span className="inline-flex items-center gap-2.5 min-w-0">
         <Mail className="w-4 h-4 shrink-0" />
-        <span className="truncate">{t('sidebar.inbox')}</span>
+        {!mini && <span className="truncate">{t('sidebar.inbox')}</span>}
       </span>
       {openInboxCount > 0 && (
         <span
           data-testid="nav-desktop-command-badge"
           aria-label={t('quickInbox.badgeAria', { count: openInboxCount })}
-          className="px-1.5 min-w-[20px] h-5 rounded-full bg-rose-600 text-white font-mono-nums text-[10px] font-bold inline-flex items-center justify-center shrink-0"
+          className={`rounded-full bg-rose-600 text-white font-mono-nums font-bold inline-flex items-center justify-center shrink-0 ${
+            mini
+              ? 'absolute top-0.5 right-0 px-1 min-w-[16px] h-4 text-[9px]'
+              : 'px-1.5 min-w-[20px] h-5 text-[10px]'
+          }`}
         >
           {openInboxCount}
         </span>
@@ -276,7 +297,13 @@ export function SidebarNav() {
   return (
     <>
       {/* Desktop / Tablet Left Sidebar (>= 768px) */}
-      <aside className="hidden md:flex shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 w-44 flex-col justify-between gap-2 p-3">
+      {menuMode === 'hidden' && <MenuReopenTab menu="side" />}
+      <aside
+        data-menu-mode={menuMode}
+        className={`hidden shrink-0 border-r border-slate-800/90 bg-[#090D15]/95 flex-col justify-between gap-2 ${
+          menuMode === 'hidden' ? '' : 'md:flex'
+        } ${mini ? 'w-14 p-1.5' : 'w-44 p-3'}`}
+      >
         <nav
           className="flex flex-col gap-1.5 min-h-0 overflow-y-auto"
           aria-label="Base navigation"
@@ -296,11 +323,13 @@ export function SidebarNav() {
           {libraryItem && renderDesktopItem(libraryItem)}
           <button data-tone="attack"
             type="button"
+            title={mini ? t('nav.deploy') : undefined}
+            aria-label={mini ? t('nav.deploy') : undefined}
             onClick={() => startBattle()}
-            className="h-11 w-full px-3.5 inline-flex items-center justify-center gap-2 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap"
+            className="h-11 w-full px-2 inline-flex items-center justify-center gap-2 rounded bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-semibold text-xs tracking-wide transition-colors cursor-pointer whitespace-nowrap"
           >
             <Rocket className="w-4 h-4 shrink-0" />
-            <span>{t('nav.deploy')}</span>
+            {!mini && <span>{t('nav.deploy')}</span>}
           </button>
           <button
             type="button"
@@ -314,8 +343,9 @@ export function SidebarNav() {
             }
             className="pt-1 text-center font-display text-[11px] font-semibold tracking-widest text-slate-400 hover:text-amber-300 transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
           >
-            {t('app.title')}
+            {mini ? 'ACE' : t('app.title')}
           </button>
+          <MenuModeButtons menu="side" className={mini ? 'flex-col' : ''} />
         </div>
       </aside>
 

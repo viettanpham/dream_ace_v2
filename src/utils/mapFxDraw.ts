@@ -1,7 +1,9 @@
-import { shipsFor } from './mapFxScene';
 import type { AreaFx, BaseFx, FinishedRun, GuardKind, MapFxScene, Pt, ShipKind, TripFx } from './mapFxScene';
 
 /** Canvas painter of the star map effects. Coordinates are map units. */
+
+/** Small squads show one ship, large ones three: the real number is written next to the base. */
+export const shipsFor = (count: number) => (count > 50 ? 3 : count > 5 ? 2 : 1);
 
 const TAU = Math.PI * 2;
 export const SHIP_COLOR: Record<ShipKind, string> = {
@@ -286,6 +288,14 @@ export function drawMapFx(c: CanvasRenderingContext2D, scene: MapFxScene, f: Map
         else if (p < 0.5) hit = Math.max(hit, 1 - (p - 0.3) / 0.2);
       }
       ring(x, y, 27, '#7DD3FC', 2, 0.25 + hit * 0.7);
+    } else if (s.kind === 'threat') {
+      // Waiting at a distance, guns silent
+      const n = shipsFor(s.count) + 1;
+      for (let i = 0; i < n; i++) {
+        const a = -0.9 + i * 0.5 + 0.12 * Math.sin(t * 0.5 + i) + seed;
+        ship(x + Math.cos(a) * 58, y + Math.sin(a) * 52, a + Math.PI, 'enemy', 1.1);
+      }
+      ring(x, y, 27, '#F87171', 1.6, 0.25 + 0.25 * Math.sin(t * 2.4));
     } else if (s.kind === 'pirates') {
       const n = shipsFor(s.count) + 1;
       for (let i = 0; i < n; i++) {

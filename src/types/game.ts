@@ -2166,6 +2166,10 @@ export interface PilotAccount {
   worldFxOps?: WorldOp[];
   /** FX-CV-FREE-ALL PART B: Active base reinforcement transfers & stationed lots (both factions). */
   baseReinforcements?: BaseReinforcementLot[];
+  /** GEAR the commander lets reinforcement letters use without asking. Gone when `left` is 0. */
+  reinforceQuota?: { total: number; left: number };
+  /** Automatic deployment at every base that keeps going until a limit is used up. */
+  autoDeployOrder?: AutoDeployOrder;
   /** FX-CV-FREE-ALL PART C: Civil force job board openings & transit lots (both factions). */
   civilForce?: PilotCivilForceState;
   /** EVENT2-A: Active & recent supply convoys (both factions). */
@@ -3528,6 +3532,15 @@ export interface NationInboxItem {
   resolvedDay?: number;
   resolvedChoice?: NationInboxChoice;
   resolvedPayer?: ManagerActionPayer;
+  /** CR really paid: the amount asked for can be higher. */
+  paidAmount?: number;
+}
+
+/** A limit of null means: no limit. */
+export interface AutoDeployOrder {
+  kinds: ('patrol' | 'mission' | 'pirate')[];
+  jobs: { total: number; left: number } | null;
+  gear: { total: number; left: number } | null;
 }
 
 export interface PilotNationInboxState {
@@ -5475,6 +5488,10 @@ export interface BaseLifeCapitalScaleConfig {
   slotMult: number;
   slotMax: number;
   gearMult: number;
+  /** GEAR a capital needs, as a multiple of a normal base of its tier (gearMult is only the room). */
+  gearNeedMult: number;
+  /** Most of its monthly income a capital spends on feeding its refugee camp. */
+  campIncomePct: number;
   buildingCapacityMult: number;
   /** Capital storage amount (supply / materials) reserved for PHẦN 2 storage buildings. */
   storageCap: number;

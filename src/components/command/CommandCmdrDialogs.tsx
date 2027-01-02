@@ -6,6 +6,7 @@ import {
   getCommanderFleets,
   getFleetGearCap,
   hireCommanderGear,
+  setFleetMaxGear,
 } from '../../engine/commanderFleets';
 import {
   fleetTotalGear,
@@ -15,7 +16,8 @@ import {
 } from '../../engine/fleets';
 import { useI18n } from '../../i18n';
 import type { TranslationKey } from '../../i18n/en';
-import type { AdminConfig, FleetsConfig, PilotAccount } from '../../types/game';
+import { useGameStore } from '../../store/useGameStore';
+import type { AdminConfig, Fleet, FleetsConfig, PilotAccount } from '../../types/game';
 import { WalletPayBox } from '../common/WalletPayBox';
 import { commitFleetPilotUpdate, getAlliedAdmiralList } from './fleetUiHelpers';
 
@@ -109,6 +111,70 @@ export function formatCmdrError(
     default:
       return t('command.cmdr.error.generic', { reason: reason ?? 'error' });
   }
+}
+
+/** Changes how many GEAR a commander fleet may hold. Free: only the GEAR itself costs CR. */
+export function FleetMaxGearEditor({ fleet }: { fleet: Fleet }) {
+  const { t } = useI18n();
+  const pilot = useGameStore((s) => s.pilot);
+  const fleetsCfg = useGameStore((s) => s.adminConfig.fleets);
+  const cap = getFleetGearCap(fleet, fleetsCfg);
+  const [raw, setRaw] = useState(String(cap));
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const wanted = Number(raw);
+  const valid = raw.trim() !== '' && Number.isInteger(wanted) && wanted >= 1;
+
+  const save = () => {
+    // The flagship adds its own room on top of maxGear
+    const flagshipRoom = cap - (fleet.maxGear ?? cap);
+    const res = setFleetMaxGear(
+      pilot,
+      fleet.id,
+      Math.max(0, wanted - flagshipRoom),
+      fleetsCfg
+    );
+    if (!res.ok) {
+      setErrorMsg(formatCmdrError(res.reason, t));
+      return;
+    }
+    setErrorMsg(null);
+    commitFleetPilotUpdate(res.pilot);
+  };
+
+  return (
+    <div data-testid="cmdr-max-gear-editor" className="space-y-1 min-w-0">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200 min-w-0">
+        <label className="inline-flex items-center gap-2">
+          {t('command.cmdr.maxGear.label')}
+          <input
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            data-testid="cmdr-max-gear-input"
+            value={raw}
+            onChange={(e) => {
+              setRaw(e.target.value);
+              setErrorMsg(null);
+            }}
+            className="w-28 min-h-[44px] md:min-h-[34px] px-2 rounded border border-slate-600 bg-slate-950 text-sm font-mono-nums text-slate-100"
+          />
+        </label>
+        <button
+          type="button"
+          data-tone="ok"
+          data-testid="cmdr-max-gear-save"
+          disabled={!valid || wanted === cap}
+          onClick={save}
+          className="min-h-[44px] md:min-h-[34px] px-3 rounded border border-emerald-500/60 bg-emerald-500/15 text-xs font-semibold text-emerald-100 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {t('command.cmdr.maxGear.saveBtn')}
+        </button>
+      </div>
+      <p className="text-xs text-slate-400">{t('command.cmdr.maxGear.note')}</p>
+      {errorMsg && <p className="text-xs text-rose-300">{errorMsg}</p>}
+    </div>
+  );
 }
 
 function pickSuggestedCmdrName(
@@ -480,11 +546,15 @@ export function BuyCmdrGearDialog({
                 })}{' '}
                 ·{' '}
                 {t('command.cmdr.poolLine', {
-                  used: poolUsed,
-                  cap: poolCap,
-                  free: poolFree,
+                  used: poolUsed.toLocaleString(locale),
+                  cap: poolCap.toLocaleString(locale),
+                  free: poolFree.toLocaleString(locale),
                 })}
               </p>
+            )}
+
+            {selectedFleet && (
+              <FleetMaxGearEditor key={selectedFleet.id} fleet={selectedFleet} />
             )}
 
             <div className="space-y-1">

@@ -62,8 +62,9 @@ import type {
 import { FleetEmblem } from './FleetRoster';
 import { BaseLinkChip, safeGetSectorDisplayName } from './BaseLinkChip';
 import { BattleLogCardList, BattleLogTable } from './CommandCmdrBattleLog';
-import { formatCmdrError } from './CommandCmdrDialogs';
+import { FleetMaxGearEditor, formatCmdrError } from './CommandCmdrDialogs';
 import type { TaskForceDispatchDraft } from './CommandCmdrDispatch';
+import { EmptySeatPicker } from './EmptySeatPicker';
 import type { DispatchBaseOption } from './CommandCmdrEscortSection';
 import {
   CommandCmdrOfficerDialog,
@@ -129,6 +130,14 @@ interface OfficerSeatRow {
   rankPct: number;
   isOfficer: boolean;
   inactiveOfficerOnMain: boolean;
+}
+
+const EMPTY_SEATS_SHOWN = 3;
+
+/** 'captain', 'vice-0', 'officer-4' -> rank and seat number. */
+function parseSeatKey(key: string): { rank: FleetRank; seat: number } {
+  const [rank, seat] = key.split('-');
+  return { rank: rank as FleetRank, seat: Number(seat) || 0 };
 }
 
 export function CommandCmdrFleetDetail({
@@ -397,6 +406,16 @@ export function CommandCmdrFleetDetail({
     t,
   ]);
 
+  // A big fleet has hundreds of empty seats: list the taken ones and the next few of each rank
+  const emptyShown: Partial<Record<FleetRank, number>> = {};
+  const shownSeats = officerRows.filter((seat) => {
+    if (seat.admiralId) return true;
+    const { rank } = parseSeatKey(seat.key);
+    emptyShown[rank] = (emptyShown[rank] ?? 0) + 1;
+    return emptyShown[rank] <= EMPTY_SEATS_SHOWN;
+  });
+  const hiddenSeats = officerRows.length - shownSeats.length;
+
   // GEAR breakdown rows (non-zero ONLY, NO "Lính" line)
   const damagedCount = Array.isArray(fleet.pool.damagedUntil)
     ? fleet.pool.damagedUntil.length
@@ -600,6 +619,8 @@ export function CommandCmdrFleetDetail({
             })}
           </span>
         </div>
+
+        <FleetMaxGearEditor key={fleet.id} fleet={fleet} />
 
         <ul className="space-y-1.5 text-xs text-slate-200 min-w-0">
           {inBattleCount > 0 && (
@@ -1225,7 +1246,7 @@ export function CommandCmdrFleetDetail({
         })()}
 
         <div className="space-y-2 min-w-0">
-          {officerRows.map((seat) => {
+          {shownSeats.map((seat) => {
             const isOpenable = Boolean(seat.admiralId && seat.resolved);
             const seatSec =
               seat.admiralId && sanitizeSecretariesConfig(adminConfig?.secretaries).switchOn
@@ -1272,9 +1293,15 @@ export function CommandCmdrFleetDetail({
                 >
                   {seatHeader}
                   {!seat.admiralId ? (
-                    <p className="text-xs text-slate-400">
-                      {t('command.cmdr.detail.emptySeat')}
-                    </p>
+                    <>
+                      <p className="text-xs text-slate-400">
+                        {t('command.cmdr.detail.emptySeat')}
+                      </p>
+                      <EmptySeatPicker
+                        fleet={fleet}
+                        {...parseSeatKey(seat.key)}
+                      />
+                    </>
                   ) : (
                     <p className="text-xs text-slate-300 break-words">{seat.admiralId}</p>
                   )}
@@ -1362,6 +1389,11 @@ export function CommandCmdrFleetDetail({
               </button>
             );
           })}
+          {hiddenSeats > 0 && (
+            <p data-testid="cmdr-hidden-seats" className="text-xs text-slate-400">
+              {t('command.cmdr.seat.hidden', { count: hiddenSeats })}
+            </p>
+          )}
         </div>
       </section>
 
@@ -1553,15 +1585,7 @@ export function CommandCmdrFleetDetail({
       {selectedOfficerKey && (() => {
         const seat = officerRows.find((s) => s.key === selectedOfficerKey);
         if (!seat || !seat.resolved) return null;
-        let seatRank: FleetRank = 'captain';
-        let seatIndex = 0;
-        if (seat.key.startsWith('vice-')) {
-          seatRank = 'vice';
-          seatIndex = Number(seat.key.slice(5)) || 0;
-        } else if (seat.key.startsWith('officer-')) {
-          seatRank = 'officer';
-          seatIndex = Number(seat.key.slice(8)) || 0;
-        }
+        const { rank: seatRank, seat: seatIndex } = parseSeatKey(seat.key);
         return (
           <CommandCmdrOfficerDialog
             resolved={seat.resolved}

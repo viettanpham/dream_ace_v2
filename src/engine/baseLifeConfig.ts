@@ -450,6 +450,8 @@ export const DEFAULT_BASE_LIFE_CONFIG: BaseLifeConfig = {
     slotMult: 10,
     slotMax: 1000,
     gearMult: 100_000,
+    gearNeedMult: 10,
+    campIncomePct: 10,
     buildingCapacityMult: 10_000,
     storageCap: 100_000_000_000,
     popCap: 100_000_000_000,
@@ -832,6 +834,8 @@ export const DEFAULT_BASE_LIFE_CAPITAL_SCALE: BaseLifeCapitalScaleConfig = {
   slotMult: 10,
   slotMax: 1000,
   gearMult: 100_000,
+  gearNeedMult: 10,
+  campIncomePct: 10,
   buildingCapacityMult: 10_000,
   storageCap: 100_000_000_000,
   popCap: 100_000_000_000,
@@ -861,6 +865,8 @@ export function sanitizeCapitalScaleConfig(
     slotMult: nonNegFloat(r.slotMult, def.slotMult),
     slotMax: nonNeg(r.slotMax, def.slotMax),
     gearMult: nonNegFloat(r.gearMult, def.gearMult),
+    gearNeedMult: nonNegFloat(r.gearNeedMult, def.gearNeedMult),
+    campIncomePct: Math.min(100, nonNegFloat(r.campIncomePct, def.campIncomePct)),
     buildingCapacityMult: nonNegFloat(
       r.buildingCapacityMult,
       def.buildingCapacityMult

@@ -6188,7 +6188,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.inbox.history.resultLine': 'Kết quả: {who} · {when} · {outcome}',
   'command.inbox.history.outcomeChanged': 'đã đổi sang {target}',
   'command.inbox.history.outcomeKept': 'giữ nguyên',
-  'command.inbox.history.subsidyAmount': 'Số tiền: {amount}',
+  'command.inbox.history.subsidyAmount': 'Số tiền xin: {amount}',
   'command.inbox.history.subsidyBase': 'Căn cứ: {base}',
   'command.inbox.history.subsidyDecision': 'Quyết định: {who} · {when}',
   'command.inbox.history.subsidyPayer': 'Nguồn chi: {payer}',
@@ -8690,6 +8690,60 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'command.fleet.createBtn': '+ Tạo hạm đội',
   'command.fleet.noAdmiral': 'Chưa bổ nhiệm đô đốc',
   'command.fleet.gearSummary': '{ready}/{total} GEAR',
+  'admin.baselife.capitalScale.gearNeedMult':
+    'Nhu cầu GEAR của thủ đô (số lần căn cứ thường)',
+  'admin.baselife.capitalScale.gearNeedMultEx':
+    'Thủ đô chỉ xin tới {base} × {mult} = {total} GEAR, dù chứa được nhiều hơn',
+  'admin.baselife.capitalScale.campIncomePct':
+    'Phần thu nhập thủ đô nuôi trại tạm cư (%)',
+  'admin.baselife.capitalScale.campIncomePctEx':
+    'Thu 100.000 CR mỗi tháng thì chi cho trại tối đa {total} CR ({pct}%)',
+  'command.cmdr.seat.fillBtn': 'Bổ nhiệm',
+  'command.cmdr.seat.pickLabel': 'Chọn người cho ghế này',
+  'command.cmdr.seat.freeGroup': 'Đô đốc đang rảnh',
+  'command.cmdr.seat.newGroup': 'Tuyển mới theo chuyên môn',
+  'command.cmdr.seat.recruitBtn': 'Tuyển và bổ nhiệm ({cost} CR)',
+  'command.cmdr.seat.payNote': 'Tiền tuyển trừ vào Quỹ quốc gia.',
+  'command.cmdr.seat.hidden':
+    'Còn {count} ghế trống nữa. Ghế mới hiện ra khi điền xong các ghế trên.',
+  'baseReinforce.quota.running': 'Duyệt theo hạn mức đang chạy: còn {left}/{total} GEAR',
+  'baseReinforce.quota.note': 'Có thư xin là tự gửi và trừ dần. Nhập số khác để tính lại từ đầu.',
+  'baseReinforce.quota.stopBtn': 'Dừng',
+  'menuMode.side.full': 'Mở menu trái đầy đủ',
+  'menuMode.side.mini': 'Thu gọn menu trái, chỉ còn biểu tượng',
+  'menuMode.side.hidden': 'Ẩn menu trái',
+  'menuMode.top.full': 'Mở menu trên đầy đủ',
+  'menuMode.top.mini': 'Thu gọn menu trên',
+  'menuMode.top.hidden': 'Ẩn menu trên',
+  'tophud.nationFund': 'Quỹ quốc gia: {amount} CR',
+  'map.autoAll.btnRunning': 'Đang tự điều quân',
+  'map.autoAll.running': 'Đang tự điều quân',
+  'map.autoAll.noLimit': 'Không giới hạn',
+  'map.autoAll.leftJobs': 'còn {left}/{total} việc',
+  'map.autoAll.leftGear': 'còn {left}/{total} GEAR',
+  'map.autoAll.stop': 'Dừng',
+  'map.autoAll.max.jobs': 'Tối đa bao nhiêu việc',
+  'map.autoAll.max.gear': 'Tối đa bao nhiêu GEAR',
+  'map.autoAll.keep': 'Chạy liên tục',
+  'map.autoAll.keepHint': 'Có việc mới là tự điều quân, khỏi bấm lại. Hết mức đã đặt thì tự dừng.',
+  'map.autoAll.confirmKeep': 'Bắt đầu',
+  'map.autoAll.limited': 'Giữ lại {n} việc vì hết mức đã đặt.',
+  'nationalGear.main':
+    'GEAR VSS quốc gia phân bổ được ngay: {available} (tổng đang có {total})',
+  'nationalGear.detail':
+    'Dự bị ở thủ đô {reserve} · trong hạm {free} · đang đi {moving} · đang đánh {fighting} · đang sửa {repairing}. Không tính hạm VSS Commander.',
+  'command.cmdr.maxGear.label':
+    'Tối đa của hạm',
+  'command.cmdr.maxGear.saveBtn':
+    'Đổi tối đa',
+  'command.cmdr.maxGear.note':
+    'Đổi tối đa không mất tiền. Chỉ trả tiền khi mua GEAR.',
+  'command.inbox.history.askedPaid':
+    'xin {asked}, đã trả {paid}',
+  'command.inbox.history.subsidyPaid':
+    'Đã trả: {amount}',
+  'command.inbox.kind.campRelief':
+    'Cứu trợ trại tạm cư',
   'command.natFleets.title': 'Hạm đội VSS quốc gia',
   'command.natFleets.openBtn': 'Xem chi tiết',
   'command.natFleets.total': '{count} hạm · {total} GEAR đang có · {ready} sẵn sàng',

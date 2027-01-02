@@ -34,9 +34,12 @@ import {
   sanitizeBaseLifeCampConfig,
   sanitizeBaseLifeConfig,
   sanitizeBaseLifeMoodConfig,
+  sanitizeCapitalScaleConfig,
 } from './baseLifeConfig';
-import { getBaseEffectivePopCap } from './capitalScale';
+import { computeBaseMonthlyCrShare } from './baseEconomy';
+import { getBaseEffectivePopCap, isCapitalScaled } from './capitalScale';
 import { getSectorFaction, neighbours } from './frontline';
+import { sanitizeNationConfig } from './nationConfig';
 import { createInboxItem } from './nationInbox';
 
 export const TRAI_TAM_CU_ID = 'trai_tam_cu';
@@ -237,6 +240,34 @@ export interface CampFeedCostResult {
 }
 
 /**
+ * Most CR a base spends per day on its camp. A capital can shelter billions of people, far more
+ * than its income feeds, so its camp gets a share of that income. Other bases have no limit.
+ */
+export function getCampDailyBudget(
+  sectorId: string,
+  life: BaseLifeState,
+  cfg: BaseLifeConfig
+): number {
+  const node = getMapNodeById(sectorId);
+  if (!node || !isCapitalScaled(life, node.baseType, cfg)) return Infinity;
+  const { campIncomePct } = sanitizeCapitalScaleConfig(cfg.capitalScale);
+  const monthlyIncome = computeBaseMonthlyCrShare(
+    node,
+    {
+      faction: 'allied',
+      status: 'operational',
+      repairMonthsRemaining: 0,
+      underAttack: false,
+      attackCountdownMonths: 0,
+      attackFromSectorId: null,
+      life,
+    },
+    cfg
+  );
+  return Math.floor((monthlyIncome * campIncomePct) / 100 / 30);
+}
+
+/**
  * P2-6a ITEM 1 & 2: MARGINAL tiered daily feeding cost + social/base fund split.
  * Example: capacity 100,000, campPop 60,000 -> 100 + 100 + 66.6667 + 20 = 286.6667 -> ceil = 287 CR/day
  * (at 70% share: 201 social + 86 base).
@@ -245,7 +276,8 @@ export function getCampFeedCost(
   campPop: number,
   capacity: number,
   rawCampCfg?: Partial<BaseLifeCampConfig> | null,
-  campSharePctOverride?: number
+  campSharePctOverride?: number,
+  dailyBudget = Infinity
 ): CampFeedCostResult {
   const campCfg = sanitizeBaseLifeCampConfig(rawCampCfg);
   const safePop = Math.max(0, Number.isFinite(campPop) ? campPop : 0);
@@ -294,6 +326,7 @@ export function getCampFeedCost(
     exactCost += remaining / lastRate;
   }
 
+  exactCost = Math.min(exactCost, dailyBudget);
   const dailyCost = exactCost <= 0 ? 0 : Math.ceil(exactCost - 1e-9);
   const socialShare = campCfg.socialFund.enabled
     ? Math.min(dailyCost, Math.max(0, Math.round(dailyCost * (sharePct / 100))))
@@ -758,7 +791,8 @@ export function runDailyCampStep(params: {
     typeof life.campSharePct === 'number' && Number.isFinite(life.campSharePct)
       ? clamp(life.campSharePct, 0, 100)
       : campCfg.socialFund.campShareDefaultPct;
-  const feedBeforeAdjust = getCampFeedCost(campPop, capacity, campCfg, sharePct);
+  const dailyBudget = getCampDailyBudget(sectorId, life, cfg);
+  const feedBeforeAdjust = getCampFeedCost(campPop, capacity, campCfg, sharePct, dailyBudget);
   let socialFund = Math.max(0, Math.round(life.socialFund ?? 0));
   let baseFund = Math.max(0, Math.round(life.fund));
 
@@ -774,7 +808,7 @@ export function runDailyCampStep(params: {
     }
   }
 
-  const feed = getCampFeedCost(campPop, capacity, campCfg, sharePct);
+  const feed = getCampFeedCost(campPop, capacity, campCfg, sharePct, dailyBudget);
   const totalSocialTarget = feed.socialShare * safeDays;
   const totalCost = feed.dailyCost * safeDays;
   const paidSocial = Math.min(socialFund, totalSocialTarget);
@@ -959,7 +993,8 @@ export function maybeRequestCampRelief(
     camp.pop,
     capacity,
     campCfg,
-    life.campSharePct
+    life.campSharePct,
+    getCampDailyBudget(sectorId, life, cfg)
   );
   const thirtyDayCost = feed.dailyCost * 30;
   const baseFund = Math.max(0, Math.round(life.fund));
@@ -968,7 +1003,18 @@ export function maybeRequestCampRelief(
     return { pilot, requested: false, amount: 0 };
   }
 
-  const amount = Math.max(0, thirtyDayCost + extraUnpaid);
+  // A letter never asks the nation for more than it may give one base
+  const nationFund = Math.max(
+    0,
+    Math.round(
+      (st.faction === 'allied' ? pilot.nationFund : pilot.enemyFaction?.fund) ?? 0
+    )
+  );
+  const { autoMaxPctOfFund } = sanitizeNationConfig(opts?.nationCfg).inbox;
+  const amount = Math.min(
+    thirtyDayCost + extraUnpaid,
+    Math.floor((nationFund * autoMaxPctOfFund) / 100)
+  );
   if (amount <= 0) return { pilot, requested: false, amount: 0 };
 
   const priority: 'Khẩn cấp' | 'Cao' =

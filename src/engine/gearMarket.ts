@@ -22,7 +22,7 @@ import type {
   WorldNewsEntry,
   WorldOpFaction,
 } from '../types/game';
-import { getBaseGarrisonCap } from './baseEconomy';
+import { getBaseGarrisonNeed } from './baseEconomy';
 import {
   applyShoppingMonthDiscount,
   getShoppingMonthDiscountPct,
@@ -588,9 +588,9 @@ export function getBaseGarrisonGap(
   baseLifeCfg?: Partial<BaseLifeConfig> | null
 ): number {
   const cfg = sanitizeBaseLifeConfig(baseLifeCfg);
-  const cap = getBaseGarrisonCap(life, baseType, cfg);
+  const need = getBaseGarrisonNeed(life, baseType, cfg);
   const cur = getBaseGarrisonTotalWithInFlight(pilot, sectorId, life);
-  return Math.max(0, cap - cur);
+  return Math.max(0, need - cur);
 }
 
 /**
@@ -607,8 +607,8 @@ export function computeBaseSpareReserveTarget(
   const cfg = sanitizeGearMarketConfig(rawGearMarketCfg);
   const dockSlots = getBaseSpareSlotsTotal(sector, life, baseLifeCfg, baseTypesCfg);
   if (dockSlots > 0) return dockSlots;
-  const gCap = getBaseGarrisonCap(life, sector.baseType, baseLifeCfg);
-  return Math.max(0, Math.floor((gCap * cfg.spareReservePct) / 100));
+  const need = getBaseGarrisonNeed(life, sector.baseType, baseLifeCfg);
+  return Math.max(0, Math.floor((need * cfg.spareReservePct) / 100));
 }
 
 export interface GearStockPartitionBucket {
@@ -1834,12 +1834,12 @@ function deliverGearUnitsToBase(
   );
 
   // Fill garrison gap directly first, remainder goes into Kho GEAR
-  const gCap = getBaseGarrisonCap(life, node.baseType, baseLifeCfg);
+  const gNeed = getBaseGarrisonNeed(life, node.baseType, baseLifeCfg);
   const gPool = getBaseGroupPool(life, 'garrison');
   const gCur =
     Math.max(0, Math.floor(gPool.ready)) +
     (Array.isArray(gPool.damagedUntil) ? gPool.damagedUntil.length : 0);
-  const gap = Math.max(0, gCap - gCur);
+  const gap = Math.max(0, gNeed - gCur);
   const toGarrison = Math.min(safeCount, gap);
   if (toGarrison > 0) {
     life = setBaseGroupPool(life, 'garrison', {

@@ -5,6 +5,7 @@ import type { TranslationKey } from '../../i18n/en';
 import { useGameStore } from '../../store/useGameStore';
 import { safeGetSectorDisplayName } from './BaseLinkChip';
 import { FleetEmblem } from './FleetRoster';
+import { NationalGearLine } from './NationalGearLine';
 
 /** The nation's own fleets with the GEAR they really have. The national command moves them. */
 export function NationalFleetsBlock() {
@@ -76,6 +77,7 @@ export function NationalFleetsBlock() {
       >
         {t('command.natFleets.total', totals(national))}
       </div>
+      <NationalGearLine />
       <p className="text-xs text-slate-400">{t('command.natFleets.note')}</p>
       <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
         {national.map((row) => (

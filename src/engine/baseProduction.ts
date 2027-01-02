@@ -19,7 +19,7 @@ import type {
   SectorDefinition,
   WorldNewsEntry,
 } from '../types/game';
-import { getBaseGarrisonCap } from './baseEconomy';
+import { getBaseGarrisonNeed } from './baseEconomy';
 import { getBaseStaffingRatio, getBuildingStaffing } from './baseJobs';
 import {
   sanitizeBaseLifeConfig,
@@ -662,7 +662,7 @@ export function formatGearProductionLine(
  * - Produces up to `planned` units paid from base fund (+ Chợ NM purchase if missing & affordable)
  *   and faction nation subsidy (`gearSubsidy`, ledger `'gear_subsidy'`).
  * - Never pushes any base fund or nation fund below 0.
- * - Fills own garrison up to `getBaseGarrisonCap` first; handles surplus by `'sell'` or `'send'`.
+ * - Fills own garrison up to `getBaseGarrisonNeed` first; handles surplus by `'sell'` or `'send'`.
  * - Records `life.lastGearMonth` and emits one `WorldNewsEntry` per base that produced.
  */
 export function applyMonthlyBaseProduction(
@@ -962,7 +962,7 @@ export function applyMonthlyBaseProduction(
       sold = dep.overflowSold;
       soldCr = dep.overflowSoldCr;
     } else {
-      const cap = getBaseGarrisonCap(afterPayLife, baseType, baseLifeCfg);
+      const cap = getBaseGarrisonNeed(afterPayLife, baseType, baseLifeCfg);
       const curGarrisonTotal = getGarrisonPoolTotal(afterPayLife);
       const room = Math.max(0, cap - curGarrisonTotal);
       toGarrison = Math.min(made, room);
@@ -1008,7 +1008,7 @@ export function applyMonthlyBaseProduction(
           const d = distMap.get(otherId);
           if (d === undefined) continue;
           const otherNode = nodeById.get(otherId) ?? getMapNodeById(otherId);
-          const otherCap = getBaseGarrisonCap(
+          const otherCap = getBaseGarrisonNeed(
             otherLife,
             otherNode?.baseType ?? 'outpost',
             baseLifeCfg

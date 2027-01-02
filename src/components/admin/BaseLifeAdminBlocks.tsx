@@ -4587,6 +4587,46 @@ export function BaseLifeCapitalScaleBlock({ onFlash }: BaseLifeBlockProps) {
 
         <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
           <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.gearNeedMult')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-gearNeedMult"
+            value={cs.gearNeedMult}
+            min={0}
+            integer={false}
+            onCommit={(val) => updateField('gearNeedMult', val)}
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words">
+            {t('admin.baselife.capitalScale.gearNeedMultEx', {
+              base: formatNum(baseGarrisonCap, lang, 0),
+              mult: formatNum(cs.gearNeedMult, lang, 2),
+              total: formatNum(Math.round(baseGarrisonCap * cs.gearNeedMult), lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
+            {t('admin.baselife.capitalScale.campIncomePct')}
+          </span>
+          <LiveNumberInput
+            testId="admin-baselife-capitalScale-campIncomePct"
+            value={cs.campIncomePct}
+            min={0}
+            max={100}
+            integer={false}
+            onCommit={(val) => updateField('campIncomePct', val)}
+          />
+          <span className="text-[10px] text-teal-300 block leading-snug font-mono-nums break-words">
+            {t('admin.baselife.capitalScale.campIncomePctEx', {
+              pct: formatNum(cs.campIncomePct, lang, 2),
+              total: formatNum(1000 * cs.campIncomePct, lang, 0),
+            })}
+          </span>
+        </label>
+
+        <label className="p-2.5 rounded border border-slate-800 bg-slate-950/60 space-y-1 block min-w-0">
+          <span className="text-[11px] font-medium text-slate-300 block">
             {t('admin.baselife.capitalScale.popCap')}
           </span>
           <LiveNumberInput

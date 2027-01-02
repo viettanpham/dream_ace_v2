@@ -6,6 +6,7 @@ import { getActivePirateIncidentForNode } from '../engine/pirates';
 import { getActiveSupplyConvoys } from '../engine/supplyConvoys';
 import { getVisibleWorldOps } from '../engine/worldOps';
 import type { AdminConfig, AutoMissionRun, PilotAccount, TravelLeg } from '../types/game';
+import { shipsFor } from './mapFxDraw';
 
 /** Who stands guard at a base. Each one has its own ship shape on the map. */
 export type GuardKind = 'local' | 'orbit' | 'national' | 'commander' | 'patrol';
@@ -21,6 +22,8 @@ export interface BaseFx extends Pt {
   scene:
     | { kind: 'battle'; foe: 'enemy' | 'pirate'; ours: number; theirs: number; round: number; rounds: number }
     | { kind: 'siege'; count: number }
+    /** An attack is announced, but nobody is fighting yet. */
+    | { kind: 'threat'; count: number }
     | { kind: 'pirates'; count: number }
     | { kind: 'guard'; groups: { kind: GuardKind; count: number }[] };
 }
@@ -54,9 +57,6 @@ export interface MapFxScene {
 
 const MAX_TRIPS = 40;
 const MAX_CARGO = 14;
-
-/** Small squads show one ship, large ones three: the real number is written next to the base. */
-export const shipsFor = (count: number) => (count > 50 ? 3 : count > 5 ? 2 : 1);
 
 const at = (id: string): Pt => getSectorById(id).mapPos;
 
@@ -108,7 +108,10 @@ export function buildMapFxScene(
 
     const badges = getBaseForceBadges(pilot, id, adminConfig);
     if (badges.besiegers) {
-      add({ kind: 'siege', count: badges.besiegers });
+      const fighting = pilot.fleets?.enemy.some(
+        (f) => f.status === 'in_battle' && f.locationId === id
+      );
+      add({ kind: fighting ? 'siege' : 'threat', count: badges.besiegers });
       continue;
     }
     const pirates = getActivePirateIncidentForNode(pilot, id, adminConfig.pirates);

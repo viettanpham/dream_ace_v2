@@ -59,6 +59,7 @@ import { CommandCmdrOfficerDialog } from './CommandCmdrOfficerDialog';
 
 export function CommandCmdrTab() {
   const { lang, t } = useI18n();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
   const pilot = useGameStore((s) => s.pilot);
   const adminConfig = useGameStore((s) => s.adminConfig);
   const setCmdrNationSharePct = useGameStore((s) => s.setCmdrNationSharePct);
@@ -514,9 +515,9 @@ export function CommandCmdrTab() {
                     className="font-mono-nums text-sky-200"
                   >
                     {t('command.cmdr.poolLine', {
-                      used: view.pool.used,
-                      cap: view.pool.cap,
-                      free: view.pool.free,
+                      used: view.pool.used.toLocaleString(locale),
+                      cap: view.pool.cap.toLocaleString(locale),
+                      free: view.pool.free.toLocaleString(locale),
                     })}
                   </span>
                 </div>

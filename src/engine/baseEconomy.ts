@@ -359,6 +359,24 @@ export function getBaseGarrisonCap(
   return Math.max(0, Math.round(scaledTierCap + mods.garrisonCapPlus));
 }
 
+/**
+ * GEAR a base needs, which is what shortages, prices and requests go by. A scaled capital has
+ * room for over a million GEAR, but room is not need: it asks for a few normal garrisons.
+ */
+export function getBaseGarrisonNeed(
+  life: BaseLifeState,
+  baseType: BaseType,
+  cfg: BaseLifeConfig
+): number {
+  const cap = getBaseGarrisonCap(life, baseType, cfg);
+  if (!isCapitalScaled(life, baseType, cfg)) return cap;
+  const { gearNeedMult } = sanitizeCapitalScaleConfig(cfg.capitalScale);
+  return Math.min(
+    cap,
+    Math.round(getBaseUnscaledGarrisonCap(life, baseType, cfg) * gearNeedMult)
+  );
+}
+
 export function getEffectiveRecruitCost(
   life: BaseLifeState,
   baseType: BaseType,

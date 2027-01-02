@@ -32,6 +32,7 @@ import { getBaseEffectivePopCap } from './capitalScale';
 import {
   computeYearlySocialPool,
   getBaseCampCapacity,
+  getCampDailyBudget,
   getCampFeedCost,
 } from './refugeeCamp';
 import { getLoyaltyPct } from './residentMood';
@@ -542,7 +543,8 @@ export function runGovernmentAutoSocialCampaigns(
         life.camp!.pop,
         campCap,
         campCfg,
-        life.campSharePct
+        life.campSharePct,
+        getCampDailyBudget(node.id, life, cfg)
       );
       const cost30Days = feed.dailyCost * 30;
       const socialBal = Math.max(0, Math.round(life.socialFund ?? 0));
