@@ -38,14 +38,31 @@ export type ViewerCharacterGroup =
   | 'pilot'
   | 'vss_manager'
   | 'enemy_leader'
-  | 'enemy_manager';
+  | 'enemy_manager'
+  | 'admiral';
 
 export const VIEWER_GROUP_ORDER: readonly ViewerCharacterGroup[] = [
   'pilot',
   'vss_manager',
   'enemy_leader',
   'enemy_manager',
+  'admiral',
 ];
+
+export type ViewerSex = 'F' | 'M';
+
+/** Characters inside the chosen folders (none = every folder) and of the chosen sex. */
+export function pickViewerCharacters(
+  roster: readonly FullscreenPilotInfo[],
+  groups: readonly ViewerCharacterGroup[],
+  sex: ViewerSex | null,
+): FullscreenPilotInfo[] {
+  return roster.filter(
+    (p) =>
+      (groups.length === 0 || groups.includes(p.group ?? 'pilot')) &&
+      (sex === null || p.sex === sex),
+  );
+}
 
 export interface ViewerPrefs {
   intervalSec: ViewerIntervalSec;
@@ -249,6 +266,7 @@ export interface FullscreenPilotInfo {
   thumbUrls: string[];
   images: readonly FullscreenImageItem[];
   group?: ViewerCharacterGroup;
+  sex?: ViewerSex;
   code?: string;
   title?: string;
 }
@@ -262,6 +280,14 @@ interface ViewerPlaylistEntry extends FullscreenImageItem {
   group: ViewerCharacterGroup;
   code?: string;
   title?: string;
+}
+
+function quickPickClass(active: boolean): string {
+  return `min-h-[40px] md:min-h-[28px] px-2.5 rounded border text-[11px] font-medium whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+    active
+      ? 'bg-amber-500/20 text-amber-200 border-amber-400/60'
+      : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:bg-slate-800'
+  }`;
 }
 
 export interface FullscreenViewerProps {
@@ -448,7 +474,14 @@ export function FullscreenViewer({
     let initialSelected: string[];
     if (prefs.selectedPilotIds !== null) {
       const filtered = prefs.selectedPilotIds.filter((id) => validIds.has(id));
-      if (filtered.length > 0 || prefs.selectedPilotIds.length === 0) {
+      // A saved playlist is only reused when it holds the character being opened;
+      // otherwise the viewer would start on somebody else's picture.
+      const holdsCurrent =
+        !validIds.has(currentPilotKey) || filtered.includes(currentPilotKey);
+      if (
+        holdsCurrent &&
+        (filtered.length > 0 || prefs.selectedPilotIds.length === 0)
+      ) {
         initialSelected = filtered;
       } else {
         initialSelected = validIds.has(currentPilotKey)
@@ -462,6 +495,8 @@ export function FullscreenViewer({
     }
 
     setSelectedPilotIds(initialSelected);
+    setPickGroups([]);
+    setPickSex(null);
 
     const selectedSet = new Set(initialSelected);
     const nextPlaylist: ViewerPlaylistEntry[] = [];
@@ -497,6 +532,9 @@ export function FullscreenViewer({
       ? createShuffleBag(nextPlaylist.length, startIdx)
       : [];
   }, [open, rosterWithImages, currentPilotKey, images, activeIndex]);
+
+  const [pickGroups, setPickGroups] = useState<ViewerCharacterGroup[]>([]);
+  const [pickSex, setPickSex] = useState<ViewerSex | null>(null);
 
   const selectedPilotSet = useMemo(
     () => new Set(selectedPilotIds),
@@ -907,6 +945,23 @@ export function FullscreenViewer({
     },
     [rosterWithImages, current, randomMode, updatePrefs],
   );
+
+  const applyQuickPick = (
+    groups: ViewerCharacterGroup[],
+    sex: ViewerSex | null,
+  ) => {
+    applyPilotSelection(
+      pickViewerCharacters(rosterWithImages, groups, sex).map((p) => p.pilotId),
+    );
+    setPickGroups(groups);
+    setPickSex(sex);
+  };
+
+  /** Any hand-made selection no longer matches the quick-pick chips. */
+  const clearQuickPick = () => {
+    setPickGroups([]);
+    setPickSex(null);
+  };
 
   const togglePilotChecked = useCallback(
     (pid: string) => {
@@ -1319,7 +1374,7 @@ export function FullscreenViewer({
               {currentTitle && (
                 <span
                   data-testid="fullscreen-pilot-meta"
-                  className="text-xs font-medium text-amber-200/90 shrink-0"
+                  className="text-xs font-medium text-amber-200/90 min-w-0"
                 >
                   · {currentTitle}
                 </span>
@@ -1607,10 +1662,8 @@ export function FullscreenViewer({
             <button data-tone="see"
               type="button"
               data-testid="fullscreen-pilots-all-btn"
-              onClick={() =>
-                applyPilotSelection(rosterWithImages.map((p) => p.pilotId))
-              }
-              className="min-h-[44px] flex-1 px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
+              onClick={() => applyQuickPick([], null)}
+              className="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap"
             ><BtnIcon n="list" />
               {t('library.viewer.selectAllPilots', {
                 count: rosterWithImages.length,
@@ -1620,6 +1673,7 @@ export function FullscreenViewer({
               type="button"
               data-testid="fullscreen-pilots-current-btn"
               onClick={() => {
+                clearQuickPick();
                 const canSelectCurrent = rosterWithImages.some(
                   (p) => p.pilotId === currentPilotKey,
                 );
@@ -1629,6 +1683,75 @@ export function FullscreenViewer({
             >
               {t('library.viewer.currentPilotOnly')}
             </button>
+          </div>
+
+          <div
+            data-testid="fullscreen-quick-pick"
+            className="shrink-0 px-3 py-2 border-b border-slate-800/80 space-y-2"
+          >
+            <div className="space-y-1">
+              <div className="text-[11px] text-slate-400">
+                {t('library.viewer.pickFolder')}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {groupedRoster.map(({ group }) => {
+                  const active = pickGroups.includes(group);
+                  const count = pickViewerCharacters(
+                    rosterWithImages,
+                    [group],
+                    pickSex,
+                  ).length;
+                  return (
+                    <button
+                      key={group}
+                      type="button"
+                      data-testid={`fullscreen-pick-group-${group}`}
+                      aria-pressed={active}
+                      disabled={count === 0 && !active}
+                      onClick={() =>
+                        applyQuickPick(
+                          active
+                            ? pickGroups.filter((g) => g !== group)
+                            : [...pickGroups, group],
+                          pickSex,
+                        )
+                      }
+                      className={quickPickClass(active)}
+                    >
+                      {t(`library.viewer.pick.${group}`)}{' '}
+                      <span className="font-mono-nums opacity-80">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-400 mr-1">
+                {t('library.viewer.pickSex')}
+              </span>
+              {([null, 'F', 'M'] as const).map((sex) => {
+                const active = pickSex === sex;
+                const count = pickViewerCharacters(
+                  rosterWithImages,
+                  pickGroups,
+                  sex,
+                ).length;
+                return (
+                  <button
+                    key={sex ?? 'all'}
+                    type="button"
+                    data-testid={`fullscreen-pick-sex-${sex ?? 'all'}`}
+                    aria-pressed={active}
+                    disabled={count === 0 && !active}
+                    onClick={() => applyQuickPick(pickGroups, sex)}
+                    className={quickPickClass(active)}
+                  >
+                    {t(`library.viewer.sex.${sex ?? 'all'}`)}{' '}
+                    <span className="font-mono-nums opacity-80">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-3">
@@ -1646,7 +1769,9 @@ export function FullscreenViewer({
                     ? 'library.viewer.group.vss_manager'
                     : group === 'enemy_leader'
                       ? 'library.viewer.group.enemy_leader'
-                      : 'library.viewer.group.enemy_manager';
+                      : group === 'admiral'
+                        ? 'library.viewer.group.admiral'
+                        : 'library.viewer.group.enemy_manager';
 
               return (
                 <section
@@ -1666,7 +1791,10 @@ export function FullscreenViewer({
                           if (el) el.indeterminate = someChecked && !allChecked;
                         }}
                         data-testid={`fullscreen-group-checkbox-${group}`}
-                        onChange={() => toggleGroupChecked(items)}
+                        onChange={() => {
+                          clearQuickPick();
+                          toggleGroupChecked(items);
+                        }}
                         className="w-4 h-4 accent-amber-400 cursor-pointer"
                       />
                       <span>{t('library.viewer.selectGroup')}</span>
@@ -1692,7 +1820,10 @@ export function FullscreenViewer({
                           type="checkbox"
                           checked={checked}
                           data-testid={`fullscreen-pilot-checkbox-${p.pilotId}`}
-                          onChange={() => togglePilotChecked(p.pilotId)}
+                          onChange={() => {
+                            clearQuickPick();
+                            togglePilotChecked(p.pilotId);
+                          }}
                           className="w-4 h-4 accent-amber-400 shrink-0 cursor-pointer"
                         />
                         <PilotThumbImage

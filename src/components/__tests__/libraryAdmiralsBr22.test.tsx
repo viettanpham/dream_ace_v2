@@ -43,7 +43,23 @@ function makeJsonResponse(data: unknown) {
   });
 }
 
-function installMinimalLibraryFetch() {
+function makeA06Gallery() {
+  const categories = ['CORE_FULLBODY', 'CORE_PORTRAIT', 'OUTFIT_001'];
+  return {
+    pilotId: 'adm-a06',
+    images: categories.map((category, i) => ({
+      assetId: `adm-a06-${i + 1}`,
+      order: i + 1,
+      category,
+      width: 1122,
+      height: 1402,
+      cdnStatus: 'VERIFIED',
+      cdnPath: `assets/admirals/adm-a06/adm-a06-${i + 1}.webp`,
+    })),
+  };
+}
+
+function installMinimalLibraryFetch(extraRoutes: Record<string, unknown> = {}) {
   const base = 'https://cdn.example/releases/r-br22';
   const routes: Record<string, unknown> = {
     [CHANNEL_URLS.stable.raw]: {
@@ -65,8 +81,9 @@ function installMinimalLibraryFetch() {
     [`${base}/profiles/index.json`]: { entries: [] },
     [`${base}/galleries/index.json`]: { entries: [] },
     [`${base}/stories/index.json`]: { entries: [] },
+    ...extraRoutes,
   };
-  restoreFetch = globalThis.fetch;
+  restoreFetch ??= globalThis.fetch;
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     const payload = routes[url];
@@ -283,7 +300,7 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       fleetLink!.click();
     });
 
-    expect(useGameStore.getState().activeTab).toBe('command');
+    expect(useGameStore.getState().activeTab).toBe('fleets');
     expect(useGameStore.getState().commandTabRequest?.tab).toBe('fleet');
   });
 
@@ -342,5 +359,150 @@ describe('TASK BR-22 — Library tab "Đô đốc"', () => {
       container!.querySelector('[data-testid="admiral-profile-buffs"]')
         ?.textContent
     ).toContain('Hạm đội');
+  });
+
+  describe('gallery of an admiral who has pictures', () => {
+    const q = <T extends HTMLElement = HTMLElement>(id: string) =>
+      container!.querySelector<T>(`[data-testid="${id}"]`);
+    const click = (id: string) => act(() => q<HTMLButtonElement>(id)!.click());
+
+    async function openAdmirals() {
+      const base = 'https://cdn.example/releases/r-br22';
+      installMinimalLibraryFetch({
+        [`${base}/galleries/index.json`]: {
+          items: [{ pilotId: 'adm-a06', manifestPath: 'galleries/adm-a06.json' }],
+        },
+        [`${base}/galleries/adm-a06.json`]: makeA06Gallery(),
+      });
+      await act(async () => {
+        root!.render(createElement(LibraryView));
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+      });
+      click('library-subtab-admirals');
+    }
+
+    it('(d) shows the large picture, all thumbnails and fullscreen', async () => {
+      await openAdmirals();
+      expect(q('admiral-card-count-A06')?.textContent).toBe('3 ảnh');
+      expect(q('admiral-card-count-A01')).toBeNull();
+
+      click('admiral-card-A06');
+      expect(q('admiral-stage-counter')?.textContent).toBe('1 / 3');
+      expect(q('admiral-profile-buffs')).not.toBeNull();
+
+      click('admiral-stage-next');
+      expect(q('admiral-stage-counter')?.textContent).toBe('2 / 3');
+
+      click('admiral-tab-gallery');
+      expect(q('admiral-tab-gallery')?.textContent).toContain('3');
+      expect(q('admiral-profile-buffs')).toBeNull();
+      expect(
+        container!.querySelectorAll('[data-testid^="gallery-thumb-"]').length
+      ).toBe(3);
+      // One chip per group, not one per picture
+      expect(q('gallery-chip-Core')?.textContent).toContain('2');
+      expect(q('gallery-chip-Outfit')?.textContent).toContain('1');
+
+      click('gallery-thumb-adm-a06-3');
+      expect(q('admiral-stage-counter')?.textContent).toBe('3 / 3');
+      expect(q('admiral-stage-image')?.getAttribute('src')).toContain(
+        'adm-a06-3.webp'
+      );
+
+      click('admiral-stage-fullscreen');
+      expect(q('fullscreen-counter')?.textContent).toContain('03 / 03');
+      expect(q('fullscreen-counter')?.textContent).toContain('Scarlett Storm');
+      click('fullscreen-pilots-btn');
+      expect(q('fullscreen-group-section-admiral')?.textContent).toContain(
+        'Đô đốc VSS (1)'
+      );
+    });
+
+    it('(e) admirals without pictures and recruits keep the plain profile', async () => {
+      const admin = useGameStore.getState().adminConfig;
+      const p = recruitAdmiral(
+        useGameStore.getState().pilot,
+        'dot_kich',
+        admin,
+        { faction: 'ally', rng: () => 0.1 }
+      ).pilot;
+      const rec = p.admirals!.recruits.find((x) => x.faction === 'ally')!;
+      useGameStore.setState({ pilot: p });
+      await openAdmirals();
+
+      click('admiral-card-A06');
+      expect(q('admiral-stage')).not.toBeNull();
+      click('admiral-card-A01');
+      expect(q('admiral-stage')).toBeNull();
+      expect(q('admiral-tab-gallery')).toBeNull();
+      expect(q('admiral-profile-buffs')).not.toBeNull();
+
+      click('admiral-card-A06');
+      act(() => {
+        q(`admiral-recruit-entry-${rec.id}`)!.querySelector('button')!.click();
+      });
+      expect(q('admiral-profile-name')?.textContent).toBe(rec.name);
+      expect(q('admiral-stage')).toBeNull();
+      expect(q('admiral-profile-buffs')).not.toBeNull();
+    });
+
+    it('(f) fullscreen opens on the chosen admiral even when another playlist was saved', async () => {
+      localStorage.setItem(
+        'dreamAce.viewerPrefs.v2',
+        JSON.stringify({
+          intervalSec: 3,
+          random: false,
+          selectedPilotIds: ['lyra'],
+          autoSlide: false,
+          menuOpen: true,
+        })
+      );
+      const { FullscreenViewer } = await import('../library/FullscreenViewer');
+      const make = (id: string) => ({
+        image: {
+          assetId: `${id}-1`,
+          order: 1,
+          category: 'Core',
+          width: 10,
+          height: 10,
+          cdnStatus: 'VERIFIED',
+          cdnPath: `${id}.webp`,
+        },
+        fullUrl: `https://cdn.example/${id}.webp`,
+        cardUrl: `https://cdn.example/${id}.webp`,
+      });
+      const info = (id: string, group: 'pilot' | 'admiral') => ({
+        pilotId: id,
+        displayName: id,
+        callsign: '',
+        roleLabel: '',
+        roleColor: '#fff',
+        thumbUrls: [],
+        images: [make(id)],
+        group,
+      });
+      const pilots = [info('lyra', 'pilot'), info('adm-a06', 'admiral')];
+      const images = pilots[1].images;
+      act(() => {
+        root!.render(
+          createElement(FullscreenViewer, {
+            open: true,
+            pilotName: 'adm-a06',
+            activePilotId: 'adm-a06',
+            activeGroup: 'admiral',
+            pilots,
+            images,
+            activeIndex: 0,
+            onSelectIndex: () => {},
+            onClose: () => {},
+          })
+        );
+      });
+      expect(q('fullscreen-stage-image')?.getAttribute('src')).toContain(
+        'adm-a06.webp'
+      );
+    });
   });
 });

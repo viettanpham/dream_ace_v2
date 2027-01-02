@@ -1,5 +1,5 @@
 import { ChevronLeft, ExternalLink } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   DOMAIN_COLOR,
   getRosterById,
@@ -12,12 +12,14 @@ import {
   sanitizeAdmiralsConfig,
   type ResolvedAdmiral,
 } from '../../engine/admirals';
-import type {
-  ChannelReleaseEntry,
-  RosterLibraryEntry,
+import {
+  imageUrl,
+  type ChannelReleaseEntry,
+  type RosterLibraryEntry,
 } from '../../engine/pilotLibrary';
 import { useI18n } from '../../i18n';
 import { useGameStore } from '../../store/useGameStore';
+import { BtnIcon } from '../BtnIcon';
 import { buildAdmiralEffectsLines } from '../command/fleetUiHelpers';
 import {
   NeutralSilhouetteIcon,
@@ -60,6 +62,18 @@ export function normalizeAdmiralSelectionId(rawId: string | null | undefined): s
   return trimmed;
 }
 
+export type AdmiralDetailTab = 'overview' | 'gallery';
+
+/** Pictures of one admiral, prepared by LibraryView (same state as the pilot gallery). */
+export interface AdmiralGallerySlot {
+  entryId: string;
+  imageCount: number;
+  detailTab: AdmiralDetailTab;
+  onChangeDetailTab: (tab: AdmiralDetailTab) => void;
+  stage: ReactNode;
+  grid: ReactNode;
+}
+
 export interface AdmiralsTabProps {
   admiralRosterEntries: readonly RosterLibraryEntry[];
   release: ChannelReleaseEntry | null;
@@ -67,6 +81,7 @@ export interface AdmiralsTabProps {
   mobileShowDetail: boolean;
   onSelectAdmiral: (id: string, openMobileDetail?: boolean) => void;
   onBackToList: () => void;
+  gallery?: AdmiralGallerySlot | null;
 }
 
 export function AdmiralsTab({
@@ -76,6 +91,7 @@ export function AdmiralsTab({
   mobileShowDetail,
   onSelectAdmiral,
   onBackToList,
+  gallery = null,
 }: AdmiralsTabProps) {
   const { t, lang } = useI18n();
   const pilot = useGameStore((s) => s.pilot);
@@ -165,6 +181,24 @@ export function AdmiralsTab({
     setPortraitBrokenUrl(null);
   }, [activeResolved?.id]);
 
+  // Below 1024px the list and the profile share one scroller: open a profile at
+  // its top, and come back to the same spot in the list.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const listScrollTopRef = useRef(0);
+  const handleSelect = (id: string) => {
+    if (!mobileShowDetail) listScrollTopRef.current = rootRef.current?.scrollTop ?? 0;
+    onSelectAdmiral(id, true);
+  };
+  useLayoutEffect(() => {
+    if (rootRef.current) {
+      rootRef.current.scrollTop = mobileShowDetail ? 0 : listScrollTopRef.current;
+    }
+  }, [mobileShowDetail]);
+  useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0;
+  }, [activeResolved?.id]);
+
   const alliedRecruitsByClass = useMemo(() => {
     const map = new Map<
       string,
@@ -195,8 +229,16 @@ export function AdmiralsTab({
     activeThumbUrls[activeThumbUrls.length - 1] ?? activeThumbUrls[0] ?? null;
   const showHeroPortrait = Boolean(heroUrl && portraitBrokenUrl !== heroUrl);
 
+  // Recruits and admirals without pictures keep the plain profile panel.
+  const activeGallery =
+    gallery && activeRosterEntry && gallery.entryId === activeRosterEntry.id
+      ? gallery
+      : null;
+  const showGalleryGrid = activeGallery?.detailTab === 'gallery';
+
   return (
     <div
+      ref={rootRef}
       data-testid="library-admirals-tab"
       className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto overflow-x-hidden lg:overflow-hidden bg-[#060910] min-w-0 max-w-full"
     >
@@ -235,6 +277,10 @@ export function AdmiralsTab({
               const fleet = resolved?.fleetId
                 ? fleetsById.get(resolved.fleetId)
                 : undefined;
+              const imageCount =
+                release && rosterEntry
+                  ? rosterEntry.images.filter((img) => imageUrl(release, img)).length
+                  : 0;
               const isSelected = activeResolved?.id === leg.id;
               const accent = DOMAIN_COLOR.military;
 
@@ -244,7 +290,7 @@ export function AdmiralsTab({
                   type="button"
                   data-testid={`admiral-card-${leg.id}`}
                   aria-pressed={isSelected}
-                  onClick={() => onSelectAdmiral(leg.id, true)}
+                  onClick={() => handleSelect(leg.id)}
                   style={
                     isSelected
                       ? {
@@ -283,13 +329,23 @@ export function AdmiralsTab({
                       {t('library.admiral.specialtyLine', { className })}
                     </div>
 
-                    <div
-                      data-testid={`admiral-card-status-${leg.id}`}
-                      className={`text-xs font-medium truncate ${
-                        fleet ? 'text-sky-300' : 'text-emerald-300'
-                      }`}
-                    >
-                      {fleet ? fleet.name : t('library.admiral.statusFree')}
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div
+                        data-testid={`admiral-card-status-${leg.id}`}
+                        className={`text-xs font-medium truncate min-w-0 ${
+                          fleet ? 'text-sky-300' : 'text-emerald-300'
+                        }`}
+                      >
+                        {fleet ? fleet.name : t('library.admiral.statusFree')}
+                      </div>
+                      {imageCount > 0 && (
+                        <span
+                          data-testid={`admiral-card-count-${leg.id}`}
+                          className="font-mono-nums text-[11px] text-slate-400 shrink-0"
+                        >
+                          {t('library.imageCount', { count: imageCount })}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </button>
@@ -381,7 +437,7 @@ export function AdmiralsTab({
                             >
                               <button
                                 type="button"
-                                onClick={() => onSelectAdmiral(rec.id, true)}
+                                onClick={() => handleSelect(rec.id)}
                                 className="font-semibold text-slate-100 hover:text-amber-300 cursor-pointer truncate"
                               >
                                 {rec.name}
@@ -424,6 +480,7 @@ export function AdmiralsTab({
       {/* Right Profile Panel */}
       {activeCharacter && activeResolved && (
         <aside
+          ref={panelRef}
           data-testid="admiral-profile-panel"
           className={`w-full lg:w-[440px] xl:w-[480px] shrink-0 min-h-0 flex flex-col border-t lg:border-t-0 lg:border-l border-slate-800/90 bg-[#090D15]/95 lg:overflow-y-auto ${
             mobileShowDetail ? 'flex' : 'hidden lg:flex'
@@ -487,11 +544,49 @@ export function AdmiralsTab({
             </div>
           </div>
 
+          {activeGallery && (
+            <div
+              className={`shrink-0 bg-[#090D15] border-b border-slate-800/80 ${
+                showGalleryGrid ? 'sticky top-0 z-20' : ''
+              }`}
+            >
+              {activeGallery.stage}
+              <div className="px-4 py-2 flex items-center gap-1.5">
+                {(['overview', 'gallery'] as const).map((tab) => {
+                  const active = activeGallery.detailTab === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      data-testid={`admiral-tab-${tab}`}
+                      aria-pressed={active}
+                      onClick={() => activeGallery.onChangeDetailTab(tab)}
+                      className={`flex-1 lg:flex-none min-h-[44px] lg:min-h-0 px-3 py-1.5 rounded text-xs font-semibold whitespace-nowrap border cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-700 hover:text-slate-100'
+                      }`}
+                    >
+                      <BtnIcon n="see" gap />
+                      {tab === 'overview'
+                        ? t('library.roster.tabProfile')
+                        : t('library.tab.gallery', { count: activeGallery.imageCount })}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="p-4 min-w-0">
-            <RosterOverviewTab
-              character={activeCharacter}
-              admiralOverride={activeResolved}
-            />
+            {showGalleryGrid ? (
+              activeGallery?.grid
+            ) : (
+              <RosterOverviewTab
+                character={activeCharacter}
+                admiralOverride={activeResolved}
+              />
+            )}
           </div>
         </aside>
       )}
