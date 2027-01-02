@@ -4796,6 +4796,7 @@ export const EN_TRANSLATIONS = {
   'library.viewer.group.vss_manager': 'VSS Base Managers',
   'library.viewer.group.enemy_leader': 'Enemy Leaders',
   'library.viewer.group.enemy_manager': 'Enemy Base Managers',
+  'library.viewer.group.admiral': 'VSS Admirals',
   'library.viewer.playingFooter': 'Playing: {pilots} characters · {images} images',
   'library.viewer.fitFrame': 'Fit',
   'library.viewer.zoomOut': 'Zoom out',
