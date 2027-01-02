@@ -57,7 +57,12 @@ import {
   getPilotThumbFallbackUrls,
   getRosterThumbFallbackUrls,
 } from './PilotThumbImage';
-import { AdmiralsTab } from './AdmiralsTab';
+import { AdmiralGalleryStage } from './AdmiralGalleryStage';
+import {
+  AdmiralsTab,
+  normalizeAdmiralSelectionId,
+  type AdmiralGallerySlot,
+} from './AdmiralsTab';
 import { RosterOverviewTab } from './RosterOverviewTab';
 import { StoryReader } from './StoryReader';
 
@@ -137,6 +142,33 @@ function getVerifiedImagesFromList(
   return items;
 }
 
+/** An admiral's full title repeats the name, which the viewer already shows. */
+function getViewerTitle(
+  character: RosterCharacter,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  return character.group === 'admiral'
+    ? t('library.admiral.specialtyLine', { className: character.classNameVi })
+    : character.title;
+}
+
+/**
+ * Roster galleries (admirals, base managers, enemy) store one category per slot (CORE_FULLBODY, OUTFIT_001...),
+ * which would give one filter chip per picture. Fold them into Core / Outfit.
+ */
+function foldRosterCategory(raw: string): string {
+  const match = /^(core|outfit)[_/-]/i.exec(raw.trim());
+  if (!match) return raw;
+  return match[1].toLowerCase() === 'core' ? 'Core' : 'Outfit';
+}
+
+function parseViewerSex(raw: string | null | undefined): 'F' | 'M' | undefined {
+  const clean = (raw ?? '').trim().toLowerCase();
+  if (['f', 'female', 'nữ', 'nu'].includes(clean)) return 'F';
+  if (['m', 'male', 'nam'].includes(clean)) return 'M';
+  return undefined;
+}
+
 function buildFallbackRosterEntries(): RosterLibraryEntry[] {
   return ROSTER.characters.map((character) => ({
     id: character.id,
@@ -150,6 +182,18 @@ function buildFallbackRosterEntries(): RosterLibraryEntry[] {
   }));
 }
 
+/** Same 1024px breakpoint as the `lg:` layout classes in this screen. */
+function useIsWideScreen(): boolean {
+  const read = () => typeof window !== 'undefined' && window.innerWidth >= 1024;
+  const [isWide, setIsWide] = useState<boolean>(read);
+  useEffect(() => {
+    const sync = () => setIsWide(read());
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, []);
+  return isWide;
+}
+
 export function LibraryView() {
   const { t, lang } = useI18n();
   const { status, library, release, stale, error, reload } = usePilotLibrary();
@@ -157,6 +201,7 @@ export function LibraryView() {
   const setWideView = useGameStore((s) => s.setLibraryWideView);
   const libraryTarget = useGameStore((s) => s.libraryTarget);
   const clearLibraryTarget = useGameStore((s) => s.clearLibraryTarget);
+  const isWideScreen = useIsWideScreen();
 
   const [sectionTab, setSectionTab] = useState<LibrarySectionTab>(() => {
     const tgt = useGameStore.getState().libraryTarget;
@@ -401,7 +446,12 @@ export function LibraryView() {
   ]);
 
   const activeRosterEntry: RosterLibraryEntry | null = useMemo(() => {
-    if (sectionTab === 'pilots' || sectionTab === 'admirals') return null;
+    if (sectionTab === 'pilots') return null;
+    if (sectionTab === 'admirals') {
+      // Recruited admirals have no roster entry, so they resolve to null here.
+      const code = normalizeAdmiralSelectionId(selectedAdmiralId).toUpperCase();
+      return admiralEntries.find((r) => r.code.toUpperCase() === code) ?? null;
+    }
     const pool = sectionTab === 'enemy' ? enemyEntries : vssManagers;
     const desiredId = sectionTab === 'enemy' ? selectedEnemyId : selectedManagerId;
     if (filteredRoster.length === 0) return pool[0] ?? null;
@@ -420,6 +470,8 @@ export function LibraryView() {
     sectionTab,
     enemyEntries,
     vssManagers,
+    admiralEntries,
+    selectedAdmiralId,
     selectedEnemyId,
     selectedManagerId,
     filteredRoster,
@@ -445,7 +497,10 @@ export function LibraryView() {
     if (sectionTab === 'pilots') {
       return getVerifiedImagesFromList(release, activePilot?.images ?? []);
     }
-    return getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []);
+    return getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []).map((item) => ({
+      ...item,
+      image: { ...item.image, category: foldRosterCategory(item.image.category) },
+    }));
   }, [sectionTab, release, activePilot?.images, activeRosterEntry?.images]);
 
   const filteredImages = useMemo(() => {
@@ -577,6 +632,7 @@ export function LibraryView() {
         thumbUrls: getPilotThumbFallbackUrls(release, p),
         images: getVerifiedImagesFromList(release, p.images),
         group: 'pilot',
+        sex: parseViewerSex(p.profile.gender),
       };
     });
 
@@ -595,8 +651,9 @@ export function LibraryView() {
         thumbUrls: getRosterThumbFallbackUrls(release, r),
         images: getVerifiedImagesFromList(release, r.images),
         group: r.group as ViewerCharacterGroup,
+        sex: parseViewerSex(r.character.sex),
         code: r.code,
-        title: r.character.title,
+        title: getViewerTitle(r.character, t),
       };
     });
 
@@ -1464,15 +1521,7 @@ export function LibraryView() {
                       ? t('library.autoSlide.pause')
                       : t('library.autoSlide.play')
                   }
-                  onClick={() => {
-                    const next = !autoSlideEnabled;
-                    setAutoSlideEnabled(next);
-                    writeViewerPrefs({
-                      ...readViewerPrefs(),
-                      autoSlide: next,
-                      intervalSec: autoSlideInterval,
-                    });
-                  }}
+                  onClick={handleToggleAutoSlide}
                   className={`h-7 px-2 rounded border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
                     autoSlideEnabled
                       ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
@@ -1497,13 +1546,7 @@ export function LibraryView() {
                   onChange={(e) => {
                     const val = Number(e.target.value) as ViewerIntervalSec;
                     if (!VIEWER_INTERVAL_OPTIONS.includes(val)) return;
-                    setAutoSlideInterval(val);
-                    setSlideResetTick((n) => n + 1);
-                    writeViewerPrefs({
-                      ...readViewerPrefs(),
-                      autoSlide: autoSlideEnabled,
-                      intervalSec: val,
-                    });
+                    handleChangeSlideInterval(val);
                   }}
                   className="h-7 px-1.5 rounded border border-slate-700/80 bg-slate-950/85 text-slate-200 font-mono-nums text-[11px] cursor-pointer"
                 >
@@ -2406,6 +2449,66 @@ export function LibraryView() {
     );
   }
 
+  const handleToggleAutoSlide = () => {
+    const next = !autoSlideEnabled;
+    setAutoSlideEnabled(next);
+    writeViewerPrefs({
+      ...readViewerPrefs(),
+      autoSlide: next,
+      intervalSec: autoSlideInterval,
+    });
+  };
+
+  const handleChangeSlideInterval = (val: ViewerIntervalSec) => {
+    setAutoSlideInterval(val);
+    setSlideResetTick((n) => n + 1);
+    writeViewerPrefs({
+      ...readViewerPrefs(),
+      autoSlide: autoSlideEnabled,
+      intervalSec: val,
+    });
+  };
+
+  const admiralGallery: AdmiralGallerySlot | null =
+    sectionTab === 'admirals' && activeRosterEntry && activeImageItem
+      ? {
+          entryId: activeRosterEntry.id,
+          imageCount: verifiedImages.length,
+          detailTab: rightTab === 'gallery' ? 'gallery' : 'overview',
+          onChangeDetailTab: setRightTab,
+          stage: (
+            <AdmiralGalleryStage
+              name={activeRosterEntry.name}
+              item={activeImageItem}
+              index={activeImageIndex}
+              total={filteredImages.length}
+              broken={stageImageBroken}
+              autoSlide={autoSlideEnabled}
+              intervalSec={autoSlideInterval}
+              onStep={stepImage}
+              onBroken={setStageBrokenUrl}
+              onOpenFullscreen={() => setFullscreenOpen(true)}
+              onToggleAutoSlide={handleToggleAutoSlide}
+              onChangeInterval={handleChangeSlideInterval}
+            />
+          ),
+          grid: (
+            <PilotGalleryTab
+              release={release}
+              images={verifiedImages}
+              activeAssetId={activeImageItem.image.assetId}
+              isMobile={!isWideScreen}
+              onSelectImage={(assetId) => {
+                setActiveImageAssetId(assetId);
+                setZoomIdx(0);
+                setStageBrokenUrl(null);
+                setSlideResetTick((n) => n + 1);
+              }}
+            />
+          ),
+        }
+      : null;
+
   const hasActiveCharacter =
     sectionTab === 'pilots'
       ? Boolean(activePilot)
@@ -2445,6 +2548,7 @@ export function LibraryView() {
             if (openMobile) setMobileShowDetail(true);
           }}
           onBackToList={() => setMobileShowDetail(false)}
+          gallery={admiralGallery}
         />
       ) : (
         <>
@@ -2605,7 +2709,7 @@ export function LibraryView() {
           sectionTab === 'pilots' ? '' : (activeRosterEntry?.code ?? '')
         }
         activeTitle={
-          sectionTab === 'pilots' ? '' : (activeRosterEntry?.character.title ?? '')
+          activeRosterEntry ? getViewerTitle(activeRosterEntry.character, t) : ''
         }
         pilots={viewerCharacters}
         images={filteredImages}

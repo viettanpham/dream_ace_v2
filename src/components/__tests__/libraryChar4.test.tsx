@@ -7,6 +7,9 @@ import {
   VIEWER_PREFS_STORAGE_KEY,
   createShuffleBag,
   drawFromShuffleBag,
+  pickViewerCharacters,
+  type FullscreenPilotInfo,
+  type ViewerCharacterGroup,
 } from '../library/FullscreenViewer';
 import {
   CHANNEL_URLS,
@@ -316,7 +319,7 @@ describe('CHAR-4 — Extended FullscreenViewer (zoom/pan, slideshow, panels)', (
     });
     expect(
       container!.querySelector('[data-testid="fullscreen-pilots-footer"]')?.textContent,
-    ).toContain('Đang phát: 1 pilot · 2 ảnh');
+    ).toContain('Đang phát: 1 nhân vật · 2 ảnh');
 
     // Select all pilots (Lyra 2 + Alviss 3 = 5 images)
     await act(async () => {
@@ -326,7 +329,7 @@ describe('CHAR-4 — Extended FullscreenViewer (zoom/pan, slideshow, panels)', (
     });
     expect(
       container!.querySelector('[data-testid="fullscreen-pilots-footer"]')?.textContent,
-    ).toContain('Đang phát: 2 pilot · 5 ảnh');
+    ).toContain('Đang phát: 2 nhân vật · 5 ảnh');
     expect(
       container!.querySelector('[data-testid="fullscreen-counter"]')?.textContent,
     ).toContain('01 / 05');
@@ -342,6 +345,49 @@ describe('CHAR-4 — Extended FullscreenViewer (zoom/pan, slideshow, panels)', (
     expect(
       container!.querySelector('[data-testid="fullscreen-counter"]')?.textContent,
     ).toContain('01 / 02');
+  });
+
+  it('4b) quick pick chooses characters by folder and by gender', async () => {
+    installMockFetch();
+    await openLibraryViewer(root!, container!);
+    const q = (id: string) =>
+      container!.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    const click = async (id: string) => {
+      await act(async () => {
+        q(id)!.click();
+      });
+    };
+    const footer = () => q('fullscreen-pilots-footer')?.textContent;
+
+    await click('fullscreen-pilots-btn');
+    await click('fullscreen-pick-group-pilot');
+    expect(footer()).toContain('2 nhân vật · 5 ảnh');
+    await click('fullscreen-pick-sex-M');
+    expect(footer()).toContain('1 nhân vật · 3 ảnh');
+    await click('fullscreen-pick-sex-F');
+    expect(footer()).toContain('1 nhân vật · 2 ảnh');
+    expect(q('fullscreen-pick-group-pilot')?.getAttribute('aria-pressed')).toBe('true');
+
+    // Ticking one character by hand drops the quick pick
+    await click('fullscreen-pilot-checkbox-alviss');
+    expect(footer()).toContain('2 nhân vật · 5 ảnh');
+    expect(q('fullscreen-pick-sex-F')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('4c) pickViewerCharacters combines several folders with a gender', () => {
+    const mk = (pilotId: string, group: ViewerCharacterGroup, sex: 'F' | 'M') =>
+      ({ pilotId, group, sex }) as FullscreenPilotInfo;
+    const roster = [
+      mk('p', 'pilot', 'F'),
+      mk('a1', 'admiral', 'F'),
+      mk('a2', 'admiral', 'M'),
+      mk('m', 'vss_manager', 'F'),
+    ];
+    const ids = (...args: [ViewerCharacterGroup[], 'F' | 'M' | null]) =>
+      pickViewerCharacters(roster, ...args).map((c) => c.pilotId);
+    expect(ids(['admiral', 'vss_manager'], 'F')).toEqual(['a1', 'm']);
+    expect(ids([], 'M')).toEqual(['a2']);
+    expect(ids([], null)).toHaveLength(4);
   });
 
   it('5) zoom buttons clamp between 100% and 400%', async () => {
