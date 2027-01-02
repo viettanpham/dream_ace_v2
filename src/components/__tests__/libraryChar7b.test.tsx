@@ -77,14 +77,14 @@ function installMockFetch() {
         {
           assetId: 'dahlia-1',
           order: 1,
-          category: 'portrait',
+          category: 'CORE_PORTRAIT',
           cdnStatus: 'VERIFIED',
           cdnPath: 'images/dahlia-1.webp',
         },
         {
           assetId: 'dahlia-2',
           order: 2,
-          category: 'portrait',
+          category: 'OUTFIT_001',
           cdnStatus: 'VERIFIED',
           cdnPath: 'images/dahlia-2.webp',
         },
@@ -95,7 +95,7 @@ function installMockFetch() {
         {
           assetId: 'varnus-1',
           order: 1,
-          category: 'portrait',
+          category: 'CORE_FULLBODY',
           cdnStatus: 'VERIFIED',
           cdnPath: 'images/varnus-1.webp',
         },
@@ -361,5 +361,33 @@ describe('CHAR-7b — Library Managers, Enemy Roster & Grouped Viewer', () => {
     expect(
       container!.querySelector('[data-testid="fullscreen-pilots-footer"]')?.textContent,
     ).toContain('Đang phát: 3 nhân vật · 5 ảnh');
+  });
+
+  it('gallery filter folds slot categories into Core / Outfit for managers and enemy', async () => {
+    installMockFetch();
+    await renderLibrary(root!);
+    const click = async (testId: string) => {
+      await act(async () => {
+        container!.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+      });
+      await flushAsync();
+    };
+    const chips = () =>
+      Array.from(container!.querySelectorAll('[data-testid^="gallery-chip-"]')).map((el) =>
+        el.getAttribute('data-testid'),
+      );
+
+    await click('library-subtab-managers');
+    await click('library-roster-card-m05-dahlia');
+    await click('library-tab-gallery');
+    expect(chips()).toEqual(['gallery-chip-all', 'gallery-chip-Core', 'gallery-chip-Outfit']);
+    await click('gallery-chip-Outfit');
+    expect(container!.querySelector('[data-testid="gallery-thumb-dahlia-2"]')).not.toBeNull();
+    expect(container!.querySelector('[data-testid="gallery-thumb-dahlia-1"]')).toBeNull();
+
+    await click('library-subtab-enemy');
+    await click('library-roster-card-l1-varnus');
+    await click('library-tab-gallery');
+    expect(chips()).toEqual(['gallery-chip-all', 'gallery-chip-Core']);
   });
 });

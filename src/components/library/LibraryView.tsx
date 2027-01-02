@@ -153,10 +153,10 @@ function getViewerTitle(
 }
 
 /**
- * Admiral galleries store one category per slot (CORE_FULLBODY, OUTFIT_001...),
+ * Roster galleries (admirals, base managers, enemy) store one category per slot (CORE_FULLBODY, OUTFIT_001...),
  * which would give one filter chip per picture. Fold them into Core / Outfit.
  */
-function foldAdmiralCategory(raw: string): string {
+function foldRosterCategory(raw: string): string {
   const match = /^(core|outfit)[_/-]/i.exec(raw.trim());
   if (!match) return raw;
   return match[1].toLowerCase() === 'core' ? 'Core' : 'Outfit';
@@ -490,11 +490,9 @@ export function LibraryView() {
     if (sectionTab === 'pilots') {
       return getVerifiedImagesFromList(release, activePilot?.images ?? []);
     }
-    const items = getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []);
-    if (sectionTab !== 'admirals') return items;
-    return items.map((item) => ({
+    return getVerifiedImagesFromList(release, activeRosterEntry?.images ?? []).map((item) => ({
       ...item,
-      image: { ...item.image, category: foldAdmiralCategory(item.image.category) },
+      image: { ...item.image, category: foldRosterCategory(item.image.category) },
     }));
   }, [sectionTab, release, activePilot?.images, activeRosterEntry?.images]);
 
