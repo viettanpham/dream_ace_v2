@@ -38,13 +38,15 @@ export type ViewerCharacterGroup =
   | 'pilot'
   | 'vss_manager'
   | 'enemy_leader'
-  | 'enemy_manager';
+  | 'enemy_manager'
+  | 'admiral';
 
 export const VIEWER_GROUP_ORDER: readonly ViewerCharacterGroup[] = [
   'pilot',
   'vss_manager',
   'enemy_leader',
   'enemy_manager',
+  'admiral',
 ];
 
 export interface ViewerPrefs {
@@ -448,7 +450,14 @@ export function FullscreenViewer({
     let initialSelected: string[];
     if (prefs.selectedPilotIds !== null) {
       const filtered = prefs.selectedPilotIds.filter((id) => validIds.has(id));
-      if (filtered.length > 0 || prefs.selectedPilotIds.length === 0) {
+      // A saved playlist is only reused when it holds the character being opened;
+      // otherwise the viewer would start on somebody else's picture.
+      const holdsCurrent =
+        !validIds.has(currentPilotKey) || filtered.includes(currentPilotKey);
+      if (
+        holdsCurrent &&
+        (filtered.length > 0 || prefs.selectedPilotIds.length === 0)
+      ) {
         initialSelected = filtered;
       } else {
         initialSelected = validIds.has(currentPilotKey)
@@ -1319,7 +1328,7 @@ export function FullscreenViewer({
               {currentTitle && (
                 <span
                   data-testid="fullscreen-pilot-meta"
-                  className="text-xs font-medium text-amber-200/90 shrink-0"
+                  className="text-xs font-medium text-amber-200/90 min-w-0"
                 >
                   · {currentTitle}
                 </span>
@@ -1646,7 +1655,9 @@ export function FullscreenViewer({
                     ? 'library.viewer.group.vss_manager'
                     : group === 'enemy_leader'
                       ? 'library.viewer.group.enemy_leader'
-                      : 'library.viewer.group.enemy_manager';
+                      : group === 'admiral'
+                        ? 'library.viewer.group.admiral'
+                        : 'library.viewer.group.enemy_manager';
 
               return (
                 <section

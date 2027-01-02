@@ -316,7 +316,7 @@ describe('CHAR-4 — Extended FullscreenViewer (zoom/pan, slideshow, panels)', (
     });
     expect(
       container!.querySelector('[data-testid="fullscreen-pilots-footer"]')?.textContent,
-    ).toContain('Đang phát: 1 pilot · 2 ảnh');
+    ).toContain('Đang phát: 1 nhân vật · 2 ảnh');
 
     // Select all pilots (Lyra 2 + Alviss 3 = 5 images)
     await act(async () => {
@@ -326,7 +326,7 @@ describe('CHAR-4 — Extended FullscreenViewer (zoom/pan, slideshow, panels)', (
     });
     expect(
       container!.querySelector('[data-testid="fullscreen-pilots-footer"]')?.textContent,
-    ).toContain('Đang phát: 2 pilot · 5 ảnh');
+    ).toContain('Đang phát: 2 nhân vật · 5 ảnh');
     expect(
       container!.querySelector('[data-testid="fullscreen-counter"]')?.textContent,
     ).toContain('01 / 05');

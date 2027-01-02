@@ -4799,6 +4799,7 @@ export const VI_TRANSLATIONS: Record<TranslationKey, string> = {
   'library.viewer.group.vss_manager': 'Trưởng căn cứ VSS',
   'library.viewer.group.enemy_leader': 'Lãnh đạo phe địch',
   'library.viewer.group.enemy_manager': 'Trưởng căn cứ phe địch',
+  'library.viewer.group.admiral': 'Đô đốc VSS',
   'library.viewer.playingFooter': 'Đang phát: {pilots} nhân vật · {images} ảnh',
   'library.viewer.fitFrame': 'Vừa khung',
   'library.viewer.zoomOut': 'Thu nhỏ',
